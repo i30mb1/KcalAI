@@ -64,7 +64,7 @@ sealed interface FeedItem {
         val fiber: FiberTotal = FiberTotal.ZERO,
         /** Приём, отделённый от своего начала репликой персонажа. */
         val continued: Boolean = false,
-        /** Сегодняшний: собран по паузе, а не по приёму, и подписан только временем. */
+        /** Сегодняшний: собран по паузе, а не по приёму, и приём не называет. */
         val timed: Boolean = false,
     ) : FeedItem
 
