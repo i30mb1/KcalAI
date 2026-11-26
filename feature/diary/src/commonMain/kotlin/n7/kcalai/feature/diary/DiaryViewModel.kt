@@ -105,7 +105,8 @@ sealed interface Overlay {
     data object Goal : Overlay
 
     /** Правка записи: вес, приём пищи, удаление. Открывается тапом по чипсу в пузырьке. */
-    data class EditEntry(val entry: DiaryEntryEntity) : Overlay
+    /** @param pickMeal выбирать ли приём: только у прошлого дня — сегодня его не называют */
+    data class EditEntry(val entry: DiaryEntryEntity, val pickMeal: Boolean = false) : Overlay
 
     /** Камера: от штрих-кода до карточки нового продукта — одно окно, см. [ScanStep]. */
     data class Scan(val step: ScanStep = ScanStep.Barcode) : Overlay
@@ -1459,7 +1460,7 @@ class DiaryViewModel(
     // --- Правка записи: вес, приём пищи, удаление -------------------------------------
 
     fun onEditEntry(entry: DiaryEntryEntity) {
-        overlay.value = Overlay.EditEntry(entry)
+        overlay.value = Overlay.EditEntry(entry, pickMeal = entry.dateEpochDay != today)
     }
 
     /**
@@ -1495,7 +1496,8 @@ class DiaryViewModel(
                 fat100 = per100.fat100,
                 carb100 = per100.carb100,
                 fiber100 = per100.fiber100,
-            )
+            ),
+            pickMeal = entry.dateEpochDay != today,
         )
         viewModelScope.launch {
             diary.correctProduct(entry, name, per100, nowMillis())

@@ -65,6 +65,21 @@ class EntryEditTest {
         assertEquals(0, harness.diaryDao.day(harness.today).size)
     }
 
+    /** Сегодня приёмы не называют — и в правке их не выбирают; у прошлого дня выбирают. */
+    @Test
+    fun `приём пищи выбирают только у прошлого дня`() = runTest(dispatcher) {
+        val entry = harness.addEntry("Кола", grams = 50, meal = MealType.LUNCH, kcal100 = 42)
+        val vm = screen()
+
+        vm.onEditEntry(entry)
+        runCurrent()
+        assertEquals(false, assertIs<Overlay.EditEntry>(vm.state.value.overlay).pickMeal)
+
+        vm.onEditEntry(entry.copy(dateEpochDay = entry.dateEpochDay - 1))
+        runCurrent()
+        assertEquals(true, assertIs<Overlay.EditEntry>(vm.state.value.overlay).pickMeal)
+    }
+
     /** Шит остаётся открытым и показывает уже поправленный продукт: вторая правка сравнивается с ним. */
     @Test
     fun `правка продукта меняет запись и открытый шит а вес остаётся`() = runTest(dispatcher) {

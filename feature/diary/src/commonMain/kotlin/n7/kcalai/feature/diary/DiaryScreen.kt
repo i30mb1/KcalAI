@@ -159,6 +159,7 @@ fun DiaryRoute(viewModel: DiaryViewModel, labelDebug: Boolean = false) {
 
         is Overlay.EditEntry -> EntrySheet(
             entry = overlay.entry,
+            pickMeal = overlay.pickMeal,
             onSave = { grams, meal -> viewModel.onSaveEntry(overlay.entry, grams, meal) },
             onSaveProduct = { name, per100 -> viewModel.onCorrectProduct(overlay.entry, name, per100) },
             onDelete = { viewModel.onDeleteEntry(overlay.entry) },

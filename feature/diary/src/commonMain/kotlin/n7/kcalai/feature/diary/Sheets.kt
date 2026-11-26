@@ -471,6 +471,7 @@ private fun MacroField(
 @Composable
 fun EntrySheet(
     entry: DiaryEntryEntity,
+    pickMeal: Boolean,
     onSave: (grams: Int, meal: MealType) -> Unit,
     onSaveProduct: (name: String, per100: Nutriments) -> Unit,
     onDelete: () -> Unit,
@@ -505,6 +506,7 @@ fun EntrySheet(
         } else {
             PortionEditor(
                 entry = entry,
+                pickMeal = pickMeal,
                 grams = grams,
                 onGrams = { grams = it },
                 meal = meal,
@@ -534,6 +536,7 @@ fun EntrySheet(
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun PortionEditor(
+    pickMeal: Boolean,
     entry: DiaryEntryEntity,
     grams: String,
     onGrams: (String) -> Unit,
@@ -606,19 +609,21 @@ private fun PortionEditor(
             modifier = Modifier.padding(top = 12.dp),
         )
 
-        CapsLabel("приём пищи", Modifier.padding(top = 18.dp, bottom = 8.dp))
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-            MealType.entries.forEach { candidate ->
-                val selected = candidate == meal
-                KcalChip(
-                    onClick = { onMeal(candidate) },
-                    background = if (selected) colors.bubble else colors.chip,
-                ) {
-                    Text(
-                        candidate.title,
-                        style = KcalTheme.type.chip,
-                        color = if (selected) colors.onBubble else colors.text,
-                    )
+        if (pickMeal) {
+            CapsLabel("приём пищи", Modifier.padding(top = 18.dp, bottom = 8.dp))
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                MealType.entries.forEach { candidate ->
+                    val selected = candidate == meal
+                    KcalChip(
+                        onClick = { onMeal(candidate) },
+                        background = if (selected) colors.bubble else colors.chip,
+                    ) {
+                        Text(
+                            candidate.title,
+                            style = KcalTheme.type.chip,
+                            color = if (selected) colors.onBubble else colors.text,
+                        )
+                    }
                 }
             }
         }
