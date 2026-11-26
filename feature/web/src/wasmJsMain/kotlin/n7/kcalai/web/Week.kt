@@ -51,7 +51,7 @@ private val BAR_HEIGHT = 64.dp
  * по неделе. Будущее приглушено и не нажимается: записывать туда нечего.
  */
 @Composable
-fun WeekStrip(day: WebDay, onOpen: (Long) -> Unit) {
+fun WeekStrip(day: WebDay, selected: Long, onOpen: (Long) -> Unit) {
     val week = weekOf(day.date)
     val byDate = day.week.associateBy { it.date }
     // Масштаб — по цели и по самому сытому дню: перебор виден, а не обрезан краем.
@@ -92,7 +92,7 @@ fun WeekStrip(day: WebDay, onOpen: (Long) -> Unit) {
                     date = date,
                     summary = byDate[date],
                     scale = scale,
-                    selected = date == day.date,
+                    selected = date == selected,
                     today = date == day.today,
                     future = date > day.today,
                     onClick = { onOpen(date) },

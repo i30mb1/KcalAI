@@ -92,6 +92,7 @@ import n7.kcalai.webapi.WebDay
 import n7.kcalai.webapi.WebMacros
 import n7.kcalai.webapi.WebTile
 import n7.kcalai.webapi.tileSpeech
+import n7.kcalai.webapi.walkPanelDay
 import n7.kcalai.webapi.arrivals
 import n7.kcalai.webapi.line
 import n7.kcalai.webapi.offlineLine
@@ -186,6 +187,7 @@ fun DiaryPage(link: PhoneLink) {
         // Поле справа от колонки: хватает места — шагомер стоит там отдельной панелью, а не поверх ленты.
         val gutter = (maxWidth - COLUMN_MAX) / 2
         val docked = gutter >= DOCK_PANEL + DOCK_MARGIN * 2
+        val panelDay = diary?.let { walkPanelDay(it.day, worldDay, worldShown) }
         Column(Modifier.widthIn(max = COLUMN_MAX).fillMaxSize().blur(blur)) {
             if (diary == null) {
                 // До пуска на странице только разговор: код, отказ или пропавшая связь.
@@ -222,8 +224,8 @@ fun DiaryPage(link: PhoneLink) {
                         label = "day",
                     ) { shown -> Feed(shown, link, Modifier.fillMaxSize()) }
                     // Шаги дня — поверх ленты, в углу: окошко ничего не сдвигает (когда поля справа нет).
-                    if (!docked && diary.day.date == diary.day.today) {
-                        WalkPanel(diary.day, live, walking, onSetSteps = setSteps, modifier = Modifier.align(Alignment.TopEnd).padding(top = 10.dp, end = 16.dp))
+                    if (!docked && panelDay != null) {
+                        WalkPanel(panelDay, live, walking, onSetSteps = setSteps, modifier = Modifier.align(Alignment.TopEnd).padding(top = 10.dp, end = 16.dp))
                     }
                 }
                 // Строка ввода уезжает вниз.
@@ -232,9 +234,9 @@ fun DiaryPage(link: PhoneLink) {
                 }
             }
         }
-        if (docked && diary != null && diary.day.date == diary.day.today) {
+        if (docked && panelDay != null) {
             WalkPanel(
-                diary.day,
+                panelDay,
                 live,
                 walking,
                 onSetSteps = setSteps,
@@ -340,7 +342,12 @@ private fun Header(day: WebDay, puppets: Map<Mascot, MascotPuppet>, onSettings: 
             Spacer(Modifier.height(6.dp))
         }
         MacroTiles(totals, day.goalMacros, day.fiber(), day.fiberGoal, puppets, past)
-        WeekStrip(day, onOpen)
+        // Выбранный день подсвечивается сразу по клику: ответ телефона идёт по Wi-Fi заметные доли секунды.
+        var asked by remember(day.date) { mutableStateOf(day.date) }
+        WeekStrip(day, selected = asked) {
+            asked = it
+            onOpen(it)
+        }
     }
 }
 
