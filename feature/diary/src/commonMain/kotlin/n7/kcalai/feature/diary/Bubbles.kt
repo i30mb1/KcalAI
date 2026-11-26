@@ -1,8 +1,5 @@
 package n7.kcalai.feature.diary
 
-import n7.kcalai.ui.STICKER_RISE
-import n7.kcalai.ui.MacroBar
-import n7.kcalai.ui.KcalSticker
 import n7.kcalai.ui.TightFlow
 import androidx.compose.foundation.layout.BoxWithConstraints
 import n7.kcalai.ui.rememberDust
@@ -91,8 +88,6 @@ private const val BUBBLE_WIDTH = 0.88f
 /** Поля пузырька — плотно, как в мессенджерах, но текст не липнет к краю. */
 private val BUBBLE_PADDING_H = 12.dp
 private val BUBBLE_PADDING_V = 8.dp
-/** Насколько ярлычок калорий выступает за левый край пузырька. */
-private val STICKER_OUT = 6.dp
 
 /** Между концом фразы и временем. */
 private val TIME_GAP = 8.dp
@@ -112,53 +107,99 @@ private val STAGE_WIDTH = 92.dp
 private val STAGE_HEIGHT = 77.dp
 
 /**
- * Исходящий пузырёк: приём пищи.
+ * Исходящий пузырёк: что записал человек. Тёмный и справа — у дневника два автора, и различать их
+ * цветом и стороной дешевле, чем подписывать каждую реплику.
  *
- * Тёмный и справа — то, что записал человек. Это не украшение: у дневника два
- * автора, и различать их цветом и стороной дешевле, чем подписывать каждую реплику.
- *
- * Внутри — ровно три строки: что за приём и сколько в нём калорий, из чего он
- * состоит, и сколько это в макросах. Ничего четвёртого в пузырёк не помещается,
- * и это ограничение полезное.
+ * Сегодняшний — «записал в этот раз»: в пузырьке только еда и время, как в сообщении, а калории и макросы
+ * стоят слева от него. У прошлого дня пузырёк — приём пищи: с названием и цифрами внутри.
  */
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun MealBubble(item: FeedItem.Meal, onEntry: (DiaryEntryEntity) -> Unit, vanishing: Long? = null) {
-    val colors = KcalTheme.colors
-    val type = KcalTheme.type
     // Удаляют единственный продукт — уходит весь пузырёк, значит и рассыпается весь.
     val whole = item.entries.size == 1 && item.entries.single().id == vanishing
-
+    val chip: @Composable (DiaryEntryEntity) -> Unit = { entry ->
+        key(entry.id) {
+            Vanishing(entry.id == vanishing && !whole) { EntryChip(entry) { onEntry(entry) } }
+        }
+    }
     Vanishing(whole) {
+        if (item.timed) TimedBubble(item, chip) else PastBubble(item, chip)
+    }
+}
+
+/** Тёмная карточка пузырька: форма с «хвостом» справа и плавное изменение размера. */
+@Composable
+private fun Modifier.mealCard(key: String): Modifier = this
+    .speechObstacle("meal:$key")
+    // Продукт добавился или пропал — пузырёк меняет размер плавно.
+    .animateContentSize(tween(RESIZE_MS, easing = FastOutSlowInEasing))
+    .clip(
+        RoundedCornerShape(
+            topStart = KcalShapes.bubble,
+            topEnd = KcalShapes.bubble,
+            bottomEnd = KcalShapes.bubbleTail,
+            bottomStart = KcalShapes.bubble,
+        )
+    )
+    .background(KcalTheme.colors.bubble)
+    .padding(horizontal = BUBBLE_PADDING_H, vertical = BUBBLE_PADDING_V)
+
+@Composable
+private fun TimedBubble(item: FeedItem.Meal, chip: @Composable (DiaryEntryEntity) -> Unit) {
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.Bottom) {
+        MealNumbers(item)
+        Spacer(Modifier.width(10.dp))
+        // Продукты по одному в строке: так хватает места цифрам сбоку.
+        Column(Modifier.weight(1f, fill = false).mealCard(item.key), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            item.entries.forEach { chip(it) }
+            Text(item.time, style = KcalTheme.type.time, color = KcalTheme.colors.onBubble2, modifier = Modifier.align(Alignment.End))
+        }
+    }
+}
+
+/** Калории и макросы пузырька — слева от него. У одного продукта макросы в строку: столбик был бы выше пузырька. */
+@Composable
+private fun MealNumbers(item: FeedItem.Meal) {
+    val colors = KcalTheme.colors
+    val type = KcalTheme.type
+    val macros: @Composable () -> Unit = {
+        MacroValue(Macro.PROTEIN, item.totals.protCg, onBubble = false)
+        MacroValue(Macro.FAT, item.totals.fatCg, onBubble = false)
+        MacroValue(Macro.CARB, item.totals.carbCg, onBubble = false)
+        formatFiber(item.fiber)?.let { fiber ->
+            Text("Кл $fiber", style = type.macro.copy(fontWeight = FontWeight.W700), color = colors.fiber.text)
+        }
+    }
+    Column(horizontalAlignment = Alignment.End, modifier = Modifier.padding(bottom = 2.dp)) {
+        Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+            Text("${item.totals.kcal}", style = type.number, color = colors.text)
+            Text("ккал", style = type.label, color = colors.text3)
+        }
+        if (item.entries.size > 1) {
+            Column(horizontalAlignment = Alignment.End) { macros() }
+        } else {
+            Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) { macros() }
+        }
+    }
+}
+
+@Composable
+private fun PastBubble(item: FeedItem.Meal, chip: @Composable (DiaryEntryEntity) -> Unit) {
+    val colors = KcalTheme.colors
+    val type = KcalTheme.type
+
     BoxWithConstraints(Modifier.fillMaxWidth()) {
-    val room = maxWidth * BUBBLE_WIDTH - BUBBLE_PADDING_H * 2
-    Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.End) {
-        Box(Modifier.fillMaxWidth(BUBBLE_WIDTH).wrapContentWidth(Alignment.End)) {
-        Column(
-            modifier = Modifier
-                // Над сегодняшним пузырьком — место под выступающий ярлычок калорий.
-                .padding(top = if (item.timed) STICKER_RISE else 0.dp)
-                // Ширина — по самому широкому из заголовка, чипсов и макросов.
-                .width(IntrinsicSize.Max)
-                .speechObstacle("meal:${item.key}")
-                // Продукт добавился или пропал — пузырёк меняет размер плавно.
-                .animateContentSize(tween(RESIZE_MS, easing = FastOutSlowInEasing))
-                .clip(
-                    RoundedCornerShape(
-                        topStart = KcalShapes.bubble,
-                        topEnd = KcalShapes.bubble,
-                        bottomEnd = KcalShapes.bubbleTail,
-                        bottomStart = KcalShapes.bubble,
-                    )
-                )
-                .background(colors.bubble)
-                .padding(horizontal = BUBBLE_PADDING_H, vertical = BUBBLE_PADDING_V)
-                .padding(top = if (item.timed) STICKER_RISE / 2 else 0.dp),
-            verticalArrangement = Arrangement.spacedBy(6.dp),
-        ) {
-            // Заголовок с приёмом — только у прошлого дня. Сегодняшний пузырёк начинается с продуктов:
-            // его калории — ярлычком на углу.
-            if (!item.timed) {
+        val room = maxWidth * BUBBLE_WIDTH - BUBBLE_PADDING_H * 2
+        Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.End) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth(BUBBLE_WIDTH)
+                    .wrapContentWidth(Alignment.End)
+                    // Ширина — по самому широкому из заголовка, чипсов и макросов.
+                    .width(IntrinsicSize.Max)
+                    .mealCard(item.key),
+                verticalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
                 Row(verticalAlignment = Alignment.Bottom) {
                     Text(
                         item.meal.title,
@@ -170,49 +211,39 @@ fun MealBubble(item: FeedItem.Meal, onEntry: (DiaryEntryEntity) -> Unit, vanishi
                     Spacer(Modifier.width(9.dp))
                     Text("${item.totals.kcal} ккал", style = type.numberSmall, color = colors.onBubble2)
                 }
-            }
 
-            TightFlow(maxWidth = room, spacing = 7.dp) {
-                item.entries.forEach { entry ->
-                    key(entry.id) {
-                        Vanishing(entry.id == vanishing && !whole) { EntryChip(entry) { onEntry(entry) } }
-                    }
+                TightFlow(maxWidth = room, spacing = 7.dp) {
+                    item.entries.forEach { chip(it) }
                 }
-            }
 
-            if (item.timed) MacroBar(item.totals.protCg, item.totals.fatCg, item.totals.carbCg, Modifier.padding(top = 4.dp))
-
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom) {
-                MacroValue(Macro.PROTEIN, item.totals.protCg, onBubble = true)
-                Spacer(Modifier.width(12.dp))
-                MacroValue(Macro.FAT, item.totals.fatCg, onBubble = true)
-                Spacer(Modifier.width(12.dp))
-                MacroValue(Macro.CARB, item.totals.carbCg, onBubble = true)
-                Spacer(Modifier.width(12.dp))
-                // Клетчатка — следом за углеводами, цветом хохолка Зёрнышка. Неизвестная
-                // у всех продуктов приёма не показывается: «Кл 0» было бы неправдой.
-                formatFiber(item.fiber)?.let { fiber ->
-                    Text("Кл $fiber", style = type.macro.copy(fontWeight = FontWeight.W700), color = colors.fiber.onBubble)
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom) {
+                    MacroValue(Macro.PROTEIN, item.totals.protCg, onBubble = true)
                     Spacer(Modifier.width(12.dp))
+                    MacroValue(Macro.FAT, item.totals.fatCg, onBubble = true)
+                    Spacer(Modifier.width(12.dp))
+                    MacroValue(Macro.CARB, item.totals.carbCg, onBubble = true)
+                    Spacer(Modifier.width(12.dp))
+                    // Клетчатка — следом за углеводами, цветом хохолка Зёрнышка. Неизвестная
+                    // у всех продуктов приёма не показывается: «Кл 0» было бы неправдой.
+                    formatFiber(item.fiber)?.let { fiber ->
+                        Text("Кл $fiber", style = type.macro.copy(fontWeight = FontWeight.W700), color = colors.fiber.onBubble)
+                        Spacer(Modifier.width(12.dp))
+                    }
+                    // Время — всегда у правого края, а не следом за макросами.
+                    Spacer(Modifier.weight(1f))
+                    Text(item.time, style = type.time, color = colors.onBubble2)
                 }
-                // Время — всегда у правого края, а не следом за макросами.
-                Spacer(Modifier.weight(1f))
-                Text(item.time, style = type.time, color = colors.onBubble2)
+            }
+
+            // Подпись есть только когда пузырёк действительно активен. Если запись
+            // создаст новый — указывать на существующий было бы ложью.
+            if (item.active) {
+                CapsLabel(
+                    text = "новое добавится сюда",
+                    modifier = Modifier.padding(top = 5.dp, end = 6.dp),
+                )
             }
         }
-        if (item.timed) KcalSticker(item.totals.kcal, Modifier.align(Alignment.TopStart).offset(x = -STICKER_OUT))
-        }
-
-        // Подпись есть только когда пузырёк действительно активен. Если запись
-        // создаст новый — указывать на существующий было бы ложью.
-        if (item.active) {
-            CapsLabel(
-                text = "новое добавится сюда",
-                modifier = Modifier.padding(top = 5.dp, end = 6.dp),
-            )
-        }
-    }
-    }
     }
 }
 

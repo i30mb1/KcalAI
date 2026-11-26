@@ -1,9 +1,5 @@
 package n7.kcalai.web
 
-import n7.kcalai.ui.STICKER_RISE
-import n7.kcalai.ui.MacroBar
-import n7.kcalai.ui.KcalSticker
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import n7.kcalai.webapi.minute
 import n7.kcalai.webapi.bubbles
@@ -185,8 +181,8 @@ fun Feed(diary: PageState.Diary, link: PhoneLink, modifier: Modifier) {
 }
 
 /**
- * Приём — тёмным пузырьком справа, как реплика человека в приложении: что за приём
- * и сколько в нём калорий, из чего он, макросы с клетчаткой и время.
+ * Пузырёк еды, как в приложении: сегодняшний — только еда и время, калории и макросы слева от него;
+ * прошлого дня — приём с названием и цифрами внутри.
  */
 @Composable
 private fun MealBubble(
@@ -200,78 +196,106 @@ private fun MealBubble(
     val colors = KcalTheme.colors
     val type = KcalTheme.type
     val totals = entries.totals()
+    val time = entries.firstOrNull()?.time.orEmpty()
+    val chips: @Composable () -> Unit = {
+        entries.forEach { entry ->
+            key(entry.id) {
+                if (editing == entry.id) {
+                    EntryEditor(
+                        entry = entry,
+                        onDone = { grams ->
+                            grams?.let { onGrams(entry.id, it) }
+                            onEdit(null)
+                        },
+                        onDelete = {
+                            onDelete(entry.id)
+                            onEdit(null)
+                        },
+                    )
+                } else {
+                    EntryChip(entry, onClick = { onEdit(entry.id) }, onDelete = { onDelete(entry.id) })
+                }
+            }
+        }
+    }
+    val macros: @Composable (onBubble: Boolean) -> Unit = { onBubble ->
+        MacroValue(Macro.PROTEIN, totals.protCg, onBubble)
+        MacroValue(Macro.FAT, totals.fatCg, onBubble)
+        MacroValue(Macro.CARB, totals.carbCg, onBubble)
+        // Клетчатка — следом за углеводами, цветом хохолка Зёрнышка. Неизвестная у всех — не показывается.
+        formatFiber(entries.fiber())?.let { fiber ->
+            Text("Кл $fiber", style = type.macro.copy(fontWeight = FontWeight.W700), color = if (onBubble) colors.fiber.onBubble else colors.fiber.text)
+        }
+    }
+    val card = Modifier
+        .clip(
+            RoundedCornerShape(
+                topStart = KcalShapes.bubble,
+                topEnd = KcalShapes.bubble,
+                bottomEnd = KcalShapes.bubbleTail,
+                bottomStart = KcalShapes.bubble,
+            )
+        )
+        .background(colors.bubble)
+        .padding(horizontal = 16.dp, vertical = 14.dp)
+
+    if (meal == null) {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.Bottom) {
+            // Своя плашка: над миром прогулки цифры должны читаться и без стекла.
+            Column(
+                horizontalAlignment = Alignment.End,
+                modifier = Modifier
+                    .clip(RoundedCornerShape(KcalShapes.chip))
+                    .background(colors.bg.copy(alpha = PLATE_ALPHA))
+                    .padding(horizontal = 12.dp, vertical = 8.dp),
+            ) {
+                Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+                    Text("${totals.kcal}", style = type.number, color = colors.text)
+                    Text("ккал", style = type.label, color = colors.text3)
+                }
+                if (entries.size > 1) {
+                    Column(horizontalAlignment = Alignment.End) { macros(false) }
+                } else {
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { macros(false) }
+                }
+            }
+            Spacer(Modifier.width(10.dp))
+            Column(card, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                chips()
+                Text(time, style = type.time, color = colors.onBubble2, modifier = Modifier.align(Alignment.End))
+            }
+        }
+        return
+    }
 
     BoxWithConstraints(Modifier.fillMaxWidth()) {
-    val room = maxWidth * BUBBLE_WIDTH - 16.dp * 2
-    Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.End) {
-        Box(Modifier.fillMaxWidth(BUBBLE_WIDTH).wrapContentWidth(Alignment.End)) {
-        Column(
-            modifier = Modifier
-                // Над сегодняшним пузырьком — место под выступающий ярлычок калорий.
-                .padding(top = if (meal == null) STICKER_RISE else 0.dp)
-                .width(IntrinsicSize.Max)
-                .clip(
-                    RoundedCornerShape(
-                        topStart = KcalShapes.bubble,
-                        topEnd = KcalShapes.bubble,
-                        bottomEnd = KcalShapes.bubbleTail,
-                        bottomStart = KcalShapes.bubble,
-                    )
-                )
-                .background(colors.bubble)
-                .padding(horizontal = 16.dp, vertical = 14.dp)
-                .padding(top = if (meal == null) STICKER_RISE / 2 else 0.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
-            // Заголовок с приёмом — только у прошлого дня; у сегодняшнего калории ярлычком на углу.
-            if (meal != null) {
+        val room = maxWidth * BUBBLE_WIDTH - 16.dp * 2
+        Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.End) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth(BUBBLE_WIDTH)
+                    .wrapContentWidth(Alignment.End)
+                    .width(IntrinsicSize.Max)
+                    .then(card),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
                 Row(verticalAlignment = Alignment.Bottom) {
                     // Перекус приглушён, как в приложении: это не полноценный приём пищи.
                     Text(meal.title, style = type.bubbleTitle, color = if (meal == MealType.SNACK) colors.onBubble2 else colors.onBubble)
                     Spacer(Modifier.width(9.dp))
                     Text("${totals.kcal} ккал", style = type.numberSmall, color = colors.onBubble2)
                 }
-            }
-            TightFlow(maxWidth = room, spacing = 7.dp) {
-                entries.forEach { entry ->
-                    key(entry.id) {
-                        if (editing == entry.id) {
-                            EntryEditor(
-                                entry = entry,
-                                onDone = { grams ->
-                                    grams?.let { onGrams(entry.id, it) }
-                                    onEdit(null)
-                                },
-                                onDelete = {
-                                    onDelete(entry.id)
-                                    onEdit(null)
-                                },
-                            )
-                        } else {
-                            EntryChip(entry, onClick = { onEdit(entry.id) }, onDelete = { onDelete(entry.id) })
-                        }
+                TightFlow(maxWidth = room, spacing = 7.dp) { chips() }
+                // Время — всегда у правого края, а не следом за макросами.
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    macros(true)
+                    if (time.isNotEmpty()) {
+                        Spacer(Modifier.weight(1f))
+                        Text(time, style = type.time, color = colors.onBubble2)
                     }
                 }
             }
-            if (meal == null) MacroBar(totals.protCg, totals.fatCg, totals.carbCg)
-            // Время — всегда у правого края, а не следом за макросами.
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                MacroValue(Macro.PROTEIN, totals.protCg)
-                MacroValue(Macro.FAT, totals.fatCg)
-                MacroValue(Macro.CARB, totals.carbCg)
-                // Клетчатка — следом за углеводами, цветом хохолка Зёрнышка. Неизвестная у всех — не показывается.
-                formatFiber(entries.fiber())?.let { fiber ->
-                    Text("Кл $fiber", style = type.macro.copy(fontWeight = FontWeight.W700), color = colors.fiber.onBubble)
-                }
-                entries.firstOrNull()?.time?.takeIf { it.isNotEmpty() }?.let {
-                    Spacer(Modifier.weight(1f))
-                    Text(it, style = type.time, color = colors.onBubble2)
-                }
-            }
         }
-        if (meal == null) KcalSticker(totals.kcal, Modifier.align(Alignment.TopStart).offset(x = (-6).dp))
-        }
-    }
     }
 }
 
@@ -396,8 +420,9 @@ private fun EntryEditor(entry: WebEntry, onDone: (Int?) -> Unit, onDelete: () ->
 }
 
 @Composable
-private fun MacroValue(macro: Macro, centigrams: Int) {
-    Text("${macro.letter} ${formatCentigrams(centigrams)}", style = KcalTheme.type.macro, color = macro.colors().onBubble)
+private fun MacroValue(macro: Macro, centigrams: Int, onBubble: Boolean) {
+    val palette = macro.colors()
+    Text("${macro.letter} ${formatCentigrams(centigrams)}", style = KcalTheme.type.macro, color = if (onBubble) palette.onBubble else palette.text)
 }
 
 /**

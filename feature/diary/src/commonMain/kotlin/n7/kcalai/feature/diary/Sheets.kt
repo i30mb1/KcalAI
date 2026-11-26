@@ -1,5 +1,7 @@
 package n7.kcalai.feature.diary
 
+import androidx.compose.ui.unit.sp
+import androidx.compose.foundation.shape.CircleShape
 import kotlinx.coroutines.launch
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.material3.SheetState
@@ -33,7 +35,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.filled.QrCodeScanner
-import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -551,63 +552,69 @@ private fun PortionEditor(
     val totals = entry.copy(grams = value ?: 0).totals()
 
     Column {
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Text(
-                entry.displayName,
-                style = KcalTheme.type.title,
-                color = colors.text,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.weight(1f),
-            )
+        // Название и под ним цифры на 100 г; карандаш правит сам продукт.
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
+            Column(Modifier.weight(1f)) {
+                Text(
+                    entry.displayName,
+                    style = KcalTheme.type.title,
+                    color = colors.text,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Text(
+                    "на 100 г: ${entry.kcal100} ккал" + (entry.fiber100?.let { "  ·  Кл ${formatCentigrams(it)}" } ?: ""),
+                    style = KcalTheme.type.macro,
+                    color = colors.text3,
+                    modifier = Modifier.padding(top = 3.dp),
+                )
+            }
+            Box(
+                Modifier.padding(start = 10.dp).size(38.dp).clip(CircleShape).background(colors.chip).clickable(onClick = onOpenProduct),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(Icons.Outlined.Edit, contentDescription = "Поправить продукт", tint = colors.text2, modifier = Modifier.size(17.dp))
+            }
         }
 
-        ProductCard(entry, onClick = onOpenProduct, modifier = Modifier.padding(top = 12.dp))
-
+        // Вес — крупно посередине, шаги по бокам.
         Row(
-            modifier = Modifier.fillMaxWidth().padding(top = 16.dp),
+            modifier = Modifier.fillMaxWidth().padding(top = 22.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(9.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
         ) {
             StepButton("−10") {
                 onGrams(((value ?: MIN_GRAMS) - GRAMS_STEP).coerceAtLeast(MIN_GRAMS).toString())
             }
-
-            Row(
-                modifier = Modifier
-                    .weight(1f)
-                    .clip(RoundedCornerShape(KcalShapes.tile))
-                    .background(colors.bg)
-                    .padding(horizontal = 16.dp, vertical = 10.dp),
-                verticalAlignment = Alignment.Bottom,
-            ) {
+            Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.Center) {
                 NumberInput(
                     value = grams,
                     onValueChange = onGrams,
-                    style = KcalTheme.type.heroInput,
+                    style = KcalTheme.type.heroInput.copy(fontSize = GRAMS_SIZE, textAlign = TextAlign.Center),
                     placeholder = "0",
-                    modifier = Modifier.weight(1f),
+                    modifier = Modifier.width(GRAMS_WIDTH),
                 )
-                Text(
-                    "г",
-                    style = KcalTheme.type.label,
-                    color = colors.text2,
-                    modifier = Modifier.padding(bottom = 5.dp),
-                )
+                Text("г", style = KcalTheme.type.title, color = colors.text3, modifier = Modifier.padding(bottom = 10.dp))
             }
-
             StepButton("+10") {
                 onGrams(((value ?: MIN_GRAMS) + GRAMS_STEP).toString())
             }
         }
 
         Text(
-            "${totals.kcal} ккал  ·  Б ${formatCentigrams(totals.protCg)}  " +
-                "·  Ж ${formatCentigrams(totals.fatCg)}  ·  У ${formatCentigrams(totals.carbCg)}",
-            style = KcalTheme.type.macro,
+            "${totals.kcal} ккал",
+            style = KcalTheme.type.number,
             color = colors.text2,
-            modifier = Modifier.padding(top = 12.dp),
+            textAlign = TextAlign.Center,
+            modifier = Modifier.fillMaxWidth().padding(top = 4.dp, bottom = 16.dp),
         )
+
+        // Макросы порции — тремя плитками их цветов, как в шапке дневника.
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            PortionTile(Macro.PROTEIN, totals.protCg, Modifier.weight(1f))
+            PortionTile(Macro.FAT, totals.fatCg, Modifier.weight(1f))
+            PortionTile(Macro.CARB, totals.carbCg, Modifier.weight(1f))
+        }
 
         if (pickMeal) {
             CapsLabel("приём пищи", Modifier.padding(top = 18.dp, bottom = 8.dp))
@@ -628,82 +635,39 @@ private fun PortionEditor(
             }
         }
 
-        Row(
+        WideButton(
+            text = "Сохранить",
+            enabled = value != null,
+            onClick = { value?.let { onSave(it, meal) } },
             modifier = Modifier.fillMaxWidth().padding(top = 18.dp),
-            horizontalArrangement = Arrangement.spacedBy(9.dp),
-        ) {
-            // Удаление — квадратной кнопкой и без подтверждения: в ленте после
-            // него встаёт «Удалил… Вернуть», а диалог «вы уверены?» на каждой
-            // опечатке дороже самой опечатки.
-            //
-            // Корзина, а не крестик: крестик рядом с «Сохранить» читается как
-            // «закрыть без изменений», и человек, передумавший править вес,
-            // стирал запись.
-            Box(
-                modifier = Modifier
-                    .size(48.dp)
-                    .clip(RoundedCornerShape(KcalShapes.tile))
-                    .background(colors.error.copy(alpha = 0.12f))
-                    .clickable(onClick = onDelete),
-                contentAlignment = Alignment.Center,
-            ) {
-                Icon(
-                    Icons.Outlined.Delete,
-                    contentDescription = "Удалить ${entry.displayName}",
-                    tint = colors.error,
-                    modifier = Modifier.size(20.dp),
-                )
-            }
-
-            WideButton(
-                text = "Сохранить",
-                enabled = value != null,
-                onClick = { value?.let { onSave(it, meal) } },
-                modifier = Modifier.weight(1f),
-            )
-        }
+        )
+        // Без подтверждения: в ленте после удаления встаёт «Удалил… Вернуть».
+        Text(
+            "Удалить",
+            style = KcalTheme.type.chip,
+            color = colors.error,
+            textAlign = TextAlign.Center,
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(top = 6.dp)
+                .clip(RoundedCornerShape(KcalShapes.tile))
+                .clickable(onClickLabel = "Удалить ${entry.displayName}", onClick = onDelete)
+                .padding(vertical = 10.dp),
+        )
     }
 }
 
-/**
- * Продукт на 100 г — карточкой под названием. Порция ниже считается из этих цифр,
- * а карандаш говорит, что их можно поправить: подпись «изменить продукт» не нужна.
- */
+/** Макрос порции плиткой его цвета. */
 @Composable
-private fun ProductCard(entry: DiaryEntryEntity, onClick: () -> Unit, modifier: Modifier = Modifier) {
-    val colors = KcalTheme.colors
+private fun PortionTile(macro: Macro, centigrams: Int, modifier: Modifier) {
+    val palette = macro.colors()
     Row(
-        modifier = modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(KcalShapes.tile))
-            .background(colors.bg)
-            .clickable(onClick = onClick)
-            .padding(horizontal = 12.dp, vertical = 10.dp),
-        verticalAlignment = Alignment.CenterVertically,
+        modifier.clip(RoundedCornerShape(KcalShapes.tile)).background(palette.tile).padding(horizontal = 12.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.Bottom,
+        horizontalArrangement = Arrangement.SpaceBetween,
     ) {
-        Text(
-            "100 г  ·  ${entry.kcal100} ккал  ·  Б ${formatCentigrams(entry.prot100)}  " +
-                "·  Ж ${formatCentigrams(entry.fat100)}  ·  У ${formatCentigrams(entry.carb100)}",
-            style = KcalTheme.type.macro,
-            color = colors.text2,
-            maxLines = 2,
-            modifier = Modifier.weight(1f),
-        )
-        entry.fiber100?.let { fiber ->
-            SproutIcon(colors.fiber.fill, size = 11.dp)
-            Text(
-                formatCentigrams(fiber),
-                style = KcalTheme.type.macro,
-                color = colors.fiber.text,
-                modifier = Modifier.padding(start = 3.dp),
-            )
-        }
-        Icon(
-            Icons.Outlined.Edit,
-            contentDescription = "Поправить продукт",
-            tint = colors.text3,
-            modifier = Modifier.padding(start = 10.dp).size(16.dp),
-        )
+        Text(formatCentigrams(centigrams), style = KcalTheme.type.number, color = palette.text, maxLines = 1)
+        Text(macro.letter, style = KcalTheme.type.label, color = palette.text)
     }
 }
 
@@ -1055,8 +1019,8 @@ private fun StepButton(label: String, onClick: () -> Unit) {
     val colors = KcalTheme.colors
     Box(
         modifier = Modifier
-            .size(48.dp)
-            .clip(RoundedCornerShape(KcalShapes.tile))
+            .size(54.dp)
+            .clip(CircleShape)
             .background(colors.chip)
             .clickable(onClick = onClick),
         contentAlignment = Alignment.Center,
@@ -1164,6 +1128,8 @@ internal fun decimalInput(text: String): String {
 }
 
 private const val GRAMS_STEP = 10
+private val GRAMS_SIZE = 48.sp
+private val GRAMS_WIDTH = 118.dp
 private const val MIN_GRAMS = 1
 private const val MAX_DIGITS = 5
 private const val DECIMALS = 2
