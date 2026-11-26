@@ -217,11 +217,9 @@ private fun MealBubble(
                 .padding(horizontal = 16.dp, vertical = 14.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            Row(verticalAlignment = Alignment.Bottom) {
-                // Сегодняшний пузырёк приём не называет: заголовок — его калории.
-                if (meal == null) {
-                    Text("${totals.kcal} ккал", style = type.bubbleTitle, color = colors.onBubble)
-                } else {
+            // Заголовок с приёмом — только у прошлого дня; у сегодняшнего калории внизу, с макросами.
+            if (meal != null) {
+                Row(verticalAlignment = Alignment.Bottom) {
                     // Перекус приглушён, как в приложении: это не полноценный приём пищи.
                     Text(meal.title, style = type.bubbleTitle, color = if (meal == MealType.SNACK) colors.onBubble2 else colors.onBubble)
                     Spacer(Modifier.width(9.dp))
@@ -251,6 +249,7 @@ private fun MealBubble(
             }
             // Время — всегда у правого края, а не следом за макросами.
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                if (meal == null) Text("${totals.kcal} ккал", style = type.numberSmall, color = colors.onBubble)
                 MacroValue(Macro.PROTEIN, totals.protCg)
                 MacroValue(Macro.FAT, totals.fatCg)
                 MacroValue(Macro.CARB, totals.carbCg)

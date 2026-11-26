@@ -149,11 +149,10 @@ fun MealBubble(item: FeedItem.Meal, onEntry: (DiaryEntryEntity) -> Unit, vanishi
                 .padding(horizontal = BUBBLE_PADDING_H, vertical = BUBBLE_PADDING_V),
             verticalArrangement = Arrangement.spacedBy(6.dp),
         ) {
-            Row(verticalAlignment = Alignment.Bottom) {
-                // Сегодня пузырёк — «что записал в этот раз»: приём не называют, заголовок — его калории.
-                if (item.timed) {
-                    Text("${item.totals.kcal} ккал", style = type.bubbleTitle, color = colors.onBubble)
-                } else {
+            // Заголовок с приёмом — только у прошлого дня. Сегодняшний пузырёк начинается с продуктов:
+            // калории стоят внизу, одной строкой с макросами.
+            if (!item.timed) {
+                Row(verticalAlignment = Alignment.Bottom) {
                     Text(
                         item.meal.title,
                         style = type.bubbleTitle,
@@ -175,6 +174,10 @@ fun MealBubble(item: FeedItem.Meal, onEntry: (DiaryEntryEntity) -> Unit, vanishi
             }
 
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom) {
+                if (item.timed) {
+                    Text("${item.totals.kcal} ккал", style = type.numberSmall, color = colors.onBubble)
+                    Spacer(Modifier.width(12.dp))
+                }
                 MacroValue(Macro.PROTEIN, item.totals.protCg, onBubble = true)
                 Spacer(Modifier.width(12.dp))
                 MacroValue(Macro.FAT, item.totals.fatCg, onBubble = true)
