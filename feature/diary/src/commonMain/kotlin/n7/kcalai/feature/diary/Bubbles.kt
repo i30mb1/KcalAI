@@ -1,5 +1,8 @@
 package n7.kcalai.feature.diary
 
+import n7.kcalai.ui.STICKER_RISE
+import n7.kcalai.ui.MacroBar
+import n7.kcalai.ui.KcalSticker
 import n7.kcalai.ui.TightFlow
 import androidx.compose.foundation.layout.BoxWithConstraints
 import n7.kcalai.ui.rememberDust
@@ -88,6 +91,8 @@ private const val BUBBLE_WIDTH = 0.88f
 /** Поля пузырька — плотно, как в мессенджерах, но текст не липнет к краю. */
 private val BUBBLE_PADDING_H = 12.dp
 private val BUBBLE_PADDING_V = 8.dp
+/** Насколько ярлычок калорий выступает за левый край пузырька. */
+private val STICKER_OUT = 6.dp
 
 /** Между концом фразы и временем. */
 private val TIME_GAP = 8.dp
@@ -128,10 +133,11 @@ fun MealBubble(item: FeedItem.Meal, onEntry: (DiaryEntryEntity) -> Unit, vanishi
     BoxWithConstraints(Modifier.fillMaxWidth()) {
     val room = maxWidth * BUBBLE_WIDTH - BUBBLE_PADDING_H * 2
     Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.End) {
+        Box(Modifier.fillMaxWidth(BUBBLE_WIDTH).wrapContentWidth(Alignment.End)) {
         Column(
             modifier = Modifier
-                .fillMaxWidth(BUBBLE_WIDTH)
-                .wrapContentWidth(Alignment.End)
+                // Над сегодняшним пузырьком — место под выступающий ярлычок калорий.
+                .padding(top = if (item.timed) STICKER_RISE else 0.dp)
                 // Ширина — по самому широкому из заголовка, чипсов и макросов.
                 .width(IntrinsicSize.Max)
                 .speechObstacle("meal:${item.key}")
@@ -146,11 +152,12 @@ fun MealBubble(item: FeedItem.Meal, onEntry: (DiaryEntryEntity) -> Unit, vanishi
                     )
                 )
                 .background(colors.bubble)
-                .padding(horizontal = BUBBLE_PADDING_H, vertical = BUBBLE_PADDING_V),
+                .padding(horizontal = BUBBLE_PADDING_H, vertical = BUBBLE_PADDING_V)
+                .padding(top = if (item.timed) STICKER_RISE / 2 else 0.dp),
             verticalArrangement = Arrangement.spacedBy(6.dp),
         ) {
             // Заголовок с приёмом — только у прошлого дня. Сегодняшний пузырёк начинается с продуктов:
-            // калории стоят внизу, одной строкой с макросами.
+            // его калории — ярлычком на углу.
             if (!item.timed) {
                 Row(verticalAlignment = Alignment.Bottom) {
                     Text(
@@ -173,11 +180,9 @@ fun MealBubble(item: FeedItem.Meal, onEntry: (DiaryEntryEntity) -> Unit, vanishi
                 }
             }
 
+            if (item.timed) MacroBar(item.totals.protCg, item.totals.fatCg, item.totals.carbCg, Modifier.padding(top = 4.dp))
+
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom) {
-                if (item.timed) {
-                    Text("${item.totals.kcal} ккал", style = type.numberSmall, color = colors.onBubble)
-                    Spacer(Modifier.width(12.dp))
-                }
                 MacroValue(Macro.PROTEIN, item.totals.protCg, onBubble = true)
                 Spacer(Modifier.width(12.dp))
                 MacroValue(Macro.FAT, item.totals.fatCg, onBubble = true)
@@ -194,6 +199,8 @@ fun MealBubble(item: FeedItem.Meal, onEntry: (DiaryEntryEntity) -> Unit, vanishi
                 Spacer(Modifier.weight(1f))
                 Text(item.time, style = type.time, color = colors.onBubble2)
             }
+        }
+        if (item.timed) KcalSticker(item.totals.kcal, Modifier.align(Alignment.TopStart).offset(x = -STICKER_OUT))
         }
 
         // Подпись есть только когда пузырёк действительно активен. Если запись

@@ -1,5 +1,9 @@
 package n7.kcalai.web
 
+import n7.kcalai.ui.STICKER_RISE
+import n7.kcalai.ui.MacroBar
+import n7.kcalai.ui.KcalSticker
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import n7.kcalai.webapi.minute
 import n7.kcalai.webapi.bubbles
@@ -200,10 +204,11 @@ private fun MealBubble(
     BoxWithConstraints(Modifier.fillMaxWidth()) {
     val room = maxWidth * BUBBLE_WIDTH - 16.dp * 2
     Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.End) {
+        Box(Modifier.fillMaxWidth(BUBBLE_WIDTH).wrapContentWidth(Alignment.End)) {
         Column(
             modifier = Modifier
-                .fillMaxWidth(BUBBLE_WIDTH)
-                .wrapContentWidth(Alignment.End)
+                // Над сегодняшним пузырьком — место под выступающий ярлычок калорий.
+                .padding(top = if (meal == null) STICKER_RISE else 0.dp)
                 .width(IntrinsicSize.Max)
                 .clip(
                     RoundedCornerShape(
@@ -214,10 +219,11 @@ private fun MealBubble(
                     )
                 )
                 .background(colors.bubble)
-                .padding(horizontal = 16.dp, vertical = 14.dp),
+                .padding(horizontal = 16.dp, vertical = 14.dp)
+                .padding(top = if (meal == null) STICKER_RISE / 2 else 0.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            // Заголовок с приёмом — только у прошлого дня; у сегодняшнего калории внизу, с макросами.
+            // Заголовок с приёмом — только у прошлого дня; у сегодняшнего калории ярлычком на углу.
             if (meal != null) {
                 Row(verticalAlignment = Alignment.Bottom) {
                     // Перекус приглушён, как в приложении: это не полноценный приём пищи.
@@ -247,9 +253,9 @@ private fun MealBubble(
                     }
                 }
             }
+            if (meal == null) MacroBar(totals.protCg, totals.fatCg, totals.carbCg)
             // Время — всегда у правого края, а не следом за макросами.
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                if (meal == null) Text("${totals.kcal} ккал", style = type.numberSmall, color = colors.onBubble)
                 MacroValue(Macro.PROTEIN, totals.protCg)
                 MacroValue(Macro.FAT, totals.fatCg)
                 MacroValue(Macro.CARB, totals.carbCg)
@@ -262,6 +268,8 @@ private fun MealBubble(
                     Text(it, style = type.time, color = colors.onBubble2)
                 }
             }
+        }
+        if (meal == null) KcalSticker(totals.kcal, Modifier.align(Alignment.TopStart).offset(x = (-6).dp))
         }
     }
     }
