@@ -63,6 +63,17 @@ class DiaryRepository(
     ): Long = diaryDao.insert(candidate.toEntity(grams, meal, date, source, now))
 
     /**
+     * Повторить приём [meal] предыдущего дня в день [date] — теми же снимками, что были записаны.
+     *
+     * @return id последней скопированной записи; `null` — повторять нечего
+     */
+    suspend fun repeatYesterday(meal: MealType, date: Long, now: Long): Long? =
+        diaryDao.since(date - 1)
+            .filter { it.dateEpochDay == date - 1 && it.meal == meal }
+            .map { diaryDao.insert(it.copy(id = 0, dateEpochDay = date, createdAt = now)) }
+            .lastOrNull()
+
+    /**
      * То же, но еда пришла снимком и ссылки на продукт у неё нет.
      *
      * Так приходит предложение с телефона рядом: ссылка вида `user:7` — номер

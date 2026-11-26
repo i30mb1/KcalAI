@@ -763,6 +763,7 @@ fun AskBubble(item: FeedItem.Ask, onYes: () -> Unit, onNo: () -> Unit, onHide: (
         MascotQuestion.WRITE -> "Пишите" to "Не надо"
         MascotQuestion.TREADMILL -> "Подключить" to "Не надо"
         MascotQuestion.STEPS -> "Считать" to "Не надо"
+        MascotQuestion.REPEAT -> "Как вчера" to "Нет"
         MascotQuestion.WEB -> "Расскажи" to "Не сейчас"
     }
     IncomingBubble(item, onHide = onHide, hideLater = true) {

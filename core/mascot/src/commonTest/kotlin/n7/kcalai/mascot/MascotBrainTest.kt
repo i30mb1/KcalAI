@@ -991,6 +991,75 @@ class MascotBrainTest {
     /** Часы, стоящие на [instant]: паузу между сообщениями отсчитывает виртуальное время теста. */
     private val PAGE = "http://192.168.1.5:47800/"
 
+    /** Вчерашний обед из двух блюд — то, что можно повторить. [now] — 16:00, а обед предлагают в его часы. */
+    private suspend fun lunchedYesterday(daysAgo: Int = 1) {
+        eat("Гречка", noon - daysAgo.days)
+        eat("Кефир", noon - daysAgo.days + 1.minutes)
+    }
+
+    private val noon = Instant.parse("2026-11-06T13:00:00Z")
+
+    @Test
+    fun `вчерашний приём предлагают повторить вопросом с его блюдами`() = runTest {
+        lunchedYesterday()
+
+        val said = brain().offerRepeat(at(noon))
+
+        assertEquals(MascotQuestion.REPEAT, said?.question)
+        assertEquals("Обед как вчера: Гречка, Кефир?", said?.text)
+    }
+
+    @Test
+    fun `повторять нечего или приём уже записан — молчат`() = runTest {
+        eat("Гречка", noon - 1.days)
+        assertNull(brain().offerRepeat(at(noon)), "одно блюдо и так стоит в подсказках")
+
+        eat("Кефир", noon - 1.days)
+        eat("Суп", noon - 30.minutes)
+        assertNull(brain().offerRepeat(at(noon)), "обед уже записан")
+    }
+
+    @Test
+    fun `не в часы приёма не предлагают`() = runTest {
+        lunchedYesterday()
+
+        assertNull(brain().offerRepeat(at(now)))
+    }
+
+    @Test
+    fun `«да» отдаёт, что и куда повторить, и только раз`() = runTest {
+        lunchedYesterday()
+        val brain = brain()
+        brain.offerRepeat(at(noon))
+
+        assertEquals(RepeatMeal(MealType.LUNCH, today), brain.answerRepeat(yes = true))
+        assertNull(brain.answerRepeat(yes = true), "второй тап ничего не запускает")
+    }
+
+    /** Отказались — спрашивают реже: через два дня, потом через четыре. Согласились — снова каждый день. */
+    @Test
+    fun `после отказов спрашивают всё реже`() = runTest {
+        val brain = brain()
+        // День вопроса пуст, а в канун него — обед из двух блюд.
+        suspend fun askedAfter(days: Int): Boolean {
+            diary.entries.value = emptyList()
+            val day = noon + days.days
+            eat("Гречка", day - 1.days)
+            eat("Кефир", day - 1.days + 1.minutes)
+            return brain.offerRepeat(at(day)) != null
+        }
+
+        assertTrue(askedAfter(0))
+        brain.answerRepeat(yes = false)
+        assertFalse(askedAfter(1))
+        assertTrue(askedAfter(2))
+        brain.answerRepeat(yes = false)
+        assertFalse(askedAfter(5))
+        assertTrue(askedAfter(6))
+        brain.answerRepeat(yes = true)
+        assertTrue(askedAfter(7))
+    }
+
     private fun at(instant: Instant): Clock = object : Clock {
         override fun now(): Instant = instant
     }

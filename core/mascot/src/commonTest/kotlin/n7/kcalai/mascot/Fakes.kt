@@ -141,6 +141,10 @@ internal class FakeMascotDao : MascotDao {
         messages.value = messages.value.map { if (it.id == id) it.copy(hiddenAt = at) else it }
     }
 
+    override suspend fun history(topic: String, limit: Int): List<MascotMessageEntity> =
+        messages.value.filter { it.topic == topic }
+            .sortedWith(compareByDescending<MascotMessageEntity> { it.createdAt }.thenByDescending { it.id }).take(limit)
+
     override suspend fun markOpened(id: Long, at: Long) {
         messages.value = messages.value.map { if (it.id == id && it.openedAt == null) it.copy(openedAt = at) else it }
     }

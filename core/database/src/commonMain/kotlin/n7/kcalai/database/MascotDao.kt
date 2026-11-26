@@ -28,6 +28,10 @@ interface MascotDao {
     @Query("SELECT MAX(createdAt) FROM mascot_message WHERE topic = :topic")
     suspend fun lastSaid(topic: String): Long?
 
+    /** Сказанное на тему, новое первым: по прошлым ответам видно, как часто спрашивать. */
+    @Query("SELECT * FROM mascot_message WHERE topic = :topic ORDER BY createdAt DESC, id DESC LIMIT :limit")
+    suspend fun history(topic: String, limit: Int): List<MascotMessageEntity>
+
     /** Первое прочтение не перезаписывается: важно, когда человек увидел сообщение впервые. */
     @Query("UPDATE mascot_message SET openedAt = :at WHERE id = :id AND openedAt IS NULL")
     suspend fun markOpened(id: Long, at: Long)

@@ -570,6 +570,8 @@ class DiaryViewModel(
         // знает, что мешать сейчас не надо.
         // Не было три часа и больше — встречают.
         viewModelScope.launch { show(brain.onAppOpened(clock.now())) }
+        // Вчерашний приём — предложением, в свою очередь и не чаще, чем на него соглашаются.
+        viewModelScope.launch { brain.offerRepeat(clock) }
     }
 
     /** Дневник открыт тапом по уведомлению персонажа: автор радуется, что его прочитали. */
@@ -2001,6 +2003,16 @@ class DiaryViewModel(
     /** «Да» на предложение дневника с компьютера — инструкция с адресом; второй тап ничего не запускает. */
     fun onAnswerWeb(yes: Boolean) {
         viewModelScope.launch { brain.answerWeb(yes, pageAddress.value, clock.now()) }
+    }
+
+    fun onAnswerRepeat(yes: Boolean) {
+        val before = dayKcal()
+        val today = !isPast
+        viewModelScope.launch {
+            val repeat = brain.answerRepeat(yes) ?: return@launch
+            val last = diary.repeatYesterday(repeat.meal, repeat.day, nowMillis()) ?: return@launch
+            reactToMeal(last, before, today)
+        }
     }
 
     fun onAnswerSteps(yes: Boolean) {

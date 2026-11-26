@@ -1,5 +1,8 @@
 package n7.kcalai.mascot
 
+import n7.kcalai.model.title
+import n7.kcalai.personal.MEAL_WINDOWS
+import n7.kcalai.model.MealType
 import kotlin.math.roundToInt
 import kotlin.random.Random
 import kotlin.time.Clock
@@ -245,17 +248,68 @@ class MascotBrain(
     }
 
     /** Вопрос — в ленту, сообщением своего персонажа. */
-    private suspend fun insertQuestion(question: MascotQuestion, now: Instant): MascotMessageEntity {
+    private suspend fun insertQuestion(
+        question: MascotQuestion,
+        now: Instant,
+        text: String = question.text,
+        about: String = "",
+    ): MascotMessageEntity {
         val message = MascotMessageEntity(
             mascot = question.mascot,
             topic = question.topic,
-            text = question.text,
-            lineIds = "",
+            text = text,
+            lineIds = about,
             delivery = Delivery.FEED,
             dateEpochDay = now.toLocalDateTime(zone).date.toEpochDays(),
             createdAt = now.toEpochMilliseconds(),
         )
         return message.copy(id = dao.insert(message))
+    }
+
+    /**
+     * «Обед как вчера: гречка, кефир?» — в часы приёма, когда сегодня он ещё пуст, а вчера в нём было
+     * несколько блюд (одно и так стоит в подсказках). Отказывают или не отвечают — спрашивают всё реже:
+     * через 2, 4, 8, 16 дней, потом раз в месяц; согласились — снова хоть каждый день.
+     */
+    suspend fun offerRepeat(clock: Clock = Clock.System): MascotMessageEntity? {
+        if (repeatable(clock.now()) == null) return null
+        return inTurn(clock) {
+            // Пока ждали очереди, приём могли записать или он кончился.
+            repeatable(clock.now())?.let { (meal, entries) ->
+                val names = entries.take(NAMED).joinToString { it.displayName }
+                val more = entries.size - NAMED
+                val rest = if (more > 0) " и ещё $more" else ""
+                insertQuestion(MascotQuestion.REPEAT, clock.now(), "${meal.title} как вчера: $names$rest?", meal.name)
+            }
+        }
+    }
+
+    /** Что предложить повторить сейчас, или `null`. */
+    private suspend fun repeatable(now: Instant): Pair<MealType, List<DiaryEntryEntity>>? {
+        val local = now.toLocalDateTime(zone)
+        val meal = MEAL_WINDOWS.entries.firstOrNull { local.hour in it.value }?.key ?: return null
+        val today = local.date.toEpochDays()
+        val past = dao.history(MascotQuestion.REPEAT.topic, REPEAT_MEMORY)
+        past.firstOrNull()?.let { last ->
+            val declined = past.takeWhile { it.choice != Choice.YES }.size
+            val pause = if (declined >= REPEAT_MEMORY) REPEAT_PAUSE_MAX else minOf(1 shl declined, REPEAT_PAUSE_MAX)
+            if (today - last.dateEpochDay < pause) return null
+        }
+        val eaten = diaryDao.since(today - 1).filter { it.meal == meal && it.dateEpochDay <= today }
+        if (eaten.any { it.dateEpochDay == today }) return null
+        return eaten.takeIf { it.size > 1 }?.let { meal to it }
+    }
+
+    /**
+     * «Как вчера» или «Нет». Ответ ложится в вопрос и второй раз не принимается.
+     *
+     * @return что и в какой день повторить; `null` — отказались или уже отвечено
+     */
+    suspend fun answerRepeat(yes: Boolean): RepeatMeal? {
+        val asked = dao.history(MascotQuestion.REPEAT.topic, 1).firstOrNull() ?: return null
+        if (dao.answer(MascotQuestion.REPEAT.topic, if (yes) Choice.YES else Choice.NO) == 0) return null
+        val meal = MealType.entries.firstOrNull { it.name == asked.lineIds } ?: return null
+        return if (yes) RepeatMeal(meal, asked.dateEpochDay) else null
     }
 
     /**
@@ -829,6 +883,16 @@ private val STREAK_MILESTONES = setOf(3, 7, 14, 21, 30, 50, 100)
 
 /** Функцией не пользуются — предложение повторяется не чаще этого. */
 private val OFFER_EVERY = 30.days
+
+/** Вчерашний приём, который просят повторить в день [day]. */
+data class RepeatMeal(val meal: MealType, val day: Long)
+
+/** Сколько блюд называть в вопросе, дальше — «и ещё N». */
+private const val NAMED = 3
+
+/** Самая редкая частота вопроса о повторе, дней, и сколько прошлых ответов для этого помнить. */
+private const val REPEAT_PAUSE_MAX = 30
+private const val REPEAT_MEMORY = 5
 
 /** Меньше этого — не прогулка для переписки: десять минут или тысяча шагов. */
 private const val WALK_WORTH_S = 600
