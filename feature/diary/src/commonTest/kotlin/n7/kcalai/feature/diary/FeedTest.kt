@@ -42,6 +42,38 @@ class FeedTest {
         createdAt = at(hour, minute),
     )
 
+    // --- Сегодня: по паузе, а не по приёмам -------------------------------------------------
+
+    /** Записанное подряд — один пузырёк; пауза больше четверти часа — следующий, ниже. */
+    @Test
+    fun `сегодня пузырьки делит пауза в пятнадцать минут`() {
+        val bubbles = groupIntoBubbles(
+            listOf(
+                entry(1, hour = 13, meal = MealType.LUNCH),
+                entry(2, hour = 13, minute = 14, meal = MealType.LUNCH),
+                entry(3, hour = 13, minute = 28, meal = MealType.SNACK),
+                entry(4, hour = 13, minute = 45, meal = MealType.LUNCH),
+            ),
+            zone,
+        )
+
+        assertEquals(listOf(listOf(1L, 2L, 3L), listOf(4L)), bubbles.map { bubble -> bubble.entries.map { it.id } })
+        assertEquals(listOf(true, true), bubbles.map { it.timed })
+        assertEquals(listOf("13:00", "13:45"), bubbles.map { it.time })
+        assertEquals(listOf(false, false), bubbles.map { it.active }, "куда добавится, не гадают: вниз")
+    }
+
+    /** Сегодняшнее стоит там, когда записано: поздний «обед» не уезжает наверх, в обеденные часы. */
+    @Test
+    fun `сегодняшний пузырёк стоит по своему времени`() {
+        val bubbles = groupIntoBubbles(
+            listOf(entry(1, hour = 18, meal = MealType.LUNCH), entry(2, hour = 19, meal = MealType.BREAKFAST)),
+            zone,
+        )
+
+        assertEquals(listOf("18:00", "19:00"), bubbles.map { it.time })
+    }
+
     // --- Пузырьки ------------------------------------------------------------------------
 
     @Test
@@ -52,7 +84,7 @@ class FeedTest {
                 entry(2, hour = 10, minute = 30, meal = MealType.BREAKFAST),
             ),
             zone,
-            nowMillis = at(13),
+            activeMeal = MealType.LUNCH,
         )
 
         assertEquals(1, bubbles.size)
@@ -68,7 +100,7 @@ class FeedTest {
         val salad = entry(2, hour = 13, minute = 5, meal = MealType.LUNCH).copy(grams = 150, fiber100 = 150)
         val cutlet = entry(3, hour = 13, minute = 6, meal = MealType.LUNCH)
 
-        val lunch = groupIntoBubbles(listOf(buckwheat, salad, cutlet), zone, nowMillis = at(14)).single()
+        val lunch = groupIntoBubbles(listOf(buckwheat, salad, cutlet), zone).single()
 
         assertEquals(FiberTotal(cg = 540 + 225, unknown = 1), lunch.fiber)
     }
@@ -79,7 +111,7 @@ class FeedTest {
         val first = entry(1, hour = 13, meal = MealType.LUNCH)
         val later = entry(2, hour = 16, minute = 30, meal = MealType.LUNCH)
 
-        val bubbles = groupIntoBubbles(listOf(first, later), zone, nowMillis = at(16, 40), activeMeal = MealType.LUNCH, breaks = listOf(at(16)))
+        val bubbles = groupIntoBubbles(listOf(first, later), zone, activeMeal = MealType.LUNCH, breaks = listOf(at(16)))
 
         assertEquals(listOf(listOf(1L), listOf(2L)), bubbles.map { bubble -> bubble.entries.map { it.id } })
         assertEquals(listOf(false, true), bubbles.map { it.active })
@@ -90,8 +122,8 @@ class FeedTest {
     fun `реплика после последней записи — «новое добавится сюда» над ней не пишут`() {
         val lunch = listOf(entry(1, hour = 13, meal = MealType.LUNCH))
 
-        assertEquals(true, groupIntoBubbles(lunch, zone, nowMillis = at(13, 20)).single().active)
-        assertEquals(false, groupIntoBubbles(lunch, zone, nowMillis = at(13, 20), breaks = listOf(at(13, 10))).single().active)
+        assertEquals(true, groupIntoBubbles(lunch, zone, activeMeal = MealType.LUNCH).single().active)
+        assertEquals(false, groupIntoBubbles(lunch, zone, activeMeal = MealType.LUNCH, breaks = listOf(at(13, 10))).single().active)
     }
 
     @Test
@@ -99,7 +131,7 @@ class FeedTest {
         val bubbles = groupIntoBubbles(
             listOf(entry(1, hour = 8, meal = MealType.BREAKFAST), entry(2, hour = 13, meal = MealType.LUNCH), entry(3, hour = 14, meal = MealType.BREAKFAST)),
             zone,
-            nowMillis = at(14),
+            activeMeal = MealType.LUNCH,
         )
 
         assertEquals(NewestEntry(id = 3, index = 0), newestEntry(bubbles))
@@ -115,7 +147,7 @@ class FeedTest {
                 entry(3, hour = 16, meal = MealType.SNACK),
             ),
             zone,
-            nowMillis = at(18),
+            activeMeal = MealType.LUNCH,
         )
 
         assertEquals(listOf(2, 1), bubbles.map { it.entries.size })
@@ -131,7 +163,7 @@ class FeedTest {
                 entry(4, hour = 15, minute = 30, meal = MealType.BREAKFAST),
             ),
             zone,
-            nowMillis = at(20),
+            activeMeal = MealType.LUNCH,
         )
 
         assertEquals(listOf(MealType.BREAKFAST, MealType.SNACK, MealType.LUNCH), bubbles.map { it.meal })
@@ -147,7 +179,7 @@ class FeedTest {
                 entry(2, hour = 13, meal = MealType.BREAKFAST),
             ),
             zone,
-            nowMillis = at(14),
+            activeMeal = MealType.LUNCH,
         )
 
         assertEquals(listOf(MealType.BREAKFAST, MealType.LUNCH), bubbles.map { it.meal })
@@ -163,7 +195,7 @@ class FeedTest {
                 entry(4, hour = 23, minute = 30, meal = MealType.DINNER),
             ),
             zone,
-            nowMillis = at(23, 45),
+            activeMeal = MealType.LUNCH,
         )
 
         assertEquals(
@@ -180,24 +212,11 @@ class FeedTest {
                 entry(2, hour = 13, meal = MealType.LUNCH),
             ),
             zone,
-            nowMillis = at(14),
+            activeMeal = MealType.LUNCH,
         )
 
         assertFalse(bubbles[0].active)
-        assertTrue(bubbles[1].active, "в 14:00 новое добавится в обед")
-    }
-
-    @Test
-    fun `остывший перекус активным не бывает`() {
-        val bubbles = groupIntoBubbles(
-            listOf(entry(1, hour = 11, meal = MealType.SNACK)),
-            zone,
-            nowMillis = at(16, 30),
-        )
-
-        // В 16:30 правило даёт перекус, но последний кластер уже остыл —
-        // запись создаст новый пузырёк, и указывать на старый было бы ложью.
-        assertFalse(bubbles.single().active)
+        assertTrue(bubbles[1].active, "выбран обед — новое добавится в него")
     }
 
     // --- Вопрос про пропуск ---------------------------------------------------------------
@@ -210,7 +229,6 @@ class FeedTest {
                 entry(2, hour = 19, meal = MealType.DINNER),
             ),
             zone,
-            nowMillis = at(20),
         )
         val gap = MealGap(MealType.LUNCH, typicalHour = 13, suggestions = emptyList())
 
@@ -233,7 +251,6 @@ class FeedTest {
                 entry(3, hour = 19, meal = MealType.DINNER),
             ),
             zone,
-            nowMillis = at(20),
         )
         val gap = MealGap(MealType.LUNCH, typicalHour = 13, suggestions = emptyList())
 
@@ -245,7 +262,6 @@ class FeedTest {
         val bubbles = groupIntoBubbles(
             listOf(entry(1, hour = 19, meal = MealType.DINNER)),
             zone,
-            nowMillis = at(20),
         )
         val gap = MealGap(MealType.BREAKFAST, typicalHour = 8, suggestions = emptyList())
 
@@ -260,7 +276,6 @@ class FeedTest {
         val bubbles = groupIntoBubbles(
             listOf(entry(1, hour = 8, meal = MealType.BREAKFAST), entry(2, hour = 13, meal = MealType.LUNCH)),
             zone,
-            nowMillis = at(14),
         )
         val said = FeedItem.Said(id = 7, mascot = Mascot.GRAIN, text = "Эй!", time = "10:30", minute = 10 * 60 + 30)
 
@@ -269,7 +284,7 @@ class FeedTest {
 
     @Test
     fun `сообщение в ту же минуту что запись — после неё`() {
-        val bubbles = groupIntoBubbles(listOf(entry(1, hour = 8, meal = MealType.BREAKFAST)), zone, nowMillis = at(9))
+        val bubbles = groupIntoBubbles(listOf(entry(1, hour = 8, meal = MealType.BREAKFAST)), zone)
         val said = FeedItem.Said(id = 7, mascot = Mascot.EGG, text = "Принято.", time = "08:00", minute = 8 * 60)
 
         assertEquals(listOf(bubbles[0], said), interleave(bubbles, listOf(said), zone))
@@ -281,7 +296,7 @@ class FeedTest {
      */
     @Test
     fun `сообщение написанное до записи в ту же минуту — перед ней`() {
-        val bubbles = groupIntoBubbles(listOf(entry(1, hour = 8, meal = MealType.BREAKFAST)), zone, nowMillis = at(9))
+        val bubbles = groupIntoBubbles(listOf(entry(1, hour = 8, meal = MealType.BREAKFAST)), zone)
         val asked = FeedItem.Said(id = 7, mascot = Mascot.GRAIN, text = "Время завтрака!", time = "08:00", minute = 8 * 60, at = at(8) - 5_000)
         val answered = FeedItem.Said(id = 8, mascot = Mascot.GRAIN, text = "Записал!", time = "08:00", minute = 8 * 60, at = at(8) + 2_000)
 
@@ -294,7 +309,6 @@ class FeedTest {
         val bubbles = groupIntoBubbles(
             listOf(entry(1, hour = 8, meal = MealType.BREAKFAST), entry(2, hour = 13, meal = MealType.LUNCH)),
             zone,
-            nowMillis = at(14),
         )
         val asked = FeedItem.Ask(
             id = 7,
@@ -314,7 +328,6 @@ class FeedTest {
         val bubbles = groupIntoBubbles(
             listOf(entry(1, hour = 8, meal = MealType.BREAKFAST), entry(2, hour = 19, meal = MealType.DINNER)),
             zone,
-            nowMillis = at(20),
         )
         val said = FeedItem.Said(id = 7, mascot = Mascot.GRAIN, text = "Обед где-то бегает?", time = "14:00", minute = 14 * 60)
         val body = interleave(bubbles, listOf(said), zone)

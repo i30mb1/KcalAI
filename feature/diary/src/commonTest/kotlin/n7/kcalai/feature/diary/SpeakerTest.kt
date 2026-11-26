@@ -35,7 +35,6 @@ class SpeakerTest {
                 )
             ),
             TimeZone.UTC,
-            nowMillis = 0,
         ).single()
         assertNull(speakerOf(meal))
     }

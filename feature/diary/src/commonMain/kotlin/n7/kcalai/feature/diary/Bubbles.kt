@@ -145,11 +145,12 @@ fun MealBubble(item: FeedItem.Meal, onEntry: (DiaryEntryEntity) -> Unit, vanishi
         ) {
             Row(verticalAlignment = Alignment.Bottom) {
                 Text(
-                    item.meal.title,
+                    // Сегодня пузырёк — «что записал в этот раз»: подписан временем, приём не называют.
+                    if (item.timed) item.time else item.meal.title,
                     style = type.bubbleTitle,
                     // Перекус приглушён: это не полноценный приём пищи, и ставить
                     // его в ленте вровень с обедом значило бы врать про день.
-                    color = if (item.meal == MealType.SNACK) colors.onBubble2 else colors.onBubble,
+                    color = if (item.meal == MealType.SNACK && !item.timed) colors.onBubble2 else colors.onBubble,
                 )
                 Spacer(Modifier.width(9.dp))
                 Text("${item.totals.kcal} ккал", style = type.numberSmall, color = colors.onBubble2)
@@ -179,7 +180,7 @@ fun MealBubble(item: FeedItem.Meal, onEntry: (DiaryEntryEntity) -> Unit, vanishi
                     Text("Кл $fiber", style = type.macro.copy(fontWeight = FontWeight.W700), color = colors.fiber.onBubble)
                     Spacer(Modifier.width(12.dp))
                 }
-                Text(item.time, style = type.time, color = colors.onBubble2)
+                if (!item.timed) Text(item.time, style = type.time, color = colors.onBubble2)
             }
         }
 

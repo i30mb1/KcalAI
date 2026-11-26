@@ -895,7 +895,7 @@ class DiaryViewModel(
                 )
         // Кто когда говорил: после реплики блюдо встаёт новым пузырьком под ней.
         val breaks = loaded.said.filter { it.hiddenAt == null }.map { it.createdAt }
-        val bubbles = groupIntoBubbles(dayTotals.entries, zone, now, activeMeal = pastMeal, breaks = breaks)
+        val bubbles = groupIntoBubbles(dayTotals.entries, zone, activeMeal = pastMeal, breaks = breaks)
         // Убранное корзинкой в переписку не встаёт; ждать ответа оно не может — убирается только отвеченное.
         val said = loaded.said.map { it.toFeedItem(address) } +
             loaded.offers.filter { it.hiddenAt == null }.map { it.toFeedItem() } +
@@ -2159,9 +2159,8 @@ class DiaryViewModel(
     /**
      * Приём пищи по времени суток и по тому, что уже записано.
      *
-     * Правило целиком живёт в [mealForHour]: его же применяет группировка ленты,
-     * и разойтись они не вправе — иначе подпись «новое добавится сюда» окажется
-     * под пузырьком, в который запись не попадёт.
+     * Правило целиком живёт в [mealForHour]. Сегодня приём в ленте не подписан — пузырьки собраны
+     * по паузам, — но им живут подсказки, «как вчера» и напоминания.
      */
     private fun mealForNow(): MealType =
         if (isPast) {

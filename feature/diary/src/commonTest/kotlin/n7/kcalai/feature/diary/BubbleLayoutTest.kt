@@ -112,6 +112,5 @@ class BubbleLayoutTest {
             )
         ),
         TimeZone.UTC,
-        nowMillis = 0,
     ).single()
 }

@@ -23,7 +23,6 @@ import n7.kcalai.personal.DayOutline
 import n7.kcalai.personal.DayPlan
 import n7.kcalai.personal.MEAL_WINDOWS
 import n7.kcalai.personal.MealGap
-import n7.kcalai.personal.mealForHour
 import n7.kcalai.repositories.DaySummary
 
 /**
@@ -65,6 +64,8 @@ sealed interface FeedItem {
         val fiber: FiberTotal = FiberTotal.ZERO,
         /** Приём, отделённый от своего начала репликой персонажа. */
         val continued: Boolean = false,
+        /** Сегодняшний: собран по паузе, а не по приёму, и подписан только временем. */
+        val timed: Boolean = false,
     ) : FeedItem
 
     /**
@@ -416,13 +417,13 @@ private fun bubbleOrder(group: List<DiaryEntryEntity>, zone: TimeZone, continued
 fun groupIntoBubbles(
     entries: List<DiaryEntryEntity>,
     zone: TimeZone,
-    nowMillis: Long,
     activeMeal: MealType? = null,
     breaks: List<Long> = emptyList(),
 ): List<FeedItem.Meal> {
     if (entries.isEmpty()) return emptyList()
 
     val sorted = entries.sortedWith(compareBy({ it.createdAt }, { it.id }))
+    if (activeMeal == null) return pausedBubbles(sorted, breaks, zone)
     val groups = mutableListOf<MutableList<DiaryEntryEntity>>()
     val byMeal = HashMap<MealType, MutableList<DiaryEntryEntity>>()
     var lastSnack: MutableList<DiaryEntryEntity>? = null
@@ -454,31 +455,51 @@ fun groupIntoBubbles(
         }
     }
 
-    // Куда попадёт следующая запись: приём по правилу времени, а для перекуса —
-    // последний кластер, и только пока он не остыл. Иначе подписи нет вовсе:
-    // запись создаст новый пузырёк, и указывать на существующий было бы ложью.
-    // В прошлом дне приём выбирает человек, и перекус дописывается к последнему:
-    // «остывать» там нечему, время у него — время того дня, см. [pastEntryTime].
-    val target = activeMeal ?: mealForHour(localAt(nowMillis, zone).hour, sorted.lastOrNull(), nowMillis)
-    val activeGroup = when {
-        target != MealType.SNACK -> byMeal[target]
-        activeMeal != null -> lastSnack
-        else -> lastSnack?.takeIf { nowMillis - it.last().createdAt <= CLUSTER_GAP_MS }
-    }?.takeUnless { spokenAfter(it, nowMillis) }
+    // Куда попадёт следующая запись: в выбранный приём, а перекус — в последний: «остывать» в прошлом
+    // дне нечему, время у записи — время того дня, см. [pastEntryTime].
+    val activeGroup = (if (activeMeal != MealType.SNACK) byMeal[activeMeal] else lastSnack)
+        ?.takeUnless { spokenAfter(it, Long.MAX_VALUE) }
 
     return groups.sortedBy { bubbleOrder(it, zone, it.first().id in continued) }.map { group ->
-        FeedItem.Meal(
-            key = "meal-${group.first().id}",
-            meal = group.first().meal,
-            entries = group,
-            totals = group.fold(NutrimentTotals.ZERO) { acc, entry -> acc + entry.totals() },
-            time = formatTime(group.first().createdAt, zone),
-            active = group === activeGroup,
-            fiber = group.fiber(),
-            continued = group.first().id in continued,
-        )
+        bubble(group, zone, active = group === activeGroup, continued = group.first().id in continued)
     }
 }
+
+/**
+ * Сегодня пузырёк — это записанное подряд: пауза дольше четверти часа или чья-то реплика между
+ * записями начинают новый, ниже. Не нужно гадать, в какой из пузырьков выше уехало блюдо.
+ */
+private fun pausedBubbles(sorted: List<DiaryEntryEntity>, breaks: List<Long>, zone: TimeZone): List<FeedItem.Meal> {
+    val groups = mutableListOf<MutableList<DiaryEntryEntity>>()
+    for (entry in sorted) {
+        val last = groups.lastOrNull()?.takeIf { group ->
+            val before = group.last().createdAt
+            entry.createdAt - before <= BUBBLE_PAUSE_MS && breaks.none { it > before && it <= entry.createdAt }
+        }
+        if (last != null) last += entry else groups += mutableListOf(entry)
+    }
+    return groups.map { bubble(it, zone, timed = true) }
+}
+
+private const val BUBBLE_PAUSE_MS = 15 * 60 * 1000L
+
+private fun bubble(
+    group: List<DiaryEntryEntity>,
+    zone: TimeZone,
+    active: Boolean = false,
+    continued: Boolean = false,
+    timed: Boolean = false,
+) = FeedItem.Meal(
+    key = "meal-${group.first().id}",
+    meal = group.first().meal,
+    entries = group,
+    totals = group.fold(NutrimentTotals.ZERO) { acc, entry -> acc + entry.totals() },
+    time = formatTime(group.first().createdAt, zone),
+    active = active,
+    fiber = group.fiber(),
+    continued = continued,
+    timed = timed,
+)
 
 /**
  * Куда встаёт вопрос про пропущенный приём.
@@ -503,7 +524,7 @@ fun interleave(bubbles: List<FeedItem.Meal>, said: List<FeedItem.Message>, zone:
     val body = mutableListOf<FeedItem>()
     var next = 0
     for (bubble in bubbles) {
-        val order = bubbleOrder(bubble.entries, zone, bubble.continued)
+        val order = bubbleOrder(bubble.entries, zone, bubble.continued || bubble.timed)
         val firstAt = bubble.entries.first().createdAt
         while (next < said.size && (said[next].minute < order || said[next].minute == order && said[next].at < firstAt)) {
             body += said[next++]
