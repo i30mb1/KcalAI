@@ -63,7 +63,6 @@ import n7.kcalai.ui.CapsLabel
 import n7.kcalai.ui.KcalShapes
 import n7.kcalai.ui.KcalTheme
 import n7.kcalai.ui.Macro
-import n7.kcalai.ui.MacroDot
 import n7.kcalai.ui.colors
 import n7.kcalai.ui.letter
 import n7.kcalai.ui.mascot.MascotFigure
@@ -262,14 +261,13 @@ private fun EntryChip(entry: WebEntry, onClick: () -> Unit, onDelete: () -> Unit
             .padding(start = 12.dp, end = 2.dp, top = 4.dp, bottom = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        MacroDot(entry.owner.macro.colors().onBubble)
         Text(
             entry.name,
             style = KcalTheme.type.chip,
             color = colors.onBubble,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.padding(start = 7.dp).widthIn(max = 280.dp),
+            modifier = Modifier.widthIn(max = 280.dp),
         )
         Text(
             "· ${formatGrams(entry.grams)}",

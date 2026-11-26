@@ -58,12 +58,6 @@ fun Macro.colors(): MacroColors = when (this) {
     Macro.CARB -> KcalTheme.colors.carb
 }
 
-/** Точка доминирующего макроса. Шесть точек — ровно столько, чтобы цвет читался. */
-@Composable
-fun MacroDot(color: Color, size: Dp = 6.dp) {
-    Box(Modifier.size(size).clip(CircleShape).background(color))
-}
-
 /**
  * Полоска заполнения.
  *

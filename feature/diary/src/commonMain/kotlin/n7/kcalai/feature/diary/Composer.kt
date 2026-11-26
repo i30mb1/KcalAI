@@ -81,7 +81,6 @@ import n7.kcalai.ui.ChipNumbers
 import n7.kcalai.ui.KcalChip
 import n7.kcalai.ui.KcalShapes
 import n7.kcalai.ui.KcalTheme
-import n7.kcalai.ui.MacroDot
 import n7.kcalai.ui.MorphShape
 import n7.kcalai.ui.PopSpring
 import n7.kcalai.ui.colors
@@ -584,7 +583,6 @@ private fun ResolvedChip(item: ResolvedItem, onClick: () -> Unit) {
     }
 
     KcalChip(onClick = onClick, background = colors.surface) {
-        MacroDot(dominantMacro(candidate.nutriments).colors().fill)
         Text(
             candidate.displayName,
             style = KcalTheme.type.chip,
@@ -592,7 +590,7 @@ private fun ResolvedChip(item: ResolvedItem, onClick: () -> Unit) {
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
             // Лента подсказок прокручивается вбок, ширина у чипа не ограничена: длинное название — до своей ширины.
-            modifier = Modifier.padding(start = 7.dp).widthIn(max = NAME_MAX_DP.dp),
+            modifier = Modifier.widthIn(max = NAME_MAX_DP.dp),
         )
         ChipNumbers(
             "· ${formatGrams(item.grams)} · ${kcalFor(candidate, item.grams)}",
@@ -613,7 +611,6 @@ private fun PredictionChip(candidate: FoodCandidate, onClick: () -> Unit) {
     val grams = candidate.servingG ?: 0
 
     KcalChip(onClick = onClick, background = colors.surface) {
-        MacroDot(dominantMacro(candidate.nutriments).colors().fill)
         Text(
             candidate.displayName,
             style = KcalTheme.type.chip,
@@ -621,7 +618,7 @@ private fun PredictionChip(candidate: FoodCandidate, onClick: () -> Unit) {
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
             // Лента подсказок прокручивается вбок, ширина у чипа не ограничена: длинное название — до своей ширины.
-            modifier = Modifier.padding(start = 7.dp).widthIn(max = NAME_MAX_DP.dp),
+            modifier = Modifier.widthIn(max = NAME_MAX_DP.dp),
         )
         ChipNumbers("· ${formatGrams(grams)} · ${kcalFor(candidate, grams)}", colors.text3)
     }

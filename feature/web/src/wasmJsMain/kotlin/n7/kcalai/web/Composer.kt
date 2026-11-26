@@ -39,9 +39,7 @@ import n7.kcalai.model.formatGrams
 import n7.kcalai.model.title
 import n7.kcalai.ui.KcalShapes
 import n7.kcalai.ui.KcalTheme
-import n7.kcalai.ui.MacroDot
 import n7.kcalai.ui.colors
-import n7.kcalai.ui.mascot.macro
 import n7.kcalai.webapi.PageState
 import n7.kcalai.webapi.ToPhone
 import n7.kcalai.webapi.WebSuggestion
@@ -176,7 +174,6 @@ fun Composer(diary: PageState.Diary, link: PhoneLink) {
 private fun SuggestionChip(item: WebSuggestion, chosen: Boolean, onClick: () -> Unit) {
     val colors = KcalTheme.colors
     val ink = if (chosen) colors.onBubble else colors.text
-    val palette = item.mascot.macro.colors()
     Row(
         modifier = Modifier
             .press(RoundedCornerShape(KcalShapes.chip), ink.copy(alpha = HOVER_ALPHA), onClick)
@@ -184,14 +181,13 @@ private fun SuggestionChip(item: WebSuggestion, chosen: Boolean, onClick: () -> 
             .padding(horizontal = 12.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        MacroDot(if (chosen) palette.onBubble else palette.fill)
         Text(
             item.name,
             style = KcalTheme.type.chip,
             color = ink,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.padding(start = 7.dp).widthIn(max = 280.dp),
+            modifier = Modifier.widthIn(max = 280.dp),
         )
         Text(
             "· ${formatGrams(item.grams)} · ${item.kcal}",

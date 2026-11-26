@@ -68,7 +68,6 @@ import n7.kcalai.ui.KcalChip
 import n7.kcalai.ui.KcalShapes
 import n7.kcalai.ui.KcalTheme
 import n7.kcalai.ui.Macro
-import n7.kcalai.ui.MacroDot
 import n7.kcalai.ui.SproutIcon
 import n7.kcalai.ui.colors
 import n7.kcalai.ui.letter
@@ -184,10 +183,7 @@ fun MealBubble(item: FeedItem.Meal, onEntry: (DiaryEntryEntity) -> Unit) {
 @Composable
 private fun EntryChip(entry: DiaryEntryEntity, onClick: () -> Unit) {
     val colors = KcalTheme.colors
-    val macro = dominantMacro(entry.totals())
-
     KcalChip(onClick = onClick, background = colors.chipOnBubble) {
-        MacroDot(macro.colors().onBubble)
         // Длинное название — в две строки, а граммы остаются справа целиком.
         Text(
             entry.displayName,
@@ -195,7 +191,7 @@ private fun EntryChip(entry: DiaryEntryEntity, onClick: () -> Unit) {
             color = colors.onBubble,
             maxLines = 2,
             overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.padding(start = 7.dp).weight(1f, fill = false),
+            modifier = Modifier.weight(1f, fill = false),
         )
         ChipNumbers("· ${formatGrams(entry.grams)}", colors.onBubble2)
         // Росток у порции, которая всерьёз добавила клетчатки: видно, что сработало.
@@ -979,13 +975,10 @@ fun OutboxBubble(item: FeedItem.Outbox, onSend: () -> Unit, onDecline: () -> Uni
 fun CandidateChip(candidate: FoodCandidate, chosen: Boolean? = null, onClick: () -> Unit) {
     val colors = KcalTheme.colors
     val grams = candidate.servingG ?: 0
-    val macro = dominantMacro(candidate.nutriments)
 
     KcalChip(onClick = if (chosen == null) onClick else null, background = colors.chip) {
         if (chosen == true) {
-            Text("✓", style = KcalTheme.type.chip, color = colors.text2)
-        } else {
-            MacroDot(if (chosen == null) macro.colors().fill else colors.text3)
+            Text("✓", style = KcalTheme.type.chip, color = colors.text2, modifier = Modifier.padding(end = 7.dp))
         }
         Text(
             candidate.displayName,
@@ -997,7 +990,7 @@ fun CandidateChip(candidate: FoodCandidate, chosen: Boolean? = null, onClick: ()
             },
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.padding(start = 7.dp).weight(1f, fill = false),
+            modifier = Modifier.weight(1f, fill = false),
         )
         ChipNumbers("· ${formatGrams(grams)}", colors.text3)
     }
@@ -1007,17 +1000,14 @@ fun CandidateChip(candidate: FoodCandidate, chosen: Boolean? = null, onClick: ()
 @Composable
 private fun OptionChip(option: PlanOption, onClick: () -> Unit) {
     val colors = KcalTheme.colors
-    val macro = dominantMacro(option.totals)
-
     KcalChip(onClick = onClick, background = colors.chip) {
-        MacroDot(macro.colors().fill)
         Text(
             option.items.joinToString(" + ") { "${it.displayName} ${formatGrams(it.servingG ?: 0)}" },
             style = KcalTheme.type.chip,
             color = colors.text,
             maxLines = 2,
             overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.padding(start = 7.dp).weight(1f, fill = false),
+            modifier = Modifier.weight(1f, fill = false),
         )
         ChipNumbers("· ${option.totals.kcal}", colors.text3)
     }

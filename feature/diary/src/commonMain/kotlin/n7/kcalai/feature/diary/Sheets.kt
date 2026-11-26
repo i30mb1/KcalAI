@@ -78,7 +78,6 @@ import n7.kcalai.ui.KcalChip
 import n7.kcalai.ui.KcalShapes
 import n7.kcalai.ui.KcalTheme
 import n7.kcalai.ui.Macro
-import n7.kcalai.ui.MacroDot
 import n7.kcalai.ui.SproutIcon
 import n7.kcalai.ui.WideButton
 import n7.kcalai.ui.colors
@@ -540,14 +539,13 @@ private fun PortionEditor(
 
     Column {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            MacroDot(dominantMacro(entry.totals()).colors().fill)
             Text(
                 entry.displayName,
                 style = KcalTheme.type.title,
                 color = colors.text,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.padding(start = 8.dp).weight(1f),
+                modifier = Modifier.weight(1f),
             )
         }
 
