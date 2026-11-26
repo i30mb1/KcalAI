@@ -435,6 +435,7 @@ private fun HintChips(
     val caption = when (row) {
         is ComposerRow.Weight -> "похоже на вес"
         is ComposerRow.Results -> "нашлось"
+        is ComposerRow.Several -> "запишу всё"
         is ComposerRow.Scanned -> scannedCaption(row.item)
         is ComposerRow.Predictions -> row.meal?.let { "обычно ${mealNameTarget(it)}" } ?: "обычно в это время"
         ComposerRow.None -> ""
@@ -468,6 +469,14 @@ private fun HintChips(
                 is ComposerRow.Results -> items(
                     count = row.items.size,
                     key = { index -> "$index:${row.items[index].candidate?.ref ?: row.items[index].sourceText}" },
+                ) { index ->
+                    val resolved = row.items[index]
+                    Chip(first = index == 0) { ResolvedChip(resolved) { onPick(resolved) } }
+                }
+
+                is ComposerRow.Several -> items(
+                    count = row.items.size,
+                    key = { index -> "$index:${row.items[index].candidate?.ref}" },
                 ) { index ->
                     val resolved = row.items[index]
                     Chip(first = index == 0) { ResolvedChip(resolved) { onPick(resolved) } }

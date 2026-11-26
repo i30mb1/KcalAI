@@ -398,7 +398,7 @@ private class FakeWebDiary : WebDiary {
 
     override fun week(date: Long) = flowOf(emptyList<WebDaySummary>())
 
-    override suspend fun suggest(query: String): List<WebSuggestion> = found
+    override suspend fun suggest(query: String): ToPage.Suggestions = ToPage.Suggestions(query, found)
 
     override suspend fun add(query: String, index: Int, grams: Int, day: Long, meal: MealType?) {
         added += Added(query, index, grams, day, meal)

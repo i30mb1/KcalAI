@@ -92,6 +92,7 @@ import n7.kcalai.repositories.FoodRepository
 import n7.kcalai.repositories.LabelReading
 import n7.kcalai.resolver.ResolvedItem
 import n7.kcalai.resolver.TextFoodResolver
+import n7.kcalai.resolver.listParts
 
 /** Поле шита цели, в котором должен стоять курсор при открытии. */
 
@@ -156,6 +157,9 @@ sealed interface ComposerRow {
 
     /** Выдача поиска по набранному. */
     data class Results(val items: List<ResolvedItem>) : ComposerRow
+
+    /** Несколько блюд одной строкой: отправка записывает все, тап — одно. */
+    data class Several(val items: List<ResolvedItem>) : ComposerRow
 
     /** Товар, опознанный по штрих-коду. */
     data class Scanned(val item: ResolvedItem) : ComposerRow
@@ -643,7 +647,16 @@ class DiaryViewModel(
      * пока не придёт следующий, и реплика «не нашлось» обязана называть тот
      * запрос, на который она отвечает, а не то, что стоит в строке сейчас.
      */
-    private class Answer(val query: String, val items: List<ResolvedItem>)
+    /**
+     * @param several это не варианты одного блюда, а перечень: записываются все
+     * @param unknown что из перечня не нашлось — останется в строке
+     */
+    private class Answer(
+        val query: String,
+        val items: List<ResolvedItem>,
+        val several: Boolean = false,
+        val unknown: List<String> = emptyList(),
+    )
 
     /** Открытый день так, как его отдала база, — и сегодняшнее, нужное шапке и шиту цели. */
     private class DayData(
@@ -715,6 +728,7 @@ class DiaryViewModel(
         val assist: AssistState,
     ) {
         val suggestions: List<ResolvedItem> get() = answer?.items.orEmpty()
+        val several: Boolean get() = answer?.several == true
 
         /** Вес распознаётся до поиска: «вес 82,4» — это не блюдо. */
         val weightGrams: Int? = parseWeight(input)
@@ -763,17 +777,20 @@ class DiaryViewModel(
                     ) {
                         null
                     } else {
-                        val items = try {
-                            resolver.suggest(text, context())
+                        try {
+                            val context = context()
+                            val list = resolver.suggestList(text, context)
+                            // Нашлось не всё, а есть нейросеть — строка остаётся ей: она разберёт и остальное.
+                            if (list != null && (list.unknown.isEmpty() || !assist.value.ready)) Answer(text, list.items, several = true, unknown = list.unknown)
+                            else Answer(text, resolver.suggest(text, context))
                         } catch (cancellation: CancellationException) {
                             throw cancellation
                         } catch (error: Exception) {
                             // Поиск идёт на каждый ввод. Сбой — это пустой список
                             // предложений, а не падение посреди набора.
                             Log.e(TAG, "поиск «$text» не удался", error)
-                            emptyList()
+                            Answer(text, emptyList())
                         }
-                        Answer(text, items)
                     }
                 }
                 .collect { found ->
@@ -782,7 +799,7 @@ class DiaryViewModel(
                     // отправленного в ней уже нет.
                     val waiting = submitted
                     submitted = null
-                    if (found != null && found.query == waiting) recordFirst(found)
+                    if (found != null && found.query == waiting) record(found)
                 }
         }
 
@@ -935,6 +952,7 @@ class DiaryViewModel(
         // в этом ряду было бы предложением заменить точное совпадение догадкой.
         typed.scanned != null -> ComposerRow.Scanned(typed.scanned.withTypedGrams(typed.input))
         typed.weightGrams != null -> ComposerRow.Weight(typed.weightGrams)
+        typed.suggestions.isNotEmpty() && typed.several -> ComposerRow.Several(typed.suggestions)
         typed.suggestions.isNotEmpty() -> ComposerRow.Results(typed.suggestions)
         typed.input.isBlank() && models.predictions.isNotEmpty() ->
             ComposerRow.Predictions(models.predictions, meal = pastMeal)
@@ -1001,20 +1019,22 @@ class DiaryViewModel(
         if (item.grams <= 0) return
         if (sendToPeerInstead(candidate, item.grams)) return
 
-        val shown = answer.value?.items.orEmpty()
+        val found = answer.value
+        val shown = found?.items.orEmpty()
+        val several = found?.several == true
         val pickedIndex = shown.indexOfFirst { it.candidate?.ref == candidate.ref }
         val query = input.value
         val proposed = item.source == EntrySource.LLM
 
-        // Предложения нейросети — это несколько блюд одной фразы, а не варианты
-        // одного: «борщ и кефир» записываются двумя тапами, и после первого
+        // Перечень (и предложения нейросети) — это несколько блюд одной фразы, а не
+        // варианты одного: «борщ и кефир» записываются двумя тапами, и после первого
         // кефир обязан остаться на месте вместе со строкой.
-        val rest = if (proposed) shown - item else emptyList()
+        val rest = if (proposed || several) shown - item else emptyList()
         if (rest.isEmpty()) {
-            input.value = ""
+            input.value = found?.unknown.orEmpty().joinToString(", ")
             answer.value = null
         } else {
-            answer.value = Answer(query, rest)
+            answer.value = Answer(query, rest, several, found?.unknown.orEmpty())
         }
         val before = dayKcal()
         val today = !isPast
@@ -1033,7 +1053,9 @@ class DiaryViewModel(
             // Выбор из предложений нейросети ранжированию не урок: она показывала
             // не выдачу поиска, и правильного места в ней у продукта не было.
             if (pickedIndex >= 0 && !proposed) {
-                learn(query, shown, pickedIndex, item, candidate, context)
+                // В перечне соседние чипсы — другие блюда, а не отвергнутые варианты этого.
+                if (several) learn(item.sourceText, listOf(item), 0, item, candidate, context)
+                else learn(query, shown, pickedIndex, item, candidate, context)
             }
             reactToMeal(id, before, today)
         }
@@ -1568,11 +1590,13 @@ class DiaryViewModel(
             }
             // «200» — начало «200 г гречки»: блюда ещё нет, и поиск по такой строке не идёт.
             text.none(Char::isLetter) -> false
-            canAsk && !answered -> {
+            found?.several == true -> record(found)
+            // Перечень сначала ищут по справочнику: пока поиск не успел, нейросеть не зовут.
+            canAsk && !answered && (found != null || listParts(text) == null) -> {
                 onAskAssistant(text.trim())
                 true
             }
-            found != null -> recordFirst(found)
+            found != null -> record(found)
             else -> {
                 submitted = text
                 true
@@ -1580,11 +1604,39 @@ class DiaryViewModel(
         }
     }
 
-    /** Принять то, что стоит первым чипсом. Записывать нечего — `false`. */
-    private fun recordFirst(found: Answer): Boolean {
-        val first = found.items.firstOrNull { it.candidate != null && it.grams > 0 } ?: return false
-        onPick(first)
+    /** Принять найденное: перечень — целиком, иначе то, что стоит первым чипсом. Записывать нечего — `false`. */
+    private fun record(found: Answer): Boolean {
+        val ready = found.items.filter { it.candidate != null && it.grams > 0 }
+        val first = ready.firstOrNull() ?: return false
+        // Соседу уходит по одному блюду за раз — как и тапом.
+        if (found.several && sendingTo.value == null) recordAll(found, ready) else onPick(first)
         return true
+    }
+
+    /** Весь перечень — одним приёмом и с одной реакцией: на шаг человека — одно сообщение. */
+    private fun recordAll(found: Answer, items: List<ResolvedItem>) {
+        input.value = found.unknown.joinToString(", ")
+        answer.value = null
+        val before = dayKcal()
+        val today = !isPast
+
+        viewModelScope.launch {
+            val context = context()
+            var last = 0L
+            for (item in items) {
+                val candidate = item.candidate ?: continue
+                last = diary.add(
+                    candidate = candidate,
+                    grams = item.grams,
+                    meal = context.meal,
+                    date = context.dateEpochDay,
+                    source = item.source,
+                    now = entryTime(context.meal),
+                )
+                learn(item.sourceText, listOf(item), 0, item, candidate, context)
+            }
+            reactToMeal(last, before, today)
+        }
     }
 
     // --- Цель и вес -------------------------------------------------------------------

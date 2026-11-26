@@ -57,7 +57,7 @@ class DiaryWebHostTest {
             override val today: Long = 0
             override fun day(date: Long) = emptyFlow<WebDayContent>()
             override fun week(date: Long) = emptyFlow<List<n7.kcalai.webapi.WebDaySummary>>()
-            override suspend fun suggest(query: String) = emptyList<WebSuggestion>()
+            override suspend fun suggest(query: String) = ToPage.Suggestions(query, emptyList())
             override suspend fun add(query: String, index: Int, grams: Int, day: Long, meal: n7.kcalai.model.MealType?) = Unit
             override suspend fun setGrams(entryId: Long, grams: Int) = Unit
             override suspend fun delete(entryId: Long) = Unit

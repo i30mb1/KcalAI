@@ -30,6 +30,7 @@ import n7.kcalai.repositories.StepsRepository
 import n7.kcalai.repositories.WalkRepository
 import n7.kcalai.webapi.WebSaid
 import n7.kcalai.repositories.DiaryRepository
+import n7.kcalai.resolver.FoodList
 import n7.kcalai.resolver.ResolvedItem
 import n7.kcalai.webapi.WebMacros
 import n7.kcalai.webapi.weekOf
@@ -85,6 +86,19 @@ class RepositoryWebDiaryTest {
                 emptyList()
             }
         },
+        suggestList = { query ->
+            if ("," in query) {
+                FoodList(
+                    listOf(
+                        ResolvedItem("гречка 200", buckwheat, grams = 200, confidence = 1f, source = EntrySource.TEXT),
+                        ResolvedItem("ядрица 60", kernel, grams = 60, confidence = 1f, source = EntrySource.TEXT),
+                    ),
+                    unknown = listOf("плюмбус"),
+                )
+            } else {
+                null
+            }
+        },
         regram = { id, grams, _ -> regrammed += id to grams },
         rename = { name -> names += name },
         keepPage = {},
@@ -101,8 +115,20 @@ class RepositoryWebDiaryTest {
                 WebSuggestion("Гречка отварная", 200, 220, Mascot.GRAIN),
                 WebSuggestion("Гречка ядрица", 60, 188, Mascot.GRAIN),
             ),
-            web.suggest("гречка"),
+            web.suggest("гречка").items,
         )
+    }
+
+    @Test
+    fun `перечень — все его блюда, помеченные перечнем, и каждое записывается по номеру`() = runTest {
+        val found = web.suggest("гречка, ядрица, плюмбус")
+
+        assertTrue(found.several)
+        assertEquals(listOf("плюмбус"), found.unknown)
+        assertEquals(listOf(200, 60), found.items.map { it.grams })
+
+        web.add(query = "гречка, ядрица, плюмбус", index = 1, grams = 60, day = today, meal = null)
+        assertEquals("Гречка ядрица", diaryDao.entries.value.single().displayName)
     }
 
     @Test

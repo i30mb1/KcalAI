@@ -35,7 +35,9 @@ import n7.kcalai.webapi.WebSaid
 import n7.kcalai.webapi.WebWalk
 import kotlin.math.roundToInt
 import kotlin.time.Instant
+import n7.kcalai.resolver.FoodList
 import n7.kcalai.resolver.ResolvedItem
+import n7.kcalai.webapi.ToPage
 import n7.kcalai.webapi.WebDaySummary
 import n7.kcalai.webapi.WebEntry
 import n7.kcalai.webapi.WebMacros
@@ -77,6 +79,7 @@ class RepositoryWebDiary(
     private val keepPage: suspend (PageGrace) -> Unit,
     private val stepsGoal: Flow<StepsSettings> = flowOf(StepsSettings()),
     private val saveSteps: suspend (goal: Int, heightCm: Int?) -> Unit = { _, _ -> },
+    private val suggestList: suspend (String) -> FoodList? = { null },
     private val clock: Clock = Clock.System,
     private val zone: TimeZone = TimeZone.currentSystemDefault(),
 ) : WebDiary {
@@ -130,13 +133,22 @@ class RepositoryWebDiary(
         return WebWalk(minuteOf(startedAt), minuteOf(seenAt), distanceM, elapsedS, steps.roundToInt(), topSpeedKmh)
     }
 
-    override suspend fun suggest(query: String): List<WebSuggestion> = found(query).map { item ->
-        val candidate = checkNotNull(item.candidate)
-        WebSuggestion(
-            name = candidate.displayName,
-            grams = item.grams,
-            kcal = candidate.nutriments.forGrams(item.grams).kcal,
-            mascot = candidate.nutriments.owner(),
+    override suspend fun suggest(query: String): ToPage.Suggestions {
+        val list = suggestList(query)
+        val items = list?.let { remember(query, it.items) } ?: found(query)
+        return ToPage.Suggestions(
+            query = query,
+            items = items.map { item ->
+                val candidate = checkNotNull(item.candidate)
+                WebSuggestion(
+                    name = candidate.displayName,
+                    grams = item.grams,
+                    kcal = candidate.nutriments.forGrams(item.grams).kcal,
+                    mascot = candidate.nutriments.owner(),
+                )
+            },
+            several = list != null,
+            unknown = list?.unknown.orEmpty(),
         )
     }
 
@@ -181,9 +193,11 @@ class RepositoryWebDiary(
 
     override suspend fun hideSaid(messageId: Long) = hide(messageId)
 
+    private suspend fun found(query: String): List<ResolvedItem> = remember(query, suggestFood(query))
+
     /** Опознанное, с весом, — и запомненное под этим запросом. */
-    private suspend fun found(query: String): List<ResolvedItem> {
-        val items = suggestFood(query).filter { it.candidate != null && it.grams > 0 }
+    private suspend fun remember(query: String, all: List<ResolvedItem>): List<ResolvedItem> {
+        val items = all.filter { it.candidate != null && it.grams > 0 }
         lock.withLock {
             shown.remove(query)
             shown[query] = items

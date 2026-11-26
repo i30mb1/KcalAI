@@ -312,6 +312,20 @@ class AssistantTest {
         assertEquals(1, assistant.asked.size)
     }
 
+    @Test
+    fun `перечень, найденный в справочнике, записывается без нейросети`() = runTest(dispatcher) {
+        harness.userFoodDao.add(barcode = null, name = "Гречка", kcal100 = 110)
+        harness.userFoodDao.add(barcode = null, name = "Курица", kcal100 = 190)
+        harness.foodDb = n7.kcalai.repositories.FoodDbSource { emptySeed() }
+        val vm = screen()
+        vm.onInputChange("гречка 200, курица 150")
+        vm.onSubmit()
+        advanceUntilIdle()
+
+        assertEquals(listOf("Гречка", "Курица"), harness.diaryDao.day(harness.today).map { it.displayName })
+        assertEquals(emptyList(), assistant.asked)
+    }
+
     /** Нейросеть второй раз не спрашиваем, а выдача поиска никуда не делась. */
     @Test
     fun `нейросеть не разобрала — ✓ берёт первый вариант поиска`() = runTest(dispatcher) {

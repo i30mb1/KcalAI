@@ -120,7 +120,16 @@ sealed interface ToPage {
     /** Открытый день; приходит заново на каждое его изменение. */
     data class Day(val day: WebDay) : ToPage
 
-    data class Suggestions(val query: String, val items: List<WebSuggestion>) : ToPage
+    /**
+     * @param several это не варианты одного блюда, а перечень из строки: записываются все
+     * @param unknown что из перечня не нашлось
+     */
+    data class Suggestions(
+        val query: String,
+        val items: List<WebSuggestion>,
+        val several: Boolean = false,
+        val unknown: List<String> = emptyList(),
+    ) : ToPage
 }
 
 /** Пущенный браузер. @param here это тот, в котором открыта страница */
@@ -357,6 +366,10 @@ fun encode(message: ToPage): String = envelope(
         is ToPage.Suggestions -> {
             put("query", message.query)
             put("items", buildJsonArray { message.items.forEach { add(it.toJson()) } })
+            if (message.several) {
+                put("several", true)
+                put("unknown", buildJsonArray { message.unknown.forEach { add(JsonPrimitive(it)) } })
+            }
         }
     }
 }
@@ -489,6 +502,8 @@ fun parseToPage(text: String): ToPage? {
         "suggestions" -> ToPage.Suggestions(
             query = json.text("query") ?: return null,
             items = json.list("items") { it.toSuggestion() } ?: return null,
+            several = (json["several"] as? JsonPrimitive)?.booleanOrNull == true,
+            unknown = (json["unknown"] as? JsonArray)?.mapNotNull { (it as? JsonPrimitive)?.contentOrNull }.orEmpty(),
         )
         else -> null
     }

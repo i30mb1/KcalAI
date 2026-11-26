@@ -92,6 +92,7 @@ fun emptyHomes(places: Map<Mascot, MascotPlace>): Set<Mascot> =
 fun chipOwner(row: ComposerRow): Mascot? {
     val nutriments = when (row) {
         is ComposerRow.Results -> row.items.firstOrNull()?.candidate?.nutriments
+        is ComposerRow.Several -> row.items.firstOrNull()?.candidate?.nutriments
         is ComposerRow.Scanned -> row.item.candidate?.nutriments
         is ComposerRow.Predictions -> row.items.firstOrNull()?.nutriments
         is ComposerRow.Weight, ComposerRow.None -> null

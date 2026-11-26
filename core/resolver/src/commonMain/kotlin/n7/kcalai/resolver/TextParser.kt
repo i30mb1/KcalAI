@@ -71,6 +71,9 @@ private const val BARE_GRAMS_MIN = 20
 /** Сегментация фразы: запятая, точка с запятой, перевод строки, «и», «плюс», «+». */
 private val SEGMENT_SPLIT = Regex("[,;\\n]+|\\s+и\\s+|\\s+плюс\\s+|\\s*\\+\\s*")
 
+/** Что перечисляет всегда: в названии блюда этим не пользуются. */
+private val EXPLICIT_SPLIT = Regex("[,;\\n+]|(?<![а-я])плюс(?![а-я])")
+
 /** Число: «200», «0.5», «1,5». */
 private val NUMBER = Regex("^\\d+(?:[.,]\\d+)?$")
 
@@ -169,6 +172,19 @@ fun parsePhrase(text: String): List<ParsedSegment> =
         .map { it.trim() }
         .filter { it.isNotEmpty() }
         .mapNotNull(::parseSegment)
+
+/**
+ * Несколько блюд одной строкой — или `null`, если это одно.
+ *
+ * Запятая, «+», «плюс» и новая строка перечисляют всегда. «И» — только когда у каждой части свой вес:
+ * иначе «хлеб с маслом и сыром» распалось бы на два.
+ */
+fun listParts(text: String): List<ParsedSegment>? {
+    val parts = parsePhrase(text)
+    if (parts.size < 2 || parts.any { it.name.isBlank() }) return null
+    val explicit = EXPLICIT_SPLIT.containsMatchIn(DECIMAL_COMMA.replace(text.lowercase(), "$1.$2"))
+    return parts.takeIf { explicit || it.all { part -> part.quantity != Quantity.None } }
+}
 
 /**
  * Разбирает один сегмент в «название + количество».

@@ -314,6 +314,7 @@ abstract class AppGraph {
                 live = treadmillFeed.live,
                 hide = { id -> mascotBrain.hide(id, Clock.System.now()) },
                 suggestFood = { query -> textResolver.suggest(query) },
+                suggestList = { query -> textResolver.suggestList(query) },
                 regram = personalRepository::onGramsEdited,
                 rename = mascotBrain::setName,
                 keepPage = mascotBrain::setPageGrace,

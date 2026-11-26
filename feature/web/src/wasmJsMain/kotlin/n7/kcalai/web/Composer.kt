@@ -62,6 +62,9 @@ fun Composer(diary: PageState.Diary, link: PhoneLink) {
     var input by remember { mutableStateOf("") }
     var focused by remember { mutableStateOf(false) }
     val found = diary.suggestionsFor(input)
+    // Перечень («гречка 200, курица 150»): записываются все; тапнутое по одному из ряда уходит.
+    val several = diary.suggestions?.takeIf { it.several && it.query == input.trim() }
+    var taken by remember(found) { mutableStateOf(emptySet<Int>()) }
     var selected by remember(found) { mutableStateOf(0) }
     // В прошлый день «сейчас» нет: приём выбирает человек, по умолчанию — первый незаписанный.
     val past = diary.day.date < diary.day.today
@@ -73,10 +76,24 @@ fun Composer(diary: PageState.Diary, link: PhoneLink) {
         link.send(ToPhone.Search(input.trim()))
     }
 
-    fun add(index: Int) {
+    fun send(index: Int) {
         val item = found.getOrNull(index) ?: return
         link.send(ToPhone.Add(query = input.trim(), index = index, grams = item.grams, meal = meal.takeIf { past }))
-        input = ""
+    }
+
+    /** Строка после записи: из перечня в ней остаётся только ненайденное. */
+    fun rest() = several?.unknown.orEmpty().joinToString(", ")
+
+    fun add(index: Int) {
+        if (found.getOrNull(index) == null) return
+        send(index)
+        if (several != null && (taken + index).size < found.size) taken = taken + index else input = rest()
+    }
+
+    fun submit() {
+        if (several == null) return add(selected)
+        found.indices.filter { it !in taken }.forEach(::send)
+        input = rest()
     }
 
     Column(
@@ -98,7 +115,8 @@ fun Composer(diary: PageState.Diary, link: PhoneLink) {
                 verticalArrangement = Arrangement.spacedBy(7.dp),
             ) {
                 found.forEachIndexed { index, item ->
-                    SuggestionChip(item, chosen = index == selected, onClick = { add(index) })
+                    // У перечня выбраны все: Enter запишет каждое.
+                    if (index !in taken) SuggestionChip(item, chosen = several != null || index == selected, onClick = { add(index) })
                 }
                 if (diary.nothingFor(input)) {
                     Text("Не нашлось", style = KcalTheme.type.chip, color = colors.text3, modifier = Modifier.padding(vertical = 9.dp))
@@ -130,7 +148,7 @@ fun Composer(diary: PageState.Diary, link: PhoneLink) {
                         if (event.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
                         when (event.key) {
                             Key.Enter, Key.NumPadEnter -> {
-                                add(selected)
+                                submit()
                                 true
                             }
                             Key.DirectionDown -> {

@@ -82,6 +82,7 @@ class WebMessageTest {
                 query = "гречка",
                 items = listOf(WebSuggestion(name = "Гречка отварная", grams = 200, kcal = 220, mascot = Mascot.GRAIN)),
             ),
+            ToPage.Suggestions("гречка, плюмбус", items = emptyList(), several = true, unknown = listOf("плюмбус")),
         )
 
         sent.forEach { message -> assertEquals(message, parseToPage(encode(message))) }

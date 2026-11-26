@@ -81,7 +81,7 @@ interface WebDiary {
     /** Неделя дня [date], с понедельника по воскресенье. */
     fun week(date: Long): Flow<List<WebDaySummary>>
 
-    suspend fun suggest(query: String): List<WebSuggestion>
+    suspend fun suggest(query: String): ToPage.Suggestions
 
     /** @param meal приём; `null` — сегодня по часам, в прошлый день — первый незаписанный */
     suspend fun add(query: String, index: Int, grams: Int, day: Long, meal: MealType?)
@@ -184,7 +184,7 @@ class WebSession(
             if (client.value?.admitted != true) continue
             when (message) {
                 is ToPhone.Hello -> Unit
-                is ToPhone.Search -> send(ToPage.Suggestions(message.query, diary.suggest(message.query)))
+                is ToPhone.Search -> send(diary.suggest(message.query))
                 is ToPhone.Add -> diary.add(message.query, message.index, message.grams, shown.value, message.meal)
                 is ToPhone.SetGrams -> diary.setGrams(message.entryId, message.grams)
                 is ToPhone.Delete -> diary.delete(message.entryId)

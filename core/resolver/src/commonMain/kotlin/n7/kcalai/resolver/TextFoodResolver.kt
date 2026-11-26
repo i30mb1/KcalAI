@@ -6,18 +6,21 @@ import n7.kcalai.personal.PersonalContext
 import n7.kcalai.personal.Personalization
 import n7.kcalai.repositories.FoodRepository
 
+/** Разобранный перечень: что нашлось и что нет — словами человека. */
+class FoodList(val items: List<ResolvedItem>, val unknown: List<String>)
+
 /**
  * Свободный текст -> позиции с граммами.
  *
  * Цифры КБЖУ берутся из локальной базы и никогда не выдумываются — резолвер
  * отвечает только на «что это» и «сколько грамм».
  *
- * Два режима, и они отвечают на разные вопросы:
+ * Два вопроса, и они разные:
  *
  * - [suggest] — одно блюдо, несколько вариантов «что это». Так человек вводит
  *   руками: пишет «гречка 200» и выбирает из предложенного.
- * - [resolve] — несколько блюд, по одному варианту на каждое. Так придут
- *   ингредиенты, перечисленные через запятую в сфотографированном меню.
+ * - [suggestList] — несколько блюд одной строкой («гречка 200, курица 150»),
+ *   по одному варианту на каждое.
  */
 class TextFoodResolver(
     private val foods: FoodRepository,
@@ -36,7 +39,7 @@ class TextFoodResolver(
      * свои: «2 шт» для яйца это 120 г, а для банана 240 г. Одну цифру на всех
      * подставить нельзя.
      *
-     * Вся строка считается одним блюдом — запятая здесь разделителем не служит.
+     * Вся строка считается одним блюдом — перечень разбирает [suggestList].
      */
     suspend fun suggest(
         text: String,
@@ -59,26 +62,18 @@ class TextFoodResolver(
     }
 
     /**
-     * Фраза из нескольких блюд -> по лучшему варианту на каждое.
-     *
-     * Сегментация по запятой и «и». Нужна для перечислений: состав блюда в меню,
-     * результат распознавания фото. В ручном вводе не используется — и пока
-     * не используется нигде: это задел под фото-режим.
+     * Несколько блюд одной строкой: по лучшему варианту на каждое. `null` — это одно блюдо (или из
+     * перечня не нашлось ничего), и строкой занимается [suggest].
      */
-    suspend fun resolve(text: String): List<ResolvedItem> {
-        if (text.isBlank()) return emptyList()
-
-        return parsePhrase(text).map { segment ->
-            val best = foods.search(segment.name, 1).firstOrNull()
-                ?: return@map ResolvedItem(
-                    sourceText = segment.raw,
-                    candidate = null,
-                    grams = 0,
-                    confidence = 0f,
-                    source = EntrySource.TEXT,
-                )
-            segment.toResolved(best)
+    suspend fun suggestList(text: String, context: PersonalContext? = null): FoodList? {
+        val parts = listParts(text) ?: return null
+        val found = mutableListOf<ResolvedItem>()
+        val unknown = mutableListOf<String>()
+        for (part in parts) {
+            val best = suggest(part.raw, context).firstOrNull()
+            if (best == null) unknown += part.raw else found += best
         }
+        return if (found.isEmpty()) null else FoodList(found, unknown)
     }
 
     /**
