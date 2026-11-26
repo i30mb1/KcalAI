@@ -1,5 +1,11 @@
 package n7.kcalai.web
 
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import n7.kcalai.webapi.minute
+import n7.kcalai.webapi.bubbles
+import n7.kcalai.ui.TightFlow
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.material3.Icon
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.Icons
@@ -7,7 +13,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -74,7 +79,6 @@ import n7.kcalai.webapi.PageState
 import n7.kcalai.webapi.ToPhone
 import n7.kcalai.webapi.WEB_GRAMS_MAX
 import n7.kcalai.webapi.WebEntry
-import n7.kcalai.webapi.byMeal
 import n7.kcalai.webapi.fiber
 import n7.kcalai.webapi.line
 import n7.kcalai.webapi.peersLine
@@ -95,8 +99,8 @@ private sealed interface FeedRow {
         override val key get() = "separator"
     }
 
-    data class Meal(val meal: MealType, val entries: List<WebEntry>) : FeedRow {
-        override val key get() = "meal-$meal"
+    data class Meal(val meal: MealType?, val entries: List<WebEntry>) : FeedRow {
+        override val key get() = "meal-${entries.first().id}"
     }
 
     data class Said(val line: PageLine, val links: List<Pair<String, String>> = emptyList()) : FeedRow {
@@ -119,8 +123,16 @@ fun Feed(diary: PageState.Diary, link: PhoneLink, modifier: Modifier) {
     var editing by remember { mutableStateOf<Long?>(null) }
     val rows = buildList {
         add(FeedRow.Separator(dayLabel(LocalDate.fromEpochDays(day.date), LocalDate.fromEpochDays(day.today))))
-        day.byMeal().forEach { (meal, entries) -> add(FeedRow.Meal(meal, entries)) }
-        day.said.sortedBy { it.minute }.forEach { add(FeedRow.Walked(it)) }
+        // Сегодня реплики стоят между пузырьками по времени; у прошлого дня времени записей нет — после них.
+        val said = day.said.sortedBy { it.minute }.toMutableList()
+        day.bubbles().forEach { bubble ->
+            if (bubble.meal == null) {
+                val first = bubble.entries.first().minute
+                while (said.isNotEmpty() && said.first().minute <= first) add(FeedRow.Walked(said.removeAt(0)))
+            }
+            add(FeedRow.Meal(bubble.meal, bubble.entries))
+        }
+        said.forEach { add(FeedRow.Walked(it)) }
         // Персонажи говорят последними, у поля: это ответ на то, что сейчас на экране.
         diary.line()?.let { add(FeedRow.Said(it)) }
         diary.peersLine()?.let { add(FeedRow.Said(it, day.peers.map { peer -> peer.name to peer.url })) }
@@ -172,10 +184,9 @@ fun Feed(diary: PageState.Diary, link: PhoneLink, modifier: Modifier) {
  * Приём — тёмным пузырьком справа, как реплика человека в приложении: что за приём
  * и сколько в нём калорий, из чего он, макросы с клетчаткой и время.
  */
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun MealBubble(
-    meal: MealType,
+    meal: MealType?,
     entries: List<WebEntry>,
     editing: Long?,
     onEdit: (Long?) -> Unit,
@@ -186,11 +197,14 @@ private fun MealBubble(
     val type = KcalTheme.type
     val totals = entries.totals()
 
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+    val room = maxWidth * BUBBLE_WIDTH - 16.dp * 2
     Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.End) {
         Column(
             modifier = Modifier
                 .fillMaxWidth(BUBBLE_WIDTH)
                 .wrapContentWidth(Alignment.End)
+                .width(IntrinsicSize.Max)
                 .clip(
                     RoundedCornerShape(
                         topStart = KcalShapes.bubble,
@@ -204,12 +218,17 @@ private fun MealBubble(
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             Row(verticalAlignment = Alignment.Bottom) {
-                // Перекус приглушён, как в приложении: это не полноценный приём пищи.
-                Text(meal.title, style = type.bubbleTitle, color = if (meal == MealType.SNACK) colors.onBubble2 else colors.onBubble)
-                Spacer(Modifier.width(9.dp))
-                Text("${totals.kcal} ккал", style = type.numberSmall, color = colors.onBubble2)
+                // Сегодняшний пузырёк приём не называет: заголовок — его калории.
+                if (meal == null) {
+                    Text("${totals.kcal} ккал", style = type.bubbleTitle, color = colors.onBubble)
+                } else {
+                    // Перекус приглушён, как в приложении: это не полноценный приём пищи.
+                    Text(meal.title, style = type.bubbleTitle, color = if (meal == MealType.SNACK) colors.onBubble2 else colors.onBubble)
+                    Spacer(Modifier.width(9.dp))
+                    Text("${totals.kcal} ккал", style = type.numberSmall, color = colors.onBubble2)
+                }
             }
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(7.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+            TightFlow(maxWidth = room, spacing = 7.dp) {
                 entries.forEach { entry ->
                     key(entry.id) {
                         if (editing == entry.id) {
@@ -230,7 +249,8 @@ private fun MealBubble(
                     }
                 }
             }
-            Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            // Время — всегда у правого края, а не следом за макросами.
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 MacroValue(Macro.PROTEIN, totals.protCg)
                 MacroValue(Macro.FAT, totals.fatCg)
                 MacroValue(Macro.CARB, totals.carbCg)
@@ -239,10 +259,12 @@ private fun MealBubble(
                     Text("Кл $fiber", style = type.macro.copy(fontWeight = FontWeight.W700), color = colors.fiber.onBubble)
                 }
                 entries.firstOrNull()?.time?.takeIf { it.isNotEmpty() }?.let {
+                    Spacer(Modifier.weight(1f))
                     Text(it, style = type.time, color = colors.onBubble2)
                 }
             }
         }
+    }
     }
 }
 

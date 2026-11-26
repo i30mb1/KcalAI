@@ -121,13 +121,36 @@ class PageStateTest {
         assertEquals(Mascot.EGG, PageState.Diary(day.copy(entries = emptyList())).line()?.mascot)
     }
 
-    /** Записи по приёмам — в порядке дня, как в ленте приложения, пустые приёмы не показываются. */
     @Test
-    fun `записи по приёмам в порядке дня`() {
+    fun `прошлый день — по приёмам в порядке дня`() {
+        val past = day.copy(date = 9, today = 10, entries = listOf(kefir.copy(meal = MealType.DINNER), buckwheat.copy(meal = MealType.BREAKFAST)))
+
         assertEquals(
-            listOf(MealType.BREAKFAST to listOf(kefir), MealType.LUNCH to listOf(buckwheat)),
-            day.byMeal(),
+            listOf(MealType.BREAKFAST to listOf(buckwheat.id), MealType.DINNER to listOf(kefir.id)),
+            past.bubbles().map { bubble -> bubble.meal to bubble.entries.map { it.id } },
         )
+    }
+
+    /** Сегодня — как в приложении: записанное подряд одним пузырьком, пауза больше четверти часа — следующим. */
+    @Test
+    fun `сегодня пузырьки делит пауза, а приём не называют`() {
+        val today = day.copy(
+            date = 10,
+            today = 10,
+            entries = listOf(
+                buckwheat.copy(id = 1, time = "13:00"),
+                kefir.copy(id = 2, time = "13:14"),
+                kefir.copy(id = 3, time = "13:40"),
+                kefir.copy(id = 4, time = "13:50"),
+            ),
+            said = listOf(WebSaid(id = 7, mascot = Mascot.GRAIN, text = "Прогулка", minute = 13 * 60 + 45)),
+        )
+
+        assertEquals(
+            listOf(listOf(1L, 2L), listOf(3L), listOf(4L)),
+            today.bubbles().map { bubble -> bubble.entries.map { it.id } },
+        )
+        assertEquals(listOf(null, null, null), today.bubbles().map { it.meal })
     }
 
     /**

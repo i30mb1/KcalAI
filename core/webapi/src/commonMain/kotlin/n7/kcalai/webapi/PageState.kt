@@ -121,8 +121,32 @@ private const val DAYS_IN_WEEK = 7
 /** Приём, в который пишется прошлый день, пока человек не выбрал другой: первый незаписанный. */
 fun WebDay.defaultMeal(): MealType = firstUnloggedMeal(entries.map { it.meal })
 
-/** Записи по приёмам в порядке дня; пустые приёмы не показываются. */
-fun WebDay.byMeal(): List<Pair<MealType, List<WebEntry>>> =
-    MEAL_ORDER.mapNotNull { meal -> entries.filter { it.meal == meal }.takeIf { it.isNotEmpty() }?.let { meal to it } }
+/** Пузырёк ленты. [meal] — приём прошлого дня; `null` — сегодняшний, его не называют. */
+data class WebBubble(val meal: MealType?, val entries: List<WebEntry>)
+
+/**
+ * Пузырьки дня — по тому же правилу, что в приложении: сегодня записанное подряд (пауза не дольше четверти
+ * часа и без реплики персонажа между записями), в прошлом дне — по приёмам в порядке дня.
+ */
+fun WebDay.bubbles(): List<WebBubble> {
+    if (date != today) {
+        return MEAL_ORDER.mapNotNull { meal -> entries.filter { it.meal == meal }.takeIf { it.isNotEmpty() }?.let { WebBubble(meal, it) } }
+    }
+    val groups = mutableListOf<MutableList<WebEntry>>()
+    for (entry in entries.sortedWith(compareBy({ it.minute }, { it.id }))) {
+        val last = groups.lastOrNull()?.takeIf { group ->
+            val before = group.last().minute
+            entry.minute - before <= BUBBLE_PAUSE_MINUTES && said.none { it.minute > before && it.minute <= entry.minute }
+        }
+        if (last != null) last += entry else groups += mutableListOf(entry)
+    }
+    return groups.map { WebBubble(null, it) }
+}
+
+/** Минуты от полуночи из «ЧЧ:ММ» записи. */
+val WebEntry.minute: Int
+    get() = time.split(':').takeIf { it.size == 2 }?.let { (hour, minute) -> (hour.toIntOrNull() ?: 0) * 60 + (minute.toIntOrNull() ?: 0) } ?: 0
+
+private const val BUBBLE_PAUSE_MINUTES = 15
 
 private val MEAL_ORDER = listOf(MealType.BREAKFAST, MealType.LUNCH, MealType.SNACK, MealType.DINNER)

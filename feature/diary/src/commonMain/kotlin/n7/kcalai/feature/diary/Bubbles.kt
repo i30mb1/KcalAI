@@ -1,5 +1,7 @@
 package n7.kcalai.feature.diary
 
+import n7.kcalai.ui.TightFlow
+import androidx.compose.foundation.layout.BoxWithConstraints
 import n7.kcalai.ui.rememberDust
 import n7.kcalai.ui.dust
 import androidx.compose.ui.platform.LocalDensity
@@ -123,11 +125,15 @@ fun MealBubble(item: FeedItem.Meal, onEntry: (DiaryEntryEntity) -> Unit, vanishi
     val whole = item.entries.size == 1 && item.entries.single().id == vanishing
 
     Vanishing(whole) {
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+    val room = maxWidth * BUBBLE_WIDTH - BUBBLE_PADDING_H * 2
     Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.End) {
         Column(
             modifier = Modifier
                 .fillMaxWidth(BUBBLE_WIDTH)
                 .wrapContentWidth(Alignment.End)
+                // Ширина — по самому широкому из заголовка, чипсов и макросов.
+                .width(IntrinsicSize.Max)
                 .speechObstacle("meal:${item.key}")
                 // Продукт добавился или пропал — пузырёк меняет размер плавно.
                 .animateContentSize(tween(RESIZE_MS, easing = FastOutSlowInEasing))
@@ -160,10 +166,7 @@ fun MealBubble(item: FeedItem.Meal, onEntry: (DiaryEntryEntity) -> Unit, vanishi
                 }
             }
 
-            FlowRow(
-                horizontalArrangement = Arrangement.spacedBy(7.dp),
-                verticalArrangement = Arrangement.spacedBy(7.dp),
-            ) {
+            TightFlow(maxWidth = room, spacing = 7.dp) {
                 item.entries.forEach { entry ->
                     key(entry.id) {
                         Vanishing(entry.id == vanishing && !whole) { EntryChip(entry) { onEntry(entry) } }
@@ -171,7 +174,7 @@ fun MealBubble(item: FeedItem.Meal, onEntry: (DiaryEntryEntity) -> Unit, vanishi
                 }
             }
 
-            Row(verticalAlignment = Alignment.Bottom) {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom) {
                 MacroValue(Macro.PROTEIN, item.totals.protCg, onBubble = true)
                 Spacer(Modifier.width(12.dp))
                 MacroValue(Macro.FAT, item.totals.fatCg, onBubble = true)
@@ -184,6 +187,8 @@ fun MealBubble(item: FeedItem.Meal, onEntry: (DiaryEntryEntity) -> Unit, vanishi
                     Text("Кл $fiber", style = type.macro.copy(fontWeight = FontWeight.W700), color = colors.fiber.onBubble)
                     Spacer(Modifier.width(12.dp))
                 }
+                // Время — всегда у правого края, а не следом за макросами.
+                Spacer(Modifier.weight(1f))
                 Text(item.time, style = type.time, color = colors.onBubble2)
             }
         }
@@ -196,6 +201,7 @@ fun MealBubble(item: FeedItem.Meal, onEntry: (DiaryEntryEntity) -> Unit, vanishi
                 modifier = Modifier.padding(top = 5.dp, end = 6.dp),
             )
         }
+    }
     }
     }
 }
