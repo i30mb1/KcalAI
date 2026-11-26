@@ -1,5 +1,10 @@
 package n7.kcalai.feature.diary
 
+import androidx.compose.foundation.layout.ime
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.draw.alpha
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.SpringSpec
 import androidx.compose.animation.core.animateFloatAsState
@@ -144,7 +149,8 @@ fun Composer(
     ) {
         HorizontalDivider(color = colors.line)
         Spacer(Modifier.height(10.dp))
-        HintRow(row, onPick, onPickScanned, onPickCandidate, onLogWeight)
+        // Пока открыта клавиатура, место под чипсы занято заранее: набор не двигает ни строку, ни ленту.
+        HintRow(row, WindowInsets.ime.getBottom(LocalDensity.current) > 0, onPick, onPickScanned, onPickCandidate, onLogWeight)
 
         if (pastMeal != null) {
             MealPicker(pastMeal, onPickMeal)
@@ -259,6 +265,7 @@ fun visibleRow(row: ComposerRow, inputFocused: Boolean): ComposerRow =
 @Composable
 private fun HintRow(
     row: ComposerRow,
+    typing: Boolean,
     onPick: (ResolvedItem) -> Unit,
     onPickScanned: (ResolvedItem) -> Unit,
     onPickCandidate: (FoodCandidate) -> Unit,
@@ -272,11 +279,28 @@ private fun HintRow(
     if (row !is ComposerRow.None) shown = row
 
     AnimatedVisibility(
-        visible = row !is ComposerRow.None,
+        visible = typing || row !is ComposerRow.None,
         enter = expandVertically(PopSpring.forInt()) + fadeIn(),
         exit = shrinkVertically() + fadeOut(),
     ) {
-        HintChips(shown, onPick, onPickScanned, onPickCandidate, onLogWeight)
+        Box {
+            // Невидимый ряд держит высоту, пока показывать нечего: чипсы проявляются на готовом месте.
+            HintPlaceholder()
+            androidx.compose.animation.AnimatedVisibility(visible = row !is ComposerRow.None, enter = fadeIn(), exit = fadeOut()) {
+                HintChips(shown, onPick, onPickScanned, onPickCandidate, onLogWeight)
+            }
+        }
+    }
+}
+
+/** Того же роста, что ряд подсказок, и ничего не показывает. */
+@Composable
+private fun HintPlaceholder() {
+    Column(Modifier.alpha(0f).clearAndSetSemantics {}) {
+        CapsLabel(" ", Modifier.padding(bottom = 8.dp))
+        KcalChip(onClick = null, background = KcalTheme.colors.chip, modifier = Modifier.padding(bottom = 10.dp)) {
+            Text(" ", style = KcalTheme.type.chip)
+        }
     }
 }
 

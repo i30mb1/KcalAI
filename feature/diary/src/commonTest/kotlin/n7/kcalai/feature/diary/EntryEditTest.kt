@@ -45,6 +45,26 @@ class EntryEditTest {
             advanceUntilIdle()
         }
 
+    /** Удаление видно: шит закрылся, продукт рассыпается — и только потом уходит из дневника. */
+    @Test
+    fun `удалённое сначала рассыпается, потом уходит`() = runTest(dispatcher) {
+        val entry = harness.addEntry("Кола", grams = 50, meal = MealType.LUNCH, kcal100 = 42)
+        val vm = screen()
+        vm.onEditEntry(entry)
+
+        vm.onDeleteEntry(entry)
+        runCurrent()
+
+        assertEquals(Overlay.None, vm.state.value.overlay)
+        assertEquals(entry.id, vm.state.value.vanishing)
+        assertEquals(1, harness.diaryDao.day(harness.today).size, "ещё на месте — иначе рассыпаться нечему")
+
+        advanceUntilIdle()
+
+        assertEquals(null, vm.state.value.vanishing)
+        assertEquals(0, harness.diaryDao.day(harness.today).size)
+    }
+
     /** Шит остаётся открытым и показывает уже поправленный продукт: вторая правка сравнивается с ним. */
     @Test
     fun `правка продукта меняет запись и открытый шит а вес остаётся`() = runTest(dispatcher) {

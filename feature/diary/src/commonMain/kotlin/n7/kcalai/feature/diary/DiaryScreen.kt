@@ -1,5 +1,8 @@
 package n7.kcalai.feature.diary
 
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.foundation.gestures.animateScrollBy
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
@@ -419,6 +422,7 @@ fun DiaryScreen(
                     onAnswerOffer = onAnswerOffer,
                     onAnswerBrowser = onAnswerBrowser,
                     onSendToPeer = onSendToPeer,
+                    vanishing = state.vanishing,
                     onHideMessage = onHideMessage,
                     onHideOffer = onHideOffer,
                     onHideBrowser = onHideBrowser,
@@ -515,6 +519,25 @@ private fun LazyListState.spareHeight(): Int? {
  * соответствие «тип реплики — пузырёк». Поэтому новая модель персонализации
  * добавляется одной строкой в этом `when`, а не очередным баннером в шапке.
  */
+/**
+ * Плавно доехать до самого низа: ровно на столько, сколько не видно. Прокрутка «к элементу» на коротком
+ * остатке проскакивала дальше и отскакивала назад.
+ */
+private suspend fun LazyListState.glideToEnd() {
+    // Кадр, чтобы новое успело разместиться.
+    withFrameNanos { }
+    val info = layoutInfo
+    val last = info.visibleItemsInfo.lastOrNull()
+    if (last == null || last.index < info.totalItemsCount - 1) {
+        animateScrollToItem((info.totalItemsCount - 1).coerceAtLeast(0))
+        return
+    }
+    val hidden = last.offset + last.size + info.afterContentPadding - info.viewportEndOffset
+    if (hidden > 0) animateScrollBy(hidden.toFloat(), tween(GLIDE_MS, easing = FastOutSlowInEasing))
+}
+
+private const val GLIDE_MS = 260
+
 @Composable
 private fun Feed(
     feed: List<FeedItem>,
@@ -542,6 +565,8 @@ private fun Feed(
     onHideMessage: (Long) -> Unit = {},
     onHideOffer: (Long) -> Unit = {},
     onHideBrowser: (Long) -> Unit = {},
+    /** Запись, что сейчас рассыпается перед удалением. */
+    vanishing: Long? = null,
     modifier: Modifier = Modifier,
 ) {
     /*
@@ -574,29 +599,34 @@ private fun Feed(
     //
     // Первый заход — без анимации: прокручивать ленту дня на глазах у человека,
     // который только что открыл экран, незачем, он этих записей ещё не видел.
-    var landed by remember { mutableStateOf(false) }
-    LaunchedEffect(feed.size, feed.lastOrNull()?.key) {
-        if (feed.isEmpty() || !stick) return@LaunchedEffect
-        if (landed) {
-            listState.animateScrollToItem(feed.lastIndex)
-        } else {
-            listState.scrollToItem(feed.lastIndex)
-            landed = true
-        }
-    }
-
+    //
     // Записал — лента подъезжает к записанному, даже если её отматывали или блюдо легло в старый пузырёк.
+    // Всё одним эффектом: две прокрутки разом давали проскок и отскок.
+    var landed by remember { mutableStateOf(false) }
     val newest = newestEntry(feed)
     var seenEntry by remember { mutableStateOf<Long?>(null) }
-    LaunchedEffect(newest?.id) {
-        val entry = newest ?: return@LaunchedEffect
+    LaunchedEffect(feed.size, feed.lastOrNull()?.key, newest?.id) {
+        if (feed.isEmpty()) return@LaunchedEffect
         val previous = seenEntry
-        seenEntry = entry.id
-        if (previous == null || entry.id <= previous) return@LaunchedEffect
-        // Последний пузырёк — до самого низа, вместе с тем, что под ним; старый — к нему самому.
-        val below = feed.drop(entry.index + 1).any { it is FeedItem.Meal }
-        listState.animateScrollToItem(if (below) entry.index else feed.lastIndex)
-        stick = !below
+        seenEntry = newest?.id ?: previous
+        val recorded = newest != null && previous != null && newest.id > previous
+        if (!landed) {
+            listState.scrollToItem(feed.lastIndex)
+            landed = true
+            return@LaunchedEffect
+        }
+        // Дописанное в старый пузырёк (не в последний) — к нему самому, а не в низ.
+        val older = recorded && feed.drop(newest.index + 1).any { it is FeedItem.Meal }
+        when {
+            older -> {
+                listState.animateScrollToItem(newest.index)
+                stick = false
+            }
+            recorded || stick -> {
+                listState.glideToEnd()
+                stick = true
+            }
+        }
     }
 
     /*
@@ -675,7 +705,7 @@ private fun Feed(
 
                     is FeedItem.EmptyDay -> EmptyDayBubble(item)
 
-                    is FeedItem.Meal -> MealBubble(item, onEditEntry)
+                    is FeedItem.Meal -> MealBubble(item, onEditEntry, vanishing)
 
                     is FeedItem.Summary -> SummaryBubble(item, onSetGoal = onOpenGoal)
 

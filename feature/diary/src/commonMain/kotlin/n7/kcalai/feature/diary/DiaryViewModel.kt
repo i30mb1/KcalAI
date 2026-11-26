@@ -1,5 +1,6 @@
 package n7.kcalai.feature.diary
 
+import n7.kcalai.ui.DUST_MS
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.flow.StateFlow
 import n7.kcalai.database.stepsGoalOrDefault
@@ -226,6 +227,8 @@ data class DiaryUiState(
     val speech: List<SpeechUi> = emptyList(),
     /** Последний сигнал сцене: кому подпрыгнуть, когда праздновать. */
     val cue: CueUi? = null,
+    /** Запись, что сейчас рассыпается перед удалением. */
+    val vanishing: Long? = null,
     /** Ночь: персонажей застают спящими. */
     val night: Boolean = false,
     /**
@@ -457,8 +460,11 @@ class DiaryViewModel(
         Session(typed, replies, pending, meal)
     }
 
-    /** Облачки и сигнал сцене — одним потоком: у [combine] потолок в пять. */
-    private val stage = combine(speech, cue) { lines, signal -> lines to signal }
+    /** Запись, что сейчас рассыпается на экране перед удалением. */
+    private val vanishing = MutableStateFlow<Long?>(null)
+
+    /** Облачки, сигнал сцене и рассыпающееся — одним потоком: у [combine] потолок в пять. */
+    private val stage = combine(speech, cue, vanishing) { lines, signal, gone -> Triple(lines, signal, gone) }
 
     /** Кому сейчас пишут; `null` — себе. */
     private val sendingTo = MutableStateFlow<NearbyPerson?>(null)
@@ -551,6 +557,7 @@ class DiaryViewModel(
             sendingTo = writingTo?.name,
             speech = scene.first,
             cue = scene.second,
+            vanishing = scene.third,
             night = isNight(hourNow()),
             keepScreenOn = browsersOnline > 0,
             loaded = true,
@@ -1505,10 +1512,15 @@ class DiaryViewModel(
      */
     fun onDeleteEntry(entry: DiaryEntryEntity) {
         overlay.value = Overlay.None
+        if (vanishing.value == entry.id) return
         val snapshot = shownEntries.find { it.id == entry.id } ?: entry
+        vanishing.value = snapshot.id
 
         viewModelScope.launch {
+            // Сначала продукт на глазах рассыпается, потом уходит из дневника: пузырёк не меняется рывком.
+            delay(DUST_MS.toLong())
             diary.delete(snapshot.id)
+            vanishing.value = null
             sessionReplies.value += DayReply(
                 day = snapshot.dateEpochDay,
                 item = FeedItem.Deleted(

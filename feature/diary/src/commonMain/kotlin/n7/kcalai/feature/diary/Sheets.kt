@@ -1,5 +1,8 @@
 package n7.kcalai.feature.diary
 
+import kotlinx.coroutines.launch
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.material3.SheetState
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.fadeIn
@@ -480,7 +483,14 @@ fun EntrySheet(
     val anchors = remember { MascotAnchors() }
     val pointer = remember { StagePointer() }
 
-    Sheet(onDismiss) {
+    // Сохранить и удалить сначала уводят шит вниз: пропавший за один кадр — это рывок, а не закрытие.
+    val sheet = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val scope = rememberCoroutineScope()
+    fun closing(then: () -> Unit) {
+        scope.launch { sheet.hide() }.invokeOnCompletion { then() }
+    }
+
+    SheetOn(onDismiss, sheet) {
     CompositionLocalProvider(LocalMascotAnchors provides anchors) {
     Box(Modifier.observeTouches(pointer)) {
         if (productMode) {
@@ -500,8 +510,8 @@ fun EntrySheet(
                 meal = meal,
                 onMeal = { meal = it },
                 onOpenProduct = { productMode = true },
-                onSave = onSave,
-                onDelete = onDelete,
+                onSave = { grams, meal -> closing { onSave(grams, meal) } },
+                onDelete = { closing(onDelete) },
             )
         }
         MascotStage(
@@ -1053,12 +1063,18 @@ private fun StepButton(label: String, onClick: () -> Unit) {
 /** Общая обвязка шита: своя поверхность, свой радиус, отступы под навигацию. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun Sheet(onDismiss: () -> Unit, content: @Composable () -> Unit) {
+internal fun Sheet(onDismiss: () -> Unit, content: @Composable () -> Unit) =
+    SheetOn(onDismiss, rememberModalBottomSheetState(skipPartiallyExpanded = true), content)
+
+/** Тот же шит с состоянием снаружи — тому, кто сам уводит его вниз перед действием. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun SheetOn(onDismiss: () -> Unit, state: SheetState, content: @Composable () -> Unit) {
     val colors = KcalTheme.colors
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
-        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+        sheetState = state,
         // Шит светлее ленты, а затемнение за ним гуще: одного цвета с перепиской
         // он с ней сливался, и было непонятно, где кончается окно. Поля внутри —
         // наоборот, цвета ленты: углублены в светлую карточку.

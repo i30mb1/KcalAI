@@ -1,5 +1,13 @@
 package n7.kcalai.feature.diary
 
+import n7.kcalai.ui.rememberDust
+import n7.kcalai.ui.dust
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.runtime.key
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.animateContentSize
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.foundation.background
@@ -108,16 +116,21 @@ private val STAGE_HEIGHT = 77.dp
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun MealBubble(item: FeedItem.Meal, onEntry: (DiaryEntryEntity) -> Unit) {
+fun MealBubble(item: FeedItem.Meal, onEntry: (DiaryEntryEntity) -> Unit, vanishing: Long? = null) {
     val colors = KcalTheme.colors
     val type = KcalTheme.type
+    // Удаляют единственный продукт — уходит весь пузырёк, значит и рассыпается весь.
+    val whole = item.entries.size == 1 && item.entries.single().id == vanishing
 
+    Vanishing(whole) {
     Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.End) {
         Column(
             modifier = Modifier
                 .fillMaxWidth(BUBBLE_WIDTH)
                 .wrapContentWidth(Alignment.End)
                 .speechObstacle("meal:${item.key}")
+                // Продукт добавился или пропал — пузырёк меняет размер плавно.
+                .animateContentSize(tween(RESIZE_MS, easing = FastOutSlowInEasing))
                 .clip(
                     RoundedCornerShape(
                         topStart = KcalShapes.bubble,
@@ -147,7 +160,9 @@ fun MealBubble(item: FeedItem.Meal, onEntry: (DiaryEntryEntity) -> Unit) {
                 verticalArrangement = Arrangement.spacedBy(7.dp),
             ) {
                 item.entries.forEach { entry ->
-                    EntryChip(entry) { onEntry(entry) }
+                    key(entry.id) {
+                        Vanishing(entry.id == vanishing && !whole) { EntryChip(entry) { onEntry(entry) } }
+                    }
                 }
             }
 
@@ -177,7 +192,21 @@ fun MealBubble(item: FeedItem.Meal, onEntry: (DiaryEntryEntity) -> Unit) {
             )
         }
     }
+    }
 }
+
+/** Удаляемое рассыпается на крошки — как сообщения с корзинкой. */
+@Composable
+private fun Vanishing(gone: Boolean, content: @Composable () -> Unit) {
+    val dust = rememberDust()
+    val cell = with(LocalDensity.current) { CRUMB.roundToPx() }
+    LaunchedEffect(gone) { if (gone) dust.scatter(cell) }
+    // Снимок для крошек берётся из того, что уже нарисовано, поэтому обёртка стоит всегда.
+    Box(Modifier.dust(dust)) { content() }
+}
+
+private val CRUMB = 2.dp
+private const val RESIZE_MS = 260
 
 /** Продукт внутри пузырька. Тап открывает правку — вес, приём пищи, удаление. */
 @Composable
