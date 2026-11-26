@@ -1,17 +1,27 @@
 package n7.kcalai.feature.diary
 
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.interaction.DragInteraction
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.systemGestures
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.PagerDefaults
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalHapticFeedback
 import kotlinx.coroutines.flow.drop
 
@@ -61,9 +71,27 @@ internal fun DayPager(
         }
     }
 
+    // Жест, начатый у края, — системное «назад»: дни им не листаются, иначе вместо выхода
+    // открывался вчерашний, и «назад» приходилось повторять.
+    val density = LocalDensity.current
+    val direction = LocalLayoutDirection.current
+    val gestures = WindowInsets.systemGestures
+    var fromEdge by remember { mutableStateOf(false) }
+
     HorizontalPager(
         state = pager,
-        modifier = modifier,
+        userScrollEnabled = !fromEdge,
+        modifier = modifier.pointerInput(gestures, density, direction) {
+            awaitEachGesture {
+                val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+                fromEdge = startsAtEdge(
+                    down.position.x,
+                    size.width,
+                    gestures.getLeft(density, direction),
+                    gestures.getRight(density, direction),
+                )
+            }
+        },
         // Соседние страницы готовы заранее: за пальцем тянется переписка, а не пустота.
         beyondViewportPageCount = 1,
         // Хватает увести на четверть — дальше защёлкнется сама.
@@ -71,6 +99,10 @@ internal fun DayPager(
         key = { first + it },
     ) { index -> page(first + index) }
 }
+
+/** Палец встал в полосе системного жеста у края: [left] и [right] — её ширина, ноль — жестов там нет. */
+internal fun startsAtEdge(x: Float, width: Int, left: Int, right: Int): Boolean =
+    (left > 0 && x <= left) || (right > 0 && x >= width - right)
 
 /**
  * Кто листает дни. Пальцем — открытый день меняется вслед за страницей; тапом по неделе или «назад» —

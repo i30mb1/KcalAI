@@ -73,6 +73,39 @@ class FeedTest {
         assertEquals(FiberTotal(cg = 540 + 225, unknown = 1), lunch.fiber)
     }
 
+    /** Персонаж что-то сказал после обеда — дописанное не прячется в пузырёк над его репликой. */
+    @Test
+    fun `после реплики персонажа новое блюдо — новым пузырьком ниже`() {
+        val first = entry(1, hour = 13, meal = MealType.LUNCH)
+        val later = entry(2, hour = 16, minute = 30, meal = MealType.LUNCH)
+
+        val bubbles = groupIntoBubbles(listOf(first, later), zone, nowMillis = at(16, 40), activeMeal = MealType.LUNCH, breaks = listOf(at(16)))
+
+        assertEquals(listOf(listOf(1L), listOf(2L)), bubbles.map { bubble -> bubble.entries.map { it.id } })
+        assertEquals(listOf(false, true), bubbles.map { it.active })
+        assertEquals(listOf(false, true), bubbles.map { it.continued })
+    }
+
+    @Test
+    fun `реплика после последней записи — «новое добавится сюда» над ней не пишут`() {
+        val lunch = listOf(entry(1, hour = 13, meal = MealType.LUNCH))
+
+        assertEquals(true, groupIntoBubbles(lunch, zone, nowMillis = at(13, 20)).single().active)
+        assertEquals(false, groupIntoBubbles(lunch, zone, nowMillis = at(13, 20), breaks = listOf(at(13, 10))).single().active)
+    }
+
+    @Test
+    fun `новейшая запись ленты — где бы ни стоял её пузырёк`() {
+        val bubbles = groupIntoBubbles(
+            listOf(entry(1, hour = 8, meal = MealType.BREAKFAST), entry(2, hour = 13, meal = MealType.LUNCH), entry(3, hour = 14, meal = MealType.BREAKFAST)),
+            zone,
+            nowMillis = at(14),
+        )
+
+        assertEquals(NewestEntry(id = 3, index = 0), newestEntry(bubbles))
+        assertEquals(null, newestEntry(emptyList()))
+    }
+
     @Test
     fun `перекусы с разрывом больше часа — разные пузырьки`() {
         val bubbles = groupIntoBubbles(

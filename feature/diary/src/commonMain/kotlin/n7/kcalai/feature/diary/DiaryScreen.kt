@@ -585,6 +585,20 @@ private fun Feed(
         }
     }
 
+    // Записал — лента подъезжает к записанному, даже если её отматывали или блюдо легло в старый пузырёк.
+    val newest = newestEntry(feed)
+    var seenEntry by remember { mutableStateOf<Long?>(null) }
+    LaunchedEffect(newest?.id) {
+        val entry = newest ?: return@LaunchedEffect
+        val previous = seenEntry
+        seenEntry = entry.id
+        if (previous == null || entry.id <= previous) return@LaunchedEffect
+        // Последний пузырёк — до самого низа, вместе с тем, что под ним; старый — к нему самому.
+        val below = feed.drop(entry.index + 1).any { it is FeedItem.Meal }
+        listState.animateScrollToItem(if (below) entry.index else feed.lastIndex)
+        stick = !below
+    }
+
     /*
      * Клавиатура укорачивает ленту, а не накрывает её.
      *

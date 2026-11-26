@@ -63,6 +63,8 @@ sealed interface FeedItem {
         val time: String,
         val active: Boolean,
         val fiber: FiberTotal = FiberTotal.ZERO,
+        /** Приём, отделённый от своего начала репликой персонажа. */
+        val continued: Boolean = false,
     ) : FeedItem
 
     /**
@@ -393,10 +395,11 @@ fun speakerOf(item: FeedItem): Mascot? = when (item) {
  * ужин остаётся после обеда, а ранний завтрак — перед всем. Перекусы стоят там,
  * когда были: своего окна у них нет.
  */
-private fun bubbleOrder(group: List<DiaryEntryEntity>, zone: TimeZone): Int {
+private fun bubbleOrder(group: List<DiaryEntryEntity>, zone: TimeZone, continued: Boolean): Int {
     val first = localAt(group.first().createdAt, zone)
     val minuteOfDay = first.hour * 60 + first.minute
-    val window = MEAL_WINDOWS[group.first().meal] ?: return minuteOfDay
+    // Продолжение приёма стоит там, когда записано: иначе оно вернулось бы над репликой, из-за которой отделилось.
+    val window = MEAL_WINDOWS[group.first().meal]?.takeUnless { continued } ?: return minuteOfDay
     return minuteOfDay.coerceIn(window.first * 60, window.last * 60 + 59)
 }
 
@@ -415,6 +418,7 @@ fun groupIntoBubbles(
     zone: TimeZone,
     nowMillis: Long,
     activeMeal: MealType? = null,
+    breaks: List<Long> = emptyList(),
 ): List<FeedItem.Meal> {
     if (entries.isEmpty()) return emptyList()
 
@@ -422,10 +426,14 @@ fun groupIntoBubbles(
     val groups = mutableListOf<MutableList<DiaryEntryEntity>>()
     val byMeal = HashMap<MealType, MutableList<DiaryEntryEntity>>()
     var lastSnack: MutableList<DiaryEntryEntity>? = null
+    // Приёмы, отделённые репликой от своего начала, — по первой записи.
+    val continued = HashSet<Long>()
+    /** После последней записи [group] до [until] кто-то говорил: дописывать в неё — прятать новое над репликой. */
+    fun spokenAfter(group: List<DiaryEntryEntity>, until: Long): Boolean = breaks.any { it > group.last().createdAt && it <= until }
 
     for (entry in sorted) {
         if (entry.meal == MealType.SNACK) {
-            val cluster = lastSnack?.takeIf { entry.createdAt - it.last().createdAt <= CLUSTER_GAP_MS }
+            val cluster = lastSnack?.takeIf { entry.createdAt - it.last().createdAt <= CLUSTER_GAP_MS && !spokenAfter(it, entry.createdAt) }
             if (cluster != null) {
                 cluster += entry
             } else {
@@ -435,9 +443,10 @@ fun groupIntoBubbles(
             }
         } else {
             val existing = byMeal[entry.meal]
-            if (existing != null) {
+            if (existing != null && !spokenAfter(existing, entry.createdAt)) {
                 existing += entry
             } else {
+                if (existing != null) continued += entry.id
                 val fresh = mutableListOf(entry)
                 byMeal[entry.meal] = fresh
                 groups += fresh
@@ -455,9 +464,9 @@ fun groupIntoBubbles(
         target != MealType.SNACK -> byMeal[target]
         activeMeal != null -> lastSnack
         else -> lastSnack?.takeIf { nowMillis - it.last().createdAt <= CLUSTER_GAP_MS }
-    }
+    }?.takeUnless { spokenAfter(it, nowMillis) }
 
-    return groups.sortedBy { bubbleOrder(it, zone) }.map { group ->
+    return groups.sortedBy { bubbleOrder(it, zone, it.first().id in continued) }.map { group ->
         FeedItem.Meal(
             key = "meal-${group.first().id}",
             meal = group.first().meal,
@@ -466,6 +475,7 @@ fun groupIntoBubbles(
             time = formatTime(group.first().createdAt, zone),
             active = group === activeGroup,
             fiber = group.fiber(),
+            continued = group.first().id in continued,
         )
     }
 }
@@ -493,7 +503,7 @@ fun interleave(bubbles: List<FeedItem.Meal>, said: List<FeedItem.Message>, zone:
     val body = mutableListOf<FeedItem>()
     var next = 0
     for (bubble in bubbles) {
-        val order = bubbleOrder(bubble.entries, zone)
+        val order = bubbleOrder(bubble.entries, zone, bubble.continued)
         val firstAt = bubble.entries.first().createdAt
         while (next < said.size && (said[next].minute < order || said[next].minute == order && said[next].at < firstAt)) {
             body += said[next++]
@@ -504,6 +514,14 @@ fun interleave(bubbles: List<FeedItem.Meal>, said: List<FeedItem.Message>, zone:
     return body
 }
 
+
+/** Самая свежая запись ленты и место её пузырька: к ней лента и подъезжает. */
+data class NewestEntry(val id: Long, val index: Int)
+
+fun newestEntry(feed: List<FeedItem>): NewestEntry? =
+    feed.withIndex()
+        .mapNotNull { (index, item) -> (item as? FeedItem.Meal)?.let { meal -> NewestEntry(meal.entries.maxOf { it.id }, index) } }
+        .maxByOrNull { it.id }
 
 private fun localAt(millis: Long, zone: TimeZone) =
     kotlin.time.Instant.fromEpochMilliseconds(millis).toLocalDateTime(zone)

@@ -886,7 +886,9 @@ class DiaryViewModel(
                     awaitsOffer(loaded.offers, lastEntryAt) ||
                     awaitsBrowser(loaded.browsers, lastEntryAt)
                 )
-        val bubbles = groupIntoBubbles(dayTotals.entries, zone, now, activeMeal = pastMeal)
+        // Кто когда говорил: после реплики блюдо встаёт новым пузырьком под ней.
+        val breaks = loaded.said.filter { it.hiddenAt == null }.map { it.createdAt }
+        val bubbles = groupIntoBubbles(dayTotals.entries, zone, now, activeMeal = pastMeal, breaks = breaks)
         // Убранное корзинкой в переписку не встаёт; ждать ответа оно не может — убирается только отвеченное.
         val said = loaded.said.map { it.toFeedItem(address) } +
             loaded.offers.filter { it.hiddenAt == null }.map { it.toFeedItem() } +
