@@ -120,6 +120,53 @@ class AdminRoutesTest {
         assertEquals(MILK, json("/admin/api/products").jsonArray.single().jsonObject.str("gtin"))
     }
 
+    /**
+     * Телефон прочёл код неверно — в карточке он поправлен: товар публикуется под верным кодом,
+     * а присланный неверный уходит из очереди отклонённым, голоса за ним остаются в истории.
+     */
+    @Test
+    fun `поправленный в карточке код публикует товар под ним`() = app {
+        contribute("Молоко", kcal = 59, gtin = MISREAD)
+
+        val published = postJson(
+            "/admin/api/gtin/$MISREAD/publish",
+            """{"gtin":"$MILK","name":"Молоко","kcal100":59,"prot100":290,"fat100":320,"carb100":470}""",
+        )
+
+        assertEquals(HttpStatusCode.OK, published.status)
+        assertEquals(HttpStatusCode.OK, client.get("/v1/products/$MILK").status)
+        assertEquals(HttpStatusCode.NotFound, client.get("/v1/products/$MISREAD").status)
+        assertEquals(JsonArray(emptyList()), json("/admin/api/queue"))
+        assertEquals("rejected", json("/admin/api/gtin/$MISREAD").jsonObject["decision"]!!.jsonObject.str("verdict"))
+    }
+
+    /** Код поправлен у уже опубликованного: под неверным товар телефону больше не отдаётся. */
+    @Test
+    fun `поправленный код опубликованного товара снимает его с неверного`() = app {
+        contribute("Молоко", kcal = 59, gtin = MISREAD)
+        val milk = """"name":"Молоко","kcal100":59,"prot100":290,"fat100":320,"carb100":470"""
+        postJson("/admin/api/gtin/$MISREAD/publish", "{$milk}")
+
+        postJson("/admin/api/gtin/$MISREAD/publish", """{"gtin":"$MILK",$milk}""")
+
+        assertEquals(HttpStatusCode.NotFound, client.get("/v1/products/$MISREAD").status)
+        assertEquals(listOf(MILK), json("/admin/api/products").jsonArray.map { it.jsonObject.str("gtin") })
+    }
+
+    /** Неверный поправленный код не публикуется вовсе — ни под ним, ни под присланным. */
+    @Test
+    fun `поправленный код с неверной контрольной цифрой не публикуется`() = app {
+        contribute("Молоко", kcal = 59)
+
+        val published = postJson(
+            "/admin/api/gtin/$MILK/publish",
+            """{"gtin":"4600699500002","name":"Молоко","kcal100":59,"prot100":290,"fat100":320,"carb100":470}""",
+        )
+
+        assertEquals(HttpStatusCode.BadRequest, published.status)
+        assertEquals(1, json("/admin/api/queue").jsonArray.size)
+    }
+
     /** Клетчатка видна у каждого голоса, а к публикации предложена медиана тех, кто её прислал. */
     @Test
     fun `клетчатка голосов видна в карточке и в предложении`() = app {
@@ -241,5 +288,8 @@ class AdminRoutesTest {
 
     private companion object {
         const val MILK = "4600699500001"
+
+        /** Верный по контрольной цифре, но не тот: так телефон читает код с мятой пачки. */
+        const val MISREAD = "4630015181294"
     }
 }

@@ -144,6 +144,7 @@ async function renderCard(gtin) {
       </tbody>
     </table>
     <form id="form">
+      <label class="wide">Штрих-код<input name="gtin" class="mono" inputmode="numeric" value="${esc(gtin)}" required></label>
       <label class="wide">Название<input name="name" value="${esc(s.name)}" required></label>
       <label>Бренд<input name="brand" value="${esc(s.brand ?? '')}"></label>
       <label>ккал<input name="kcal100" type="number" min="0" max="900" value="${s.kcal100}"></label>
@@ -164,7 +165,7 @@ async function renderCard(gtin) {
   const read = () => {
     const v = Object.fromEntries(new FormData(form));
     return {
-      name: v.name.trim(), brand: v.brand.trim() || null, kcal100: Math.round(+v.kcal100),
+      gtin: v.gtin.trim(), name: v.name.trim(), brand: v.brand.trim() || null, kcal100: Math.round(+v.kcal100),
       prot100: Math.round(+v.prot100 * 100), fat100: Math.round(+v.fat100 * 100), carb100: Math.round(+v.carb100 * 100),
       // Пустое поле — клетчатка неизвестна, а не ноль.
       fiber100: v.fiber100 === '' ? null : Math.round(+v.fiber100 * 100),

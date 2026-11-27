@@ -103,16 +103,23 @@ fun Route.adminRoutes(
             }
         }
 
+        // Код в теле — поправленный в карточке: телефон мог прочесть его неверно.
+        // Тогда товар встаёт под верным, а присланный уходит из очереди отклонённым
+        // и снимается с публикации, если уже был опубликован.
         post("/gtin/{gtin}/publish") {
             local {
-                val gtin = call.parameters["gtin"].orEmpty()
-                val product = call.receiveProduct(gtin)
-                if (product == null || !Gtin.isValid(gtin) || !product.nutriments.isPlausible()) {
+                val sent = call.parameters["gtin"].orEmpty()
+                val product = call.receiveProduct(sent)
+                if (product == null || !Gtin.isValid(product.gtin) || !product.nutriments.isPlausible()) {
                     call.respondText("нужны название, КБЖУ в пределах и верный код", status = HttpStatusCode.BadRequest)
                     return@local
                 }
                 db.upsertProduct(product, now())
-                db.decide(gtin, Verdict.PUBLISHED, now())
+                db.decide(product.gtin, Verdict.PUBLISHED, now())
+                if (product.gtin != sent) {
+                    db.deleteProduct(sent)
+                    db.decide(sent, Verdict.REJECTED, now())
+                }
                 call.respondJson(product.toJson())
             }
         }
@@ -194,6 +201,7 @@ private fun suggest(votes: List<Vote>, brand: String?): Product? {
     )
 }
 
+/** [gtin] — код из адреса; поправленный в теле важнее. */
 private suspend fun ApplicationCall.receiveProduct(gtin: String): Product? {
     val body = try {
         Json.parseToJsonElement(receiveText()) as? JsonObject
@@ -203,7 +211,7 @@ private suspend fun ApplicationCall.receiveProduct(gtin: String): Product? {
     fun int(key: String) = (body[key] as? JsonPrimitive)?.intOrNull
     fun text(key: String) = (body[key] as? JsonPrimitive)?.contentOrNull?.trim()?.takeIf { it.isNotEmpty() }
     return Product(
-        gtin = gtin,
+        gtin = text("gtin") ?: gtin,
         name = text("name") ?: return null,
         brand = text("brand"),
         nutriments = Nutriments(int("kcal100") ?: return null, int("prot100") ?: return null, int("fat100") ?: return null, int("carb100") ?: return null),
