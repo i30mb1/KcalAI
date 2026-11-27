@@ -114,7 +114,13 @@ private val STAGE_HEIGHT = 77.dp
  * стоят слева от него. У прошлого дня пузырёк — приём пищи: с названием и цифрами внутри.
  */
 @Composable
-fun MealBubble(item: FeedItem.Meal, onEntry: (DiaryEntryEntity) -> Unit, vanishing: Long? = null) {
+fun MealBubble(
+    item: FeedItem.Meal,
+    onEntry: (DiaryEntryEntity) -> Unit,
+    /** Тап по цифрам пузырька — назвать его своим блюдом; у одного продукта не нажимаются. */
+    onName: (List<DiaryEntryEntity>) -> Unit,
+    vanishing: Long? = null,
+) {
     // Удаляют единственный продукт — уходит весь пузырёк, значит и рассыпается весь.
     val whole = item.entries.size == 1 && item.entries.single().id == vanishing
     val chip: @Composable (DiaryEntryEntity) -> Unit = { entry ->
@@ -123,7 +129,8 @@ fun MealBubble(item: FeedItem.Meal, onEntry: (DiaryEntryEntity) -> Unit, vanishi
         }
     }
     Vanishing(whole) {
-        if (item.timed) TimedBubble(item, chip) else PastBubble(item, chip)
+        val name = { onName(item.entries) }.takeIf { item.entries.size > 1 }
+        if (item.timed) TimedBubble(item, chip, name) else PastBubble(item, chip, name)
     }
 }
 
@@ -145,9 +152,9 @@ private fun Modifier.mealCard(key: String): Modifier = this
     .padding(horizontal = BUBBLE_PADDING_H, vertical = BUBBLE_PADDING_V)
 
 @Composable
-private fun TimedBubble(item: FeedItem.Meal, chip: @Composable (DiaryEntryEntity) -> Unit) {
+private fun TimedBubble(item: FeedItem.Meal, chip: @Composable (DiaryEntryEntity) -> Unit, onName: (() -> Unit)?) {
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.Bottom) {
-        MealNumbers(item)
+        MealNumbers(item, onName)
         Spacer(Modifier.width(10.dp))
         // Продукты по одному в строке: так хватает места цифрам сбоку.
         Column(Modifier.weight(1f, fill = false).mealCard(item.key), verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -159,7 +166,7 @@ private fun TimedBubble(item: FeedItem.Meal, chip: @Composable (DiaryEntryEntity
 
 /** Калории и макросы пузырька — слева от него. У одного продукта макросы в строку: столбик был бы выше пузырька. */
 @Composable
-private fun MealNumbers(item: FeedItem.Meal) {
+private fun MealNumbers(item: FeedItem.Meal, onName: (() -> Unit)?) {
     val colors = KcalTheme.colors
     val type = KcalTheme.type
     val macros: @Composable () -> Unit = {
@@ -170,7 +177,19 @@ private fun MealNumbers(item: FeedItem.Meal) {
             Text("Кл $fiber", style = type.macro.copy(fontWeight = FontWeight.W700), color = colors.fiber.text)
         }
     }
-    Column(horizontalAlignment = Alignment.End, modifier = Modifier.padding(bottom = 2.dp)) {
+    Column(
+        horizontalAlignment = Alignment.End,
+        modifier = Modifier
+            // Цифры — итог всего пузырька, поэтому тап по ним делает из него блюдо.
+            .then(
+                if (onName != null) {
+                    Modifier.clip(RoundedCornerShape(KcalShapes.tile)).clickable(onClickLabel = "Сохранить блюдом", onClick = onName)
+                } else {
+                    Modifier
+                }
+            )
+            .padding(start = 4.dp, end = 4.dp, bottom = 2.dp),
+    ) {
         Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(3.dp)) {
             Text("${item.totals.kcal}", style = type.number, color = colors.text)
             Text("ккал", style = type.label, color = colors.text3)
@@ -184,7 +203,7 @@ private fun MealNumbers(item: FeedItem.Meal) {
 }
 
 @Composable
-private fun PastBubble(item: FeedItem.Meal, chip: @Composable (DiaryEntryEntity) -> Unit) {
+private fun PastBubble(item: FeedItem.Meal, chip: @Composable (DiaryEntryEntity) -> Unit, onName: (() -> Unit)?) {
     val colors = KcalTheme.colors
     val type = KcalTheme.type
 
@@ -200,7 +219,11 @@ private fun PastBubble(item: FeedItem.Meal, chip: @Composable (DiaryEntryEntity)
                     .mealCard(item.key),
                 verticalArrangement = Arrangement.spacedBy(6.dp),
             ) {
-                Row(verticalAlignment = Alignment.Bottom) {
+                // Заголовок с калориями — итог приёма: тап по нему делает из приёма блюдо.
+                Row(
+                    verticalAlignment = Alignment.Bottom,
+                    modifier = if (onName != null) Modifier.clickable(onClickLabel = "Сохранить блюдом", onClick = onName) else Modifier,
+                ) {
                     Text(
                         item.meal.title,
                         style = type.bubbleTitle,
@@ -842,6 +865,7 @@ fun AskBubble(item: FeedItem.Ask, onYes: () -> Unit, onNo: () -> Unit, onHide: (
         MascotQuestion.STEPS -> "Считать" to "Не надо"
         MascotQuestion.REPEAT -> "Как вчера" to "Нет"
         MascotQuestion.WEB -> "Расскажи" to "Не сейчас"
+        MascotQuestion.DISH -> "Расскажи" to "Не сейчас"
     }
     IncomingBubble(item, onHide = onHide, hideLater = true) {
         Answerable(item.choice, yes, no, onYes, onNo, item.text, item.time)

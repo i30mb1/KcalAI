@@ -1,0 +1,188 @@
+package n7.kcalai.repositories
+
+import kotlinx.coroutines.runBlocking
+import n7.kcalai.database.DiaryEntryEntity
+import n7.kcalai.database.DishDao
+import n7.kcalai.database.DishPartEntity
+import n7.kcalai.database.UserFoodDao
+import n7.kcalai.database.UserFoodEntity
+import n7.kcalai.database.totals
+import n7.kcalai.model.EntrySource
+import n7.kcalai.model.FoodRef
+import n7.kcalai.model.MealType
+import n7.kcalai.model.parseFoodRef
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertNotNull
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+
+/** Пузырёк — одним блюдом: свой продукт с составом, и записи пузырька становятся одной. */
+class DishRepositoryTest {
+
+    private val diaryDao = FakeDiaryDao()
+    private val userFoods = FakeUserFoods()
+    private val dishDao = FakeDishDao()
+    private val dishes = DishRepository(userFoods, dishDao, diaryDao)
+
+    private suspend fun entry(name: String, grams: Int, kcal100: Int, createdAt: Long, fiber100: Int? = null): DiaryEntryEntity {
+        val entry = DiaryEntryEntity(
+            dateEpochDay = DAY, meal = MealType.LUNCH, displayName = name, grams = grams, kcal100 = kcal100,
+            prot100 = 1000, fat100 = 200, carb100 = 500, source = EntrySource.TEXT, foodRef = "generic:7",
+            createdAt = createdAt, fiber100 = fiber100,
+        )
+        return entry.copy(id = diaryDao.insert(entry))
+    }
+
+    @Test
+    fun `пузырёк становится одной записью блюда на месте первой`() = runBlocking {
+        val buckwheat = entry("Гречка", 200, 110, createdAt = 1000)
+        val chicken = entry("Куриная грудка", 150, 165, createdAt = 2000)
+        val before = buckwheat.totals().kcal + chicken.totals().kcal
+
+        val id = assertNotNull(dishes.save("  Гречка с курицей ", listOf(buckwheat, chicken), now = 9000))
+
+        val day = diaryDao.since(DAY)
+        assertEquals(listOf(id), day.map { it.id })
+        val dish = day.single()
+        assertEquals("Гречка с курицей", dish.displayName)
+        assertEquals(350, dish.grams)
+        assertEquals(MealType.LUNCH, dish.meal)
+        // На месте первой записи пузырька, а не в конце дня.
+        assertEquals(1000, dish.createdAt)
+        assertTrue(kotlin.math.abs(dish.totals().kcal - before) <= 2)
+        assertEquals(FoodRef.User(userFoods.rows.single().id), parseFoodRef(dish.foodRef))
+    }
+
+    @Test
+    fun `блюдо — свой продукт с порцией всего набора и составом`() = runBlocking {
+        val buckwheat = entry("Гречка", 200, 110, createdAt = 1000)
+        val chicken = entry("Куриная грудка", 150, 165, createdAt = 2000)
+
+        dishes.save("Гречка с курицей", listOf(chicken, buckwheat), now = 9000)
+
+        val food = userFoods.rows.single()
+        assertEquals("Гречка с курицей", food.name)
+        assertNull(food.barcode, "без кода: в общую базу блюдо не уходит")
+        assertEquals(350, food.servingG)
+        assertEquals(134, food.kcal100)
+        // Состав — в том порядке, в каком продукты стояли в пузырьке.
+        assertEquals(listOf("Гречка" to 200, "Куриная грудка" to 150), dishDao.parts(food.id).map { it.name to it.grams })
+        assertTrue(dishes.any())
+    }
+
+    @Test
+    fun `одно блюдо или без названия — не сохраняется`() = runBlocking {
+        val buckwheat = entry("Гречка", 200, 110, createdAt = 1000)
+        val chicken = entry("Куриная грудка", 150, 165, createdAt = 2000)
+
+        assertNull(dishes.save("Гречка", listOf(buckwheat), now = 9000))
+        assertNull(dishes.save("  ", listOf(buckwheat, chicken), now = 9000))
+        assertEquals(2, diaryDao.since(DAY).size)
+        assertFalse(dishes.any())
+    }
+
+    @Test
+    fun `состав находится по записи блюда`() = runBlocking {
+        val id = dishes.save(
+            "Гречка с курицей",
+            listOf(entry("Гречка", 200, 110, createdAt = 1000), entry("Куриная грудка", 150, 165, createdAt = 2000)),
+            now = 9000,
+        )!!
+
+        val dish = assertNotNull(dishes.dishOf(diaryDao.findById(id)!!))
+        assertEquals("Гречка с курицей", dish.name)
+        assertEquals(350, dish.grams)
+        assertNull(dishes.dishOf(entry("Огурец", 100, 15, createdAt = 3000)), "обычный продукт — не блюдо")
+    }
+
+    @Test
+    fun `правка состава пересчитывает блюдо и эту запись, прошлые записи не трогает`() = runBlocking {
+        val id = dishes.save(
+            "Гречка с курицей",
+            listOf(entry("Гречка", 200, 110, createdAt = 1000), entry("Куриная грудка", 150, 165, createdAt = 2000)),
+            now = 9000,
+        )!!
+        val old = diaryDao.findById(id)!!
+        val yesterday = old.copy(id = diaryDao.insert(old.copy(id = 0, dateEpochDay = DAY - 1)), dateEpochDay = DAY - 1)
+
+        // Курицы меньше — 100 г; гречку убрали совсем — не бывает: ноль убирает продукт из состава.
+        val edited = assertNotNull(dishes.update(old, "Курица с гречкой", grams = listOf(200, 100)))
+
+        assertEquals("Курица с гречкой", edited.displayName)
+        assertEquals(300, edited.grams, "съедено всё блюдо — и после правки всё")
+        assertEquals(edited, diaryDao.findById(id))
+        val food = userFoods.rows.single()
+        assertEquals("Курица с гречкой", food.name)
+        assertEquals(300, food.servingG)
+        assertEquals(listOf(200, 100), dishDao.parts(food.id).map { it.grams })
+        assertEquals(yesterday, diaryDao.findById(yesterday.id), "вчерашняя запись осталась как была")
+    }
+
+    @Test
+    fun `ноль убирает продукт, а пустое блюдо не сохраняется`() = runBlocking {
+        val id = dishes.save(
+            "Гречка с курицей",
+            listOf(entry("Гречка", 200, 110, createdAt = 1000), entry("Куриная грудка", 150, 165, createdAt = 2000)),
+            now = 9000,
+        )!!
+        val entry = diaryDao.findById(id)!!
+
+        assertNull(dishes.update(entry, "Пусто", grams = listOf(0, 0)))
+        val edited = assertNotNull(dishes.update(entry, "Гречка", grams = listOf(200, 0)))
+        assertEquals(listOf("Гречка"), dishDao.parts(userFoods.rows.single().id).map { it.name })
+        assertEquals(110, edited.kcal100)
+    }
+
+    @Test
+    fun `съеденная половина остаётся половиной`() = runBlocking {
+        val id = dishes.save(
+            "Гречка с курицей",
+            listOf(entry("Гречка", 200, 110, createdAt = 1000), entry("Куриная грудка", 150, 165, createdAt = 2000)),
+            now = 9000,
+        )!!
+        diaryDao.updateGrams(id, 175)
+
+        val edited = assertNotNull(dishes.update(diaryDao.findById(id)!!, "Гречка с курицей", grams = listOf(200, 100)))
+
+        assertEquals(175, edited.grams)
+    }
+
+    private companion object {
+        const val DAY = 20_000L
+    }
+}
+
+private class FakeUserFoods : UserFoodDao {
+    val rows = mutableListOf<UserFoodEntity>()
+
+    override suspend fun insert(food: UserFoodEntity): Long {
+        val id = (rows.maxOfOrNull { it.id } ?: 0) + 1
+        rows += food.copy(id = id)
+        return id
+    }
+
+    override suspend fun update(food: UserFoodEntity) {
+        rows.replaceAll { if (it.id == food.id) food else it }
+    }
+
+    override suspend fun findByBarcode(barcode: String): UserFoodEntity? = rows.find { it.barcode == barcode }
+    override suspend fun findById(id: Long): UserFoodEntity? = rows.find { it.id == id }
+    override suspend fun all(): List<UserFoodEntity> = rows.toList()
+}
+
+private class FakeDishDao : DishDao {
+    private val rows = mutableListOf<DishPartEntity>()
+
+    override suspend fun insert(parts: List<DishPartEntity>) {
+        parts.forEach { rows += it.copy(id = rows.size + 1L) }
+    }
+
+    override suspend fun parts(dishId: Long): List<DishPartEntity> = rows.filter { it.dishId == dishId }.sortedBy { it.position }
+    override suspend fun deleteParts(dishId: Long) {
+        rows.removeAll { it.dishId == dishId }
+    }
+
+    override suspend fun any(): Boolean = rows.isNotEmpty()
+}

@@ -777,6 +777,71 @@ class MascotBrainTest {
         assertNull(brain.offerWeb(used = { true }, clock = at(now + 70.days)), "уже пользуются — молчат")
     }
 
+    /** Своё блюдо Яйцо предлагает вопросом — «рассказать?», без инструкции, — когда в дне уже несколько продуктов. */
+    @Test
+    fun `своё блюдо Яйцо предлагает вопросом, когда сегодня записано несколько продуктов`() = runTest {
+        started()
+        eat("Гречка", now - 30.minutes)
+        eat("Курица", now - 29.minutes)
+
+        val said = brain().offerDish(used = { false }, clock = at(now))
+
+        assertNotNull(said)
+        assertEquals(MascotQuestion.DISH, said.question)
+        assertEquals(Mascot.EGG, said.mascot)
+        assertFalse("калори" in said.text.lowercase(), said.text)
+    }
+
+    @Test
+    fun `один продукт за день или блюда уже есть — о блюдах молчат`() = runTest {
+        started()
+        eat("Гречка", now - 30.minutes)
+
+        assertNull(brain().offerDish(used = { false }, clock = at(now)), "один продукт — набора нет")
+        eat("Курица", now - 29.minutes)
+        assertNull(brain().offerDish(used = { true }, clock = at(now)), "блюда уже заводят")
+    }
+
+    @Test
+    fun `на «да» про блюдо — как его завести, второй тап ничего не запускает`() = runTest {
+        started()
+        eat("Гречка", now - 30.minutes)
+        eat("Курица", now - 29.minutes)
+        val brain = brain()
+        brain.offerDish(used = { false }, clock = at(now))
+
+        assertTrue(brain.answerDish(yes = true, now = now + 1.minutes))
+
+        val reply = mascots.messages.value.last()
+        assertEquals(Topic.DISH_HOW.name, reply.topic)
+        assertEquals(Mascot.EGG, reply.mascot)
+        assertFalse(brain.answerDish(yes = true, now = now + 2.minutes))
+    }
+
+    @Test
+    fun `на «нет» про блюдо — без ответа, переписка не зарастает`() = runTest {
+        started()
+        eat("Гречка", now - 30.minutes)
+        eat("Курица", now - 29.minutes)
+        val brain = brain()
+        brain.offerDish(used = { false }, clock = at(now))
+
+        assertTrue(brain.answerDish(yes = false, now = now + 1.minutes))
+
+        assertEquals(MascotQuestion.DISH, mascots.messages.value.last().question)
+    }
+
+    @Test
+    fun `блюдо сохранили — Яйцо подтверждает`() = runTest {
+        started()
+
+        val said = brain().dishSaved("Гречка с курицей", now)
+
+        assertEquals(Topic.DISH_SAVED.name, said?.topic)
+        assertTrue("гречка с курицей" in said!!.text.lowercase(), said.text)
+        assertEquals(Mascot.EGG, said?.mascot)
+    }
+
     /** Человек спросил — отвечают сразу и сколько угодно раз: он хочет освежить в памяти. */
     @Test
     fun `по просьбе адрес называют снова`() = runTest {

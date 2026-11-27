@@ -184,6 +184,16 @@ class WebSessionTest {
     }
 
     @Test
+    fun `пузырёк блюдом доходит до дневника`() = runTest {
+        val browser = admitted()
+
+        browser.say(ToPhone.SaveDish(entryIds = listOf(7, 8), name = "Гречка с курицей"))
+        runCurrent()
+
+        assertEquals(listOf(listOf(7L, 8L) to "Гречка с курицей"), diary.dishes)
+    }
+
+    @Test
     fun `дневник на странице обновляется сам`() = runTest {
         val browser = admitted()
 
@@ -390,6 +400,7 @@ private class FakeWebDiary : WebDiary {
     val steps = mutableListOf<Pair<Int, Int?>>()
     override val live = MutableStateFlow<TreadmillSample?>(null)
     val hidden = mutableListOf<Long>()
+    val dishes = mutableListOf<Pair<List<Long>, String>>()
 
     /** 2026-11-24. */
     override val today: Long = 20_781
@@ -430,5 +441,9 @@ private class FakeWebDiary : WebDiary {
 
     override suspend fun hideSaid(messageId: Long) {
         hidden += messageId
+    }
+
+    override suspend fun saveDish(entryIds: List<Long>, name: String) {
+        dishes += entryIds to name
     }
 }

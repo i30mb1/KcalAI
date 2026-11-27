@@ -78,6 +78,7 @@ import n7.kcalai.webapi.WebSaid
 import n7.kcalai.webapi.PageState
 import n7.kcalai.webapi.ToPhone
 import n7.kcalai.webapi.WEB_GRAMS_MAX
+import n7.kcalai.webapi.WEB_NAME_MAX
 import n7.kcalai.webapi.WebEntry
 import n7.kcalai.webapi.fiber
 import n7.kcalai.webapi.line
@@ -121,6 +122,8 @@ private sealed interface FeedRow {
 fun Feed(diary: PageState.Diary, link: PhoneLink, modifier: Modifier) {
     val day = diary.day
     var editing by remember { mutableStateOf<Long?>(null) }
+    /** Пузырёк, которому сейчас дают название, — по его первой записи. */
+    var naming by remember { mutableStateOf<Long?>(null) }
     val rows = buildList {
         add(FeedRow.Separator(dayLabel(LocalDate.fromEpochDays(day.date), LocalDate.fromEpochDays(day.today))))
         // Сегодня реплики стоят между пузырьками по времени; у прошлого дня времени записей нет — после них.
@@ -168,6 +171,12 @@ fun Feed(diary: PageState.Diary, link: PhoneLink, modifier: Modifier) {
                         onEdit = { id -> editing = id },
                         onGrams = { id, grams -> link.send(ToPhone.SetGrams(id, grams)) },
                         onDelete = { id -> link.send(ToPhone.Delete(id)) },
+                        naming = naming == row.entries.first().id,
+                        onName = { naming = row.entries.first().id }.takeIf { row.entries.size > 1 },
+                        onNamed = { name ->
+                            name?.let { link.send(ToPhone.SaveDish(row.entries.map { it.id }, it)) }
+                            naming = null
+                        },
                     )
                     is FeedRow.Said -> IncomingLine(row.line, links = row.links)
                     // Корзинка рассыпает реплику на крошки, и только потом она уходит — здесь и на телефоне.
@@ -182,7 +191,8 @@ fun Feed(diary: PageState.Diary, link: PhoneLink, modifier: Modifier) {
 
 /**
  * Пузырёк еды, как в приложении: сегодняшний — только еда и время, калории и макросы слева от него;
- * прошлого дня — приём с названием и цифрами внутри.
+ * прошлого дня — приём с названием и цифрами внутри. Клик по цифрам — назвать пузырёк своим блюдом:
+ * поле названия встаёт над ним.
  */
 @Composable
 private fun MealBubble(
@@ -192,6 +202,27 @@ private fun MealBubble(
     onEdit: (Long?) -> Unit,
     onGrams: (Long, Int) -> Unit,
     onDelete: (Long) -> Unit,
+    naming: Boolean,
+    /** Клик по цифрам; `null` — продукт один, и блюда из него не бывает. */
+    onName: (() -> Unit)?,
+    /** Название дано; `null` — передумали. */
+    onNamed: (String?) -> Unit,
+) {
+    Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        if (naming) DishNamer(onNamed)
+        MealCard(meal, entries, editing, onEdit, onGrams, onDelete, onName)
+    }
+}
+
+@Composable
+private fun MealCard(
+    meal: MealType?,
+    entries: List<WebEntry>,
+    editing: Long?,
+    onEdit: (Long?) -> Unit,
+    onGrams: (Long, Int) -> Unit,
+    onDelete: (Long) -> Unit,
+    onName: (() -> Unit)?,
 ) {
     val colors = KcalTheme.colors
     val type = KcalTheme.type
@@ -245,6 +276,14 @@ private fun MealBubble(
             Column(
                 horizontalAlignment = Alignment.End,
                 modifier = Modifier
+                    // Цифры — итог всего пузырька: клик по ним делает из него блюдо.
+                    .then(
+                        if (onName != null) {
+                            Modifier.press(RoundedCornerShape(KcalShapes.chip), colors.text.copy(alpha = HOVER_ALPHA), onName)
+                        } else {
+                            Modifier
+                        }
+                    )
                     .clip(RoundedCornerShape(KcalShapes.chip))
                     .background(colors.bg.copy(alpha = PLATE_ALPHA))
                     .padding(horizontal = 12.dp, vertical = 8.dp),
@@ -279,7 +318,14 @@ private fun MealBubble(
                     .then(card),
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
-                Row(verticalAlignment = Alignment.Bottom) {
+                Row(
+                    verticalAlignment = Alignment.Bottom,
+                    modifier = if (onName != null) {
+                        Modifier.press(RoundedCornerShape(8.dp), colors.onBubble.copy(alpha = HOVER_ALPHA), onName)
+                    } else {
+                        Modifier
+                    },
+                ) {
                     // Перекус приглушён, как в приложении: это не полноценный приём пищи.
                     Text(meal.title, style = type.bubbleTitle, color = if (meal == MealType.SNACK) colors.onBubble2 else colors.onBubble)
                     Spacer(Modifier.width(9.dp))
@@ -418,6 +464,65 @@ private fun EntryEditor(entry: WebEntry, onDone: (Int?) -> Unit, onDelete: () ->
         )
     }
 }
+
+/**
+ * Название для пузырька — полем над ним, сразу с фокусом: Enter — сохранить блюдом, Esc или клик мимо —
+ * передумать.
+ */
+@Composable
+private fun DishNamer(onDone: (String?) -> Unit) {
+    val colors = KcalTheme.colors
+    val type = KcalTheme.type
+    var typed by remember { mutableStateOf("") }
+    val focus = remember { FocusRequester() }
+    var focused by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) { focus.requestFocus() }
+    val ready = typed.isNotBlank()
+
+    Row(
+        modifier = Modifier
+            .clip(RoundedCornerShape(KcalShapes.chip))
+            .background(colors.surface)
+            .padding(start = 14.dp, end = 6.dp, top = 6.dp, bottom = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(Modifier.width(DISH_NAME_DP.dp)) {
+            if (typed.isEmpty()) Text("Как назвать?", style = type.body, color = colors.text3)
+            BasicTextField(
+                value = typed,
+                onValueChange = { typed = it.take(WEB_NAME_MAX) },
+                singleLine = true,
+                textStyle = type.body.copy(color = colors.text),
+                cursorBrush = SolidColor(colors.text),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .focusRequester(focus)
+                    .onFocusChanged { state ->
+                        if (focused && !state.isFocused) onDone(null)
+                        focused = state.isFocused
+                    }
+                    .onPreviewKeyEvent { event ->
+                        if (event.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
+                        when (event.key) {
+                            Key.Enter, Key.NumPadEnter -> {
+                                if (ready) onDone(typed.trim())
+                                true
+                            }
+                            Key.Escape -> {
+                                onDone(null)
+                                true
+                            }
+                            else -> false
+                        }
+                    },
+            )
+        }
+        Spacer(Modifier.width(8.dp))
+        PageChip("Сохранить блюдом", primary = ready, onClick = { if (ready) onDone(typed.trim()) })
+    }
+}
+
+private const val DISH_NAME_DP = 220
 
 @Composable
 private fun MacroValue(macro: Macro, centigrams: Int, onBubble: Boolean) {

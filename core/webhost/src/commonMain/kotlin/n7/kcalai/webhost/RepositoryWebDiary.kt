@@ -79,6 +79,8 @@ class RepositoryWebDiary(
     private val keepPage: suspend (PageGrace) -> Unit,
     private val stepsGoal: Flow<StepsSettings> = flowOf(StepsSettings()),
     private val saveSteps: suspend (goal: Int, heightCm: Int?) -> Unit = { _, _ -> },
+    /** Записи пузырька — своим блюдом; персонаж подтверждает, как в приложении. */
+    private val keepDish: suspend (entries: List<DiaryEntryEntity>, name: String) -> Unit = { _, _ -> },
     private val suggestList: suspend (String) -> FoodList? = { null },
     private val clock: Clock = Clock.System,
     private val zone: TimeZone = TimeZone.currentSystemDefault(),
@@ -192,6 +194,13 @@ class RepositoryWebDiary(
     override suspend fun setSteps(goal: Int, heightCm: Int?) = saveSteps(goal, heightCm)
 
     override suspend fun hideSaid(messageId: Long) = hide(messageId)
+
+    /** Блюдо — только из записей одного дня: пузырёк не бывает из двух дней. */
+    override suspend fun saveDish(entryIds: List<Long>, name: String) {
+        val entries = entryIds.mapNotNull { diary.entry(it) }
+        if (entries.size < 2 || entries.map { it.dateEpochDay }.distinct().size != 1) return
+        keepDish(entries, name)
+    }
 
     private suspend fun found(query: String): List<ResolvedItem> = remember(query, suggestFood(query))
 

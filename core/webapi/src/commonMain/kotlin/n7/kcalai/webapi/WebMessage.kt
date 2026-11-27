@@ -75,6 +75,9 @@ sealed interface ToPhone {
 
     data class Delete(val entryId: Long) : ToPhone
 
+    /** Пузырёк — своим блюдом: его записи [entryIds] станут одной записью блюда [name]. */
+    data class SaveDish(val entryIds: List<Long>, val name: String) : ToPhone
+
     /** Показать другой день — из недели или стрелками по неделям. Будущее не открывается. */
     data class Open(val day: Long) : ToPhone
 
@@ -270,6 +273,7 @@ fun encode(message: ToPhone): String = envelope(
         is ToPhone.Add -> "add"
         is ToPhone.SetGrams -> "grams"
         is ToPhone.Delete -> "delete"
+        is ToPhone.SaveDish -> "dish"
         is ToPhone.Open -> "open"
         is ToPhone.SetGoal -> "goal"
         is ToPhone.SetName -> "name"
@@ -294,6 +298,10 @@ fun encode(message: ToPhone): String = envelope(
             put("grams", message.grams)
         }
         is ToPhone.Delete -> put("id", message.entryId)
+        is ToPhone.SaveDish -> {
+            put("ids", buildJsonArray { message.entryIds.forEach { add(JsonPrimitive(it)) } })
+            put("name", message.name)
+        }
         is ToPhone.Open -> put("day", message.day)
         is ToPhone.SetGoal -> {
             put("prot", message.prot)
@@ -450,6 +458,11 @@ fun parseToPhone(text: String): ToPhone? {
         )
         "grams" -> ToPhone.SetGrams(entryId = json.long("id") ?: return null, grams = json.grams() ?: return null)
         "delete" -> ToPhone.Delete(entryId = json.long("id") ?: return null)
+        "dish" -> ToPhone.SaveDish(
+            entryIds = (json["ids"] as? JsonArray)?.mapNotNull { (it as? JsonPrimitive)?.longOrNull }?.distinct()
+                ?.takeIf { it.size > 1 } ?: return null,
+            name = json.text("name")?.trim()?.takeIf { it.isNotEmpty() }?.take(WEB_NAME_MAX) ?: return null,
+        )
         "open" -> ToPhone.Open(day = json.long("day") ?: return null)
         "goal" -> ToPhone.SetGoal(
             prot = json.goalGrams("prot") ?: return null,

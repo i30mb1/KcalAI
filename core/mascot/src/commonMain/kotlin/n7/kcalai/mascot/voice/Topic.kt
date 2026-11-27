@@ -84,6 +84,12 @@ enum class Topic(val kind: TopicKind) {
     /** «Нет» на предложение вести дневник с компьютера: без адреса, и как к нему вернуться. */
     WEB_LATER(TopicKind.ANSWER),
 
+    /** «Да» на предложение своих блюд: как завести блюдо из пузырька. */
+    DISH_HOW(TopicKind.ANSWER),
+
+    /** Пузырёк сохранили блюдом: дальше его записывают названием. */
+    DISH_SAVED(TopicKind.ANSWER),
+
     /** Адрес страницы спросили, а его нет: телефон не в Wi-Fi. */
     WEB_NO_WIFI(TopicKind.ANSWER),
 

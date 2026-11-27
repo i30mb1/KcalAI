@@ -55,6 +55,7 @@ import n7.kcalai.remote.SeedSource
 import n7.kcalai.remote.ServerProbe
 import n7.kcalai.remote.VkusVillProductSource
 import n7.kcalai.repositories.DiaryRepository
+import n7.kcalai.repositories.DishRepository
 import n7.kcalai.repositories.FoodDbSource
 import n7.kcalai.repositories.FoodRepository
 import n7.kcalai.repositories.PersonalSemantic
@@ -193,6 +194,11 @@ abstract class AppGraph {
         DiaryRepository(database.diaryDao(), database.goalDao(), database.contributionDao())
     }
 
+    /** Свои блюда: пузырёк под одним названием — свой продукт с составом. */
+    val dishRepository: DishRepository by lazy {
+        DishRepository(database.userFoodDao(), database.dishDao(), database.diaryDao())
+    }
+
     /** Прогулки по беговой дорожке, подключённой к телефону. */
     val walkRepository: WalkRepository by lazy {
         WalkRepository(database.walkDao(), TimeZone.currentSystemDefault(), height = { mascotBrain.profile.first().heightOrDefault })
@@ -320,6 +326,10 @@ abstract class AppGraph {
                 keepPage = mascotBrain::setPageGrace,
                 stepsGoal = mascotBrain.profile.map { StepsSettings(it.stepsGoalOrDefault, it.heightCm) },
                 saveSteps = mascotBrain::setSteps,
+                keepDish = { entries, name ->
+                    val now = Clock.System.now()
+                    if (dishRepository.save(name, entries, now.toEpochMilliseconds()) != null) mascotBrain.dishSaved(name.trim(), now)
+                },
             ),
             owner = mascotBrain.profile.map { it.name },
             grace = mascotBrain.profile.map { it.pageGrace },
@@ -372,6 +382,7 @@ abstract class AppGraph {
         personal = personalRepository,
         food = foodRepository,
         brain = mascotBrain,
+        dishes = dishRepository,
         onContributionQueued = onContributionQueued,
         onScanFinished = onScanFinished,
         outbox = outbox,

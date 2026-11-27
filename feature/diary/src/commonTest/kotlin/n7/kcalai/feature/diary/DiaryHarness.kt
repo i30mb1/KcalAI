@@ -22,6 +22,8 @@ import n7.kcalai.database.ContributionEntity
 import n7.kcalai.database.DailyGoalEntity
 import n7.kcalai.database.DiaryDao
 import n7.kcalai.database.DiaryEntryEntity
+import n7.kcalai.database.DishDao
+import n7.kcalai.database.DishPartEntity
 import n7.kcalai.database.GoalDao
 import n7.kcalai.database.MealGapDismissEntity
 import n7.kcalai.database.PersonalDao
@@ -39,6 +41,7 @@ import n7.kcalai.model.Nutriments
 import n7.kcalai.personal.PersonalRepository
 import n7.kcalai.repositories.DaySteps
 import n7.kcalai.repositories.DiaryRepository
+import n7.kcalai.repositories.DishRepository
 import n7.kcalai.repositories.FoodDbSource
 import n7.kcalai.repositories.FoodRepository
 import n7.kcalai.repositories.RemoteProductSource
@@ -73,6 +76,7 @@ internal class DiaryHarness(now: String = "2026-10-31T09:00:00Z") {
     val userFoodDao = FakeUserFoodDao()
     val mascotDao = FakeMascotDao()
     val peerOfferDao = FakePeerOfferDao()
+    val dishDao = FakeDishDao()
 
     /** Справочник по умолчанию не открывается: экрану он нужен в редких тестах. */
     var foodDb = FoodDbSource { error("справочник в этих тестах не открывается") }
@@ -115,6 +119,7 @@ internal class DiaryHarness(now: String = "2026-10-31T09:00:00Z") {
             personal = personal,
             food = food,
             brain = brain,
+            dishes = DishRepository(userFoodDao, dishDao, diaryDao),
             outbox = outbox,
             peerOffers = peerOffers,
             peers = peers,
@@ -351,6 +356,23 @@ internal class FakeUserFoodDao : UserFoodDao {
     override suspend fun findById(id: Long): UserFoodEntity? = foods.find { it.id == id }
 
     override suspend fun all(): List<UserFoodEntity> = foods.toList()
+}
+
+/** Состав своих блюд в памяти. */
+internal class FakeDishDao : DishDao {
+    private val rows = mutableListOf<DishPartEntity>()
+
+    override suspend fun insert(parts: List<DishPartEntity>) {
+        parts.forEach { rows += it.copy(id = rows.size + 1L) }
+    }
+
+    override suspend fun parts(dishId: Long): List<DishPartEntity> = rows.filter { it.dishId == dishId }.sortedBy { it.position }
+
+    override suspend fun deleteParts(dishId: Long) {
+        rows.removeAll { it.dishId == dishId }
+    }
+
+    override suspend fun any(): Boolean = rows.isNotEmpty()
 }
 
 internal class FakeCachedProductDao : CachedProductDao {

@@ -413,6 +413,30 @@ class MascotBrain(
     suspend fun offerWeb(used: suspend () -> Boolean, clock: Clock = Clock.System): MascotMessageEntity? =
         offerMonthly(MascotQuestion.WEB, used, clock)
 
+    /**
+     * Свои блюда — предложением Яйца: что даёт и «рассказать?». Только когда сегодня записано несколько продуктов —
+     * тогда есть что сохранить, — и не в первый день: он занят знакомством. Пока блюд нет ([used]) — раз в месяц.
+     *
+     * @return заданный вопрос; `null` — блюда уже заводят, сохранять нечего или рано
+     */
+    suspend fun offerDish(used: suspend () -> Boolean, clock: Clock = Clock.System): MascotMessageEntity? {
+        val now = clock.now()
+        if (!ateBefore(now)) return null
+        val today = now.toLocalDateTime(zone).date.toEpochDays()
+        if (diaryDao.since(today).count { it.dateEpochDay == today } < 2) return null
+        return offerMonthly(MascotQuestion.DISH, used, clock)
+    }
+
+    /** «Расскажи» или «Не сейчас» про свои блюда. На «да» Яйцо говорит, как завести; «нет» ответа не ждёт. */
+    suspend fun answerDish(yes: Boolean, now: Instant): Boolean {
+        if (dao.answer(MascotQuestion.DISH.topic, if (yes) Choice.YES else Choice.NO) == 0) return false
+        if (yes) answer(Topic.DISH_HOW, Mascot.EGG, now)
+        return true
+    }
+
+    /** Пузырёк сохранили блюдом [name] — Яйцо подтверждает и говорит, что дальше хватит названия. */
+    suspend fun dishSaved(name: String, now: Instant): MascotMessageEntity? = answer(Topic.DISH_SAVED, Mascot.EGG, now, food = name)
+
     /** Предложение функции вопросом: пока ею не пользуются — не чаще раза в месяц. */
     private suspend fun offerMonthly(question: MascotQuestion, used: suspend () -> Boolean, clock: Clock): MascotMessageEntity? {
         suspend fun due(): Boolean {

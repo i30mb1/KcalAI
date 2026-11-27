@@ -60,6 +60,7 @@ class WebMessageTest {
             ToPhone.SetGrace(PageGrace.FOREVER),
             ToPhone.SetGrams(entryId = 7, grams = 150),
             ToPhone.Delete(entryId = 9),
+            ToPhone.SaveDish(entryIds = listOf(3, 4), name = "Гречка с курицей"),
             ToPhone.Hide(messageId = 41),
             ToPhone.SetSteps(goal = 10_000, heightCm = 182),
             ToPhone.SetSteps(goal = 6_000, heightCm = null),
@@ -125,6 +126,13 @@ class WebMessageTest {
     fun `невозможная цель шагов или рост не разбираются`() {
         assertNull(parseToPhone(encode(ToPhone.SetSteps(goal = 100, heightCm = 182))))
         assertNull(parseToPhone(encode(ToPhone.SetSteps(goal = 10_000, heightCm = 40))))
+    }
+
+    /** Блюдо — из двух продуктов и больше и с названием; иначе сохранять нечего. */
+    @Test
+    fun `блюдо из одного продукта или без названия не разбирается`() {
+        assertNull(parseToPhone(encode(ToPhone.SaveDish(entryIds = listOf(3), name = "Гречка"))))
+        assertNull(parseToPhone(encode(ToPhone.SaveDish(entryIds = listOf(3, 4), name = "  "))))
     }
 
     /** Граммы со страницы — от человека, но через сеть: ноль и десять тонн не записываются. */

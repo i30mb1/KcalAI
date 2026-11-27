@@ -240,7 +240,7 @@ private class FakeContributionDao : ContributionDao {
     override suspend fun markSent(ids: List<Long>, sentAt: Long) = Unit
 }
 
-private class FakeDiaryDao : DiaryDao {
+internal class FakeDiaryDao : DiaryDao {
 
     private val entries = MutableStateFlow<List<DiaryEntryEntity>>(emptyList())
     private var nextId = 1L

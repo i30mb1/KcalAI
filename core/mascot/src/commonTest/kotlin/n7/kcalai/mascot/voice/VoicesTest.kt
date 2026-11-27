@@ -65,6 +65,8 @@ class VoicesTest {
         put(Topic.STREAK_DAY, setOf(EGG))
         put(Topic.WEEK_SUMMARY, setOf(BUTTER))
         put(Topic.WEB_LATER, setOf(GRAIN))
+        put(Topic.DISH_HOW, setOf(EGG))
+        put(Topic.DISH_SAVED, setOf(EGG))
     }
 
     /** Факты, при которых у каждой темы есть о чём сказать. */

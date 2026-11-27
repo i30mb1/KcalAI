@@ -107,6 +107,7 @@ fun DiaryRoute(viewModel: DiaryViewModel, labelDebug: Boolean = false) {
         onAskAssistant = viewModel::onAskAssistant,
         onAddProduct = viewModel::onAddProduct,
         onEditEntry = viewModel::onEditEntry,
+        onNameDish = viewModel::onNameDish,
         onUndoDelete = viewModel::onUndoDelete,
         onLogWeight = viewModel::onLogWeight,
         onSubmit = viewModel::onSubmit,
@@ -124,6 +125,7 @@ fun DiaryRoute(viewModel: DiaryViewModel, labelDebug: Boolean = false) {
                 MascotQuestion.STEPS -> viewModel.onAnswerSteps(yes)
                 MascotQuestion.REPEAT -> viewModel.onAnswerRepeat(yes)
                 MascotQuestion.WEB -> viewModel.onAnswerWeb(yes)
+                MascotQuestion.DISH -> viewModel.onAnswerDish(yes)
             }
         },
         onAnswerOffer = viewModel::onAnswerOffer,
@@ -160,6 +162,8 @@ fun DiaryRoute(viewModel: DiaryViewModel, labelDebug: Boolean = false) {
         is Overlay.EditEntry -> EntrySheet(
             entry = overlay.entry,
             pickMeal = overlay.pickMeal,
+            dish = overlay.dish,
+            onSaveDish = { name, grams -> viewModel.onSaveDishParts(overlay.entry, name, grams) },
             onSave = { grams, meal -> viewModel.onSaveEntry(overlay.entry, grams, meal) },
             onSaveProduct = { name, per100 -> viewModel.onCorrectProduct(overlay.entry, name, per100) },
             onDelete = { viewModel.onDeleteEntry(overlay.entry) },
@@ -207,6 +211,12 @@ fun DiaryRoute(viewModel: DiaryViewModel, labelDebug: Boolean = false) {
             onDismiss = viewModel::onDismissOverlay,
         )
 
+        is Overlay.NameDish -> NameDishSheet(
+            entries = overlay.entries,
+            onSave = { name -> viewModel.onSaveDish(overlay.entries, name) },
+            onDismiss = viewModel::onDismissOverlay,
+        )
+
         Overlay.Name -> NameSheet(
             onConfirm = viewModel::onAnswerName,
             onDismiss = viewModel::onDismissOverlay,
@@ -250,6 +260,8 @@ fun DiaryScreen(
     /** «Добавить» в реплике «не нашлось»: форма своего продукта с этим названием. */
     onAddProduct: (String) -> Unit,
     onEditEntry: (DiaryEntryEntity) -> Unit,
+    /** Тап по цифрам пузырька: назвать его своим блюдом. */
+    onNameDish: (List<DiaryEntryEntity>) -> Unit,
     onUndoDelete: (FeedItem.Deleted) -> Unit,
     onLogWeight: () -> Unit,
     onSubmit: () -> Boolean,
@@ -409,6 +421,7 @@ fun DiaryScreen(
                     topInset = with(density) { headerHeight.toDp() },
                     bottomInset = with(density) { composerHeight.toDp() },
                     onEditEntry = onEditEntry,
+                    onNameDish = onNameDish,
                     onUndoDelete = onUndoDelete,
                     onPickGap = onPickGap,
                     onDismissGap = onDismissGap,
@@ -548,6 +561,8 @@ private fun Feed(
     /** Высота строки ввода под лентой: последняя реплика стоит над ней. */
     bottomInset: Dp,
     onEditEntry: (DiaryEntryEntity) -> Unit,
+    /** Тап по цифрам пузырька: назвать его своим блюдом. */
+    onNameDish: (List<DiaryEntryEntity>) -> Unit,
     onUndoDelete: (FeedItem.Deleted) -> Unit,
     onPickGap: (FeedItem.Gap, FoodCandidate) -> Unit,
     onDismissGap: (MealType) -> Unit,
@@ -706,7 +721,7 @@ private fun Feed(
 
                     is FeedItem.EmptyDay -> EmptyDayBubble(item)
 
-                    is FeedItem.Meal -> MealBubble(item, onEditEntry, vanishing)
+                    is FeedItem.Meal -> MealBubble(item, onEditEntry, onNameDish, vanishing)
 
                     is FeedItem.Summary -> SummaryBubble(item, onSetGoal = onOpenGoal)
 

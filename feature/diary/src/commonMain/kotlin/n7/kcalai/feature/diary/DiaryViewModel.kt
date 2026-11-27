@@ -71,6 +71,8 @@ import n7.kcalai.model.fiberSpeech
 import n7.kcalai.model.formatDayFull
 import n7.kcalai.model.formatTime
 import n7.kcalai.model.parseFoodRef
+import n7.kcalai.model.Dish
+import n7.kcalai.model.FoodRef
 import n7.kcalai.model.serialize
 import n7.kcalai.personal.ConfirmedPick
 import n7.kcalai.personal.DayOutline
@@ -89,6 +91,7 @@ import n7.kcalai.repositories.BarcodeLookup
 import n7.kcalai.repositories.DaySummary
 import n7.kcalai.repositories.DayTotals
 import n7.kcalai.repositories.DiaryRepository
+import n7.kcalai.repositories.DishRepository
 import n7.kcalai.repositories.FoodRepository
 import n7.kcalai.repositories.LabelReading
 import n7.kcalai.resolver.ResolvedItem
@@ -104,9 +107,16 @@ sealed interface Overlay {
     /** Цель на день. [field] — куда человек ткнул: остаток или конкретная плитка. */
     data object Goal : Overlay
 
-    /** Правка записи: вес, приём пищи, удаление. Открывается тапом по чипсу в пузырьке. */
-    /** @param pickMeal выбирать ли приём: только у прошлого дня — сегодня его не называют */
-    data class EditEntry(val entry: DiaryEntryEntity, val pickMeal: Boolean = false) : Overlay
+    /**
+     * Правка записи: вес, приём пищи, удаление. Открывается тапом по чипсу в пузырьке.
+     *
+     * @param pickMeal выбирать ли приём: только у прошлого дня — сегодня его не называют
+     * @param dish состав, если запись — своё блюдо: его видно и можно поправить
+     */
+    data class EditEntry(val entry: DiaryEntryEntity, val pickMeal: Boolean = false, val dish: Dish? = null) : Overlay
+
+    /** Название для пузырька — тапом по его цифрам: записи пузырька станут одним своим блюдом. */
+    data class NameDish(val entries: List<DiaryEntryEntity>) : Overlay
 
     /** Камера: от штрих-кода до карточки нового продукта — одно окно, см. [ScanStep]. */
     data class Scan(val step: ScanStep = ScanStep.Barcode) : Overlay
@@ -254,6 +264,8 @@ class DiaryViewModel(
     private val food: FoodRepository,
     /** Мозг персонажей: их сообщения в ленте, вопросы и ответы на них. */
     private val brain: MascotBrain,
+    /** Свои блюда: пузырёк под одним названием. `null` — их нет, и цифры пузырька не нажимаются. */
+    private val dishes: DishRepository? = null,
     /**
      * Пнуть очередь отправки после того, как человек завёл продукт.
      *
@@ -632,6 +644,9 @@ class DiaryViewModel(
         val goal = data.value?.goal?.kcal?.takeIf { it > 0 }
         val reached = goal != null && reachedGoal(kcalBefore, kcalBefore + entry.totals().kcal, goal)
         show(brain.react(if (reached) MascotEvent.GoalReached else MascotEvent.Ate(entry), clock.now()))
+        // Набралось несколько продуктов — Яйцо предложит свои блюда: вопросом, в свою очередь и раз в месяц,
+        // пока блюд нет. Когда именно, решает мозг персонажей.
+        dishes?.let { known -> viewModelScope.launch { brain.offerDish(used = known::any, clock = clock) } }
     }
 
     /**
@@ -1460,7 +1475,52 @@ class DiaryViewModel(
     // --- Правка записи: вес, приём пищи, удаление -------------------------------------
 
     fun onEditEntry(entry: DiaryEntryEntity) {
-        overlay.value = Overlay.EditEntry(entry, pickMeal = entry.dateEpochDay != today)
+        val pickMeal = entry.dateEpochDay != today
+        val known = dishes
+        if (known == null || parseFoodRef(entry.foodRef) !is FoodRef.User) {
+            overlay.value = Overlay.EditEntry(entry, pickMeal)
+            return
+        }
+        // Свой продукт может оказаться блюдом: шит открывается сразу с составом, а не дорисовывает его.
+        viewModelScope.launch { overlay.value = Overlay.EditEntry(entry, pickMeal, known.dishOf(entry)) }
+    }
+
+    // --- Свои блюда -------------------------------------------------------------------
+
+    /** Тап по цифрам пузырька: назвать его блюдом. Из одного продукта блюда не бывает. */
+    fun onNameDish(entries: List<DiaryEntryEntity>) {
+        if (dishes == null || entries.size < 2) return
+        overlay.value = Overlay.NameDish(entries)
+    }
+
+    /**
+     * Пузырёк назван: его записи становятся одной записью блюда, а блюдо — своим продуктом, который
+     * находится поиском. Яйцо подтверждает одной репликой: на шаг человека — одно сообщение.
+     */
+    fun onSaveDish(entries: List<DiaryEntryEntity>, name: String) {
+        overlay.value = Overlay.None
+        val known = dishes ?: return
+        viewModelScope.launch {
+            known.save(name, entries, nowMillis()) ?: return@launch
+            brain.dishSaved(name.trim(), clock.now())
+        }
+    }
+
+    /**
+     * Поправили блюдо из записи: название и вес составляющих. Шит остаётся открытым уже с ним — как
+     * после правки продукта.
+     */
+    fun onSaveDishParts(entry: DiaryEntryEntity, name: String, grams: List<Int>) {
+        val known = dishes ?: return
+        viewModelScope.launch {
+            val edited = known.update(entry, name, grams) ?: return@launch
+            overlay.value = Overlay.EditEntry(edited, edited.dateEpochDay != today, known.dishOf(edited))
+        }
+    }
+
+    /** «Расскажи» или «Не сейчас» на предложение своих блюд. */
+    fun onAnswerDish(yes: Boolean) {
+        viewModelScope.launch { brain.answerDish(yes, clock.now()) }
     }
 
     /**

@@ -1,5 +1,10 @@
 package n7.kcalai.feature.diary
 
+import androidx.compose.runtime.mutableStateListOf
+import n7.kcalai.model.plus
+import n7.kcalai.model.NutrimentTotals
+import n7.kcalai.model.formatGrams
+import n7.kcalai.model.Dish
 import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.shape.CircleShape
 import kotlinx.coroutines.launch
@@ -473,13 +478,17 @@ private fun MacroField(
 fun EntrySheet(
     entry: DiaryEntryEntity,
     pickMeal: Boolean,
+    /** Состав, если запись — своё блюдо: виден под названием, а карандаш правит его, а не цифры на 100 г. */
+    dish: Dish?,
     onSave: (grams: Int, meal: MealType) -> Unit,
     onSaveProduct: (name: String, per100: Nutriments) -> Unit,
+    onSaveDish: (name: String, grams: List<Int>) -> Unit,
     onDelete: () -> Unit,
     onDismiss: () -> Unit,
 ) {
-    // Порция переживает переход к продукту и обратно: набранный вес не сбрасывается.
-    var grams by remember { mutableStateOf(entry.grams.toString()) }
+    // Порция переживает переход к продукту и обратно: набранный вес не сбрасывается. Поправленное блюдо
+    // меняет вес записи само — тогда и поле с ним.
+    var grams by remember(entry.grams) { mutableStateOf(entry.grams.toString()) }
     var meal by remember { mutableStateOf(entry.meal) }
     var productMode by remember { mutableStateOf(false) }
     val anchors = remember { MascotAnchors() }
@@ -495,7 +504,16 @@ fun EntrySheet(
     SheetOn(onDismiss, sheet) {
     CompositionLocalProvider(LocalMascotAnchors provides anchors) {
     Box(Modifier.observeTouches(pointer)) {
-        if (productMode) {
+        if (productMode && dish != null) {
+            DishEditor(
+                dish = dish,
+                onSave = { name, parts ->
+                    onSaveDish(name, parts)
+                    productMode = false
+                },
+                onBack = { productMode = false },
+            )
+        } else if (productMode) {
             ProductEditor(
                 entry = entry,
                 onSave = { name, per100 ->
@@ -507,6 +525,7 @@ fun EntrySheet(
         } else {
             PortionEditor(
                 entry = entry,
+                dish = dish,
                 pickMeal = pickMeal,
                 grams = grams,
                 onGrams = { grams = it },
@@ -539,6 +558,7 @@ fun EntrySheet(
 private fun PortionEditor(
     pickMeal: Boolean,
     entry: DiaryEntryEntity,
+    dish: Dish?,
     grams: String,
     onGrams: (String) -> Unit,
     meal: MealType,
@@ -573,8 +593,24 @@ private fun PortionEditor(
                 Modifier.padding(start = 10.dp).size(38.dp).clip(CircleShape).background(colors.chip).clickable(onClick = onOpenProduct),
                 contentAlignment = Alignment.Center,
             ) {
-                Icon(Icons.Outlined.Edit, contentDescription = "Поправить продукт", tint = colors.text2, modifier = Modifier.size(17.dp))
+                Icon(
+                    Icons.Outlined.Edit,
+                    contentDescription = if (dish != null) "Поправить блюдо" else "Поправить продукт",
+                    tint = colors.text2,
+                    modifier = Modifier.size(17.dp),
+                )
             }
+        }
+        // У блюда — из чего оно: состав одной строкой.
+        if (dish != null) {
+            Text(
+                dishLine(dish),
+                style = KcalTheme.type.macro,
+                color = colors.text2,
+                maxLines = 3,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.padding(top = 8.dp),
+            )
         }
 
         // Вес — крупно посередине, шаги по бокам.
@@ -598,6 +634,17 @@ private fun PortionEditor(
             }
             StepButton("+10") {
                 onGrams(((value ?: MIN_GRAMS) + GRAMS_STEP).toString())
+            }
+        }
+
+        // Блюдо едят целиком или половину — одним тапом, без клавиатуры.
+        if (dish != null) {
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(top = 10.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+            ) {
+                PortionChip("половина", value == dish.grams / 2) { onGrams((dish.grams / 2).toString()) }
+                PortionChip("вся порция", value == dish.grams) { onGrams(dish.grams.toString()) }
             }
         }
 
@@ -653,6 +700,146 @@ private fun PortionEditor(
                 .clip(RoundedCornerShape(KcalShapes.tile))
                 .clickable(onClickLabel = "Удалить ${entry.displayName}", onClick = onDelete)
                 .padding(vertical = 10.dp),
+        )
+    }
+}
+
+/** Готовая порция блюда чипсом: выбранная — тёмная. */
+@Composable
+private fun PortionChip(text: String, selected: Boolean, onClick: () -> Unit) {
+    val colors = KcalTheme.colors
+    KcalChip(onClick = onClick, background = if (selected) colors.bubble else colors.chip) {
+        Text(text, style = KcalTheme.type.chip, color = if (selected) colors.onBubble else colors.text)
+    }
+}
+
+/** Состав блюда строкой: «Гречка 200 · Куриная грудка 150». */
+internal fun dishLine(dish: Dish): String = dish.parts.joinToString("  ·  ") { "${it.name} ${it.grams}" }
+
+/**
+ * Правка блюда: название и граммы составляющих. Ноль убирает продукт. Яйцо говорит, что прошлые дни
+ * останутся как были: дневник хранит снимки.
+ */
+@Composable
+private fun DishEditor(dish: Dish, onSave: (name: String, grams: List<Int>) -> Unit, onBack: () -> Unit) {
+    val colors = KcalTheme.colors
+    var name by remember(dish) { mutableStateOf(dish.name) }
+    val grams = remember(dish) { mutableStateListOf(*dish.parts.map { it.grams.toString() }.toTypedArray()) }
+    val values = grams.map { it.toIntOrNull() ?: 0 }
+    val ready = name.isNotBlank() && values.any { it > 0 }
+
+    Column {
+        SheetSpeech(DISH_SPEECH, Modifier.padding(bottom = 14.dp))
+        NameField(name, onValueChange = { name = it })
+        dish.parts.forEachIndexed { index, part ->
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 7.dp)
+                    .clip(RoundedCornerShape(KcalShapes.tile))
+                    .background(colors.bg)
+                    .padding(horizontal = 12.dp, vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    part.name,
+                    style = KcalTheme.type.chip,
+                    // Ноль — продукт уйдёт из блюда: строка гаснет.
+                    color = if (values[index] > 0) colors.text else colors.text3,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f),
+                )
+                NumberInput(
+                    value = grams[index],
+                    onValueChange = { grams[index] = it },
+                    style = KcalTheme.type.number,
+                    placeholder = "0",
+                    modifier = Modifier.padding(start = 10.dp).width(DISH_GRAMS_WIDTH),
+                )
+                Text("г", style = KcalTheme.type.label, color = colors.text3)
+            }
+        }
+
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(top = 18.dp),
+            horizontalArrangement = Arrangement.spacedBy(9.dp),
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(48.dp)
+                    .clip(RoundedCornerShape(KcalShapes.tile))
+                    .background(colors.chip)
+                    .clickable(onClick = onBack),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = "К порции", tint = colors.text, modifier = Modifier.size(20.dp))
+            }
+            WideButton(
+                text = "Сохранить",
+                enabled = ready,
+                onClick = { if (ready) onSave(name, values) },
+                modifier = Modifier.weight(1f),
+            )
+        }
+    }
+}
+
+/** Реплика Яйца в правке блюда: что делает ноль и что будет с прошлыми днями. */
+private val DISH_SPEECH = SheetLine(Mascot.EGG, "Поправь граммы — ноль уберёт продукт. Прошлые дни останутся как были.")
+private val DISH_GRAMS_WIDTH = 56.dp
+
+/**
+ * Название для пузырька: его продукты станут одним своим блюдом. Состав, общий вес и итог — чтобы было
+ * видно, что именно сохраняется. Клавиатура — только по тапу в поле.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun NameDishSheet(entries: List<DiaryEntryEntity>, onSave: (name: String) -> Unit, onDismiss: () -> Unit) {
+    val colors = KcalTheme.colors
+    var name by remember { mutableStateOf("") }
+    val sheet = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val scope = rememberCoroutineScope()
+    val totals = entries.fold(NutrimentTotals.ZERO) { acc, entry -> acc + entry.totals() }
+    val ready = name.isNotBlank()
+
+    SheetOn(onDismiss, sheet) {
+        NameField(name, onValueChange = { name = it }, placeholder = "Как назвать?")
+        Column(Modifier.padding(top = 10.dp)) {
+            entries.forEach { entry ->
+                Row(Modifier.fillMaxWidth().padding(vertical = 7.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        entry.displayName,
+                        style = KcalTheme.type.chip,
+                        color = colors.text,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f),
+                    )
+                    Text(formatGrams(entry.grams), style = KcalTheme.type.macro, color = colors.text2, modifier = Modifier.padding(start = 10.dp))
+                }
+            }
+        }
+        Row(Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 14.dp), verticalAlignment = Alignment.Bottom) {
+            Text(formatGrams(entries.sumOf { it.grams }), style = KcalTheme.type.title, color = colors.text, modifier = Modifier.weight(1f))
+            Text("${totals.kcal} ккал", style = KcalTheme.type.number, color = colors.text2)
+        }
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            PortionTile(Macro.PROTEIN, totals.protCg, Modifier.weight(1f))
+            PortionTile(Macro.FAT, totals.fatCg, Modifier.weight(1f))
+            PortionTile(Macro.CARB, totals.carbCg, Modifier.weight(1f))
+        }
+        WideButton(
+            text = "Сохранить блюдом",
+            enabled = ready,
+            onClick = {
+                if (ready) {
+                    val title = name
+                    // Шит сначала уходит вниз, потом пузырёк меняется: пропавший за кадр шит — рывок.
+                    scope.launch { sheet.hide() }.invokeOnCompletion { onSave(title) }
+                }
+            },
+            modifier = Modifier.fillMaxWidth().padding(top = 18.dp),
         )
     }
 }
@@ -751,7 +938,7 @@ private fun ProductEditor(entry: DiaryEntryEntity, onSave: (name: String, per100
 
 /** Название продукта — полем во всю ширину, тем же шрифтом, что заголовок шита. Клавиатура — только по тапу. */
 @Composable
-private fun NameField(value: String, onValueChange: (String) -> Unit) {
+private fun NameField(value: String, onValueChange: (String) -> Unit, placeholder: String = "") {
     val colors = KcalTheme.colors
     BasicTextField(
         value = value,
@@ -763,6 +950,12 @@ private fun NameField(value: String, onValueChange: (String) -> Unit) {
             capitalization = KeyboardCapitalization.Sentences,
             imeAction = ImeAction.Done,
         ),
+        decorationBox = { field ->
+            Box {
+                if (value.isEmpty()) Text(placeholder, style = KcalTheme.type.title, color = colors.text3)
+                field()
+            }
+        },
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(KcalShapes.tile))
@@ -778,7 +971,7 @@ internal fun productSpeech(hasBarcode: Boolean): SheetLine = SheetLine(
     else "Сверь с упаковкой и поправь. Пересчитаю запись в дневнике.",
 )
 
-/** Кто где стоит в шите записи: в правке продукта Яйцо у реплики, в остальное время все за сценой. */
+/** Кто где стоит в шите записи: в правке продукта и блюда Яйцо у реплики, в остальное время все за сценой. */
 internal fun entrySheetPlaces(productMode: Boolean): Map<Mascot, MascotPlace> =
     Mascot.entries.associateWith { mascot ->
         if (productMode && mascot == Mascot.EGG) MascotPlace.Reply(SHEET_SPEECH_ANCHOR) else MascotPlace.Offstage

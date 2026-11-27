@@ -28,6 +28,7 @@ import kotlinx.coroutines.IO
         PeerOfferEntity::class,
         WebClientEntity::class,
         WalkEntity::class,
+        DishPartEntity::class,
     ],
     version = KCAL_DB_VERSION,
     exportSchema = true,
@@ -56,6 +57,8 @@ import kotlinx.coroutines.IO
         AutoMigration(from = 14, to = 15),
         // Цель шагов и рост в профиле — новые столбцы, пока не заданы — пусты.
         AutoMigration(from = 15, to = 16),
+        // Состав своих блюд — новая таблица; блюдо само — строка своих продуктов, дневник не трогается.
+        AutoMigration(from = 16, to = 17),
     ],
 )
 @ConstructedBy(KcalDatabaseConstructor::class)
@@ -72,10 +75,11 @@ abstract class KcalDatabase : RoomDatabase() {
     abstract fun peerOfferDao(): PeerOfferDao
     abstract fun webClientDao(): WebClientDao
     abstract fun walkDao(): WalkDao
+    abstract fun dishDao(): DishDao
 }
 
 /** Версия схемы базы. Константой — её читают тесты обновления и выгрузки схемы. */
-const val KCAL_DB_VERSION = 16
+const val KCAL_DB_VERSION = 17
 
 /** Реализацию для каждой платформы генерирует Room. */
 @Suppress("KotlinNoActualForExpect")
