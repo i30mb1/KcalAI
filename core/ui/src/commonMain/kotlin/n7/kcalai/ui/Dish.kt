@@ -95,6 +95,7 @@ val DishSpring = CubicBezierEasing(0.2f, 0.9f, 0.25f, 1.12f)
  * @param tilt наклон для блика
  * @param onToggle тап по карточке — зачеркнуть продукт или вернуть
  * @param onEdit долгое нажатие на карточку — вес продукта; `null` — нет такого
+ * @param shine сила блика: 1 — как на телефоне; на большом экране страницы та же полоса смотрится ярче
  */
 @Composable
 fun DishPlaque(
@@ -108,6 +109,7 @@ fun DishPlaque(
     onTap: () -> Unit,
     onToggle: (Int) -> Unit,
     onEdit: ((Int) -> Unit)? = null,
+    shine: Float = 1f,
 ) {
     val colors = KcalTheme.colors
     val opened = open != null
@@ -156,7 +158,7 @@ fun DishPlaque(
             .bringIntoViewRequester(reveal)
             .drawBehind { if (unfolded) drawRails(geometry, rails, railColor) },
         content = {
-            SealedDish(name, grams, opened, tilt, glint = { glint }, onTap)
+            SealedDish(name, grams, opened, tilt, shine, glint = { glint }, onTap)
             if (unfolded) {
                 parts.forEachIndexed { index, part ->
                     key(index) {
@@ -257,7 +259,7 @@ private fun lerp(from: Int, to: Int, fraction: Float): Int = (from + (to - from)
 
 /** Плашка блюда и стопка под ней. Раскрыли — карточки стопки гаснут: вместо них выезжают сами продукты. */
 @Composable
-private fun SealedDish(name: String, grams: Int, opened: Boolean, tilt: State<Tilt>, glint: () -> Float, onTap: () -> Unit) {
+private fun SealedDish(name: String, grams: Int, opened: Boolean, tilt: State<Tilt>, shine: Float, glint: () -> Float, onTap: () -> Unit) {
     val colors = KcalTheme.colors
     val shape = RoundedCornerShape(KcalShapes.chip)
     val darkBubble = colors.bubble.luminance() < 0.5f
@@ -287,6 +289,7 @@ private fun SealedDish(name: String, grams: Int, opened: Boolean, tilt: State<Ti
                 shape = shape,
                 rim = colors.onBubble.copy(alpha = RIM_ALPHA),
                 blend = if (darkBubble) BlendMode.Screen else BlendMode.Multiply,
+                strength = shine,
                 glint = glint,
             ),
         ) {
@@ -359,7 +362,7 @@ private fun PartCard(part: DishCard, progress: () -> Float, background: Color, l
  * @param blend как полоса ложится на плашку: на тёмной — светлит, на светлой — красит
  * @param glint от 0 до 1 — по плёнке пробегает блик: полоса проезжает и ярче, а в конце — там же, где была
  */
-private fun Modifier.dishFilm(tilt: State<Tilt>, shape: Shape, rim: Color, blend: BlendMode, glint: () -> Float): Modifier =
+private fun Modifier.dishFilm(tilt: State<Tilt>, shape: Shape, rim: Color, blend: BlendMode, strength: Float, glint: () -> Float): Modifier =
     this
         .clip(shape)
         // Своим слоем: смешение — с плашкой, а не со всем, что под ней.
@@ -381,7 +384,7 @@ private fun Modifier.dishFilm(tilt: State<Tilt>, shape: Shape, rim: Color, blend
                 start = center - BAND * (span / 2),
                 end = center + BAND * (span / 2),
             )
-            drawRect(brush, alpha = (FILM_ALPHA * (1f + 0.7f * g)).coerceAtMost(1f), blendMode = blend)
+            drawRect(brush, alpha = (FILM_ALPHA * strength * (1f + 0.7f * g)).coerceAtMost(1f), blendMode = blend)
             drawOutline(shape.createOutline(size, layoutDirection, this), rim, style = Stroke(RIM.toPx()))
         }
 

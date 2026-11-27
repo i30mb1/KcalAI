@@ -331,6 +331,8 @@ private fun MealCard(
                         tilt = dish.tilt,
                         onTap = { dish.onTap(entry.id) },
                         onToggle = { index -> dish.onToggle(entry.id, index) },
+                        // На большом экране та же полоса бьёт в глаза — здесь она вдвое тише.
+                        shine = WEB_SHINE,
                     )
                 } else if (editing == entry.id) {
                     EntryEditor(
@@ -483,6 +485,8 @@ private fun DishPen(onPen: (() -> Unit)?) {
     }
 }
 
+/** Блик плёнки блюда на странице — тише, чем на телефоне. */
+private const val WEB_SHINE = 0.45f
 private const val PEN_MS = 460
 private const val PEN_FADE_MS = 200
 
