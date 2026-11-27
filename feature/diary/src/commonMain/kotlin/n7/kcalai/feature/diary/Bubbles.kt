@@ -1,5 +1,11 @@
 package n7.kcalai.feature.diary
 
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.core.MutableTransitionState
+import kotlinx.coroutines.delay
+import androidx.compose.foundation.relocation.bringIntoViewRequester
+import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.geometry.Offset
@@ -10,8 +16,6 @@ import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.foundation.layout.fillMaxHeight
-import androidx.compose.animation.shrinkHorizontally
-import androidx.compose.animation.expandHorizontally
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.LinearEasing
@@ -22,8 +26,6 @@ import androidx.compose.animation.AnimatedVisibilityScope
 import n7.kcalai.model.DishPart
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.animation.shrinkVertically
-import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.AnimatedVisibility
@@ -168,6 +170,14 @@ fun MealBubble(
 ) {
     // Удаляют единственный продукт — уходит весь пузырёк, значит и рассыпается весь.
     val whole = item.entries.size == 1 && item.entries.single().id == vanishing
+    // Раскрытие блюда этого пузырька — одно состояние на пузырёк: пока оно раскрывается, раскрыто или
+    // собирается, размер карточки ведёт оно, а не плавный размер карточки.
+    val dishOpen = opened != null && item.entries.any { it.id == opened.entryId }
+    val tree = remember { MutableTransitionState(false) }
+    var treeEntry by remember { mutableStateOf<Long?>(null) }
+    if (dishOpen) treeEntry = opened?.entryId
+    if (tree.targetState != dishOpen) tree.targetState = dishOpen
+    val resize = tree.isIdle && !tree.currentState
     val chip: @Composable (DiaryEntryEntity) -> Unit = { entry ->
         key(entry.id) {
             val dish = (parseFoodRef(entry.foodRef) as? FoodRef.User)?.id in dishes
@@ -176,6 +186,7 @@ fun MealBubble(
                     DishChip(
                         entry = entry,
                         open = opened?.takeIf { it.entryId == entry.id },
+                        tree = tree.takeIf { treeEntry == entry.id },
                         onTap = { onDishTap(entry) },
                         onPart = { index -> onEditPart(entry, index) },
                         onRestore = { index -> onRestorePart(entry, index) },
@@ -190,16 +201,16 @@ fun MealBubble(
         val name = { onName(item.entries) }.takeIf { item.entries.size > 1 }
         // Раскрыто блюдо этого пузырька — у времени карандаш: правка всего блюда.
         val pen = item.entries.firstOrNull { it.id == opened?.entryId }?.let { open -> { onEntry(open) } }
-        if (item.timed) TimedBubble(item, chip, name, pen) else PastBubble(item, chip, name, pen)
+        if (item.timed) TimedBubble(item, chip, name, pen, resize) else PastBubble(item, chip, name, pen, resize)
     }
 }
 
 /** Тёмная карточка пузырька: форма с «хвостом» справа и плавное изменение размера. */
 @Composable
-private fun Modifier.mealCard(key: String): Modifier = this
+private fun Modifier.mealCard(key: String, resize: Boolean = true): Modifier = this
     .speechObstacle("meal:$key")
-    // Продукт добавился или пропал — пузырёк меняет размер плавно.
-    .animateContentSize(tween(RESIZE_MS, easing = FastOutSlowInEasing))
+    // Форма и фон — снаружи плавного размера: они повторяют пузырёк на каждом кадре роста, и низ остаётся
+    // скруглённым, а не обрезанным прямо.
     .clip(
         RoundedCornerShape(
             topStart = KcalShapes.bubble,
@@ -209,15 +220,24 @@ private fun Modifier.mealCard(key: String): Modifier = this
         )
     )
     .background(KcalTheme.colors.bubble)
+    // Продукт добавился или пропал — пузырёк меняет размер плавно. Пока раскрывается или собирается блюдо,
+    // размер ведёт оно само: два плавных размера разом спорили, и пузырёк рос криво.
+    .then(if (resize) Modifier.animateContentSize(tween(RESIZE_MS, easing = FastOutSlowInEasing)) else Modifier)
     .padding(horizontal = BUBBLE_PADDING_H, vertical = BUBBLE_PADDING_V)
 
 @Composable
-private fun TimedBubble(item: FeedItem.Meal, chip: @Composable (DiaryEntryEntity) -> Unit, onName: (() -> Unit)?, onPen: (() -> Unit)?) {
+private fun TimedBubble(
+    item: FeedItem.Meal,
+    chip: @Composable (DiaryEntryEntity) -> Unit,
+    onName: (() -> Unit)?,
+    onPen: (() -> Unit)?,
+    resize: Boolean,
+) {
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.Bottom) {
         MealNumbers(item, onName)
         Spacer(Modifier.width(10.dp))
         // Продукты по одному в строке: так хватает места цифрам сбоку.
-        Column(Modifier.weight(1f, fill = false).mealCard(item.key), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Column(Modifier.weight(1f, fill = false).mealCard(item.key, resize), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             item.entries.forEach { chip(it) }
             Row(Modifier.align(Alignment.End), verticalAlignment = Alignment.Bottom) {
                 PenSlot(onPen)
@@ -266,7 +286,13 @@ private fun MealNumbers(item: FeedItem.Meal, onName: (() -> Unit)?) {
 }
 
 @Composable
-private fun PastBubble(item: FeedItem.Meal, chip: @Composable (DiaryEntryEntity) -> Unit, onName: (() -> Unit)?, onPen: (() -> Unit)?) {
+private fun PastBubble(
+    item: FeedItem.Meal,
+    chip: @Composable (DiaryEntryEntity) -> Unit,
+    onName: (() -> Unit)?,
+    onPen: (() -> Unit)?,
+    resize: Boolean,
+) {
     val colors = KcalTheme.colors
     val type = KcalTheme.type
 
@@ -279,7 +305,7 @@ private fun PastBubble(item: FeedItem.Meal, chip: @Composable (DiaryEntryEntity)
                     .wrapContentWidth(Alignment.End)
                     // Ширина — по самому широкому из заголовка, чипсов и макросов.
                     .width(IntrinsicSize.Max)
-                    .mealCard(item.key),
+                    .mealCard(item.key, resize),
                 verticalArrangement = Arrangement.spacedBy(6.dp),
             ) {
                 // Заголовок с калориями — итог приёма: тап по нему делает из приёма блюдо.
@@ -345,7 +371,7 @@ private fun Vanishing(gone: Boolean, content: @Composable () -> Unit) {
 }
 
 private val CRUMB = 2.dp
-private const val RESIZE_MS = 260
+private const val RESIZE_MS = 340
 
 /** Продукт внутри пузырька. Тап открывает правку — вес, приём пищи, удаление. */
 @Composable
@@ -379,9 +405,17 @@ private fun EntryChip(entry: DiaryEntryEntity, onClick: () -> Unit) {
  * по плёнке пробегает блик.
  *
  * @param open раскрытое; `null` — собрано
+ * @param tree состояние раскрытия пузырька, если это блюдо раскрыто или только что собиралось; `null` — дерева нет
  */
 @Composable
-private fun DishChip(entry: DiaryEntryEntity, open: OpenDish?, onTap: () -> Unit, onPart: (Int) -> Unit, onRestore: (Int) -> Unit) {
+private fun DishChip(
+    entry: DiaryEntryEntity,
+    open: OpenDish?,
+    tree: MutableTransitionState<Boolean>?,
+    onTap: () -> Unit,
+    onPart: (Int) -> Unit,
+    onRestore: (Int) -> Unit,
+) {
     val opened = open != null
     // Пока раскрытое сворачивается, его продукты ещё видны.
     var parts by remember { mutableStateOf(emptyList<DishPart>()) }
@@ -391,14 +425,41 @@ private fun DishChip(entry: DiaryEntryEntity, open: OpenDish?, onTap: () -> Unit
         animationSpec = if (open?.closing == true) tween(WARN_MS.toInt(), easing = LinearEasing) else snap(),
     )
 
-    Column {
-        SealedDish(entry, opened, glint = { glint }, onTap)
-        AnimatedVisibility(
-            visible = opened,
-            enter = expandVertically(tween(TREE_MS, easing = FastOutSlowInEasing), expandFrom = Alignment.Top),
-            exit = shrinkVertically(tween(TREE_CLOSE_MS, easing = FastOutSlowInEasing), shrinkTowards = Alignment.Top),
-        ) {
-            DishTree(parts, onPart, onRestore)
+    // Раскрытое не влезло на экран — лента доезжает ровно настолько, чтобы его было видно; влезло — не
+    // двигается вовсе: лента целиком не прокручивается, и шапка не сворачивается.
+    val reveal = remember { BringIntoViewRequester() }
+    LaunchedEffect(opened) {
+        if (!opened) return@LaunchedEffect
+        delay(RESIZE_MS.toLong())
+        reveal.bringIntoView()
+    }
+
+    // Размер ведёт само раскрытие: дерево плавно растёт и сжимается, а продукты и линии появляются своим
+    // движением. Плавный размер карточки на это время выключен (см. MealBubble).
+    // Ширина дерева — по плашке: длинный продукт переносится, а не раздвигает пузырёк вбок.
+    Layout(
+        modifier = Modifier.bringIntoViewRequester(reveal),
+        content = {
+            SealedDish(entry, opened, glint = { glint }, onTap)
+            if (tree != null) {
+                AnimatedVisibility(
+                    visibleState = tree,
+                    enter = expandVertically(tween(RESIZE_MS, easing = FastOutSlowInEasing), expandFrom = Alignment.Top),
+                    exit = shrinkVertically(tween(RESIZE_MS, easing = FastOutSlowInEasing), shrinkTowards = Alignment.Top) +
+                        fadeOut(tween(PART_CLOSE_MS)),
+                ) {
+                    DishTree(parts, onPart, onRestore)
+                }
+            }
+        },
+    ) { measurables, constraints ->
+        val sealed = measurables[0].measure(constraints.copy(minWidth = 0))
+        val room = maxOf(sealed.width, TREE_MIN_WIDTH.roundToPx()).coerceAtMost(constraints.maxWidth)
+        // Собранное дерево не компонуется вовсе — второго элемента тогда нет.
+        val tree = measurables.getOrNull(1)?.measure(Constraints(maxWidth = room))
+        layout(maxOf(sealed.width, tree?.width ?: 0), sealed.height + (tree?.height ?: 0)) {
+            sealed.place(0, 0)
+            tree?.place(0, sealed.height)
         }
     }
 }
@@ -494,7 +555,8 @@ private fun AnimatedVisibilityScope.DishTree(parts: List<DishPart>, onPart: (Int
                         val scale = 0.94f + 0.06f * shown
                         scaleX = scale
                         scaleY = scale
-                        alpha = shown.coerceIn(0f, 1f) * if (part.removed) REMOVED_ALPHA else 1f
+                        // Проявляется быстрее, чем доезжает: пузырёк растёт — и в нём уже видно, что едет.
+                        alpha = (shown * 2f).coerceIn(0f, 1f) * if (part.removed) REMOVED_ALPHA else 1f
                     },
                 ) {
                     val strike = if (part.removed) TextDecoration.LineThrough else null
@@ -550,9 +612,8 @@ private fun PenSlot(onPen: (() -> Unit)?) {
     if (onPen != null) last = onPen
     AnimatedVisibility(
         visible = onPen != null,
-        enter = fadeIn(tween(FADE_MS, delayMillis = PART_DELAY)) + scaleIn(tween(PART_MS, delayMillis = PART_DELAY, easing = SPRING), initialScale = 0.6f) +
-            expandHorizontally(tween(TREE_MS)),
-        exit = fadeOut(tween(FADE_MS)) + shrinkHorizontally(tween(TREE_CLOSE_MS)),
+        enter = fadeIn(tween(FADE_MS, delayMillis = PART_DELAY)) + scaleIn(tween(PART_MS, delayMillis = PART_DELAY, easing = SPRING), initialScale = 0.6f),
+        exit = fadeOut(tween(FADE_MS)),
     ) {
         Box(
             Modifier
@@ -570,15 +631,15 @@ private fun PenSlot(onPen: (() -> Unit)?) {
 
 /** Пружинящий заход: продукт чуть проскакивает место и встаёт. */
 private val SPRING = CubicBezierEasing(0.2f, 0.9f, 0.25f, 1.12f)
-private const val TREE_MS = 420
-private const val TREE_CLOSE_MS = 300
+/** Дерево не уже этого, даже если плашка короткая: иначе продукты ломались бы на строки по слову. */
+private val TREE_MIN_WIDTH = 180.dp
 private const val STACK_MS = 350
 private const val PART_MS = 480
-private const val PART_DELAY = 80
-private const val PART_STAGGER = 60
-private const val PART_CLOSE_MS = 180
+private const val PART_DELAY = 0
+private const val PART_STAGGER = 45
+private const val PART_CLOSE_MS = 300
 private const val LINE_MS = 240
-private const val LINE_DELAY = 360
+private const val LINE_DELAY = 260
 private const val FADE_MS = 200
 private const val LINE_ALPHA = 0.34f
 private const val REMOVED_ALPHA = 0.42f

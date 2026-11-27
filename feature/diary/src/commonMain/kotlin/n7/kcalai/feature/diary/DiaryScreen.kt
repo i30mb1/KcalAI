@@ -751,9 +751,11 @@ private fun Feed(
             }
             // Зазор сверху — по соседу: реплики одной стороны подряд стоят тесно,
             // смена собеседника — просторнее, как в мессенджере. См. gapBefore.
+            // Сдвиг соседей не анимируется своей пружиной: пузырёк меняет размер плавно сам, и соседи
+            // идут за ним кадр в кадр. Со своей пружиной они догоняли каждый кадр роста и раскачивались.
             Box(
                 Modifier
-                    .animateItem(fadeOutSpec = null)
+                    .animateItem(fadeOutSpec = null, placementSpec = null)
                     .padding(top = gapBefore(feed.getOrNull(index - 1), item))
                     .popIn(origin = origin, lift = 12.dp, enabled = fresh)
             ) {
