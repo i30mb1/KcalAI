@@ -1,5 +1,11 @@
 package n7.kcalai.feature.diary
 
+import kotlinx.coroutines.launch
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.animation.core.keyframes
+import androidx.compose.animation.core.Animatable
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.animation.shrinkOut
 import androidx.compose.animation.expandIn
 import kotlin.math.roundToInt
@@ -163,21 +169,25 @@ fun MealBubble(
     opened: OpenDish? = null,
     /** Тап по плашке блюда: раскрыть или собрать. */
     onDishTap: (DiaryEntryEntity) -> Unit = {},
-    /** Тап по продукту раскрытого блюда. */
+    /** Долгое нажатие на карточку раскрытого блюда — вес продукта. */
     onEditPart: (DiaryEntryEntity, Int) -> Unit = { _, _ -> },
-    /** Тап по убранному продукту раскрытого блюда — вернуть. */
-    onRestorePart: (DiaryEntryEntity, Int) -> Unit = { _, _ -> },
+    /** Тап по карточке раскрытого блюда — зачеркнуть продукт или вернуть. */
+    onTogglePart: (DiaryEntryEntity, Int) -> Unit = { _, _ -> },
 ) {
     // Удаляют единственный продукт — уходит весь пузырёк, значит и рассыпается весь.
     val whole = item.entries.size == 1 && item.entries.single().id == vanishing
-    // Раскрытие блюда этого пузырька — одно состояние на пузырёк: пока оно раскрывается, раскрыто или
-    // собирается, размер карточки ведёт оно, а не плавный размер карточки.
-    val dishOpen = opened != null && item.entries.any { it.id == opened.entryId }
-    val tree = remember { MutableTransitionState(false) }
-    var treeEntry by remember { mutableStateOf<Long?>(null) }
-    if (dishOpen) treeEntry = opened?.entryId
-    if (tree.targetState != dishOpen) tree.targetState = dishOpen
-    val resize = tree.isIdle && !tree.currentState
+    // У каждого блюда пузырька своё раскрытие: тапнули другое блюдо — одно собирается, другое раскрывается,
+    // а не подменяют друг друга разом. Пока хоть одно раскрывается или собирается, размер карточки ведут
+    // они, а не плавный размер карточки; раскрыто и стоит — плавный размер снова работает, и правка внутри
+    // (убрали продукт — у плашки другой вес) меняет размер плавно.
+    val dishIds = item.entries.filter { (parseFoodRef(it.foodRef) as? FoodRef.User)?.id in dishes }.map { it.id }
+    val trees = remember { HashMap<Long, MutableTransitionState<Boolean>>() }
+    dishIds.forEach { id ->
+        val state = trees.getOrPut(id) { MutableTransitionState(false) }
+        val target = opened?.entryId == id
+        if (state.targetState != target) state.targetState = target
+    }
+    val resize = dishIds.all { trees[it]?.isIdle != false }
     val chip: @Composable (DiaryEntryEntity) -> Unit = { entry ->
         key(entry.id) {
             val dish = (parseFoodRef(entry.foodRef) as? FoodRef.User)?.id in dishes
@@ -186,10 +196,10 @@ fun MealBubble(
                     DishChip(
                         entry = entry,
                         open = opened?.takeIf { it.entryId == entry.id },
-                        tree = tree.takeIf { treeEntry == entry.id },
+                        tree = trees[entry.id],
                         onTap = { onDishTap(entry) },
                         onPart = { index -> onEditPart(entry, index) },
-                        onRestore = { index -> onRestorePart(entry, index) },
+                        onToggle = { index -> onTogglePart(entry, index) },
                     )
                 } else {
                     EntryChip(entry) { onEntry(entry) }
@@ -201,7 +211,7 @@ fun MealBubble(
         val name = { onName(item.entries) }.takeIf { item.entries.size > 1 }
         // Раскрыто блюдо этого пузырька — у времени карандаш: правка всего блюда.
         val pen = item.entries.firstOrNull { it.id == opened?.entryId }?.let { open -> { onEntry(open) } }
-        if (item.timed) TimedBubble(item, chip, name, pen, resize) else PastBubble(item, chip, name, pen, resize)
+        if (item.timed) TimedBubble(item, chip, name, pen, resize) else PastBubble(item, chip, name, pen, resize, stacked = dishIds.isNotEmpty())
     }
 }
 
@@ -292,6 +302,8 @@ private fun PastBubble(
     onName: (() -> Unit)?,
     onPen: (() -> Unit)?,
     resize: Boolean,
+    /** Есть блюдо — продукты по одному в строке: раскрываясь, блюдо растёт вширь, и в строках вперемешку соседи перескакивали бы со строки на строку. */
+    stacked: Boolean,
 ) {
     val colors = KcalTheme.colors
     val type = KcalTheme.type
@@ -324,8 +336,10 @@ private fun PastBubble(
                     Text("${item.totals.kcal} ккал", style = type.numberSmall, color = colors.onBubble2)
                 }
 
-                TightFlow(maxWidth = room, spacing = 7.dp) {
-                    item.entries.forEach { chip(it) }
+                if (stacked) {
+                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) { item.entries.forEach { chip(it) } }
+                } else {
+                    TightFlow(maxWidth = room, spacing = 7.dp) { item.entries.forEach { chip(it) } }
                 }
 
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom) {
@@ -414,8 +428,10 @@ private fun DishChip(
     open: OpenDish?,
     tree: MutableTransitionState<Boolean>?,
     onTap: () -> Unit,
+    /** Долгое нажатие на карточку — вес продукта. */
     onPart: (Int) -> Unit,
-    onRestore: (Int) -> Unit,
+    /** Тап по карточке — зачеркнуть продукт или вернуть. */
+    onToggle: (Int) -> Unit,
 ) {
     val colors = KcalTheme.colors
     val opened = open != null
@@ -469,9 +485,15 @@ private fun DishChip(
             if (unfolded) {
                 parts.forEachIndexed { index, part ->
                     key(index) {
-                        PartCard(part, progress = { cards[index].value }, background = cardColor) {
-                            if (part.removed) onRestore(index) else onPart(index)
-                        }
+                        PartCard(
+                            part = part,
+                            progress = { cards[index].value },
+                            background = cardColor,
+                            // Последний не зачёркивается: убрать всё — это удалить запись, для этого карандаш.
+                            last = !part.removed && parts.count { !it.removed } == 1,
+                            onToggle = { onToggle(index) },
+                            onEdit = { onPart(index) },
+                        )
                     }
                 }
             }
@@ -609,21 +631,39 @@ private fun SealedDish(entry: DiaryEntryEntity, opened: Boolean, glint: () -> Fl
 
 /**
  * Продукт раскрытого блюда — карточкой: название в одну строку (длинное — с многоточием, целиком оно в окне
- * веса), под ним граммы. Убранный бледный и зачёркнутый, тап возвращает.
+ * веса), под ним граммы. Тап зачёркивает продукт — сегодня его не было — и возвращает; зачёркнутый бледный.
+ * Долгое нажатие — вес продукта в этой записи. Последний не зачёркивается — карточка вздрагивает.
  */
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun PartCard(part: DishPart, progress: () -> Float, background: Color, onClick: () -> Unit) {
+private fun PartCard(part: DishPart, progress: () -> Float, background: Color, last: Boolean, onToggle: () -> Unit, onEdit: () -> Unit) {
     val colors = KcalTheme.colors
     val strike = if (part.removed) TextDecoration.LineThrough else null
+    val shake = remember { Animatable(0f) }
+    val scope = rememberCoroutineScope()
     Column(
         Modifier
             .graphicsLayer {
                 // Проявляется быстрее, чем доезжает: из-под плашки сразу видно, что едет.
                 alpha = (progress() * 2f).coerceIn(0f, 1f) * if (part.removed) REMOVED_ALPHA else 1f
+                translationX = shake.value * density
             }
             .clip(RoundedCornerShape(KcalShapes.chip))
             .background(background)
-            .clickable(onClick = onClick)
+            .combinedClickable(
+                onClickLabel = if (part.removed) "Вернуть" else "Зачеркнуть",
+                onLongClickLabel = "Вес продукта",
+                onLongClick = onEdit,
+                onClick = {
+                    if (last) {
+                        scope.launch {
+                            shake.animateTo(0f, keyframes { durationMillis = SHAKE_MS; -4f at 60; 3f at 140; -2f at 200 })
+                        }
+                    } else {
+                        onToggle()
+                    }
+                },
+            )
             .padding(horizontal = CARD_PADDING_H, vertical = CARD_PADDING_V),
     ) {
         Text(
@@ -679,6 +719,7 @@ private const val LINE_CLOSE_MS = 120
 private const val FADE_MS = 200
 private const val LINE_ALPHA = 0.34f
 private const val REMOVED_ALPHA = 0.42f
+private const val SHAKE_MS = 260
 
 /** От низа плашки до карточек: здесь идёт перекладина линий. */
 private val RAIL_GAP = 14.dp

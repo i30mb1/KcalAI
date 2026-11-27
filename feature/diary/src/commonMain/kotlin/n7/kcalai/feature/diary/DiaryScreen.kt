@@ -115,7 +115,7 @@ fun DiaryRoute(viewModel: DiaryViewModel, labelDebug: Boolean = false) {
         opened = opened,
         onDishTap = viewModel::onDishTap,
         onEditPart = viewModel::onEditPart,
-        onRestorePart = viewModel::onRestorePart,
+        onTogglePart = viewModel::onTogglePart,
         onUndoDelete = viewModel::onUndoDelete,
         onLogWeight = viewModel::onLogWeight,
         onSubmit = viewModel::onSubmit,
@@ -284,10 +284,10 @@ fun DiaryScreen(
     opened: OpenDish?,
     /** Тап по плашке блюда: раскрыть его в пузырьке или собрать обратно. */
     onDishTap: (DiaryEntryEntity) -> Unit,
-    /** Тап по продукту раскрытого блюда: его вес в этой записи. */
+    /** Долгое нажатие на карточку раскрытого блюда: вес продукта в этой записи. */
     onEditPart: (DiaryEntryEntity, Int) -> Unit,
-    /** Тап по убранному продукту раскрытого блюда: вернуть. */
-    onRestorePart: (DiaryEntryEntity, Int) -> Unit,
+    /** Тап по карточке раскрытого блюда: зачеркнуть продукт или вернуть. */
+    onTogglePart: (DiaryEntryEntity, Int) -> Unit,
     onUndoDelete: (FeedItem.Deleted) -> Unit,
     onLogWeight: () -> Unit,
     onSubmit: () -> Boolean,
@@ -452,7 +452,7 @@ fun DiaryScreen(
                     opened = opened,
                     onDishTap = onDishTap,
                     onEditPart = onEditPart,
-                    onRestorePart = onRestorePart,
+                    onTogglePart = onTogglePart,
                     onUndoDelete = onUndoDelete,
                     onPickGap = onPickGap,
                     onDismissGap = onDismissGap,
@@ -600,10 +600,10 @@ private fun Feed(
     opened: OpenDish?,
     /** Тап по плашке блюда: раскрыть его в пузырьке или собрать обратно. */
     onDishTap: (DiaryEntryEntity) -> Unit,
-    /** Тап по продукту раскрытого блюда: его вес в этой записи. */
+    /** Долгое нажатие на карточку раскрытого блюда: вес продукта в этой записи. */
     onEditPart: (DiaryEntryEntity, Int) -> Unit,
-    /** Тап по убранному продукту раскрытого блюда: вернуть. */
-    onRestorePart: (DiaryEntryEntity, Int) -> Unit,
+    /** Тап по карточке раскрытого блюда: зачеркнуть продукт или вернуть. */
+    onTogglePart: (DiaryEntryEntity, Int) -> Unit,
     onUndoDelete: (FeedItem.Deleted) -> Unit,
     onPickGap: (FeedItem.Gap, FoodCandidate) -> Unit,
     onDismissGap: (MealType) -> Unit,
@@ -764,7 +764,7 @@ private fun Feed(
 
                     is FeedItem.EmptyDay -> EmptyDayBubble(item)
 
-                    is FeedItem.Meal -> MealBubble(item, onEditEntry, onNameDish, vanishing, dishes, opened, onDishTap, onEditPart, onRestorePart)
+                    is FeedItem.Meal -> MealBubble(item, onEditEntry, onNameDish, vanishing, dishes, opened, onDishTap, onEditPart, onTogglePart)
 
                     is FeedItem.Summary -> SummaryBubble(item, onSetGoal = onOpenGoal)
 

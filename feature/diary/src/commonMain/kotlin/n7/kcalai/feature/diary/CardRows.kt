@@ -13,8 +13,14 @@ package n7.kcalai.feature.diary
  */
 internal fun cardRows(natural: List<Int>, room: Int, gap: Int, min: Int): List<List<Int>> {
     if (natural.isEmpty()) return emptyList()
-    val perRow = ((room + gap) / (min + gap)).coerceAtLeast(1)
-    val rows = (natural.size + perRow - 1) / perRow
+    // Короткая карточка уже порога и так — на неё уходит её ширина, а не порог.
+    fun fits(row: List<Int>) = row.sumOf { minOf(it, min) } + gap * (row.size - 1) <= room
+    var rows = 1
+    while (rows < natural.size) {
+        val inRow = (natural.size + rows - 1) / rows
+        if (natural.chunked(inRow).all(::fits)) break
+        rows++
+    }
     val inRow = (natural.size + rows - 1) / rows
     return natural.chunked(inRow).map { fit(it, room, gap) }
 }

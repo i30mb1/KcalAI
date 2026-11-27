@@ -124,8 +124,7 @@ class DishRepository(
         dishDao.deleteEntryParts(entry.id)
 
         val portion = if (whole) edited.grams else entry.grams
-        diaryDao.updateProduct(entry.id, edited.name, per100.kcal100, per100.prot100, per100.fat100, per100.carb100, per100.fiber100)
-        diaryDao.updateGrams(entry.id, portion)
+        diaryDao.updatePortion(entry.id, edited.name, per100.kcal100, per100.prot100, per100.fat100, per100.carb100, per100.fiber100, portion)
         return diaryDao.findById(entry.id)
     }
 
@@ -207,8 +206,10 @@ class DishRepository(
                 )
             }
         )
-        diaryDao.updateProduct(entry.id, entry.displayName, per100.kcal100, per100.prot100, per100.fat100, per100.carb100, per100.fiber100)
-        diaryDao.updateGrams(entry.id, parts.filterNot { it.removed }.sumOf { it.grams })
+        diaryDao.updatePortion(
+            entry.id, entry.displayName, per100.kcal100, per100.prot100, per100.fat100, per100.carb100, per100.fiber100,
+            grams = parts.filterNot { it.removed }.sumOf { it.grams },
+        )
         return diaryDao.findById(entry.id)
     }
 }

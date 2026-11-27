@@ -353,6 +353,12 @@ internal class FakeDiaryDao : DiaryDao {
         }
     }
 
+    override suspend fun updatePortion(id: Long, name: String, kcal: Int, prot: Int, fat: Int, carb: Int, fiber: Int?, grams: Int) {
+        entries.value = entries.value.map {
+            if (it.id == id) it.copy(displayName = name, kcal100 = kcal, prot100 = prot, fat100 = fat, carb100 = carb, fiber100 = fiber, grams = grams) else it
+        }
+    }
+
     private companion object {
         val ORDER = compareBy<DiaryEntryEntity>({ it.dateEpochDay }, { it.createdAt }, { it.id })
     }

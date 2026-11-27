@@ -62,6 +62,16 @@ interface DiaryDao {
             "carb100 = :carb, fiber100 = :fiber WHERE id = :id"
     )
     suspend fun updateProduct(id: Long, name: String, kcal: Int, prot: Int, fat: Int, carb: Int, fiber: Int?)
+
+    /**
+     * Продукт и вес — одним запросом. Порознь лента успевала показать промежуточное: новые цифры на 100 г на
+     * старый вес — у раскрытого блюда мелькали чужие калории.
+     */
+    @Query(
+        "UPDATE diary_entry SET displayName = :name, kcal100 = :kcal, prot100 = :prot, fat100 = :fat, " +
+            "carb100 = :carb, fiber100 = :fiber, grams = :grams WHERE id = :id"
+    )
+    suspend fun updatePortion(id: Long, name: String, kcal: Int, prot: Int, fat: Int, carb: Int, fiber: Int?, grams: Int)
 }
 
 @Dao

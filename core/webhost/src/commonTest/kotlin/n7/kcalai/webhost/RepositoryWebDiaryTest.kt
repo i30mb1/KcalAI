@@ -321,6 +321,7 @@ private class FakeDiaryDao : DiaryDao {
         entries.update { list -> list.map { if (it.id == id) it.copy(meal = meal) else it } }
 
     override suspend fun updateProduct(id: Long, name: String, kcal: Int, prot: Int, fat: Int, carb: Int, fiber: Int?) = Unit
+    override suspend fun updatePortion(id: Long, name: String, kcal: Int, prot: Int, fat: Int, carb: Int, fiber: Int?, grams: Int) = Unit
 }
 
 private class FakeGoalDao : GoalDao {

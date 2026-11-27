@@ -203,7 +203,30 @@ class DishTest {
         assertEquals(listOf(false, true), vm.opened.value?.parts?.map { it.removed })
         assertEquals(200, harness.diaryDao.day(harness.today).single().grams)
 
-        vm.onRestorePart(harness.diaryDao.day(harness.today).single(), index = 1)
+        vm.onTogglePart(harness.diaryDao.day(harness.today).single(), index = 1)
+        runCurrent()
+        assertEquals(listOf(false, false), vm.opened.value?.parts?.map { it.removed })
+        assertEquals(350, harness.diaryDao.day(harness.today).single().grams)
+    }
+
+    @Test
+    fun `тап по карточке зачёркивает продукт и возвращает, последний не зачёркивается`() = runTest(dispatcher) {
+        val vm = screen()
+        backgroundScope.launch { vm.opened.collect {} }
+        val dish = savedDish(vm)
+        vm.onDishTap(dish)
+        runCurrent()
+
+        vm.onTogglePart(dish, index = 1)
+        runCurrent()
+        assertEquals(listOf(false, true), vm.opened.value?.parts?.map { it.removed })
+        assertEquals(Overlay.None, vm.state.value.overlay, "окно не открывается — тап только зачёркивает")
+
+        vm.onTogglePart(harness.diaryDao.day(harness.today).single(), index = 0)
+        runCurrent()
+        assertEquals(listOf(false, true), vm.opened.value?.parts?.map { it.removed }, "последний остаётся")
+
+        vm.onTogglePart(harness.diaryDao.day(harness.today).single(), index = 1)
         runCurrent()
         assertEquals(listOf(false, false), vm.opened.value?.parts?.map { it.removed })
         assertEquals(350, harness.diaryDao.day(harness.today).single().grams)

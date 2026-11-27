@@ -1613,8 +1613,21 @@ class DiaryViewModel(
         }
     }
 
-    /** Тап по зачёркнутому продукту — он снова в записи, с прежним весом. */
-    fun onRestorePart(entry: DiaryEntryEntity, index: Int) {
+    /**
+     * Тап по карточке раскрытого блюда: зачеркнуть продукт — сегодня его не было — или вернуть. Последний не
+     * зачёркивается: убрать всё — это удалить запись, для этого карандаш.
+     */
+    fun onTogglePart(entry: DiaryEntryEntity, index: Int) {
+        val parts = openDish.value?.takeIf { it.entryId == entry.id }?.parts ?: return
+        val part = parts.getOrNull(index) ?: return
+        when {
+            part.removed -> onRestorePart(entry, index)
+            parts.count { !it.removed } > 1 -> onSavePart(entry, index, 0)
+        }
+    }
+
+    /** Зачёркнутый продукт — снова в записи, с прежним весом. */
+    private fun onRestorePart(entry: DiaryEntryEntity, index: Int) {
         val known = dishes ?: return
         viewModelScope.launch {
             known.restorePart(entry, index)?.let { refreshOpen(it) }
