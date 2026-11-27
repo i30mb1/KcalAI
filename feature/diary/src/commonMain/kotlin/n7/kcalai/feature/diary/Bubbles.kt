@@ -1,5 +1,7 @@
 package n7.kcalai.feature.diary
 
+import androidx.compose.animation.shrinkOut
+import androidx.compose.animation.expandIn
 import kotlin.math.roundToInt
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.layout.Placeable
@@ -643,8 +645,11 @@ private fun PenSlot(onPen: (() -> Unit)?) {
     if (onPen != null) last = onPen
     AnimatedVisibility(
         visible = onPen != null,
-        enter = fadeIn(tween(FADE_MS, delayMillis = PART_DELAY)) + scaleIn(tween(PART_MS, delayMillis = PART_DELAY, easing = SPRING), initialScale = 0.6f),
-        exit = fadeOut(tween(FADE_MS)),
+        // Место под карандашом растёт и сжимается вместе с пузырьком, той же долей: он выше подписи времени,
+        // и появлявшийся или пропадавший разом, он дёргал низ пузырька — в начале раскрытия и в конце сборки.
+        enter = expandIn(tween(RESIZE_MS, easing = FastOutSlowInEasing), expandFrom = Alignment.BottomEnd) +
+            fadeIn(tween(FADE_MS, delayMillis = PART_DELAY)) + scaleIn(tween(PART_MS, delayMillis = PART_DELAY, easing = SPRING), initialScale = 0.6f),
+        exit = shrinkOut(tween(RESIZE_MS, easing = FastOutSlowInEasing), shrinkTowards = Alignment.BottomEnd) + fadeOut(tween(FADE_MS)),
     ) {
         Box(
             Modifier

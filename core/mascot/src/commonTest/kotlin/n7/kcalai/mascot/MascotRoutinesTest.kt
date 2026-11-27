@@ -19,6 +19,8 @@ import kotlinx.coroutines.test.runTest
 import kotlinx.datetime.TimeZone
 import n7.kcalai.database.ContributionDao
 import n7.kcalai.database.ContributionEntity
+import n7.kcalai.database.UserFoodDao
+import n7.kcalai.database.UserFoodEntity
 import n7.kcalai.database.Delivery
 import n7.kcalai.database.DiaryEntryEntity
 import n7.kcalai.database.MascotMessageEntity
@@ -71,7 +73,7 @@ class MascotRoutinesTest {
             zone = zone,
             random = Random(1),
         )
-        return MascotRoutines(brain, DiaryRepository(diary, goals, NoContributions), personal, shade, walks, StepsRepository(walks, phone, zone, clock), zone, clock)
+        return MascotRoutines(brain, DiaryRepository(diary, goals, NoContributions, NoUserFoods), personal, shade, walks, StepsRepository(walks, phone, zone, clock), zone, clock)
     }
 
     private suspend fun eat(at: Instant) = diary.insert(
@@ -303,6 +305,14 @@ class MascotRoutinesTest {
         override suspend fun pending(limit: Int): List<ContributionEntity> = emptyList()
         override suspend fun pendingCount(): Int = 0
         override suspend fun markSent(ids: List<Long>, sentAt: Long) = Unit
+    }
+
+    private object NoUserFoods : UserFoodDao {
+        override suspend fun insert(food: UserFoodEntity): Long = 0
+        override suspend fun update(food: UserFoodEntity) = Unit
+        override suspend fun findByBarcode(barcode: String): UserFoodEntity? = null
+        override suspend fun findById(id: Long): UserFoodEntity? = null
+        override suspend fun all(): List<UserFoodEntity> = emptyList()
     }
 
     private class FakeShade : MascotShade {

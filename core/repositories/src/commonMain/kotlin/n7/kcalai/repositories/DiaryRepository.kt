@@ -9,6 +9,7 @@ import n7.kcalai.database.DailyGoalEntity
 import n7.kcalai.database.DiaryDao
 import n7.kcalai.database.DiaryEntryEntity
 import n7.kcalai.database.GoalDao
+import n7.kcalai.database.UserFoodDao
 import n7.kcalai.database.totals
 import n7.kcalai.model.EntrySource
 import n7.kcalai.model.FoodCandidate
@@ -50,6 +51,7 @@ class DiaryRepository(
     private val diaryDao: DiaryDao,
     private val goalDao: GoalDao,
     private val contributionDao: ContributionDao,
+    private val userFoodDao: UserFoodDao,
 ) {
 
     /** Кладёт в дневник снимок КБЖУ, а не ссылку: обновление справочника не трогает историю. */
@@ -162,7 +164,10 @@ class DiaryRepository(
      * Человек поправил сам продукт: сверил с упаковкой название и цифры.
      *
      * Снимок записи меняется сразу. Если у продукта есть штрих-код, исправление
-     * уходит в очередь вкладов — остальным с тем же кодом станет верно. Без кода
+     * уходит в очередь вкладов — остальным с тем же кодом станет верно. Свой продукт
+     * с кодом (заведён после промаха скана) лежит в записи ссылкой на `user_food`,
+     * а не на код: код берётся из него, и правится он сам — следующая запись будет
+     * уже поправленной. Своё без кода — блюдо: его состав правится не здесь. Без кода
      * отправить некуда, поэтому правка остаётся в дневнике. Нетронутое не
      * отправляется: вклад — подтверждение человека, а не повтор того, что было.
      * Пустое название продукт не стирает — остаётся прежнее.
@@ -187,7 +192,11 @@ class DiaryRepository(
             fiber = nutriments.fiber100,
         )
 
-        val gtin = (parseFoodRef(entry.foodRef) as? FoodRef.Barcode)?.gtin ?: return
+        val gtin = when (val ref = parseFoodRef(entry.foodRef)) {
+            is FoodRef.Barcode -> ref.gtin
+            is FoodRef.User -> correctOwnBarcoded(ref.id, newName, nutriments)
+            else -> null
+        } ?: return
         contributionDao.insert(
             ContributionEntity(
                 gtin = gtin,
@@ -201,6 +210,23 @@ class DiaryRepository(
                 fiber100 = nutriments.fiber100,
             )
         )
+    }
+
+    /** Свой продукт с кодом — поправленным; его код, а без кода `null` и продукт не трогается. */
+    private suspend fun correctOwnBarcoded(id: Long, name: String, nutriments: Nutriments): String? {
+        val own = userFoodDao.findById(id) ?: return null
+        val gtin = own.barcode ?: return null
+        userFoodDao.update(
+            own.copy(
+                name = name,
+                kcal100 = nutriments.kcal100,
+                prot100 = nutriments.prot100,
+                fat100 = nutriments.fat100,
+                carb100 = nutriments.carb100,
+                fiber100 = nutriments.fiber100,
+            )
+        )
+        return gtin
     }
 
     suspend fun goalFor(date: Long): DailyGoalEntity? = goalDao.goalFor(date)

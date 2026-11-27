@@ -115,7 +115,7 @@ internal class DiaryHarness(now: String = "2026-10-31T09:00:00Z") {
             random = Random(1),
         )
         return DiaryViewModel(
-            diary = DiaryRepository(diaryDao, goalDao, FakeContributionDao()),
+            diary = DiaryRepository(diaryDao, goalDao, FakeContributionDao(), userFoodDao),
             resolver = TextFoodResolver(food, personal),
             personal = personal,
             food = food,

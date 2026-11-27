@@ -253,7 +253,7 @@ class DishRepositoryTest {
     }
 }
 
-private class FakeUserFoods : UserFoodDao {
+internal class FakeUserFoods : UserFoodDao {
     val rows = mutableListOf<UserFoodEntity>()
 
     override suspend fun insert(food: UserFoodEntity): Long {

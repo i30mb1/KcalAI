@@ -23,6 +23,8 @@ import n7.kcalai.model.Mascot
 import n7.kcalai.model.MealType
 import n7.kcalai.model.Nutriments
 import n7.kcalai.model.TreadmillSample
+import n7.kcalai.database.UserFoodDao
+import n7.kcalai.database.UserFoodEntity
 import n7.kcalai.database.WalkDao
 import n7.kcalai.database.WalkEntity
 import n7.kcalai.repositories.NoPhoneSteps
@@ -69,7 +71,7 @@ class RepositoryWebDiaryTest {
     private val savedSteps = mutableListOf<Pair<Int, Int?>>()
 
     private val web = RepositoryWebDiary(
-        diary = DiaryRepository(diaryDao, goalDao, NoContributions),
+        diary = DiaryRepository(diaryDao, goalDao, NoContributions, NoUserFoods),
         walks = walks,
         steps = StepsRepository(walks, NoPhoneSteps, TimeZone.UTC, clock),
         walkSaid = { said },
@@ -339,6 +341,14 @@ private object NoContributions : ContributionDao {
     override suspend fun pending(limit: Int): List<ContributionEntity> = emptyList()
     override suspend fun pendingCount(): Int = 0
     override suspend fun markSent(ids: List<Long>, sentAt: Long) = Unit
+}
+
+private object NoUserFoods : UserFoodDao {
+    override suspend fun insert(food: UserFoodEntity): Long = 0
+    override suspend fun update(food: UserFoodEntity) = Unit
+    override suspend fun findByBarcode(barcode: String): UserFoodEntity? = null
+    override suspend fun findById(id: Long): UserFoodEntity? = null
+    override suspend fun all(): List<UserFoodEntity> = emptyList()
 }
 
 private class FakeWalkDao : WalkDao {

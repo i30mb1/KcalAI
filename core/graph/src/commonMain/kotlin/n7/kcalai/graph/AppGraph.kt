@@ -191,7 +191,7 @@ abstract class AppGraph {
     }
 
     val diaryRepository: DiaryRepository by lazy {
-        DiaryRepository(database.diaryDao(), database.goalDao(), database.contributionDao())
+        DiaryRepository(database.diaryDao(), database.goalDao(), database.contributionDao(), database.userFoodDao())
     }
 
     /** Свои блюда: пузырёк под одним названием — свой продукт с составом. */

@@ -11,6 +11,7 @@ import n7.kcalai.database.DailyGoalEntity
 import n7.kcalai.database.DiaryDao
 import n7.kcalai.database.DiaryEntryEntity
 import n7.kcalai.database.GoalDao
+import n7.kcalai.database.UserFoodEntity
 import n7.kcalai.database.nutriments
 import n7.kcalai.model.EntrySource
 import n7.kcalai.model.FoodCandidate
@@ -34,7 +35,8 @@ class DiaryRepositoryTest {
     private val diaryDao = FakeDiaryDao()
     private val goalDao = FakeGoalDao()
     private val contributions = FakeContributionDao()
-    private val repository = DiaryRepository(diaryDao, goalDao, contributions)
+    private val userFoods = FakeUserFoods()
+    private val repository = DiaryRepository(diaryDao, goalDao, contributions, userFoods)
 
     private val oatmeal = FoodCandidate(
         ref = FoodRef.Generic(1),
@@ -218,6 +220,46 @@ class DiaryRepositoryTest {
         assertEquals("Овсянка", saved.displayName)
         assertEquals(120, saved.kcal100)
     }
+
+    /**
+     * Свой продукт со штрих-кодом (заведён после промаха скана) лежит в дневнике ссылкой
+     * на `user_food`, а не на код. Клетчатка, вписанная в него позже, уходит вкладом
+     * под его кодом и остаётся в самом продукте — следующая запись будет уже с ней.
+     */
+    @Test
+    fun `клетчатка своего продукта с кодом уходит вкладом и остаётся в продукте`() = runBlocking {
+        val id = userFoods.insert(
+            UserFoodEntity(barcode = "4607001234567", name = "Псиллиум", kcal100 = 200, prot100 = 200, fat100 = 50, carb100 = 8500, createdAt = 0),
+        )
+        val own = FoodCandidate(ref = FoodRef.User(id), displayName = "Псиллиум", nutriments = userFoods.findById(id)!!.nutriments(), servingG = null)
+        repository.add(own, grams = 10, meal = MealType.BREAKFAST, date = TODAY, source = EntrySource.MANUAL, now = 1)
+        val entry = repository.observeDay(TODAY).first().entries.single()
+
+        repository.correctProduct(entry, entry.displayName, entry.nutriments().copy(fiber100 = 7000), now = 5)
+
+        val sent = contributions.queued.single()
+        assertEquals("4607001234567", sent.gtin)
+        assertEquals(7000, sent.fiber100)
+        assertEquals(7000, userFoods.findById(id)!!.fiber100)
+    }
+
+    /** Блюдо — тоже свой продукт, но без кода: отправлять некуда, и состав его здесь не правится. */
+    @Test
+    fun `правка своего продукта без кода не уходит вкладом`() = runBlocking {
+        val dish = UserFoodEntity(barcode = null, name = "Сырники", kcal100 = 220, prot100 = 1500, fat100 = 900, carb100 = 2000, createdAt = 0)
+        val id = userFoods.insert(dish)
+        val own = FoodCandidate(ref = FoodRef.User(id), displayName = "Сырники", nutriments = userFoods.findById(id)!!.nutriments(), servingG = null)
+        repository.add(own, grams = 150, meal = MealType.BREAKFAST, date = TODAY, source = EntrySource.TEXT, now = 1)
+        val entry = repository.observeDay(TODAY).first().entries.single()
+
+        repository.correctProduct(entry, entry.displayName, entry.nutriments().copy(kcal100 = 250), now = 5)
+
+        assertTrue(contributions.queued.isEmpty())
+        assertEquals(220, userFoods.findById(id)!!.kcal100)
+    }
+
+    private fun UserFoodEntity.nutriments() =
+        Nutriments(kcal100 = kcal100, prot100 = prot100, fat100 = fat100, carb100 = carb100, fiber100 = fiber100)
 
     private companion object {
         const val TODAY = 20_000L

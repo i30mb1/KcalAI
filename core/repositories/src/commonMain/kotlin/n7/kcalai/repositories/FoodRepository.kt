@@ -189,6 +189,7 @@ class FoodRepository(
             servingG = existing?.servingG,
             // Дата заведения — дата первой встречи с продуктом, а не последней правки.
             createdAt = existing?.createdAt ?: now,
+            fiber100 = nutriments.fiber100,
         )
 
         val id = if (existing != null) {
@@ -210,6 +211,7 @@ class FoodRepository(
                     carb100 = nutriments.carb100,
                     servingG = entity.servingG,
                     createdAt = now,
+                    fiber100 = nutriments.fiber100,
                 )
             )
         }
