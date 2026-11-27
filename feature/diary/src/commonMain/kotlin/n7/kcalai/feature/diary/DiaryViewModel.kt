@@ -476,6 +476,15 @@ class DiaryViewModel(
     /** Запись, что сейчас рассыпается на экране перед удалением. */
     private val vanishing = MutableStateFlow<Long?>(null)
 
+    /** Свои продукты, которые блюда: их плашки в ленте под плёнкой и стопкой. */
+    val dishIds: StateFlow<Set<Long>> = dishes?.observeIds()?.stateIn(viewModelScope, SharingStarted.Eagerly, emptySet())
+        ?: MutableStateFlow(emptySet())
+
+    private val unsealingEntry = MutableStateFlow<Long?>(null)
+
+    /** Запись блюда, с которой сейчас снимается плёнка, — перед тем как на её месте встанут продукты. */
+    val unsealing: StateFlow<Long?> = unsealingEntry
+
     /** Облачки, сигнал сцене и рассыпающееся — одним потоком: у [combine] потолок в пять. */
     private val stage = combine(speech, cue, vanishing) { lines, signal, gone -> Triple(lines, signal, gone) }
 
@@ -1515,6 +1524,22 @@ class DiaryViewModel(
         viewModelScope.launch {
             val edited = known.update(entry, name, grams) ?: return@launch
             overlay.value = Overlay.EditEntry(edited, edited.dateEpochDay != today, known.dishOf(edited))
+        }
+    }
+
+    /**
+     * «Раскрыть»: шит уходит, с плашки блюда на глазах снимается плёнка, и только потом на её месте встают
+     * продукты состава — пузырёк растёт плавно, а не рывком. Само блюдо остаётся в подсказках как было.
+     */
+    fun onUnfoldDish(entry: DiaryEntryEntity) {
+        overlay.value = Overlay.None
+        val known = dishes ?: return
+        if (unsealingEntry.value == entry.id) return
+        unsealingEntry.value = entry.id
+        viewModelScope.launch {
+            delay(UNSEAL_MS.toLong())
+            known.unfold(entry)
+            unsealingEntry.value = null
         }
     }
 

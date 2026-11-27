@@ -483,6 +483,8 @@ fun EntrySheet(
     onSave: (grams: Int, meal: MealType) -> Unit,
     onSaveProduct: (name: String, per100: Nutriments) -> Unit,
     onSaveDish: (name: String, grams: List<Int>) -> Unit,
+    /** Раскрыть блюдо обратно на продукты — эту запись. */
+    onUnfold: () -> Unit,
     onDelete: () -> Unit,
     onDismiss: () -> Unit,
 ) {
@@ -533,6 +535,7 @@ fun EntrySheet(
                 onMeal = { meal = it },
                 onOpenProduct = { productMode = true },
                 onSave = { grams, meal -> closing { onSave(grams, meal) } },
+                onUnfold = { closing(onUnfold) },
                 onDelete = { closing(onDelete) },
             )
         }
@@ -565,6 +568,7 @@ private fun PortionEditor(
     onMeal: (MealType) -> Unit,
     onOpenProduct: () -> Unit,
     onSave: (grams: Int, meal: MealType) -> Unit,
+    onUnfold: () -> Unit,
     onDelete: () -> Unit,
 ) {
     val colors = KcalTheme.colors
@@ -601,16 +605,21 @@ private fun PortionEditor(
                 )
             }
         }
-        // У блюда — из чего оно: состав одной строкой.
+        // У блюда — из чего оно: состав одной строкой, и рядом «Раскрыть»: снова продукты, чтобы поправить съеденное.
         if (dish != null) {
-            Text(
-                dishLine(dish),
-                style = KcalTheme.type.macro,
-                color = colors.text2,
-                maxLines = 3,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.padding(top = 8.dp),
-            )
+            Row(Modifier.fillMaxWidth().padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    dishLine(dish),
+                    style = KcalTheme.type.macro,
+                    color = colors.text2,
+                    maxLines = 3,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f),
+                )
+                KcalChip(onClick = onUnfold, background = colors.chip, modifier = Modifier.padding(start = 10.dp)) {
+                    Text("Раскрыть", style = KcalTheme.type.chip, color = colors.text)
+                }
+            }
         }
 
         // Вес — крупно посередине, шаги по бокам.

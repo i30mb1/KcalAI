@@ -1,5 +1,7 @@
 package n7.kcalai
 
+import n7.kcalai.shake.phoneTilt
+import n7.kcalai.feature.diary.LocalTilt
 import n7.kcalai.walk.RecordedSteps
 import android.bluetooth.BluetoothManager
 import android.bluetooth.BluetoothAdapter
@@ -121,6 +123,8 @@ class MainActivity : ComponentActivity() {
         // При пересоздании активности тот же intent приходит снова — это не новый тап.
         if (savedInstanceState == null) openedFromNotification(intent)
 
+        // Наклон — для блика на плёнке блюда; датчик слушается, только пока такая плашка на экране.
+        val tilt = phoneTilt(this)
         setContent {
             KcalTheme {
                 // Нейросеть читает этикетку, когда камера застряла, — если она есть на телефоне.
@@ -130,6 +134,7 @@ class MainActivity : ComponentActivity() {
                     LocalScreenAwake provides screenAwake,
                     // Адрес страницы дневника — себе в мессенджер, через системное окно выбора.
                     LocalShareText provides shareText,
+                    LocalTilt provides tilt,
                 ) {
                     // Отладка разбора этикетки — инструмент разработчика.
                     DiaryRoute(labelDebug = BuildConfig.DEBUG, viewModel = diary)

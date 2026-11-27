@@ -149,6 +149,45 @@ class DishRepositoryTest {
         assertEquals(175, edited.grams)
     }
 
+    @Test
+    fun `раскрытое блюдо снова продукты на его месте, а само блюдо остаётся`() = runBlocking {
+        val id = dishes.save(
+            "Гречка с курицей",
+            listOf(entry("Гречка", 200, 110, createdAt = 1000), entry("Куриная грудка", 150, 165, createdAt = 2000)),
+            now = 9000,
+        )!!
+        val later = entry("Огурец", 100, 15, createdAt = 5000)
+
+        assertTrue(dishes.unfold(diaryDao.findById(id)!!))
+
+        val day = diaryDao.since(DAY)
+        assertEquals(listOf("Гречка" to 200, "Куриная грудка" to 150, "Огурец" to 100), day.map { it.displayName to it.grams })
+        assertTrue(day.take(2).all { it.createdAt < later.createdAt && it.meal == MealType.LUNCH })
+        assertEquals(listOf(110, 165), day.take(2).map { it.kcal100 })
+        assertEquals(setOf(userFoods.rows.single().id), dishes.ids())
+    }
+
+    @Test
+    fun `половина блюда раскрывается половинами`() = runBlocking {
+        val id = dishes.save(
+            "Гречка с курицей",
+            listOf(entry("Гречка", 200, 110, createdAt = 1000), entry("Куриная грудка", 150, 165, createdAt = 2000)),
+            now = 9000,
+        )!!
+        diaryDao.updateGrams(id, 175)
+
+        dishes.unfold(diaryDao.findById(id)!!)
+
+        assertEquals(listOf(100, 75), diaryDao.since(DAY).map { it.grams })
+    }
+
+    @Test
+    fun `обычный продукт не раскрывается`() = runBlocking {
+        val cucumber = entry("Огурец", 100, 15, createdAt = 5000)
+        assertFalse(dishes.unfold(cucumber))
+        assertEquals(listOf(cucumber), diaryDao.since(DAY))
+    }
+
     private companion object {
         const val DAY = 20_000L
     }
@@ -185,4 +224,7 @@ private class FakeDishDao : DishDao {
     }
 
     override suspend fun any(): Boolean = rows.isNotEmpty()
+
+    override fun observeIds(): kotlinx.coroutines.flow.Flow<List<Long>> =
+        kotlinx.coroutines.flow.flowOf(rows.map { it.dishId }.distinct())
 }

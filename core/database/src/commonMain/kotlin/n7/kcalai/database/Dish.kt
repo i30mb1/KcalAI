@@ -6,6 +6,7 @@ import androidx.room.Index
 import androidx.room.Insert
 import androidx.room.PrimaryKey
 import androidx.room.Query
+import kotlinx.coroutines.flow.Flow
 
 /**
  * Составляющая своего блюда. Само блюдо — строка `user_food` ([dishId]): для поиска и дневника
@@ -44,4 +45,8 @@ interface DishDao {
     /** Есть ли хоть одно своё блюдо — тогда о них уже не рассказывают. */
     @Query("SELECT EXISTS(SELECT 1 FROM dish_part)")
     suspend fun any(): Boolean
+
+    /** Какие свои продукты — блюда: их плашки в ленте под плёнкой. */
+    @Query("SELECT DISTINCT dishId FROM dish_part")
+    fun observeIds(): Flow<List<Long>>
 }

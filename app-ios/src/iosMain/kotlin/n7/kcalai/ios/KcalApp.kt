@@ -1,5 +1,6 @@
 package n7.kcalai.ios
 
+import n7.kcalai.feature.diary.LocalTilt
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.window.ComposeUIViewController
@@ -95,6 +96,9 @@ object KcalApp {
         }
     }
 
+    /** Наклон — для блика на плёнке блюда; датчик слушается, только пока такая плашка на экране. */
+    private val tilt = phoneTilt()
+
     fun viewController(): UIViewController = ComposeUIViewController {
         KcalTheme {
             // Тряску ловим, только пока дневник на экране: в кармане она — не игра.
@@ -120,6 +124,7 @@ object KcalApp {
                 LocalScreenAwake provides ScreenAwake { on -> UIApplication.sharedApplication.idleTimerDisabled = on },
                 // Адрес страницы дневника — себе в мессенджер, через лист «Поделиться».
                 LocalShareText provides ShareText(::shareText),
+                LocalTilt provides tilt,
             ) {
                 DiaryRoute(viewModel = diary)
             }

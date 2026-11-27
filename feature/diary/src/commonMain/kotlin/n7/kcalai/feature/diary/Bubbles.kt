@@ -1,5 +1,13 @@
 package n7.kcalai.feature.diary
 
+import n7.kcalai.model.parseFoodRef
+import n7.kcalai.model.FoodRef
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.graphics.compositeOver
+import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.runtime.getValue
+import androidx.compose.animation.core.animateFloatAsState
 import n7.kcalai.ui.TightFlow
 import androidx.compose.foundation.layout.BoxWithConstraints
 import n7.kcalai.ui.rememberDust
@@ -120,12 +128,19 @@ fun MealBubble(
     /** Тап по цифрам пузырька — назвать его своим блюдом; у одного продукта не нажимаются. */
     onName: (List<DiaryEntryEntity>) -> Unit,
     vanishing: Long? = null,
+    /** Свои продукты, которые блюда: их плашки под плёнкой. */
+    dishes: Set<Long> = emptySet(),
+    /** Запись блюда, с которой сейчас снимается плёнка. */
+    unsealing: Long? = null,
 ) {
     // Удаляют единственный продукт — уходит весь пузырёк, значит и рассыпается весь.
     val whole = item.entries.size == 1 && item.entries.single().id == vanishing
     val chip: @Composable (DiaryEntryEntity) -> Unit = { entry ->
         key(entry.id) {
-            Vanishing(entry.id == vanishing && !whole) { EntryChip(entry) { onEntry(entry) } }
+            val dish = (parseFoodRef(entry.foodRef) as? FoodRef.User)?.id in dishes
+            Vanishing(entry.id == vanishing && !whole) {
+                if (dish) DishChip(entry, unsealing = entry.id == unsealing) { onEntry(entry) } else EntryChip(entry) { onEntry(entry) }
+            }
         }
     }
     Vanishing(whole) {
@@ -304,6 +319,64 @@ private fun EntryChip(entry: DiaryEntryEntity, onClick: () -> Unit) {
         }
     }
 }
+
+/**
+ * Плашка своего блюда: под плёнкой-голограммой, блик которой едет за наклоном телефона, и стопкой —
+ * под ней ещё две со смещением в конце, будто продукты лежат друг на друге. Верхняя непрозрачная,
+ * иначе нижние просвечивали бы сквозь неё. Раскрывают — плёнка уезжает, стопка складывается.
+ */
+@Composable
+private fun DishChip(entry: DiaryEntryEntity, unsealing: Boolean, onClick: () -> Unit) {
+    val colors = KcalTheme.colors
+    val shape = RoundedCornerShape(KcalShapes.chip)
+    val tilt = rememberTilt()
+    val peel by animateFloatAsState(if (unsealing) 1f else 0f, tween(UNSEAL_MS, easing = FastOutSlowInEasing))
+    val darkBubble = colors.bubble.luminance() < 0.5f
+    val layer = { share: Float -> colors.chipOnBubble.copy(alpha = colors.chipOnBubble.alpha * share).compositeOver(colors.bubble) }
+
+    Box(Modifier.padding(end = STACK_STEP * 2, bottom = STACK_DROP * 2)) {
+        listOf(2 to 0.35f, 1 to 0.62f).forEach { (step, share) ->
+            Box(
+                Modifier
+                    .matchParentSize()
+                    .graphicsLayer {
+                        // Складываются под верхнюю плашку, пока снимается плёнка.
+                        translationX = (STACK_STEP * step).toPx() * (1f - peel)
+                        translationY = (STACK_DROP * step).toPx() * (1f - peel)
+                        alpha = 1f - peel
+                    }
+                    .clip(shape)
+                    .background(layer(share))
+            )
+        }
+        KcalChip(
+            onClick = onClick,
+            background = layer(1f),
+            modifier = Modifier.dishFilm(
+                tilt = tilt,
+                shape = shape,
+                rim = colors.onBubble.copy(alpha = RIM_ALPHA),
+                blend = if (darkBubble) BlendMode.Screen else BlendMode.Multiply,
+                peel = { peel },
+            ),
+        ) {
+            Text(
+                entry.displayName,
+                style = KcalTheme.type.chip,
+                color = colors.onBubble,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f, fill = false),
+            )
+            ChipNumbers("· ${formatGrams(entry.grams)}", colors.onBubble2)
+        }
+    }
+}
+
+/** Смещение плашек стопки — на шаг вправо и вниз. */
+private val STACK_STEP = 4.dp
+private val STACK_DROP = 3.dp
+private const val RIM_ALPHA = 0.16f
 
 /** От трёх грамм клетчатки порция отмечается ростком — столько даёт тарелка гречки. */
 private const val FIBER_RICH_PORTION_CG = 300

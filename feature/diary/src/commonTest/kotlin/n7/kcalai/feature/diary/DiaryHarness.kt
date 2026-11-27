@@ -360,19 +360,21 @@ internal class FakeUserFoodDao : UserFoodDao {
 
 /** Состав своих блюд в памяти. */
 internal class FakeDishDao : DishDao {
-    private val rows = mutableListOf<DishPartEntity>()
+    private val rows = MutableStateFlow<List<DishPartEntity>>(emptyList())
 
     override suspend fun insert(parts: List<DishPartEntity>) {
-        parts.forEach { rows += it.copy(id = rows.size + 1L) }
+        rows.value += parts.mapIndexed { i, part -> part.copy(id = rows.value.size + i + 1L) }
     }
 
-    override suspend fun parts(dishId: Long): List<DishPartEntity> = rows.filter { it.dishId == dishId }.sortedBy { it.position }
+    override suspend fun parts(dishId: Long): List<DishPartEntity> = rows.value.filter { it.dishId == dishId }.sortedBy { it.position }
 
     override suspend fun deleteParts(dishId: Long) {
-        rows.removeAll { it.dishId == dishId }
+        rows.value = rows.value.filter { it.dishId != dishId }
     }
 
-    override suspend fun any(): Boolean = rows.isNotEmpty()
+    override suspend fun any(): Boolean = rows.value.isNotEmpty()
+
+    override fun observeIds(): Flow<List<Long>> = rows.map { all -> all.map { it.dishId }.distinct() }
 }
 
 internal class FakeCachedProductDao : CachedProductDao {

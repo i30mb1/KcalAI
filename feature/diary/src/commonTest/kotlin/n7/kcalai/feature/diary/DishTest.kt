@@ -14,6 +14,7 @@ import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import n7.kcalai.mascot.MascotQuestion
@@ -108,6 +109,45 @@ class DishTest {
         assertEquals(300, sheet.entry.grams)
         assertEquals(listOf(200, 100), sheet.dish?.parts?.map { it.grams })
         assertEquals(300, harness.diaryDao.day(harness.today).single().grams)
+    }
+
+    @Test
+    fun `блюда известны ленте — их плашки под плёнкой`() = runTest(dispatcher) {
+        val buckwheat = harness.addEntry("Гречка", grams = 200, meal = MealType.LUNCH, minutesAgo = 20)
+        val chicken = harness.addEntry("Куриная грудка", grams = 150, meal = MealType.LUNCH, minutesAgo = 19, kcal100 = 165)
+        val vm = screen()
+        backgroundScope.launch { vm.dishIds.collect {} }
+        assertEquals(emptySet(), vm.dishIds.value)
+
+        vm.onSaveDish(listOf(buckwheat, chicken), "Гречка с курицей")
+        advanceUntilIdle()
+
+        assertEquals(1, vm.dishIds.value.size)
+    }
+
+    @Test
+    fun `«Раскрыть» снимает плёнку, потом на месте блюда встают продукты`() = runTest(dispatcher) {
+        val buckwheat = harness.addEntry("Гречка", grams = 200, meal = MealType.LUNCH, minutesAgo = 20)
+        val chicken = harness.addEntry("Куриная грудка", grams = 150, meal = MealType.LUNCH, minutesAgo = 19, kcal100 = 165)
+        val vm = screen()
+        backgroundScope.launch { vm.unsealing.collect {} }
+        vm.onSaveDish(listOf(buckwheat, chicken), "Гречка с курицей")
+        advanceUntilIdle()
+        val dish = harness.diaryDao.day(harness.today).single()
+        vm.onEditEntry(dish)
+        advanceUntilIdle()
+
+        vm.onUnfoldDish(dish)
+        runCurrent()
+
+        assertEquals(Overlay.None, vm.state.value.overlay)
+        assertEquals(dish.id, vm.unsealing.value)
+        assertEquals(1, harness.diaryDao.day(harness.today).size, "пока плёнка снимается, блюдо на месте")
+
+        advanceUntilIdle()
+
+        assertNull(vm.unsealing.value)
+        assertEquals(listOf("Гречка", "Куриная грудка"), harness.diaryDao.day(harness.today).map { it.displayName })
     }
 
     @Test

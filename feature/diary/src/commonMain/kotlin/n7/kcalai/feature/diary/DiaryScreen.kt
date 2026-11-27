@@ -76,6 +76,9 @@ fun DiaryRoute(viewModel: DiaryViewModel, labelDebug: Boolean = false) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     // Рост из профиля: помощник цели подставляет его сам.
     val height by viewModel.heightCm.collectAsStateWithLifecycle()
+    // Блюда — плашками под плёнкой; с раскрываемого плёнка снимается на глазах.
+    val dishes by viewModel.dishIds.collectAsStateWithLifecycle()
+    val unsealing by viewModel.unsealing.collectAsStateWithLifecycle()
 
     // Экран мог пролежать в фоне через полночь — дата пересматривается на каждом возврате.
     LifecycleResumeEffect(Unit) {
@@ -108,6 +111,8 @@ fun DiaryRoute(viewModel: DiaryViewModel, labelDebug: Boolean = false) {
         onAddProduct = viewModel::onAddProduct,
         onEditEntry = viewModel::onEditEntry,
         onNameDish = viewModel::onNameDish,
+        dishes = dishes,
+        unsealing = unsealing,
         onUndoDelete = viewModel::onUndoDelete,
         onLogWeight = viewModel::onLogWeight,
         onSubmit = viewModel::onSubmit,
@@ -164,6 +169,7 @@ fun DiaryRoute(viewModel: DiaryViewModel, labelDebug: Boolean = false) {
             pickMeal = overlay.pickMeal,
             dish = overlay.dish,
             onSaveDish = { name, grams -> viewModel.onSaveDishParts(overlay.entry, name, grams) },
+            onUnfold = { viewModel.onUnfoldDish(overlay.entry) },
             onSave = { grams, meal -> viewModel.onSaveEntry(overlay.entry, grams, meal) },
             onSaveProduct = { name, per100 -> viewModel.onCorrectProduct(overlay.entry, name, per100) },
             onDelete = { viewModel.onDeleteEntry(overlay.entry) },
@@ -262,6 +268,10 @@ fun DiaryScreen(
     onEditEntry: (DiaryEntryEntity) -> Unit,
     /** Тап по цифрам пузырька: назвать его своим блюдом. */
     onNameDish: (List<DiaryEntryEntity>) -> Unit,
+    /** Свои продукты, которые блюда: их плашки под плёнкой. */
+    dishes: Set<Long>,
+    /** Запись блюда, с которой сейчас снимается плёнка. */
+    unsealing: Long?,
     onUndoDelete: (FeedItem.Deleted) -> Unit,
     onLogWeight: () -> Unit,
     onSubmit: () -> Boolean,
@@ -422,6 +432,8 @@ fun DiaryScreen(
                     bottomInset = with(density) { composerHeight.toDp() },
                     onEditEntry = onEditEntry,
                     onNameDish = onNameDish,
+                    dishes = dishes,
+                    unsealing = unsealing,
                     onUndoDelete = onUndoDelete,
                     onPickGap = onPickGap,
                     onDismissGap = onDismissGap,
@@ -563,6 +575,10 @@ private fun Feed(
     onEditEntry: (DiaryEntryEntity) -> Unit,
     /** Тап по цифрам пузырька: назвать его своим блюдом. */
     onNameDish: (List<DiaryEntryEntity>) -> Unit,
+    /** Свои продукты, которые блюда: их плашки под плёнкой. */
+    dishes: Set<Long>,
+    /** Запись блюда, с которой сейчас снимается плёнка. */
+    unsealing: Long?,
     onUndoDelete: (FeedItem.Deleted) -> Unit,
     onPickGap: (FeedItem.Gap, FoodCandidate) -> Unit,
     onDismissGap: (MealType) -> Unit,
@@ -721,7 +737,7 @@ private fun Feed(
 
                     is FeedItem.EmptyDay -> EmptyDayBubble(item)
 
-                    is FeedItem.Meal -> MealBubble(item, onEditEntry, onNameDish, vanishing)
+                    is FeedItem.Meal -> MealBubble(item, onEditEntry, onNameDish, vanishing, dishes, unsealing)
 
                     is FeedItem.Summary -> SummaryBubble(item, onSetGoal = onOpenGoal)
 

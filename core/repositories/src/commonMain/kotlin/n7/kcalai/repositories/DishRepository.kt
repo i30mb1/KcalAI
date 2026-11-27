@@ -1,5 +1,8 @@
 package n7.kcalai.repositories
 
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
 import n7.kcalai.database.DiaryDao
 import n7.kcalai.database.DiaryEntryEntity
 import n7.kcalai.database.DishDao
@@ -121,6 +124,41 @@ class DishRepository(
 
     /** Есть ли хоть одно своё блюдо. */
     suspend fun any(): Boolean = dishDao.any()
+
+    /** Свои продукты, которые блюда, — потоком: их плашки в ленте под плёнкой. */
+    fun observeIds(): Flow<Set<Long>> = dishDao.observeIds().map { it.toSet() }
+
+    suspend fun ids(): Set<Long> = observeIds().first()
+
+    /**
+     * Раскрыть запись блюда: на её месте снова продукты состава, каждый своей записью, — чтобы поправить
+     * съеденное сегодня. Съели часть блюда — продукты той же частью. Само блюдо остаётся как было.
+     *
+     * @return раскрыто ли; `false` — запись не блюдо
+     */
+    suspend fun unfold(entry: DiaryEntryEntity): Boolean {
+        val dish = dishOf(entry) ?: return false
+        diaryDao.delete(entry.id)
+        dish.parts.forEachIndexed { index, part ->
+            val grams = if (dish.grams > 0) ((part.grams.toLong() * entry.grams + dish.grams / 2) / dish.grams).toInt() else part.grams
+            diaryDao.insert(
+                entry.copy(
+                    id = 0,
+                    displayName = part.name,
+                    grams = grams.coerceAtLeast(1),
+                    kcal100 = part.nutriments.kcal100,
+                    prot100 = part.nutriments.prot100,
+                    fat100 = part.nutriments.fat100,
+                    carb100 = part.nutriments.carb100,
+                    fiber100 = part.nutriments.fiber100,
+                    foodRef = null,
+                    // На месте блюда и в том же порядке, что в составе.
+                    createdAt = entry.createdAt + index,
+                )
+            )
+        }
+        return true
+    }
 }
 
 private fun List<DishPart>.toRows(dishId: Long): List<DishPartEntity> = mapIndexed { index, part ->
