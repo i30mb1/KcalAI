@@ -6,6 +6,7 @@ import n7.kcalai.database.CachedProductDao
 import n7.kcalai.database.CachedProductEntity
 import n7.kcalai.database.ContributionDao
 import n7.kcalai.database.ContributionEntity
+import n7.kcalai.database.queue
 import n7.kcalai.database.UserFoodDao
 import n7.kcalai.database.UserFoodEntity
 import n7.kcalai.fooddb.FoodDb
@@ -201,7 +202,7 @@ class FoodRepository(
 
         // Без кода вклад бесполезен: у остальных нечем его найти.
         if (gtin != null) {
-            contributionDao.insert(
+            contributionDao.queue(
                 ContributionEntity(
                     gtin = gtin,
                     name = name,

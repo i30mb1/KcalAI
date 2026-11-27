@@ -409,6 +409,10 @@ internal class FakeContributionDao : ContributionDao {
         return queue.size.toLong()
     }
 
+    override suspend fun dropPending(gtin: String) {
+        queue.removeAll { it.gtin == gtin && it.sentAt == null }
+    }
+
     override suspend fun pending(limit: Int): List<ContributionEntity> =
         queue.filter { it.sentAt == null }.take(limit)
 

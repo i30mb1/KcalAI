@@ -339,6 +339,7 @@ private class FakeGoalDao : GoalDao {
 private object NoContributions : ContributionDao {
     override suspend fun insert(contribution: ContributionEntity): Long = 0
     override suspend fun pending(limit: Int): List<ContributionEntity> = emptyList()
+    override suspend fun dropPending(gtin: String) = Unit
     override suspend fun pendingCount(): Int = 0
     override suspend fun markSent(ids: List<Long>, sentAt: Long) = Unit
 }

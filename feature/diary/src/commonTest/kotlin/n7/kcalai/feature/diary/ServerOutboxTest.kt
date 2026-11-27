@@ -93,6 +93,8 @@ class ServerOutboxTest {
             return rows.size.toLong()
         }
 
+        override suspend fun dropPending(gtin: String) = Unit
+
         override suspend fun pending(limit: Int): List<ContributionEntity> = rows.filter { it.sentAt == null }.take(limit)
 
         override suspend fun pendingCount(): Int = rows.count { it.sentAt == null }

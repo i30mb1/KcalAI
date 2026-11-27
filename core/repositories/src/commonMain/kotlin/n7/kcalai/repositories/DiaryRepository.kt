@@ -5,6 +5,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
 import n7.kcalai.database.ContributionDao
 import n7.kcalai.database.ContributionEntity
+import n7.kcalai.database.queue
 import n7.kcalai.database.DailyGoalEntity
 import n7.kcalai.database.DiaryDao
 import n7.kcalai.database.DiaryEntryEntity
@@ -197,7 +198,7 @@ class DiaryRepository(
             is FoodRef.User -> correctOwnBarcoded(ref.id, newName, nutriments)
             else -> null
         } ?: return
-        contributionDao.insert(
+        contributionDao.queue(
             ContributionEntity(
                 gtin = gtin,
                 name = newName,

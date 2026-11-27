@@ -126,6 +126,10 @@ interface ContributionDao {
     @Insert
     suspend fun insert(contribution: ContributionEntity): Long
 
+    /** Неотправленное по коду — его вытесняет новая правка, см. [queue]. Отправленное остаётся. */
+    @Query("DELETE FROM contribution WHERE gtin = :gtin AND sentAt IS NULL")
+    suspend fun dropPending(gtin: String)
+
     @Query("SELECT * FROM contribution WHERE sentAt IS NULL ORDER BY createdAt LIMIT :limit")
     suspend fun pending(limit: Int): List<ContributionEntity>
 
@@ -135,6 +139,17 @@ interface ContributionDao {
 
     @Query("UPDATE contribution SET sentAt = :sentAt WHERE id IN (:ids)")
     suspend fun markSent(ids: List<Long>, sentAt: Long)
+}
+
+/**
+ * Вклад в очередь: прежний неотправленный по тому же коду он вытесняет.
+ *
+ * Правка до отправки — не второй голос: человек передумал, и уйти должно только
+ * последнее. Отправленное остаётся в журнале — сервер его уже посчитал.
+ */
+suspend fun ContributionDao.queue(contribution: ContributionEntity) {
+    dropPending(contribution.gtin)
+    insert(contribution)
 }
 
 @Dao

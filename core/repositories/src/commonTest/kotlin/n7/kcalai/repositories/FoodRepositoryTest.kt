@@ -37,7 +37,7 @@ class FoodRepositoryTest {
         assertEquals(7000, contributions.queued.single().fiber100)
     }
 
-    /** Пересохранили ту же пачку, вписав клетчатку: продукт тот же, вклад — с ней. */
+    /** Пересохранили ту же пачку, вписав клетчатку, пока прежнее не ушло: уйдёт только поправленное. */
     @Test
     fun `клетчатка вписанная при пересохранении уходит вкладом`() = runBlocking {
         val without = Nutriments(kcal100 = 200, prot100 = 200, fat100 = 50, carb100 = 8500)
@@ -45,7 +45,7 @@ class FoodRepositoryTest {
 
         food.saveOwnProduct("4607001234567", "Псиллиум", without.copy(fiber100 = 7000), now = 2)
 
-        assertEquals(listOf(null, 7000), contributions.queued.map { it.fiber100 })
+        assertEquals(listOf(7000), contributions.queued.map { it.fiber100 })
         assertEquals(7000, userFoods.findByBarcode("4607001234567")!!.fiber100)
     }
 }
@@ -61,6 +61,10 @@ private class QueuedContributions : ContributionDao {
     override suspend fun insert(contribution: ContributionEntity): Long {
         queued += contribution
         return queued.size.toLong()
+    }
+
+    override suspend fun dropPending(gtin: String) {
+        queued.removeAll { it.gtin == gtin && it.sentAt == null }
     }
 
     override suspend fun pending(limit: Int): List<ContributionEntity> = queued.take(limit)

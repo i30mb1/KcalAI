@@ -183,6 +183,31 @@ class DiaryRepositoryTest {
         assertEquals(8000, contributions.queued.single().fiber100)
     }
 
+    /**
+     * Продукт поправили дважды, пока первая правка ещё не ушла: на сервер уходит только
+     * последняя — промежуточная не голос. Уже отправленное остаётся в журнале.
+     */
+    @Test
+    fun `до отправки уходит только последняя правка продукта`() = runBlocking {
+        val barcoded = oatmeal.copy(ref = FoodRef.Barcode("4600699500001"))
+        repository.add(barcoded, grams = 200, meal = MealType.BREAKFAST, date = TODAY, source = EntrySource.TEXT, now = 1)
+        repository.add(barcoded.copy(ref = FoodRef.Barcode("4607001234567")), grams = 100, meal = MealType.LUNCH, date = TODAY, source = EntrySource.TEXT, now = 2)
+        val (first, other) = repository.observeDay(TODAY).first().entries
+        repository.correctProduct(other, "Другое", other.nutriments(), now = 3)
+        contributions.queued[0] = contributions.queued[0].copy(sentAt = 4)
+
+        repository.correctProduct(other, "Другое снова", other.nutriments(), now = 5)
+        repository.correctProduct(first, "Геркулес", first.nutriments(), now = 6)
+        val corrected = repository.observeDay(TODAY).first().entries.first()
+        repository.correctProduct(corrected, "Геркулес", corrected.nutriments().copy(kcal100 = 120), now = 7)
+
+        assertEquals(
+            listOf("Другое" to 4L, "Другое снова" to null, "Геркулес" to null),
+            contributions.queued.map { it.name to it.sentAt },
+        )
+        assertEquals(120, contributions.queued.last().kcal100)
+    }
+
     /** Нетронутые значения не подтверждаются от имени человека: вклад не уходит. */
     @Test
     fun `нетронутые КБЖУ не попадают в очередь`() = runBlocking {
@@ -273,6 +298,10 @@ private class FakeContributionDao : ContributionDao {
     override suspend fun insert(contribution: ContributionEntity): Long {
         queued += contribution
         return queued.size.toLong()
+    }
+
+    override suspend fun dropPending(gtin: String) {
+        queued.removeAll { it.gtin == gtin && it.sentAt == null }
     }
 
     override suspend fun pending(limit: Int): List<ContributionEntity> = queued.take(limit)

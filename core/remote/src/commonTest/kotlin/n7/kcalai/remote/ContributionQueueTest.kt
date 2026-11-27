@@ -87,6 +87,8 @@ class ContributionQueueTest {
 
         override suspend fun insert(contribution: ContributionEntity) = 0L
 
+        override suspend fun dropPending(gtin: String) = Unit
+
         override suspend fun pendingCount() = queue.size
     }
 }
