@@ -208,6 +208,17 @@ class DishRepositoryTest {
     }
 
     @Test
+    fun `тап по продукту зачёркивает и возвращает, последний не зачёркивается`() = runBlocking {
+        val dish = saved()
+
+        val struck = assertNotNull(dishes.togglePart(dish, index = 1))
+        assertEquals(listOf(false, true), dishes.partsOf(struck)?.map { it.removed })
+        assertNull(dishes.togglePart(struck, index = 0), "последний остаётся")
+        val back = assertNotNull(dishes.togglePart(diaryDao.findById(dish.id)!!, index = 1))
+        assertEquals(350, back.grams)
+    }
+
+    @Test
     fun `убранный продукт возвращается с прежним весом`() = runBlocking {
         val edited = dishes.setPart(saved(), index = 1, grams = 0)!!
 

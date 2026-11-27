@@ -1,48 +1,22 @@
 package n7.kcalai.feature.diary
 
-import kotlinx.coroutines.launch
-import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.animation.core.keyframes
-import androidx.compose.animation.core.Animatable
-import androidx.compose.foundation.combinedClickable
-import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.getValue
+import n7.kcalai.ui.DISH_RESIZE_MS
+import n7.kcalai.ui.DishSpring
+import n7.kcalai.ui.DishCard
+import n7.kcalai.ui.DishPlaque
 import androidx.compose.animation.shrinkOut
 import androidx.compose.animation.expandIn
-import kotlin.math.roundToInt
-import androidx.compose.ui.unit.IntOffset
-import androidx.compose.ui.layout.Placeable
-import androidx.compose.animation.core.rememberTransition
 import androidx.compose.animation.core.MutableTransitionState
-import kotlinx.coroutines.delay
-import androidx.compose.foundation.relocation.bringIntoViewRequester
-import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.material.icons.outlined.Edit
-import androidx.compose.ui.text.style.TextDecoration
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.drawscope.clipRect
-import androidx.compose.ui.graphics.drawscope.DrawScope
-import androidx.compose.ui.draw.drawBehind
 import androidx.compose.animation.scaleIn
-import androidx.compose.animation.core.CubicBezierEasing
-import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.snap
-import androidx.compose.animation.core.animateFloat
-import n7.kcalai.model.DishPart
-import androidx.compose.runtime.setValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.AnimatedVisibility
 import n7.kcalai.model.parseFoodRef
 import n7.kcalai.model.FoodRef
-import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.luminance
-import androidx.compose.ui.graphics.compositeOver
-import androidx.compose.ui.graphics.BlendMode
-import androidx.compose.runtime.getValue
-import androidx.compose.animation.core.animateFloatAsState
 import n7.kcalai.ui.TightFlow
 import androidx.compose.foundation.layout.BoxWithConstraints
 import n7.kcalai.ui.rememberDust
@@ -385,7 +359,7 @@ private fun Vanishing(gone: Boolean, content: @Composable () -> Unit) {
 }
 
 private val CRUMB = 2.dp
-private const val RESIZE_MS = 340
+private const val RESIZE_MS = DISH_RESIZE_MS
 
 /** Продукт внутри пузырька. Тап открывает правку — вес, приём пищи, удаление. */
 @Composable
@@ -410,17 +384,11 @@ private fun EntryChip(entry: DiaryEntryEntity, onClick: () -> Unit) {
 }
 
 /**
- * Своё блюдо в пузырьке: плашка под плёнкой-голограммой, блик которой едет за наклоном телефона, а под ней
- * стопка — это и есть продукты, лежат друг на друге со смещением в конце.
- *
- * Тап раскрывает его прямо здесь. Плашка остаётся на месте и светится — палец на том, что нажал, и видно, что
- * это одно блюдо, — а карточки из-под неё выезжают в ряд прямо под ней, и от плашки к ним дорисовываются
- * линии. Пузырёк растёт плавно и в высоту, и в ширину: цифры слева спокойно отъезжают, а не прыгают. Тот же
- * тап собирает: карточки уезжают обратно под плашку. Собирается и само, когда с ним ничего не делают, — перед
- * этим по плёнке пробегает блик.
+ * Своё блюдо в пузырьке — общей плашкой (см. [DishPlaque]): та же, что на странице с компьютера. Блик — за
+ * наклоном телефона; долгое нажатие на карточку — вес продукта в этой записи.
  *
  * @param open раскрытое; `null` — собрано
- * @param tree состояние раскрытия пузырька, если это блюдо раскрыто или только что собиралось; `null` — собрано
+ * @param tree раскрытие этого блюда; `null` — собрано
  */
 @Composable
 private fun DishChip(
@@ -433,248 +401,18 @@ private fun DishChip(
     /** Тап по карточке — зачеркнуть продукт или вернуть. */
     onToggle: (Int) -> Unit,
 ) {
-    val colors = KcalTheme.colors
-    val opened = open != null
-    // Пока раскрытое собирается, его продукты ещё видны.
-    var parts by remember { mutableStateOf(emptyList<DishPart>()) }
-    if (open != null) parts = open.parts
-    val glint by animateFloatAsState(
-        targetValue = if (open?.closing == true) 1f else 0f,
-        animationSpec = if (open?.closing == true) tween(WARN_MS.toInt(), easing = LinearEasing) else snap(),
+    DishPlaque(
+        name = entry.displayName,
+        grams = entry.grams,
+        open = open?.parts?.map { DishCard(it.name, it.grams, it.removed) },
+        closing = open?.closing == true,
+        warnMs = WARN_MS.toInt(),
+        state = tree,
+        tilt = rememberTilt(),
+        onTap = onTap,
+        onToggle = onToggle,
+        onEdit = onPart,
     )
-
-    // Раскрытое не влезло на экран — лента доезжает ровно настолько, чтобы его было видно; влезло — не
-    // двигается вовсе: лента целиком не прокручивается, и шапка не сворачивается.
-    val reveal = remember { BringIntoViewRequester() }
-    LaunchedEffect(opened) {
-        if (!opened) return@LaunchedEffect
-        delay(RESIZE_MS.toLong())
-        reveal.bringIntoView()
-    }
-
-    // Размер ведёт само раскрытие — одной долей [grow]; плавный размер карточки на это время выключен
-    // (см. MealBubble). Карточки едут каждая своей долей, чуть друг за другом.
-    val closed = remember { MutableTransitionState(false) }
-    val transition = rememberTransition(tree ?: closed, label = "dish")
-    val grow by transition.animateFloat({ tween(RESIZE_MS, easing = FastOutSlowInEasing) }, label = "grow") { if (it) 1f else 0f }
-    val count = parts.size
-    val cards = List(count) { index ->
-        transition.animateFloat(
-            transitionSpec = {
-                if (targetState) tween(PART_MS, delayMillis = index * PART_STAGGER, easing = SPRING)
-                else tween(PART_CLOSE_MS, delayMillis = (count - 1 - index) * CLOSE_STAGGER, easing = FastOutSlowInEasing)
-            },
-            label = "card",
-        ) { if (it) 1f else 0f }
-    }
-    val rails by transition.animateFloat(
-        transitionSpec = { if (targetState) tween(LINE_MS, delayMillis = LINE_DELAY, easing = FastOutSlowInEasing) else tween(LINE_CLOSE_MS) },
-        label = "rails",
-    ) { if (it) 1f else 0f }
-    val unfolded = transition.currentState || transition.targetState
-    val cardColor = colors.chipOnBubble.compositeOver(colors.bubble)
-    val railColor = colors.onBubble.copy(alpha = LINE_ALPHA)
-    val geometry = remember { RailGeometry() }
-
-    Layout(
-        modifier = Modifier
-            .bringIntoViewRequester(reveal)
-            .drawBehind { if (unfolded) drawRails(geometry, rails, railColor) },
-        content = {
-            SealedDish(entry, opened, glint = { glint }, onTap)
-            if (unfolded) {
-                parts.forEachIndexed { index, part ->
-                    key(index) {
-                        PartCard(
-                            part = part,
-                            progress = { cards[index].value },
-                            background = cardColor,
-                            // Последний не зачёркивается: убрать всё — это удалить запись, для этого карандаш.
-                            last = !part.removed && parts.count { !it.removed } == 1,
-                            onToggle = { onToggle(index) },
-                            onEdit = { onPart(index) },
-                        )
-                    }
-                }
-            }
-        },
-    ) { measurables, constraints ->
-        val sealed = measurables[0].measure(constraints.copy(minWidth = 0))
-        val stepX = STACK_STEP.roundToPx()
-        val stepY = STACK_DROP.roundToPx()
-        val plaqueBottom = sealed.height - stepY * 2
-        val gap = CARD_GAP.roundToPx()
-        val cardMeasurables = measurables.drop(1)
-        val rows = cardRows(
-            natural = cardMeasurables.map { it.maxIntrinsicWidth(Constraints.Infinity) },
-            room = constraints.maxWidth,
-            gap = gap,
-            min = CARD_MIN.roundToPx(),
-        )
-        val placed = ArrayList<Placeable>(cardMeasurables.size)
-        val slots = ArrayList<IntOffset>(cardMeasurables.size)
-        var y = plaqueBottom + RAIL_GAP.roundToPx()
-        var openWidth = sealed.width
-        var index = 0
-        for (row in rows) {
-            var x = 0
-            var rowHeight = 0
-            for (width in row) {
-                val card = cardMeasurables[index++].measure(Constraints.fixedWidth(width))
-                placed += card
-                slots += IntOffset(x, y)
-                x += width + gap
-                rowHeight = maxOf(rowHeight, card.height)
-            }
-            openWidth = maxOf(openWidth, x - gap)
-            y += rowHeight + gap
-        }
-        val openHeight = if (placed.isEmpty()) sealed.height else y - gap
-        val width = lerp(sealed.width, openWidth, grow)
-        val height = lerp(sealed.height, openHeight, grow)
-
-        // Линии — к карточкам первого ряда: от плашки вниз, вдоль ряда и к каждой.
-        geometry.stubX = RAIL_STUB.toPx()
-        geometry.top = plaqueBottom.toFloat()
-        geometry.railY = plaqueBottom + RAIL_GAP.toPx() / 2
-        geometry.cardTop = (plaqueBottom + RAIL_GAP.roundToPx()).toFloat()
-        geometry.centers = placed.indices.filter { slots[it].y == slots.firstOrNull()?.y }.map { slots[it].x + placed[it].width / 2f }
-
-        layout(width, height) {
-            // Карточки — под плашкой: из-под неё они и выезжают, со своего места в стопке.
-            placed.forEachIndexed { i, card ->
-                val p = cards.getOrNull(i)?.value ?: 0f
-                val k = minOf(i + 1, 2)
-                card.place(lerp(stepX * k, slots[i].x, p), lerp(stepY * k, slots[i].y, p))
-            }
-            sealed.place(0, 0)
-        }
-    }
-}
-
-/** Где идут линии от плашки к карточкам — замеряется при раскладке, рисуется под ней. */
-private class RailGeometry {
-    var stubX = 0f
-    var top = 0f
-    var railY = 0f
-    var cardTop = 0f
-    var centers: List<Float> = emptyList()
-}
-
-/**
- * Линии от плашки к карточкам: ствол вниз, перекладина вдоль ряда и короткие отводы к каждой. Перекладина
- * дорисовывается от ствола в обе стороны по [progress].
- */
-private fun DrawScope.drawRails(geometry: RailGeometry, progress: Float, color: Color) {
-    if (progress <= 0f || geometry.centers.isEmpty()) return
-    val width = LINE_WIDTH.toPx()
-    val x0 = geometry.stubX
-    val left = minOf(x0, geometry.centers.min())
-    val right = maxOf(x0, geometry.centers.max())
-    clipRect(left = x0 - (x0 - left) * progress - width, right = x0 + (right - x0) * progress + width) {
-        drawLine(color, Offset(x0, geometry.top), Offset(x0, geometry.railY), width, cap = StrokeCap.Round)
-        drawLine(color, Offset(left, geometry.railY), Offset(right, geometry.railY), width, cap = StrokeCap.Round)
-        geometry.centers.forEach { x -> drawLine(color, Offset(x, geometry.railY), Offset(x, geometry.cardTop), width, cap = StrokeCap.Round) }
-    }
-}
-
-private fun lerp(from: Int, to: Int, fraction: Float): Int = (from + (to - from) * fraction).roundToInt()
-
-/** Плашка блюда и стопка под ней. Раскрыли — карточки стопки гаснут: вместо них выезжают сами продукты. */
-@Composable
-private fun SealedDish(entry: DiaryEntryEntity, opened: Boolean, glint: () -> Float, onTap: () -> Unit) {
-    val colors = KcalTheme.colors
-    val shape = RoundedCornerShape(KcalShapes.chip)
-    val tilt = rememberTilt()
-    val darkBubble = colors.bubble.luminance() < 0.5f
-    val away by animateFloatAsState(if (opened) 1f else 0f, tween(STACK_MS, easing = FastOutSlowInEasing))
-    // Верхняя плашка непрозрачная, иначе нижние просвечивали бы сквозь неё.
-    val layer = { share: Float -> colors.chipOnBubble.copy(alpha = colors.chipOnBubble.alpha * share).compositeOver(colors.bubble) }
-
-    Box(Modifier.padding(end = STACK_STEP * 2, bottom = STACK_DROP * 2)) {
-        listOf(2 to 0.35f, 1 to 0.62f).forEach { (step, share) ->
-            Box(
-                Modifier
-                    .matchParentSize()
-                    .graphicsLayer {
-                        translationX = (STACK_STEP * step).toPx()
-                        translationY = (STACK_DROP * step).toPx()
-                        alpha = 1f - away
-                    }
-                    .clip(shape)
-                    .background(layer(share))
-            )
-        }
-        KcalChip(
-            onClick = onTap,
-            background = layer(1f),
-            modifier = Modifier.dishFilm(
-                tilt = tilt,
-                shape = shape,
-                rim = colors.onBubble.copy(alpha = RIM_ALPHA),
-                blend = if (darkBubble) BlendMode.Screen else BlendMode.Multiply,
-                glint = glint,
-            ),
-        ) {
-            Text(
-                entry.displayName,
-                style = KcalTheme.type.chip,
-                color = colors.onBubble,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.weight(1f, fill = false),
-            )
-            ChipNumbers("· ${formatGrams(entry.grams)}", colors.onBubble2)
-        }
-    }
-}
-
-/**
- * Продукт раскрытого блюда — карточкой: название в одну строку (длинное — с многоточием, целиком оно в окне
- * веса), под ним граммы. Тап зачёркивает продукт — сегодня его не было — и возвращает; зачёркнутый бледный.
- * Долгое нажатие — вес продукта в этой записи. Последний не зачёркивается — карточка вздрагивает.
- */
-@OptIn(ExperimentalFoundationApi::class)
-@Composable
-private fun PartCard(part: DishPart, progress: () -> Float, background: Color, last: Boolean, onToggle: () -> Unit, onEdit: () -> Unit) {
-    val colors = KcalTheme.colors
-    val strike = if (part.removed) TextDecoration.LineThrough else null
-    val shake = remember { Animatable(0f) }
-    val scope = rememberCoroutineScope()
-    Column(
-        Modifier
-            .graphicsLayer {
-                // Проявляется быстрее, чем доезжает: из-под плашки сразу видно, что едет.
-                alpha = (progress() * 2f).coerceIn(0f, 1f) * if (part.removed) REMOVED_ALPHA else 1f
-                translationX = shake.value * density
-            }
-            .clip(RoundedCornerShape(KcalShapes.chip))
-            .background(background)
-            .combinedClickable(
-                onClickLabel = if (part.removed) "Вернуть" else "Зачеркнуть",
-                onLongClickLabel = "Вес продукта",
-                onLongClick = onEdit,
-                onClick = {
-                    if (last) {
-                        scope.launch {
-                            shake.animateTo(0f, keyframes { durationMillis = SHAKE_MS; -4f at 60; 3f at 140; -2f at 200 })
-                        }
-                    } else {
-                        onToggle()
-                    }
-                },
-            )
-            .padding(horizontal = CARD_PADDING_H, vertical = CARD_PADDING_V),
-    ) {
-        Text(
-            part.name,
-            style = KcalTheme.type.chip.copy(textDecoration = strike),
-            color = colors.onBubble,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
-        Text(formatGrams(part.grams), style = KcalTheme.type.time, color = colors.onBubble2, maxLines = 1)
-    }
 }
 
 /** Карандаш у времени — правка всего блюда, пока оно раскрыто; собранному места не занимает. */
@@ -688,7 +426,7 @@ private fun PenSlot(onPen: (() -> Unit)?) {
         // Место под карандашом растёт и сжимается вместе с пузырьком, той же долей: он выше подписи времени,
         // и появлявшийся или пропадавший разом, он дёргал низ пузырька — в начале раскрытия и в конце сборки.
         enter = expandIn(tween(RESIZE_MS, easing = FastOutSlowInEasing), expandFrom = Alignment.BottomEnd) +
-            fadeIn(tween(FADE_MS, delayMillis = PART_DELAY)) + scaleIn(tween(PART_MS, delayMillis = PART_DELAY, easing = SPRING), initialScale = 0.6f),
+            fadeIn(tween(FADE_MS, delayMillis = PART_DELAY)) + scaleIn(tween(PART_MS, delayMillis = PART_DELAY, easing = DishSpring), initialScale = 0.6f),
         exit = shrinkOut(tween(RESIZE_MS, easing = FastOutSlowInEasing), shrinkTowards = Alignment.BottomEnd) + fadeOut(tween(FADE_MS)),
     ) {
         Box(
@@ -705,38 +443,10 @@ private fun PenSlot(onPen: (() -> Unit)?) {
     }
 }
 
-/** Пружинящий заход: карточка чуть проскакивает место и встаёт. */
-private val SPRING = CubicBezierEasing(0.2f, 0.9f, 0.25f, 1.12f)
-private const val STACK_MS = 250
 private const val PART_MS = 460
 private const val PART_DELAY = 0
-private const val PART_STAGGER = 50
-private const val PART_CLOSE_MS = 300
-private const val CLOSE_STAGGER = 30
-private const val LINE_MS = 220
-private const val LINE_DELAY = 260
-private const val LINE_CLOSE_MS = 120
 private const val FADE_MS = 200
-private const val LINE_ALPHA = 0.34f
-private const val REMOVED_ALPHA = 0.42f
-private const val SHAKE_MS = 260
-
-/** От низа плашки до карточек: здесь идёт перекладина линий. */
-private val RAIL_GAP = 14.dp
-/** Ствол линий — под началом названия на плашке. */
-private val RAIL_STUB = 16.dp
-private val CARD_GAP = 6.dp
-/** Уже карточку не ужимают: дальше — второй ряд. */
-private val CARD_MIN = 64.dp
-private val CARD_PADDING_H = 10.dp
-private val CARD_PADDING_V = 6.dp
-private val LINE_WIDTH = 1.5.dp
 private val PEN_SIZE = 30.dp
-
-/** Смещение плашек стопки — на шаг вправо и вниз. */
-private val STACK_STEP = 4.dp
-private val STACK_DROP = 3.dp
-private const val RIM_ALPHA = 0.16f
 
 /** От трёх грамм клетчатки порция отмечается ростком — столько даёт тарелка гречки. */
 private const val FIBER_RICH_PORTION_CG = 300

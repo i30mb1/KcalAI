@@ -1,5 +1,7 @@
 package n7.kcalai.feature.diary
 
+import n7.kcalai.ui.DISH_WARN_MS
+import n7.kcalai.ui.DISH_RESEAL_MS
 import n7.kcalai.ui.DUST_MS
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.flow.StateFlow
@@ -110,10 +112,10 @@ import n7.kcalai.resolver.listParts
 data class OpenDish(val entryId: Long, val parts: List<DishPart>, val closing: Boolean = false)
 
 /** Сколько раскрытое блюдо ждёт без действий, прежде чем собраться обратно. */
-internal const val RESEAL_MS = 5_000L
+internal const val RESEAL_MS = DISH_RESEAL_MS
 
 /** За сколько до сборки по плашке пробегает блик — предупреждение. */
-internal const val WARN_MS = 900L
+internal const val WARN_MS = DISH_WARN_MS
 
 /** Сколько первых блюд Яйцо подтверждает словами: учит, что дальше хватит названия. */
 private const val TAUGHT_DISHES = 2
@@ -1618,19 +1620,9 @@ class DiaryViewModel(
      * зачёркивается: убрать всё — это удалить запись, для этого карандаш.
      */
     fun onTogglePart(entry: DiaryEntryEntity, index: Int) {
-        val parts = openDish.value?.takeIf { it.entryId == entry.id }?.parts ?: return
-        val part = parts.getOrNull(index) ?: return
-        when {
-            part.removed -> onRestorePart(entry, index)
-            parts.count { !it.removed } > 1 -> onSavePart(entry, index, 0)
-        }
-    }
-
-    /** Зачёркнутый продукт — снова в записи, с прежним весом. */
-    private fun onRestorePart(entry: DiaryEntryEntity, index: Int) {
         val known = dishes ?: return
         viewModelScope.launch {
-            known.restorePart(entry, index)?.let { refreshOpen(it) }
+            known.togglePart(entry, index)?.let { refreshOpen(it) }
             touched.value++
         }
     }

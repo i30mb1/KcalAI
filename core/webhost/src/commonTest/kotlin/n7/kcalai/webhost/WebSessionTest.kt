@@ -194,6 +194,16 @@ class WebSessionTest {
     }
 
     @Test
+    fun `тап по продукту блюда доходит до дневника`() = runTest {
+        val browser = admitted()
+
+        browser.say(ToPhone.TogglePart(entryId = 7, index = 1))
+        runCurrent()
+
+        assertEquals(listOf(7L to 1), diary.toggled)
+    }
+
+    @Test
     fun `дневник на странице обновляется сам`() = runTest {
         val browser = admitted()
 
@@ -401,6 +411,7 @@ private class FakeWebDiary : WebDiary {
     override val live = MutableStateFlow<TreadmillSample?>(null)
     val hidden = mutableListOf<Long>()
     val dishes = mutableListOf<Pair<List<Long>, String>>()
+    val toggled = mutableListOf<Pair<Long, Int>>()
 
     /** 2026-11-24. */
     override val today: Long = 20_781
@@ -445,5 +456,9 @@ private class FakeWebDiary : WebDiary {
 
     override suspend fun saveDish(entryIds: List<Long>, name: String) {
         dishes += entryIds to name
+    }
+
+    override suspend fun togglePart(entryId: Long, index: Int) {
+        toggled += entryId to index
     }
 }

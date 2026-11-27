@@ -1,5 +1,27 @@
 package n7.kcalai.web
 
+import n7.kcalai.ui.DishSpring
+import n7.kcalai.ui.DishPlaque
+import n7.kcalai.ui.DishCard
+import n7.kcalai.ui.DISH_WARN_MS
+import n7.kcalai.ui.DISH_RESIZE_MS
+import n7.kcalai.ui.DISH_RESEAL_MS
+import n7.kcalai.model.Tilt
+import kotlinx.coroutines.delay
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.runtime.State
+import androidx.compose.material.icons.filled.Edit
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.animation.shrinkOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.expandIn
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.MutableTransitionState
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import n7.kcalai.webapi.minute
 import n7.kcalai.webapi.bubbles
@@ -124,6 +146,23 @@ fun Feed(diary: PageState.Diary, link: PhoneLink, modifier: Modifier) {
     var editing by remember { mutableStateOf<Long?>(null) }
     /** Пузырёк, которому сейчас дают название, — по его первой записи. */
     var naming by remember { mutableStateOf<Long?>(null) }
+    // Раскрытое блюдо — как в приложении: одно на ленту, собирается само, когда с ним ничего не делают, а перед
+    // этим по плёнке пробегает блик. Пока правят его вес — ждёт.
+    var openDish by remember { mutableStateOf<Long?>(null) }
+    var closing by remember { mutableStateOf(false) }
+    var touched by remember { mutableStateOf(0) }
+    val open = openDish?.takeIf { id -> day.entries.any { it.id == id && it.parts != null } }
+    LaunchedEffect(open, touched, editing) {
+        closing = false
+        if (open == null || editing != null) return@LaunchedEffect
+        delay(DISH_RESEAL_MS - DISH_WARN_MS)
+        closing = true
+        delay(DISH_WARN_MS)
+        openDish = null
+        closing = false
+    }
+    // Блик на плёнке блюда — за мышью: у компьютера наклона нет.
+    val tilt = remember { mutableStateOf(Tilt.FLAT) }
     val rows = buildList {
         add(FeedRow.Separator(dayLabel(LocalDate.fromEpochDays(day.date), LocalDate.fromEpochDays(day.today))))
         // Сегодня реплики стоят между пузырьками по времени; у прошлого дня времени записей нет — после них.
@@ -144,7 +183,19 @@ fun Feed(diary: PageState.Diary, link: PhoneLink, modifier: Modifier) {
     LaunchedEffect(rows.size, day.entries.size) { list.animateScrollToItem(rows.lastIndex.coerceAtLeast(0)) }
 
     LazyColumn(
-        modifier.fillMaxWidth(),
+        modifier
+            .fillMaxWidth()
+            .pointerInput(Unit) {
+                awaitPointerEventScope {
+                    while (true) {
+                        val position = awaitPointerEvent(PointerEventPass.Initial).changes.firstOrNull()?.position ?: continue
+                        tilt.value = Tilt(
+                            x = (position.x / size.width * 2f - 1f).coerceIn(-1f, 1f),
+                            y = (position.y / size.height * 2f - 1f).coerceIn(-1f, 1f),
+                        )
+                    }
+                }
+            },
         state = list,
         contentPadding = PaddingValues(horizontal = 20.dp, vertical = 16.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp, Alignment.Bottom),
@@ -152,7 +203,9 @@ fun Feed(diary: PageState.Diary, link: PhoneLink, modifier: Modifier) {
         items(rows, key = { it.key }) { row ->
             // Удалённое пропадает сразу, как в ленте приложения: затухающий пузырёк повисал
             // призраком поверх новых строк, когда лента становилась короче экрана.
-            Box(Modifier.animateItem(fadeOutSpec = null)) {
+            // Сдвиг соседей — без своей пружины: пузырёк раскрытого блюда растёт плавно сам, и соседи идут за ним
+            // кадр в кадр, как в приложении.
+            Box(Modifier.animateItem(fadeOutSpec = null, placementSpec = null)) {
                 when (row) {
                     // Подпись дня — на своей плашке цвета страницы: читается и над миром прогулки без стекла.
                     is FeedRow.Separator -> CapsLabel(
@@ -177,6 +230,16 @@ fun Feed(diary: PageState.Diary, link: PhoneLink, modifier: Modifier) {
                             name?.let { link.send(ToPhone.SaveDish(row.entries.map { it.id }, it)) }
                             naming = null
                         },
+                        dish = DishView(
+                            open = open,
+                            closing = closing,
+                            tilt = tilt,
+                            onTap = { id -> openDish = if (openDish == id) null else id },
+                            onToggle = { id, index ->
+                                link.send(ToPhone.TogglePart(id, index))
+                                touched++
+                            },
+                        ),
                     )
                     is FeedRow.Said -> IncomingLine(row.line, links = row.links)
                     // Корзинка рассыпает реплику на крошки, и только потом она уходит — здесь и на телефоне.
@@ -207,12 +270,27 @@ private fun MealBubble(
     onName: (() -> Unit)?,
     /** Название дано; `null` — передумали. */
     onNamed: (String?) -> Unit,
+    dish: DishView,
 ) {
     Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(8.dp)) {
         if (naming) DishNamer(onNamed)
-        MealCard(meal, entries, editing, onEdit, onGrams, onDelete, onName)
+        MealCard(meal, entries, editing, onEdit, onGrams, onDelete, onName, dish)
     }
 }
+
+/**
+ * Своё блюдо на странице — та же плашка, что в приложении: раскрывается кликом, продукты зачёркиваются
+ * кликом по карточке, правится карандашом у времени.
+ *
+ * @param open раскрытое блюдо ленты — по записи; `null` — все собраны
+ */
+private class DishView(
+    val open: Long?,
+    val closing: Boolean,
+    val tilt: State<Tilt>,
+    val onTap: (Long) -> Unit,
+    val onToggle: (Long, Int) -> Unit,
+)
 
 @Composable
 private fun MealCard(
@@ -223,15 +301,38 @@ private fun MealCard(
     onGrams: (Long, Int) -> Unit,
     onDelete: (Long) -> Unit,
     onName: (() -> Unit)?,
+    dish: DishView,
 ) {
     val colors = KcalTheme.colors
     val type = KcalTheme.type
     val totals = entries.totals()
     val time = entries.firstOrNull()?.time.orEmpty()
+    // У каждого блюда пузырька своё раскрытие: другое блюдо — одно собирается, другое раскрывается.
+    val trees = remember { HashMap<Long, MutableTransitionState<Boolean>>() }
+    entries.filter { it.parts != null }.forEach { entry ->
+        val state = trees.getOrPut(entry.id) { MutableTransitionState(false) }
+        val target = dish.open == entry.id
+        if (state.targetState != target) state.targetState = target
+    }
+    // Раскрыто блюдо этого пузырька — у времени карандаш: правка веса всей записи.
+    val pen = entries.firstOrNull { it.id == dish.open && editing != it.id }?.let { open -> { onEdit(open.id) } }
     val chips: @Composable () -> Unit = {
         entries.forEach { entry ->
             key(entry.id) {
-                if (editing == entry.id) {
+                val parts = entry.parts
+                if (parts != null && editing != entry.id) {
+                    DishPlaque(
+                        name = entry.name,
+                        grams = entry.grams,
+                        open = parts.takeIf { dish.open == entry.id }?.map { DishCard(it.name, it.grams, it.removed) },
+                        closing = dish.closing && dish.open == entry.id,
+                        warnMs = DISH_WARN_MS.toInt(),
+                        state = trees[entry.id],
+                        tilt = dish.tilt,
+                        onTap = { dish.onTap(entry.id) },
+                        onToggle = { index -> dish.onToggle(entry.id, index) },
+                    )
+                } else if (editing == entry.id) {
                     EntryEditor(
                         entry = entry,
                         onDone = { grams ->
@@ -301,7 +402,10 @@ private fun MealCard(
             Spacer(Modifier.width(10.dp))
             Column(card, verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 chips()
-                Text(time, style = type.time, color = colors.onBubble2, modifier = Modifier.align(Alignment.End))
+                Row(Modifier.align(Alignment.End), verticalAlignment = Alignment.Bottom) {
+                    DishPen(pen)
+                    Text(time, style = type.time, color = colors.onBubble2)
+                }
             }
         }
         return
@@ -331,19 +435,56 @@ private fun MealCard(
                     Spacer(Modifier.width(9.dp))
                     Text("${totals.kcal} ккал", style = type.numberSmall, color = colors.onBubble2)
                 }
-                TightFlow(maxWidth = room, spacing = 7.dp) { chips() }
+                // Есть блюдо — продукты по одному в строке: раскрываясь, оно растёт вширь, и в строках вперемешку
+                // соседи перескакивали бы со строки на строку.
+                if (entries.any { it.parts != null }) {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) { chips() }
+                } else {
+                    TightFlow(maxWidth = room, spacing = 7.dp) { chips() }
+                }
                 // Время — всегда у правого края, а не следом за макросами.
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     macros(true)
-                    if (time.isNotEmpty()) {
-                        Spacer(Modifier.weight(1f))
-                        Text(time, style = type.time, color = colors.onBubble2)
-                    }
+                    Spacer(Modifier.weight(1f))
+                    DishPen(pen)
+                    if (time.isNotEmpty()) Text(time, style = type.time, color = colors.onBubble2)
                 }
             }
         }
     }
 }
+
+/**
+ * Карандаш у времени — правка веса всей записи, пока блюдо раскрыто. Место под ним растёт и сжимается вместе с
+ * пузырьком: он выше подписи времени, и появлявшийся разом, он дёргал бы низ пузырька.
+ */
+@Composable
+private fun DishPen(onPen: (() -> Unit)?) {
+    val colors = KcalTheme.colors
+    var last by remember { mutableStateOf<(() -> Unit)?>(null) }
+    if (onPen != null) last = onPen
+    AnimatedVisibility(
+        visible = onPen != null,
+        enter = expandIn(tween(DISH_RESIZE_MS, easing = FastOutSlowInEasing), expandFrom = Alignment.BottomEnd) +
+            fadeIn(tween(PEN_FADE_MS)) + scaleIn(tween(PEN_MS, easing = DishSpring), initialScale = 0.6f),
+        exit = shrinkOut(tween(DISH_RESIZE_MS, easing = FastOutSlowInEasing), shrinkTowards = Alignment.BottomEnd) + fadeOut(tween(PEN_FADE_MS)),
+    ) {
+        Icon(
+            Icons.Default.Edit,
+            contentDescription = "Правка блюда",
+            tint = colors.onBubble,
+            modifier = Modifier
+                .padding(end = 8.dp)
+                .press(CircleShape, colors.onBubble.copy(alpha = HOVER_ALPHA)) { last?.invoke() }
+                .background(colors.chipOnBubble)
+                .padding(8.dp)
+                .size(15.dp),
+        )
+    }
+}
+
+private const val PEN_MS = 460
+private const val PEN_FADE_MS = 200
 
 /**
  * Продукт в пузырьке: точка хозяина макроса, название, вес и крестик. Тап — правка граммов

@@ -326,6 +326,8 @@ abstract class AppGraph {
                 keepPage = mascotBrain::setPageGrace,
                 stepsGoal = mascotBrain.profile.map { StepsSettings(it.stepsGoalOrDefault, it.heightCm) },
                 saveSteps = mascotBrain::setSteps,
+                dishParts = dishRepository::partsOf,
+                togglePart = { entry, index -> dishRepository.togglePart(entry, index) },
                 keepDish = { entries, name ->
                     val now = Clock.System.now()
                     if (dishRepository.save(name, entries, now.toEpochMilliseconds()) != null) mascotBrain.dishSaved(name.trim(), now)

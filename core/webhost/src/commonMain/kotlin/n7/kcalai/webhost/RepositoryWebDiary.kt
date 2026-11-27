@@ -1,5 +1,7 @@
 package n7.kcalai.webhost
 
+import n7.kcalai.webapi.WebPart
+import n7.kcalai.model.DishPart
 import n7.kcalai.model.StepsSettings
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.Flow
@@ -81,6 +83,10 @@ class RepositoryWebDiary(
     private val saveSteps: suspend (goal: Int, heightCm: Int?) -> Unit = { _, _ -> },
     /** Записи пузырька — своим блюдом; персонаж подтверждает, как в приложении. */
     private val keepDish: suspend (entries: List<DiaryEntryEntity>, name: String) -> Unit = { _, _ -> },
+    /** Состав записи, если она — своё блюдо; `null` — обычный продукт. */
+    private val dishParts: suspend (DiaryEntryEntity) -> List<DishPart>? = { null },
+    /** Тап по продукту раскрытого блюда: зачеркнуть или вернуть — то же, что в приложении. */
+    private val togglePart: suspend (DiaryEntryEntity, Int) -> Unit = { _, _ -> },
     private val suggestList: suspend (String) -> FoodList? = { null },
     private val clock: Clock = Clock.System,
     private val zone: TimeZone = TimeZone.currentSystemDefault(),
@@ -103,7 +109,7 @@ class RepositoryWebDiary(
                 heightCm = target.heightCm,
                 treadmillSeen = seen,
                 said = said,
-                entries = totals.entries.map { it.toWeb(zone) },
+                entries = totals.entries.map { it.toWeb(zone, dishParts(it)) },
                 goalKcal = goal?.kcal?.takeIf { it > 0 },
                 goalMacros = goal?.takeIf { it.prot > 0 && it.fat > 0 && it.carb > 0 }?.let { WebMacros(it.prot, it.fat, it.carb) },
                 // Та же цель клетчатки, что в шапке приложения: своя — или по калориям цели.
@@ -195,6 +201,10 @@ class RepositoryWebDiary(
 
     override suspend fun hideSaid(messageId: Long) = hide(messageId)
 
+    override suspend fun togglePart(entryId: Long, index: Int) {
+        diary.entry(entryId)?.let { togglePart(it, index) }
+    }
+
     /** Блюдо — только из записей одного дня: пузырёк не бывает из двух дней. */
     override suspend fun saveDish(entryIds: List<Long>, name: String) {
         val entries = entryIds.mapNotNull { diary.entry(it) }
@@ -222,7 +232,7 @@ class RepositoryWebDiary(
     }
 }
 
-private fun DiaryEntryEntity.toWeb(zone: TimeZone): WebEntry {
+private fun DiaryEntryEntity.toWeb(zone: TimeZone, parts: List<DishPart>?): WebEntry {
     val totals = totals()
     val fiber = fiber()
     return WebEntry(
@@ -236,5 +246,6 @@ private fun DiaryEntryEntity.toWeb(zone: TimeZone): WebEntry {
         carbCg = totals.carbCg,
         fiberCg = fiber.cg.takeIf { fiber.complete },
         time = formatTime(createdAt, zone),
+        parts = parts?.map { WebPart(it.name, it.grams, it.removed) },
     )
 }

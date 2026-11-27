@@ -78,6 +78,9 @@ sealed interface ToPhone {
     /** Пузырёк — своим блюдом: его записи [entryIds] станут одной записью блюда [name]. */
     data class SaveDish(val entryIds: List<Long>, val name: String) : ToPhone
 
+    /** Тап по продукту раскрытого блюда: зачеркнуть его в этой записи или вернуть. */
+    data class TogglePart(val entryId: Long, val index: Int) : ToPhone
+
     /** Показать другой день — из недели или стрелками по неделям. Будущее не открывается. */
     data class Open(val day: Long) : ToPhone
 
@@ -240,6 +243,8 @@ data class WebEntry(
     val carbCg: Int,
     val fiberCg: Int? = null,
     val time: String = "",
+    /** Состав, если запись — своё блюдо: на странице оно раскрывается так же, как в приложении. */
+    val parts: List<WebPart>? = null,
 ) {
     val totals: NutrimentTotals get() = NutrimentTotals(kcal, protCg, fatCg, carbCg)
 
@@ -258,6 +263,9 @@ fun List<WebEntry>.totals(): NutrimentTotals = NutrimentTotals(
 /** Клетчатка записей: известная — суммой, неизвестная — пробелом, как в шапке приложения. */
 fun List<WebEntry>.fiber(): FiberTotal = FiberTotal(cg = sumOf { it.fiberCg ?: 0 }, unknown = count { it.fiberCg == null })
 
+/** Продукт своего блюда в записи: название, вес и зачёркнут ли — сегодня его не было. */
+data class WebPart(val name: String, val grams: Int, val removed: Boolean)
+
 /** @param mascot хозяин макроса продукта — цвет точки на подсказке */
 data class WebSuggestion(val name: String, val grams: Int, val kcal: Int, val mascot: Mascot)
 
@@ -274,6 +282,7 @@ fun encode(message: ToPhone): String = envelope(
         is ToPhone.SetGrams -> "grams"
         is ToPhone.Delete -> "delete"
         is ToPhone.SaveDish -> "dish"
+        is ToPhone.TogglePart -> "part"
         is ToPhone.Open -> "open"
         is ToPhone.SetGoal -> "goal"
         is ToPhone.SetName -> "name"
@@ -301,6 +310,10 @@ fun encode(message: ToPhone): String = envelope(
         is ToPhone.SaveDish -> {
             put("ids", buildJsonArray { message.entryIds.forEach { add(JsonPrimitive(it)) } })
             put("name", message.name)
+        }
+        is ToPhone.TogglePart -> {
+            put("id", message.entryId)
+            put("index", message.index)
         }
         is ToPhone.Open -> put("day", message.day)
         is ToPhone.SetGoal -> {
@@ -399,6 +412,17 @@ private fun WebEntry.toJson() = buildJsonObject {
     put("carb", carbCg)
     fiberCg?.let { put("fiber", it) }
     put("time", time)
+    parts?.let { list ->
+        put("parts", buildJsonArray {
+            list.forEach { part ->
+                add(buildJsonObject {
+                    put("name", part.name)
+                    put("grams", part.grams)
+                    if (part.removed) put("removed", true)
+                })
+            }
+        })
+    }
 }
 
 private fun WebDaySummary.toJson() = buildJsonObject {
@@ -458,6 +482,10 @@ fun parseToPhone(text: String): ToPhone? {
         )
         "grams" -> ToPhone.SetGrams(entryId = json.long("id") ?: return null, grams = json.grams() ?: return null)
         "delete" -> ToPhone.Delete(entryId = json.long("id") ?: return null)
+        "part" -> ToPhone.TogglePart(
+            entryId = json.long("id") ?: return null,
+            index = json.long("index")?.toInt()?.takeIf { it >= 0 } ?: return null,
+        )
         "dish" -> ToPhone.SaveDish(
             entryIds = (json["ids"] as? JsonArray)?.mapNotNull { (it as? JsonPrimitive)?.longOrNull }?.distinct()
                 ?.takeIf { it.size > 1 } ?: return null,
@@ -546,6 +574,14 @@ private fun JsonObject.toEntry(): WebEntry? = WebEntry(
     carbCg = long("carb")?.toInt() ?: return null,
     fiberCg = long("fiber")?.toInt(),
     time = text("time") ?: return null,
+    parts = (this["parts"] as? JsonArray)?.mapNotNull { element ->
+        val part = element as? JsonObject ?: return@mapNotNull null
+        WebPart(
+            name = part.text("name") ?: return@mapNotNull null,
+            grams = part.long("grams")?.toInt() ?: return@mapNotNull null,
+            removed = (part["removed"] as? JsonPrimitive)?.booleanOrNull == true,
+        )
+    },
 )
 
 private fun JsonObject.toSummary(): WebDaySummary? = WebDaySummary(

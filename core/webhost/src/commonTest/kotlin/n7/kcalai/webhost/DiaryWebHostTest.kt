@@ -68,6 +68,7 @@ class DiaryWebHostTest {
             override val live = emptyFlow<n7.kcalai.model.TreadmillSample?>()
             override suspend fun hideSaid(messageId: Long) = Unit
             override suspend fun saveDish(entryIds: List<Long>, name: String) = Unit
+            override suspend fun togglePart(entryId: Long, index: Int) = Unit
         },
         owner = MutableStateFlow("Женя"),
         grace = MutableStateFlow(n7.kcalai.model.PageGrace.MIN_5),

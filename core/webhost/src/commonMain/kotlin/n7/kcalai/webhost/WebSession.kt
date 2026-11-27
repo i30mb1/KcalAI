@@ -109,6 +109,9 @@ interface WebDiary {
 
     /** Пузырёк — своим блюдом [name]: его записи станут одной записью блюда. */
     suspend fun saveDish(entryIds: List<Long>, name: String)
+
+    /** Тап по продукту раскрытого блюда: зачеркнуть его в этой записи или вернуть. */
+    suspend fun togglePart(entryId: Long, index: Int)
 }
 
 /** Сколько пущенных браузеров сейчас на связи — пока хоть один есть, экрану гаснуть нельзя. */
@@ -192,6 +195,7 @@ class WebSession(
                 is ToPhone.SetGrams -> diary.setGrams(message.entryId, message.grams)
                 is ToPhone.Delete -> diary.delete(message.entryId)
                 is ToPhone.SaveDish -> diary.saveDish(message.entryIds, message.name)
+                is ToPhone.TogglePart -> diary.togglePart(message.entryId, message.index)
                 // В будущее не заглядывают: записывать туда нечего.
                 is ToPhone.Open -> shown.value = message.day.coerceAtMost(diary.today)
                 is ToPhone.SetGoal -> diary.setGoal(WebMacros(message.prot, message.fat, message.carb))

@@ -1,5 +1,7 @@
 package n7.kcalai.webhost
 
+import n7.kcalai.webapi.WebPart
+import n7.kcalai.model.DishPart
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
@@ -70,6 +72,10 @@ class RepositoryWebDiaryTest {
     private val stepsGoal = MutableStateFlow(StepsSettings())
     private val savedSteps = mutableListOf<Pair<Int, Int?>>()
 
+    /** Состав своих блюд по записи — как его отдаёт хранилище блюд; тапы по продуктам. */
+    private val dishParts = mutableMapOf<Long, List<DishPart>>()
+    private val toggled = mutableListOf<Pair<Long, Int>>()
+
     private val web = RepositoryWebDiary(
         diary = DiaryRepository(diaryDao, goalDao, NoContributions, NoUserFoods),
         walks = walks,
@@ -106,6 +112,8 @@ class RepositoryWebDiaryTest {
         keepPage = {},
         stepsGoal = stepsGoal,
         saveSteps = { goal, height -> savedSteps += goal to height },
+        dishParts = { entry -> dishParts[entry.id] },
+        togglePart = { entry, index -> toggled += entry.id to index },
         clock = clock,
         zone = TimeZone.UTC,
     )
@@ -153,6 +161,22 @@ class RepositoryWebDiaryTest {
         web.add(query = "гречка", index = 7, grams = 80, day = today, meal = null)
 
         assertTrue(diaryDao.entries.value.isEmpty())
+    }
+
+    /** Своё блюдо уходит на страницу с составом — там оно раскрывается так же, как в приложении. */
+    @Test
+    fun `блюдо — с составом, тап по продукту доходит до дневника`() = runTest {
+        val dish = diaryDao.insert(entry(day = today))
+        dishParts[dish] = listOf(
+            DishPart("Гречка", 200, Nutriments(110, 420, 110, 2_130)),
+            DishPart("Огурец", 100, Nutriments(15, 80, 10, 280), removed = true),
+        )
+
+        val parts = web.day(today).first().entries.single().parts
+
+        assertEquals(listOf(WebPart("Гречка", 200, removed = false), WebPart("Огурец", 100, removed = true)), parts)
+        web.togglePart(dish, 1)
+        assertEquals(listOf(dish to 1), toggled)
     }
 
     /** Страница листает дни — и прошлые записи правит так же, как сегодняшние. */

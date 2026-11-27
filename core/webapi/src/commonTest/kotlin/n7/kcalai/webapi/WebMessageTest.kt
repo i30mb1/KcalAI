@@ -61,6 +61,7 @@ class WebMessageTest {
             ToPhone.SetGrams(entryId = 7, grams = 150),
             ToPhone.Delete(entryId = 9),
             ToPhone.SaveDish(entryIds = listOf(3, 4), name = "Гречка с курицей"),
+            ToPhone.TogglePart(entryId = 11, index = 1),
             ToPhone.Hide(messageId = 41),
             ToPhone.SetSteps(goal = 10_000, heightCm = 182),
             ToPhone.SetSteps(goal = 6_000, heightCm = null),
@@ -126,6 +127,18 @@ class WebMessageTest {
     fun `невозможная цель шагов или рост не разбираются`() {
         assertNull(parseToPhone(encode(ToPhone.SetSteps(goal = 100, heightCm = 182))))
         assertNull(parseToPhone(encode(ToPhone.SetSteps(goal = 10_000, heightCm = 40))))
+    }
+
+    /** Своё блюдо приходит на страницу с составом: что зачёркнуто, что нет. */
+    @Test
+    fun `блюдо доходит до страницы с составом`() {
+        val dish = WebEntry(
+            id = 11, name = "Гречка с курицей", grams = 200, meal = MealType.DINNER, kcal = 220, protCg = 840, fatCg = 220, carbCg = 4_260,
+            time = "19:10", parts = listOf(WebPart("Гречка", 200, removed = false), WebPart("Огурец", 100, removed = true)),
+        )
+        val sent = ToPage.Day(day.copy(entries = listOf(dish)))
+
+        assertEquals(sent, parseToPage(encode(sent)))
     }
 
     /** Блюдо — из двух продуктов и больше и с названием; иначе сохранять нечего. */

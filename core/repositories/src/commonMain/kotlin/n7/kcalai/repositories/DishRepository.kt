@@ -176,6 +176,17 @@ class DishRepository(
         )
     }
 
+    /**
+     * Тап по продукту раскрытого блюда — в приложении и на странице одинаково: зачеркнуть (сегодня его не было)
+     * или вернуть. Последний не зачёркивается: убрать всё — это удалить запись.
+     *
+     * @return запись после правки; `null` — не блюдо или это последний продукт
+     */
+    suspend fun togglePart(entry: DiaryEntryEntity, index: Int): DiaryEntryEntity? {
+        val part = partsOf(entry)?.getOrNull(index) ?: return null
+        return if (part.removed) restorePart(entry, index) else setPart(entry, index, 0)
+    }
+
     /** Вернуть убранный продукт в эту запись — с тем весом, что был. */
     suspend fun restorePart(entry: DiaryEntryEntity, index: Int): DiaryEntryEntity? {
         val current = partsOf(entry) ?: return null
