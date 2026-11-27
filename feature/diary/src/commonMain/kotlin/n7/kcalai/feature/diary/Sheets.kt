@@ -1,5 +1,6 @@
 package n7.kcalai.feature.diary
 
+import n7.kcalai.model.DishPart
 import androidx.compose.runtime.mutableStateListOf
 import n7.kcalai.model.plus
 import n7.kcalai.model.NutrimentTotals
@@ -483,8 +484,6 @@ fun EntrySheet(
     onSave: (grams: Int, meal: MealType) -> Unit,
     onSaveProduct: (name: String, per100: Nutriments) -> Unit,
     onSaveDish: (name: String, grams: List<Int>) -> Unit,
-    /** Раскрыть блюдо обратно на продукты — эту запись. */
-    onUnfold: () -> Unit,
     onDelete: () -> Unit,
     onDismiss: () -> Unit,
 ) {
@@ -535,7 +534,6 @@ fun EntrySheet(
                 onMeal = { meal = it },
                 onOpenProduct = { productMode = true },
                 onSave = { grams, meal -> closing { onSave(grams, meal) } },
-                onUnfold = { closing(onUnfold) },
                 onDelete = { closing(onDelete) },
             )
         }
@@ -566,10 +564,12 @@ private fun PortionEditor(
     onGrams: (String) -> Unit,
     meal: MealType,
     onMeal: (MealType) -> Unit,
-    onOpenProduct: () -> Unit,
+    /** Карандаш — правка продукта или блюда; `null` — карандаша нет. */
+    onOpenProduct: (() -> Unit)?,
     onSave: (grams: Int, meal: MealType) -> Unit,
-    onUnfold: () -> Unit,
     onDelete: () -> Unit,
+    /** Как названо удаление: у записи — «Удалить», у продукта раскрытого блюда — «Убрать». */
+    deleteLabel: String = "Удалить",
 ) {
     val colors = KcalTheme.colors
     val value = grams.toIntOrNull()?.coerceAtLeast(MIN_GRAMS)
@@ -593,7 +593,7 @@ private fun PortionEditor(
                     modifier = Modifier.padding(top = 3.dp),
                 )
             }
-            Box(
+            if (onOpenProduct != null) Box(
                 Modifier.padding(start = 10.dp).size(38.dp).clip(CircleShape).background(colors.chip).clickable(onClick = onOpenProduct),
                 contentAlignment = Alignment.Center,
             ) {
@@ -605,21 +605,16 @@ private fun PortionEditor(
                 )
             }
         }
-        // У блюда — из чего оно: состав одной строкой, и рядом «Раскрыть»: снова продукты, чтобы поправить съеденное.
+        // У блюда — из чего оно: состав одной строкой.
         if (dish != null) {
-            Row(Modifier.fillMaxWidth().padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    dishLine(dish),
-                    style = KcalTheme.type.macro,
-                    color = colors.text2,
-                    maxLines = 3,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f),
-                )
-                KcalChip(onClick = onUnfold, background = colors.chip, modifier = Modifier.padding(start = 10.dp)) {
-                    Text("Раскрыть", style = KcalTheme.type.chip, color = colors.text)
-                }
-            }
+            Text(
+                dishLine(dish),
+                style = KcalTheme.type.macro,
+                color = colors.text2,
+                maxLines = 3,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.padding(top = 8.dp),
+            )
         }
 
         // Вес — крупно посередине, шаги по бокам.
@@ -699,7 +694,7 @@ private fun PortionEditor(
         )
         // Без подтверждения: в ленте после удаления встаёт «Удалил… Вернуть».
         Text(
-            "Удалить",
+            deleteLabel,
             style = KcalTheme.type.chip,
             color = colors.error,
             textAlign = TextAlign.Center,
@@ -707,8 +702,48 @@ private fun PortionEditor(
                 .fillMaxWidth()
                 .padding(top = 6.dp)
                 .clip(RoundedCornerShape(KcalShapes.tile))
-                .clickable(onClickLabel = "Удалить ${entry.displayName}", onClick = onDelete)
+                .clickable(onClickLabel = "$deleteLabel ${entry.displayName}", onClick = onDelete)
                 .padding(vertical = 10.dp),
+        )
+    }
+}
+
+/**
+ * Вес продукта в раскрытом блюде — только для этой записи: рецепт блюда не меняется. Тот же вид, что у правки
+ * записи, без карандаша и приёма пищи; «Убрать» — продукт уходит из этой записи.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun PartSheet(entry: DiaryEntryEntity, part: DishPart, onSave: (grams: Int) -> Unit, onDismiss: () -> Unit) {
+    val asEntry = entry.copy(
+        displayName = part.name,
+        grams = part.grams,
+        kcal100 = part.nutriments.kcal100,
+        prot100 = part.nutriments.prot100,
+        fat100 = part.nutriments.fat100,
+        carb100 = part.nutriments.carb100,
+        fiber100 = part.nutriments.fiber100,
+    )
+    var grams by remember(part) { mutableStateOf(part.grams.toString()) }
+    val sheet = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val scope = rememberCoroutineScope()
+    fun closing(then: () -> Unit) {
+        scope.launch { sheet.hide() }.invokeOnCompletion { then() }
+    }
+
+    SheetOn(onDismiss, sheet) {
+        PortionEditor(
+            pickMeal = false,
+            entry = asEntry,
+            dish = null,
+            grams = grams,
+            onGrams = { grams = it },
+            meal = entry.meal,
+            onMeal = {},
+            onOpenProduct = null,
+            onSave = { value, _ -> closing { onSave(value) } },
+            onDelete = { closing { onSave(0) } },
+            deleteLabel = "Убрать",
         )
     }
 }

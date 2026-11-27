@@ -29,6 +29,7 @@ import kotlinx.coroutines.IO
         WebClientEntity::class,
         WalkEntity::class,
         DishPartEntity::class,
+        EntryPartEntity::class,
     ],
     version = KCAL_DB_VERSION,
     exportSchema = true,
@@ -59,6 +60,8 @@ import kotlinx.coroutines.IO
         AutoMigration(from = 15, to = 16),
         // Состав своих блюд — новая таблица; блюдо само — строка своих продуктов, дневник не трогается.
         AutoMigration(from = 16, to = 17),
+        // Состав отдельной записи блюда — новая таблица; у прежних записей он берётся из блюда.
+        AutoMigration(from = 17, to = 18),
     ],
 )
 @ConstructedBy(KcalDatabaseConstructor::class)
@@ -79,7 +82,7 @@ abstract class KcalDatabase : RoomDatabase() {
 }
 
 /** Версия схемы базы. Константой — её читают тесты обновления и выгрузки схемы. */
-const val KCAL_DB_VERSION = 17
+const val KCAL_DB_VERSION = 18
 
 /** Реализацию для каждой платформы генерирует Room. */
 @Suppress("KotlinNoActualForExpect")

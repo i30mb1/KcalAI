@@ -4,6 +4,7 @@ import kotlinx.coroutines.runBlocking
 import n7.kcalai.database.DiaryEntryEntity
 import n7.kcalai.database.DishDao
 import n7.kcalai.database.DishPartEntity
+import n7.kcalai.database.EntryPartEntity
 import n7.kcalai.database.UserFoodDao
 import n7.kcalai.database.UserFoodEntity
 import n7.kcalai.database.totals
@@ -149,43 +150,80 @@ class DishRepositoryTest {
         assertEquals(175, edited.grams)
     }
 
-    @Test
-    fun `раскрытое блюдо снова продукты на его месте, а само блюдо остаётся`() = runBlocking {
+    private suspend fun saved(): DiaryEntryEntity {
         val id = dishes.save(
             "Гречка с курицей",
             listOf(entry("Гречка", 200, 110, createdAt = 1000), entry("Куриная грудка", 150, 165, createdAt = 2000)),
             now = 9000,
         )!!
-        val later = entry("Огурец", 100, 15, createdAt = 5000)
-
-        assertTrue(dishes.unfold(diaryDao.findById(id)!!))
-
-        val day = diaryDao.since(DAY)
-        assertEquals(listOf("Гречка" to 200, "Куриная грудка" to 150, "Огурец" to 100), day.map { it.displayName to it.grams })
-        assertTrue(day.take(2).all { it.createdAt < later.createdAt && it.meal == MealType.LUNCH })
-        assertEquals(listOf(110, 165), day.take(2).map { it.kcal100 })
-        assertEquals(setOf(userFoods.rows.single().id), dishes.ids())
+        return diaryDao.findById(id)!!
     }
 
     @Test
-    fun `половина блюда раскрывается половинами`() = runBlocking {
-        val id = dishes.save(
-            "Гречка с курицей",
-            listOf(entry("Гречка", 200, 110, createdAt = 1000), entry("Куриная грудка", 150, 165, createdAt = 2000)),
-            now = 9000,
-        )!!
-        diaryDao.updateGrams(id, 175)
+    fun `состав записи — из блюда, на её вес`() = runBlocking {
+        val dish = saved()
 
-        dishes.unfold(diaryDao.findById(id)!!)
-
-        assertEquals(listOf(100, 75), diaryDao.since(DAY).map { it.grams })
+        assertEquals(listOf("Гречка" to 200, "Куриная грудка" to 150), dishes.partsOf(dish)?.map { it.name to it.grams })
+        diaryDao.updateGrams(dish.id, 175)
+        assertEquals(listOf(100, 75), dishes.partsOf(diaryDao.findById(dish.id)!!)?.map { it.grams })
+        assertNull(dishes.partsOf(entry("Огурец", 100, 15, createdAt = 5000)), "обычный продукт — без состава")
     }
 
     @Test
-    fun `обычный продукт не раскрывается`() = runBlocking {
-        val cucumber = entry("Огурец", 100, 15, createdAt = 5000)
-        assertFalse(dishes.unfold(cucumber))
-        assertEquals(listOf(cucumber), diaryDao.since(DAY))
+    fun `правка продукта меняет только эту запись, рецепт прежний`() = runBlocking {
+        val dish = saved()
+
+        val edited = assertNotNull(dishes.setPart(dish, index = 1, grams = 100))
+
+        assertEquals(300, edited.grams)
+        assertEquals(edited, diaryDao.findById(dish.id))
+        assertEquals((110 * 200 + 165 * 100 + 150) / 300, edited.kcal100)
+        assertEquals(listOf(200, 100), dishes.partsOf(edited)?.map { it.grams }, "раскрыли снова — поправленное на месте")
+        assertEquals(listOf(200, 150), dishes.dishOf(edited)?.parts?.map { it.grams }, "рецепт тот же")
+        assertEquals(350, userFoods.rows.single().servingG)
+    }
+
+    @Test
+    fun `поправленный состав следует за весом записи`() = runBlocking {
+        val edited = dishes.setPart(saved(), index = 1, grams = 100)!!
+
+        diaryDao.updateGrams(edited.id, 150)
+
+        assertEquals(listOf(100, 50), dishes.partsOf(diaryDao.findById(edited.id)!!)?.map { it.grams })
+    }
+
+    @Test
+    fun `ноль убирает продукт, последний не убирается`() = runBlocking {
+        val dish = saved()
+
+        val edited = assertNotNull(dishes.setPart(dish, index = 1, grams = 0))
+        assertEquals(listOf("Гречка"), dishes.partsOf(edited)?.map { it.name })
+        assertEquals(110, edited.kcal100)
+
+        assertNull(dishes.setPart(edited, index = 0, grams = 0))
+        assertEquals(edited, diaryDao.findById(dish.id))
+    }
+
+    @Test
+    fun `чужой состав не пристаёт к новой записи с тем же номером`() = runBlocking {
+        val dish = saved()
+        dishes.setPart(dish, index = 1, grams = 0)
+        diaryDao.delete(dish.id)
+
+        val again = dish.copy(createdAt = 7000)
+        diaryDao.insert(again)
+
+        assertEquals(listOf(200, 150), dishes.partsOf(again)?.map { it.grams })
+    }
+
+    @Test
+    fun `правка рецепта даёт записи новый рецепт`() = runBlocking {
+        val dish = saved()
+        val edited = dishes.setPart(dish, index = 0, grams = 50)!!
+
+        val renamed = dishes.update(edited, "Гречка с курицей", grams = listOf(200, 50))!!
+
+        assertEquals(listOf(200, 50), dishes.partsOf(renamed)?.map { it.grams })
     }
 
     private companion object {
@@ -227,4 +265,17 @@ private class FakeDishDao : DishDao {
 
     override fun observeIds(): kotlinx.coroutines.flow.Flow<List<Long>> =
         kotlinx.coroutines.flow.flowOf(rows.map { it.dishId }.distinct())
+
+    private val entryRows = mutableListOf<EntryPartEntity>()
+
+    override suspend fun insertEntryParts(parts: List<EntryPartEntity>) {
+        parts.forEach { entryRows += it.copy(id = entryRows.size + 1L) }
+    }
+
+    override suspend fun entryParts(entryId: Long, createdAt: Long): List<EntryPartEntity> =
+        entryRows.filter { it.entryId == entryId && it.entryCreatedAt == createdAt }.sortedBy { it.position }
+
+    override suspend fun deleteEntryParts(entryId: Long) {
+        entryRows.removeAll { it.entryId == entryId }
+    }
 }

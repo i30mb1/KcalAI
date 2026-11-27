@@ -12,6 +12,7 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runCurrent
@@ -125,29 +126,98 @@ class DishTest {
         assertEquals(1, vm.dishIds.value.size)
     }
 
-    @Test
-    fun `«Раскрыть» снимает плёнку, потом на месте блюда встают продукты`() = runTest(dispatcher) {
+    private suspend fun TestScope.savedDish(vm: DiaryViewModel): n7.kcalai.database.DiaryEntryEntity {
         val buckwheat = harness.addEntry("Гречка", grams = 200, meal = MealType.LUNCH, minutesAgo = 20)
         val chicken = harness.addEntry("Куриная грудка", grams = 150, meal = MealType.LUNCH, minutesAgo = 19, kcal100 = 165)
-        val vm = screen()
-        backgroundScope.launch { vm.unsealing.collect {} }
         vm.onSaveDish(listOf(buckwheat, chicken), "Гречка с курицей")
         advanceUntilIdle()
-        val dish = harness.diaryDao.day(harness.today).single()
-        vm.onEditEntry(dish)
-        advanceUntilIdle()
+        return harness.diaryDao.day(harness.today).single()
+    }
 
-        vm.onUnfoldDish(dish)
+    @Test
+    fun `тап по плашке блюда раскрывает его прямо в пузырьке, второй тап собирает`() = runTest(dispatcher) {
+        val vm = screen()
+        backgroundScope.launch { vm.opened.collect {} }
+        val dish = savedDish(vm)
+
+        vm.onDishTap(dish)
         runCurrent()
 
-        assertEquals(Overlay.None, vm.state.value.overlay)
-        assertEquals(dish.id, vm.unsealing.value)
-        assertEquals(1, harness.diaryDao.day(harness.today).size, "пока плёнка снимается, блюдо на месте")
+        val open = assertNotNull(vm.opened.value)
+        assertEquals(dish.id, open.entryId)
+        assertEquals(listOf("Гречка" to 200, "Куриная грудка" to 150), open.parts.map { it.name to it.grams })
+        assertEquals(Overlay.None, vm.state.value.overlay, "шит не открывается — раскрывается сама плашка")
 
+        vm.onDishTap(dish)
+        runCurrent()
+        assertNull(vm.opened.value)
+    }
+
+    @Test
+    fun `раскрытое собирается само через пять секунд, пока правят — ждёт`() = runTest(dispatcher) {
+        val vm = screen()
+        backgroundScope.launch { vm.opened.collect {} }
+        val dish = savedDish(vm)
+        vm.onDishTap(dish)
+        runCurrent()
+
+        vm.onEditPart(dish, index = 1)
+        advanceTimeBy(30_000)
+        assertNotNull(vm.opened.value, "окно правки открыто — не собирается")
+        assertIs<Overlay.EditPart>(vm.state.value.overlay)
+
+        vm.onSavePart(dish, index = 1, grams = 100)
+        advanceTimeBy(4_000)
+        assertNotNull(vm.opened.value)
+        advanceTimeBy(1_500)
+        assertNull(vm.opened.value)
+    }
+
+    @Test
+    fun `поправленный продукт пересчитывает только эту запись, рецепт прежний`() = runTest(dispatcher) {
+        val vm = screen()
+        backgroundScope.launch { vm.opened.collect {} }
+        val dish = savedDish(vm)
+        vm.onDishTap(dish)
+        runCurrent()
+
+        vm.onSavePart(dish, index = 1, grams = 100)
+        runCurrent()
+
+        assertEquals(listOf(200, 100), vm.opened.value?.parts?.map { it.grams })
+        val entry = harness.diaryDao.day(harness.today).single()
+        assertEquals("Гречка с курицей" to 300, entry.displayName to entry.grams)
+        assertEquals(350, harness.userFoodDao.all().single().servingG, "рецепт тот же")
+    }
+
+    @Test
+    fun `убрали последний продукт — уходит вся запись`() = runTest(dispatcher) {
+        val vm = screen()
+        backgroundScope.launch { vm.opened.collect {} }
+        val dish = savedDish(vm)
+        vm.onDishTap(dish)
+        runCurrent()
+        vm.onSavePart(dish, index = 1, grams = 0)
+        runCurrent()
+
+        vm.onSavePart(harness.diaryDao.day(harness.today).single(), index = 0, grams = 0)
         advanceUntilIdle()
 
-        assertNull(vm.unsealing.value)
-        assertEquals(listOf("Гречка", "Куриная грудка"), harness.diaryDao.day(harness.today).map { it.displayName })
+        assertEquals(emptyList(), harness.diaryDao.day(harness.today))
+        assertNull(vm.opened.value)
+    }
+
+    @Test
+    fun `Яйцо подтверждает только первые два блюда`() = runTest(dispatcher) {
+        val vm = screen()
+        repeat(3) { i ->
+            val a = harness.addEntry("Гречка $i", grams = 200, meal = MealType.LUNCH, minutesAgo = 50 - i * 10)
+            val b = harness.addEntry("Курица $i", grams = 150, meal = MealType.LUNCH, minutesAgo = 49 - i * 10)
+            vm.onSaveDish(listOf(a, b), "Блюдо $i")
+            advanceUntilIdle()
+        }
+
+        assertEquals(2, harness.mascotDao.messages.value.count { it.topic == Topic.DISH_SAVED.name })
     }
 
     @Test

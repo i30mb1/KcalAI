@@ -30,6 +30,28 @@ data class DishPartEntity(
     val fiber100: Int? = null,
 )
 
+/**
+ * Состав одной записи блюда — снимком, если его поправили для этой записи («сегодня без огурца»).
+ * Нет строк — запись берёт состав самого блюда. Рецепт блюда эти строки не меняют.
+ *
+ * @param entryCreatedAt время записи: id записи после удаления может достаться новой, и чужой состав
+ * к ней не пристанет
+ */
+@Entity(tableName = "entry_part", indices = [Index("entryId")])
+data class EntryPartEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val entryId: Long,
+    val entryCreatedAt: Long,
+    val position: Int,
+    val name: String,
+    val grams: Int,
+    val kcal100: Int,
+    val prot100: Int,
+    val fat100: Int,
+    val carb100: Int,
+    val fiber100: Int? = null,
+)
+
 @Dao
 interface DishDao {
 
@@ -49,4 +71,13 @@ interface DishDao {
     /** Какие свои продукты — блюда: их плашки в ленте под плёнкой. */
     @Query("SELECT DISTINCT dishId FROM dish_part")
     fun observeIds(): Flow<List<Long>>
+
+    @Insert
+    suspend fun insertEntryParts(parts: List<EntryPartEntity>)
+
+    @Query("SELECT * FROM entry_part WHERE entryId = :entryId AND entryCreatedAt = :createdAt ORDER BY position")
+    suspend fun entryParts(entryId: Long, createdAt: Long): List<EntryPartEntity>
+
+    @Query("DELETE FROM entry_part WHERE entryId = :entryId")
+    suspend fun deleteEntryParts(entryId: Long)
 }

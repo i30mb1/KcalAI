@@ -19,6 +19,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -72,6 +73,7 @@ import n7.kcalai.model.formatDayFull
 import n7.kcalai.model.formatTime
 import n7.kcalai.model.parseFoodRef
 import n7.kcalai.model.Dish
+import n7.kcalai.model.DishPart
 import n7.kcalai.model.FoodRef
 import n7.kcalai.model.serialize
 import n7.kcalai.personal.ConfirmedPick
@@ -100,6 +102,15 @@ import n7.kcalai.resolver.listParts
 
 /** Поле шита цели, в котором должен стоять курсор при открытии. */
 
+/** Блюдо, раскрытое прямо в пузырьке: запись и её продукты на её вес. */
+data class OpenDish(val entryId: Long, val parts: List<DishPart>)
+
+/** Сколько раскрытое блюдо ждёт без действий, прежде чем собраться обратно. */
+internal const val RESEAL_MS = 5_000L
+
+/** Сколько первых блюд Яйцо подтверждает словами: учит, что дальше хватит названия. */
+private const val TAUGHT_DISHES = 2
+
 /** Что сейчас поверх экрана. Шиты и диалоги взаимоисключающие, поэтому это одно состояние. */
 sealed interface Overlay {
     data object None : Overlay
@@ -117,6 +128,9 @@ sealed interface Overlay {
 
     /** Название для пузырька — тапом по его цифрам: записи пузырька станут одним своим блюдом. */
     data class NameDish(val entries: List<DiaryEntryEntity>) : Overlay
+
+    /** Вес продукта в раскрытом блюде — только для этой записи; рецепт блюда не меняется. */
+    data class EditPart(val entry: DiaryEntryEntity, val index: Int, val part: DishPart) : Overlay
 
     /** Камера: от штрих-кода до карточки нового продукта — одно окно, см. [ScanStep]. */
     data class Scan(val step: ScanStep = ScanStep.Barcode) : Overlay
@@ -480,10 +494,27 @@ class DiaryViewModel(
     val dishIds: StateFlow<Set<Long>> = dishes?.observeIds()?.stateIn(viewModelScope, SharingStarted.Eagerly, emptySet())
         ?: MutableStateFlow(emptySet())
 
-    private val unsealingEntry = MutableStateFlow<Long?>(null)
+    private val openDish = MutableStateFlow<OpenDish?>(null)
 
-    /** Запись блюда, с которой сейчас снимается плёнка, — перед тем как на её месте встанут продукты. */
-    val unsealing: StateFlow<Long?> = unsealingEntry
+    /** Блюдо, раскрытое прямо в пузырьке: плёнка снята, видны продукты этой записи. */
+    val opened: StateFlow<OpenDish?> = openDish
+
+    /** Каждое действие в раскрытом блюде откладывает его сборку. */
+    private val touched = MutableStateFlow(0)
+
+    init {
+        // Раскрытое собирается само, когда с ним ничего не делают: пять секунд без действий. Пока открыто окно
+        // правки, время не идёт — поправить успеешь.
+        viewModelScope.launch {
+            combine(openDish, overlay, touched) { open, sheet, _ -> open != null && sheet == Overlay.None }
+                .collectLatest { idle ->
+                    if (idle) {
+                        delay(RESEAL_MS)
+                        openDish.value = null
+                    }
+                }
+        }
+    }
 
     /** Облачки, сигнал сцене и рассыпающееся — одним потоком: у [combine] потолок в пять. */
     private val stage = combine(speech, cue, vanishing) { lines, signal, gone -> Triple(lines, signal, gone) }
@@ -665,6 +696,7 @@ class DiaryViewModel(
      * перейдёт на завтра в полночь, а не застрянет вчерашним.
      */
     fun onSelectDay(epochDay: Long) {
+        openDish.value = null
         picked.value = LocalDate.fromEpochDays(epochDay).takeIf { epochDay < today }
         pickedMeal.value = null
     }
@@ -1511,7 +1543,8 @@ class DiaryViewModel(
         val known = dishes ?: return
         viewModelScope.launch {
             known.save(name, entries, nowMillis()) ?: return@launch
-            brain.dishSaved(name.trim(), clock.now())
+            // Учит, что дальше хватит названия, — первые два раза; потом это и так видно по плашке под плёнкой.
+            if (known.ids().size <= TAUGHT_DISHES) brain.dishSaved(name.trim(), clock.now())
         }
     }
 
@@ -1524,23 +1557,54 @@ class DiaryViewModel(
         viewModelScope.launch {
             val edited = known.update(entry, name, grams) ?: return@launch
             overlay.value = Overlay.EditEntry(edited, edited.dateEpochDay != today, known.dishOf(edited))
+            refreshOpen(edited)
         }
     }
 
     /**
-     * «Раскрыть»: шит уходит, с плашки блюда на глазах снимается плёнка, и только потом на её месте встают
-     * продукты состава — пузырёк растёт плавно, а не рывком. Само блюдо остаётся в подсказках как было.
+     * Тап по плашке блюда: оно раскрывается прямо в пузырьке — плёнка уезжает, видны продукты этой записи.
+     * Тап по раскрытому собирает его обратно.
      */
-    fun onUnfoldDish(entry: DiaryEntryEntity) {
+    fun onDishTap(entry: DiaryEntryEntity) {
+        val known = dishes ?: return
+        if (openDish.value?.entryId == entry.id) {
+            openDish.value = null
+            return
+        }
+        viewModelScope.launch {
+            val parts = known.partsOf(entry) ?: return@launch
+            openDish.value = OpenDish(entry.id, parts)
+        }
+    }
+
+    /** Тап по продукту раскрытого блюда — его вес в этой записи. */
+    fun onEditPart(entry: DiaryEntryEntity, index: Int) {
+        val part = openDish.value?.takeIf { it.entryId == entry.id }?.parts?.getOrNull(index) ?: return
+        overlay.value = Overlay.EditPart(entry, index, part)
+    }
+
+    /**
+     * Вес продукта в раскрытом блюде сохранён — только для этой записи: рецепт блюда прежний. Ноль убирает
+     * продукт; убрали последний — уходит вся запись, с «Вернуть», как при удалении.
+     */
+    fun onSavePart(entry: DiaryEntryEntity, index: Int, grams: Int) {
         overlay.value = Overlay.None
         val known = dishes ?: return
-        if (unsealingEntry.value == entry.id) return
-        unsealingEntry.value = entry.id
         viewModelScope.launch {
-            delay(UNSEAL_MS.toLong())
-            known.unfold(entry)
-            unsealingEntry.value = null
+            val edited = known.setPart(entry, index, grams)
+            if (edited == null) {
+                if (grams == 0) onDeleteEntry(entry)
+                return@launch
+            }
+            refreshOpen(edited)
+            touched.value++
         }
+    }
+
+    /** Раскрытое блюдо поменялось — его продукты встают по новой записи. */
+    private suspend fun refreshOpen(entry: DiaryEntryEntity) {
+        if (openDish.value?.entryId != entry.id) return
+        openDish.value = dishes?.partsOf(entry)?.let { OpenDish(entry.id, it) }
     }
 
     /** «Расскажи» или «Не сейчас» на предложение своих блюд. */
@@ -1563,6 +1627,7 @@ class DiaryViewModel(
         viewModelScope.launch {
             if (grams != entry.grams) personal.onGramsEdited(entry.id, grams, nowMillis())
             if (meal != entry.meal) diary.moveToMeal(entry.id, meal)
+            diary.entry(entry.id)?.let { refreshOpen(it) }
         }
     }
 
@@ -1599,6 +1664,7 @@ class DiaryViewModel(
      */
     fun onDeleteEntry(entry: DiaryEntryEntity) {
         overlay.value = Overlay.None
+        if (openDish.value?.entryId == entry.id) openDish.value = null
         if (vanishing.value == entry.id) return
         val snapshot = shownEntries.find { it.id == entry.id } ?: entry
         vanishing.value = snapshot.id

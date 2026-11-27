@@ -7,6 +7,7 @@ import n7.kcalai.database.DiaryDao
 import n7.kcalai.database.DiaryEntryEntity
 import n7.kcalai.database.DishDao
 import n7.kcalai.database.DishPartEntity
+import n7.kcalai.database.EntryPartEntity
 import n7.kcalai.database.UserFoodDao
 import n7.kcalai.database.UserFoodEntity
 import n7.kcalai.database.nutriments
@@ -14,6 +15,7 @@ import n7.kcalai.model.Dish
 import n7.kcalai.model.DishPart
 import n7.kcalai.model.EntrySource
 import n7.kcalai.model.FoodRef
+import n7.kcalai.model.mix
 import n7.kcalai.model.Nutriments
 import n7.kcalai.model.parseFoodRef
 import n7.kcalai.model.serialize
@@ -101,6 +103,9 @@ class DishRepository(
         val edited = dish.copy(name = name.trim().ifEmpty { dish.name }, parts = parts)
         val per100 = edited.nutriments
 
+        // Свой состав у записи — это всё блюдо, только поправленное: после правки рецепта она на весь новый рецепт.
+        val whole = entry.grams == dish.grams || dishDao.entryParts(entry.id, entry.createdAt).isNotEmpty()
+
         val food = userFoodDao.findById(dish.id) ?: return null
         userFoodDao.update(
             food.copy(
@@ -115,8 +120,10 @@ class DishRepository(
         )
         dishDao.deleteParts(dish.id)
         dishDao.insert(parts.toRows(dish.id))
+        // Эта запись — уже по новому рецепту: свой прежний состав ей больше не нужен.
+        dishDao.deleteEntryParts(entry.id)
 
-        val portion = if (entry.grams == dish.grams) edited.grams else entry.grams
+        val portion = if (whole) edited.grams else entry.grams
         diaryDao.updateProduct(entry.id, edited.name, per100.kcal100, per100.prot100, per100.fat100, per100.carb100, per100.fiber100)
         diaryDao.updateGrams(entry.id, portion)
         return diaryDao.findById(entry.id)
@@ -131,33 +138,53 @@ class DishRepository(
     suspend fun ids(): Set<Long> = observeIds().first()
 
     /**
-     * Раскрыть запись блюда: на её месте снова продукты состава, каждый своей записью, — чтобы поправить
-     * съеденное сегодня. Съели часть блюда — продукты той же частью. Само блюдо остаётся как было.
+     * Состав записи блюда на её вес: свой, если его поправляли для этой записи, иначе — состав самого блюда.
+     * Вес записи меняли целиком («половина») — продукты той же долей.
      *
-     * @return раскрыто ли; `false` — запись не блюдо
+     * @return `null` — запись не блюдо
      */
-    suspend fun unfold(entry: DiaryEntryEntity): Boolean {
-        val dish = dishOf(entry) ?: return false
-        diaryDao.delete(entry.id)
-        dish.parts.forEachIndexed { index, part ->
-            val grams = if (dish.grams > 0) ((part.grams.toLong() * entry.grams + dish.grams / 2) / dish.grams).toInt() else part.grams
-            diaryDao.insert(
-                entry.copy(
-                    id = 0,
-                    displayName = part.name,
-                    grams = grams.coerceAtLeast(1),
+    suspend fun partsOf(entry: DiaryEntryEntity): List<DishPart>? {
+        val own = dishDao.entryParts(entry.id, entry.createdAt).map { DishPart(it.name, it.grams, it.nutriments()) }
+        val parts = own.ifEmpty { dishOf(entry)?.parts ?: return null }
+        if (own.isEmpty() && parseFoodRef(entry.foodRef) !is FoodRef.User) return null
+        val total = parts.sumOf { it.grams }
+        if (total <= 0 || total == entry.grams) return parts
+        return parts.map { it.copy(grams = ((it.grams.toLong() * entry.grams + total / 2) / total).toInt().coerceAtLeast(1)) }
+    }
+
+    /**
+     * Поправили продукт в раскрытом блюде — только для этой записи: «сегодня без огурца». Запись
+     * пересчитывается по своему составу, рецепт блюда остаётся прежним. Ноль убирает продукт.
+     *
+     * @return запись после правки; `null` — не блюдо или убрали бы последний продукт
+     */
+    suspend fun setPart(entry: DiaryEntryEntity, index: Int, grams: Int): DiaryEntryEntity? {
+        val current = partsOf(entry) ?: return null
+        if (index !in current.indices) return null
+        val parts = current.mapIndexed { i, part -> if (i == index) part.copy(grams = grams) else part }.filter { it.grams > 0 }
+        if (parts.isEmpty()) return null
+        val per100 = mix(parts)
+
+        dishDao.deleteEntryParts(entry.id)
+        dishDao.insertEntryParts(
+            parts.mapIndexed { i, part ->
+                EntryPartEntity(
+                    entryId = entry.id,
+                    entryCreatedAt = entry.createdAt,
+                    position = i,
+                    name = part.name,
+                    grams = part.grams,
                     kcal100 = part.nutriments.kcal100,
                     prot100 = part.nutriments.prot100,
                     fat100 = part.nutriments.fat100,
                     carb100 = part.nutriments.carb100,
                     fiber100 = part.nutriments.fiber100,
-                    foodRef = null,
-                    // На месте блюда и в том же порядке, что в составе.
-                    createdAt = entry.createdAt + index,
                 )
-            )
-        }
-        return true
+            }
+        )
+        diaryDao.updateProduct(entry.id, entry.displayName, per100.kcal100, per100.prot100, per100.fat100, per100.carb100, per100.fiber100)
+        diaryDao.updateGrams(entry.id, parts.sumOf { it.grams })
+        return diaryDao.findById(entry.id)
     }
 }
 
@@ -176,4 +203,7 @@ private fun List<DishPart>.toRows(dishId: Long): List<DishPartEntity> = mapIndex
 }
 
 private fun DishPartEntity.nutriments(): Nutriments =
+    Nutriments(kcal100 = kcal100, prot100 = prot100, fat100 = fat100, carb100 = carb100, fiber100 = fiber100)
+
+private fun EntryPartEntity.nutriments(): Nutriments =
     Nutriments(kcal100 = kcal100, prot100 = prot100, fat100 = fat100, carb100 = carb100, fiber100 = fiber100)

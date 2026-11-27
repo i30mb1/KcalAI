@@ -1,5 +1,13 @@
 package n7.kcalai.feature.diary
 
+import n7.kcalai.model.DishPart
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.AnimatedVisibility
 import n7.kcalai.model.parseFoodRef
 import n7.kcalai.model.FoodRef
 import androidx.compose.ui.graphics.graphicsLayer
@@ -130,8 +138,12 @@ fun MealBubble(
     vanishing: Long? = null,
     /** Свои продукты, которые блюда: их плашки под плёнкой. */
     dishes: Set<Long> = emptySet(),
-    /** Запись блюда, с которой сейчас снимается плёнка. */
-    unsealing: Long? = null,
+    /** Блюдо, раскрытое прямо в пузырьке. */
+    opened: OpenDish? = null,
+    /** Тап по плашке блюда: раскрыть или собрать. */
+    onDishTap: (DiaryEntryEntity) -> Unit = {},
+    /** Тап по продукту раскрытого блюда. */
+    onEditPart: (DiaryEntryEntity, Int) -> Unit = { _, _ -> },
 ) {
     // Удаляют единственный продукт — уходит весь пузырёк, значит и рассыпается весь.
     val whole = item.entries.size == 1 && item.entries.single().id == vanishing
@@ -139,7 +151,17 @@ fun MealBubble(
         key(entry.id) {
             val dish = (parseFoodRef(entry.foodRef) as? FoodRef.User)?.id in dishes
             Vanishing(entry.id == vanishing && !whole) {
-                if (dish) DishChip(entry, unsealing = entry.id == unsealing) { onEntry(entry) } else EntryChip(entry) { onEntry(entry) }
+                if (dish) {
+                    DishChip(
+                        entry = entry,
+                        open = opened?.takeIf { it.entryId == entry.id }?.parts,
+                        onTap = { onDishTap(entry) },
+                        onHeader = { onEntry(entry) },
+                        onPart = { index -> onEditPart(entry, index) },
+                    )
+                } else {
+                    EntryChip(entry) { onEntry(entry) }
+                }
             }
         }
     }
@@ -321,17 +343,56 @@ private fun EntryChip(entry: DiaryEntryEntity, onClick: () -> Unit) {
 }
 
 /**
- * Плашка своего блюда: под плёнкой-голограммой, блик которой едет за наклоном телефона, и стопкой —
- * под ней ещё две со смещением в конце, будто продукты лежат друг на друге. Верхняя непрозрачная,
- * иначе нижние просвечивали бы сквозь неё. Раскрывают — плёнка уезжает, стопка складывается.
+ * Своё блюдо в пузырьке. Собранное — плашка под плёнкой-голограммой, блик которой едет за наклоном телефона,
+ * и стопкой: под ней ещё две со смещением в конце, будто продукты лежат друг на друге.
+ *
+ * Тап раскрывает его прямо здесь: плёнка уезжает, стопка складывается, и плашка расходится на продукты этой
+ * записи под строкой с названием. Собирается обратно само, когда с ним ничего не делают.
+ *
+ * @param open продукты раскрытого; `null` — собрано
  */
 @Composable
-private fun DishChip(entry: DiaryEntryEntity, unsealing: Boolean, onClick: () -> Unit) {
+private fun DishChip(
+    entry: DiaryEntryEntity,
+    open: List<DishPart>?,
+    onTap: () -> Unit,
+    onHeader: () -> Unit,
+    onPart: (Int) -> Unit,
+) {
+    val opened = open != null
+    val peel by animateFloatAsState(if (opened) 1f else 0f, tween(FILM_MS, easing = FastOutSlowInEasing))
+    // Пока раскрытое сворачивается, его продукты ещё видны.
+    var parts by remember { mutableStateOf(emptyList<DishPart>()) }
+    if (open != null) parts = open
+    // Сначала уезжает плёнка, потом плашка расходится на продукты — и в обратном порядке.
+    val late = FILM_MS - FILM_OVERLAP
+
+    Column {
+        AnimatedVisibility(
+            visible = !opened,
+            enter = fadeIn(tween(FADE_MS, delayMillis = FILM_OVERLAP)) + expandVertically(tween(RESIZE_MS, delayMillis = FILM_OVERLAP)),
+            exit = fadeOut(tween(FADE_MS, delayMillis = late)) + shrinkVertically(tween(RESIZE_MS, delayMillis = late)),
+        ) {
+            SealedDish(entry, peel = { peel }, onTap)
+        }
+        AnimatedVisibility(
+            visible = opened,
+            enter = fadeIn(tween(FADE_MS, delayMillis = late)) + expandVertically(tween(RESIZE_MS, delayMillis = late)),
+            exit = fadeOut(tween(FADE_MS)) + shrinkVertically(tween(RESIZE_MS)),
+        ) {
+            OpenDishParts(entry, parts, onHeader, onPart)
+        }
+    }
+}
+
+/** Собранное блюдо: плашка под плёнкой и стопка под ней. [peel] — плёнку снимают, стопка складывается. */
+@Composable
+private fun SealedDish(entry: DiaryEntryEntity, peel: () -> Float, onTap: () -> Unit) {
     val colors = KcalTheme.colors
     val shape = RoundedCornerShape(KcalShapes.chip)
     val tilt = rememberTilt()
-    val peel by animateFloatAsState(if (unsealing) 1f else 0f, tween(UNSEAL_MS, easing = FastOutSlowInEasing))
     val darkBubble = colors.bubble.luminance() < 0.5f
+    // Верхняя плашка непрозрачная, иначе нижние просвечивали бы сквозь неё.
     val layer = { share: Float -> colors.chipOnBubble.copy(alpha = colors.chipOnBubble.alpha * share).compositeOver(colors.bubble) }
 
     Box(Modifier.padding(end = STACK_STEP * 2, bottom = STACK_DROP * 2)) {
@@ -340,24 +401,24 @@ private fun DishChip(entry: DiaryEntryEntity, unsealing: Boolean, onClick: () ->
                 Modifier
                     .matchParentSize()
                     .graphicsLayer {
-                        // Складываются под верхнюю плашку, пока снимается плёнка.
-                        translationX = (STACK_STEP * step).toPx() * (1f - peel)
-                        translationY = (STACK_DROP * step).toPx() * (1f - peel)
-                        alpha = 1f - peel
+                        val left = 1f - peel()
+                        translationX = (STACK_STEP * step).toPx() * left
+                        translationY = (STACK_DROP * step).toPx() * left
+                        alpha = left
                     }
                     .clip(shape)
                     .background(layer(share))
             )
         }
         KcalChip(
-            onClick = onClick,
+            onClick = onTap,
             background = layer(1f),
             modifier = Modifier.dishFilm(
                 tilt = tilt,
                 shape = shape,
                 rim = colors.onBubble.copy(alpha = RIM_ALPHA),
                 blend = if (darkBubble) BlendMode.Screen else BlendMode.Multiply,
-                peel = { peel },
+                peel = peel,
             ),
         ) {
             Text(
@@ -372,6 +433,47 @@ private fun DishChip(entry: DiaryEntryEntity, unsealing: Boolean, onClick: () ->
         }
     }
 }
+
+/**
+ * Раскрытое блюдо: строка с названием — тап открывает правку всего блюда (половина, рецепт, удалить), — и под
+ * ней продукты этой записи: тап — вес продукта только здесь.
+ */
+@Composable
+private fun OpenDishParts(entry: DiaryEntryEntity, parts: List<DishPart>, onHeader: () -> Unit, onPart: (Int) -> Unit) {
+    val colors = KcalTheme.colors
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Row(
+            modifier = Modifier
+                .clip(RoundedCornerShape(KcalShapes.chip))
+                .clickable(onClickLabel = "Правка блюда", onClick = onHeader)
+                .padding(horizontal = 4.dp, vertical = 2.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(entry.displayName, style = KcalTheme.type.chip, color = colors.onBubble2, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            ChipNumbers("· ${formatGrams(entry.grams)}", colors.onBubble2)
+        }
+        parts.forEachIndexed { index, part ->
+            KcalChip(onClick = { onPart(index) }, background = colors.chipOnBubble, modifier = Modifier.padding(start = PART_INDENT)) {
+                Text(
+                    part.name,
+                    style = KcalTheme.type.chip,
+                    color = colors.onBubble,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f, fill = false),
+                )
+                ChipNumbers("· ${formatGrams(part.grams)}", colors.onBubble2)
+            }
+        }
+    }
+}
+
+/** Плёнка и продукты двигаются внахлёст, а не строго друг за другом: так быстрее и живее. */
+private const val FILM_OVERLAP = 150
+private const val FADE_MS = 200
+
+/** Продукты раскрытого блюда — чуть правее строки с его названием: видно, чьи они. */
+private val PART_INDENT = 10.dp
 
 /** Смещение плашек стопки — на шаг вправо и вниз. */
 private val STACK_STEP = 4.dp

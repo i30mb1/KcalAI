@@ -33,8 +33,8 @@ val LocalTilt = staticCompositionLocalOf<Flow<Tilt>> { emptyFlow() }
 @Composable
 internal fun rememberTilt(): State<Tilt> = LocalTilt.current.collectAsStateWithLifecycle(Tilt.FLAT)
 
-/** Сколько снимается плёнка с плашки блюда — столько модель экрана ждёт, прежде чем раскрыть его. */
-internal const val UNSEAL_MS = 450
+/** Сколько плёнка уезжает с плашки блюда или наезжает обратно. */
+internal const val FILM_MS = 450
 
 /**
  * Плёнка блюда — голограмма: тонкая радужная полоса едет по плашке за наклоном телефона, по краю светлый кант.

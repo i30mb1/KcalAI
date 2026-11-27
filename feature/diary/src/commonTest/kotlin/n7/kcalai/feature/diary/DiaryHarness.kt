@@ -24,6 +24,7 @@ import n7.kcalai.database.DiaryDao
 import n7.kcalai.database.DiaryEntryEntity
 import n7.kcalai.database.DishDao
 import n7.kcalai.database.DishPartEntity
+import n7.kcalai.database.EntryPartEntity
 import n7.kcalai.database.GoalDao
 import n7.kcalai.database.MealGapDismissEntity
 import n7.kcalai.database.PersonalDao
@@ -375,6 +376,19 @@ internal class FakeDishDao : DishDao {
     override suspend fun any(): Boolean = rows.value.isNotEmpty()
 
     override fun observeIds(): Flow<List<Long>> = rows.map { all -> all.map { it.dishId }.distinct() }
+
+    private val entryRows = mutableListOf<EntryPartEntity>()
+
+    override suspend fun insertEntryParts(parts: List<EntryPartEntity>) {
+        parts.forEach { entryRows += it.copy(id = entryRows.size + 1L) }
+    }
+
+    override suspend fun entryParts(entryId: Long, createdAt: Long): List<EntryPartEntity> =
+        entryRows.filter { it.entryId == entryId && it.entryCreatedAt == createdAt }.sortedBy { it.position }
+
+    override suspend fun deleteEntryParts(entryId: Long) {
+        entryRows.removeAll { it.entryId == entryId }
+    }
 }
 
 internal class FakeCachedProductDao : CachedProductDao {
