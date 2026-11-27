@@ -44,6 +44,14 @@ class DishTest {
     }
 
     @Test
+    fun removedPartCountsForNothing() {
+        val dish = Dish(id = 1, name = "Гречка с курицей", parts = listOf(buckwheat, chicken.copy(removed = true)))
+
+        assertEquals(200, dish.grams)
+        assertEquals(buckwheat.nutriments, dish.nutriments)
+    }
+
+    @Test
     fun emptyWeightGivesZeros() {
         val dish = Dish(id = 1, name = "Пусто", parts = listOf(chicken.copy(grams = 0)))
         assertEquals(Nutriments(0, 0, 0, 0), dish.nutriments)

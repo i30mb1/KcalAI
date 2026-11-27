@@ -193,15 +193,37 @@ class DishRepositoryTest {
     }
 
     @Test
-    fun `ноль убирает продукт, последний не убирается`() = runBlocking {
+    fun `ноль убирает продукт — он остаётся с весом, чтобы вернуть, последний не убирается`() = runBlocking {
         val dish = saved()
 
         val edited = assertNotNull(dishes.setPart(dish, index = 1, grams = 0))
-        assertEquals(listOf("Гречка"), dishes.partsOf(edited)?.map { it.name })
-        assertEquals(110, edited.kcal100)
+        assertEquals(
+            listOf(Triple("Гречка", 200, false), Triple("Куриная грудка", 150, true)),
+            dishes.partsOf(edited)?.map { Triple(it.name, it.grams, it.removed) },
+        )
+        assertEquals(110 to 200, edited.kcal100 to edited.grams)
 
         assertNull(dishes.setPart(edited, index = 0, grams = 0))
         assertEquals(edited, diaryDao.findById(dish.id))
+    }
+
+    @Test
+    fun `убранный продукт возвращается с прежним весом`() = runBlocking {
+        val edited = dishes.setPart(saved(), index = 1, grams = 0)!!
+
+        val back = assertNotNull(dishes.restorePart(edited, index = 1))
+
+        assertEquals(350, back.grams)
+        assertEquals(listOf(false, false), dishes.partsOf(back)?.map { it.removed })
+    }
+
+    @Test
+    fun `убранный не растягивается вместе с весом записи`() = runBlocking {
+        val edited = dishes.setPart(saved(), index = 1, grams = 0)!!
+
+        diaryDao.updateGrams(edited.id, 100)
+
+        assertEquals(listOf(100, 150), dishes.partsOf(diaryDao.findById(edited.id)!!)?.map { it.grams })
     }
 
     @Test

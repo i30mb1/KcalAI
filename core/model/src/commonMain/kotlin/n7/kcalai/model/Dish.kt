@@ -1,7 +1,11 @@
 package n7.kcalai.model
 
-/** Составляющая своего блюда: снимок продукта, как он был записан, и его вес в блюде. */
-data class DishPart(val name: String, val grams: Int, val nutriments: Nutriments)
+/**
+ * Составляющая своего блюда: снимок продукта, как он был записан, и его вес в блюде.
+ *
+ * @param removed убран из этой записи блюда: в итог не идёт, вес хранится — чтобы вернуть
+ */
+data class DishPart(val name: String, val grams: Int, val nutriments: Nutriments, val removed: Boolean = false)
 
 /**
  * Своё блюдо — набор, сохранённый под одним названием («Гречка с курицей»).
@@ -12,17 +16,18 @@ data class DishPart(val name: String, val grams: Int, val nutriments: Nutriments
 data class Dish(val id: Long, val name: String, val parts: List<DishPart>) {
 
     /** Вес всего блюда — его порция. */
-    val grams: Int get() = parts.sumOf { it.grams }
+    val grams: Int get() = parts.filterNot { it.removed }.sumOf { it.grams }
 
     /** КБЖУ на 100 г — среднее составляющих по весу. */
     val nutriments: Nutriments get() = mix(parts)
 }
 
 /**
- * КБЖУ на 100 г смеси. Клетчатка считается по тем составляющим, у которых она известна;
+ * КБЖУ на 100 г смеси, без убранного. Клетчатка считается по тем составляющим, у которых она известна;
  * не известна ни у одной — неизвестна и у смеси, а не ноль.
  */
-fun mix(parts: List<DishPart>): Nutriments {
+fun mix(all: List<DishPart>): Nutriments {
+    val parts = all.filterNot { it.removed }
     val total = parts.sumOf { it.grams }.toLong()
     if (total <= 0) return Nutriments(0, 0, 0, 0)
     fun avg(value: (Nutriments) -> Int?): Int =

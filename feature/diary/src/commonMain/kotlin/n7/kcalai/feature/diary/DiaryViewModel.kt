@@ -102,11 +102,18 @@ import n7.kcalai.resolver.listParts
 
 /** Поле шита цели, в котором должен стоять курсор при открытии. */
 
-/** Блюдо, раскрытое прямо в пузырьке: запись и её продукты на её вес. */
-data class OpenDish(val entryId: Long, val parts: List<DishPart>)
+/**
+ * Блюдо, раскрытое прямо в пузырьке: запись и её продукты на её вес.
+ *
+ * @param closing сейчас соберётся само: по плашке пробегает блик — тронешь что-нибудь, и не соберётся
+ */
+data class OpenDish(val entryId: Long, val parts: List<DishPart>, val closing: Boolean = false)
 
 /** Сколько раскрытое блюдо ждёт без действий, прежде чем собраться обратно. */
 internal const val RESEAL_MS = 5_000L
+
+/** За сколько до сборки по плашке пробегает блик — предупреждение. */
+internal const val WARN_MS = 900L
 
 /** Сколько первых блюд Яйцо подтверждает словами: учит, что дальше хватит названия. */
 private const val TAUGHT_DISHES = 2
@@ -129,8 +136,12 @@ sealed interface Overlay {
     /** Название для пузырька — тапом по его цифрам: записи пузырька станут одним своим блюдом. */
     data class NameDish(val entries: List<DiaryEntryEntity>) : Overlay
 
-    /** Вес продукта в раскрытом блюде — только для этой записи; рецепт блюда не меняется. */
-    data class EditPart(val entry: DiaryEntryEntity, val index: Int, val part: DishPart) : Overlay
+    /**
+     * Вес продукта в раскрытом блюде — только для этой записи; рецепт блюда не меняется.
+     *
+     * @param removable можно ли убрать: последний продукт — нет, убрать всё — это удалить запись
+     */
+    data class EditPart(val entry: DiaryEntryEntity, val index: Int, val part: DishPart, val removable: Boolean) : Overlay
 
     /** Камера: от штрих-кода до карточки нового продукта — одно окно, см. [ScanStep]. */
     data class Scan(val step: ScanStep = ScanStep.Barcode) : Overlay
@@ -506,10 +517,15 @@ class DiaryViewModel(
         // Раскрытое собирается само, когда с ним ничего не делают: пять секунд без действий. Пока открыто окно
         // правки, время не идёт — поправить успеешь.
         viewModelScope.launch {
-            combine(openDish, overlay, touched) { open, sheet, _ -> open != null && sheet == Overlay.None }
-                .collectLatest { idle ->
-                    if (idle) {
-                        delay(RESEAL_MS)
+            // Ключ — какое блюдо, нет ли окна и сколько раз трогали; блик предупреждения отсчёт не сбрасывает.
+            combine(openDish, overlay, touched) { open, sheet, times -> Triple(open?.entryId, sheet == Overlay.None, times) }
+                .distinctUntilChanged()
+                .collectLatest { (entryId, free, _) ->
+                    openDish.update { it?.copy(closing = false) }
+                    if (entryId != null && free) {
+                        delay(RESEAL_MS - WARN_MS)
+                        openDish.update { it?.copy(closing = true) }
+                        delay(WARN_MS)
                         openDish.value = null
                     }
                 }
@@ -1579,24 +1595,29 @@ class DiaryViewModel(
 
     /** Тап по продукту раскрытого блюда — его вес в этой записи. */
     fun onEditPart(entry: DiaryEntryEntity, index: Int) {
-        val part = openDish.value?.takeIf { it.entryId == entry.id }?.parts?.getOrNull(index) ?: return
-        overlay.value = Overlay.EditPart(entry, index, part)
+        val parts = openDish.value?.takeIf { it.entryId == entry.id }?.parts ?: return
+        val part = parts.getOrNull(index) ?: return
+        overlay.value = Overlay.EditPart(entry, index, part, removable = parts.count { !it.removed } > 1)
     }
 
     /**
      * Вес продукта в раскрытом блюде сохранён — только для этой записи: рецепт блюда прежний. Ноль убирает
-     * продукт; убрали последний — уходит вся запись, с «Вернуть», как при удалении.
+     * продукт: он остаётся зачёркнутым, тап вернёт его, см. [onRestorePart].
      */
     fun onSavePart(entry: DiaryEntryEntity, index: Int, grams: Int) {
         overlay.value = Overlay.None
         val known = dishes ?: return
         viewModelScope.launch {
-            val edited = known.setPart(entry, index, grams)
-            if (edited == null) {
-                if (grams == 0) onDeleteEntry(entry)
-                return@launch
-            }
-            refreshOpen(edited)
+            known.setPart(entry, index, grams)?.let { refreshOpen(it) }
+            touched.value++
+        }
+    }
+
+    /** Тап по зачёркнутому продукту — он снова в записи, с прежним весом. */
+    fun onRestorePart(entry: DiaryEntryEntity, index: Int) {
+        val known = dishes ?: return
+        viewModelScope.launch {
+            known.restorePart(entry, index)?.let { refreshOpen(it) }
             touched.value++
         }
     }

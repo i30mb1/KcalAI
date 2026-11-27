@@ -144,25 +144,49 @@ class DishRepository(
      * @return `null` — запись не блюдо
      */
     suspend fun partsOf(entry: DiaryEntryEntity): List<DishPart>? {
-        val own = dishDao.entryParts(entry.id, entry.createdAt).map { DishPart(it.name, it.grams, it.nutriments()) }
+        val own = dishDao.entryParts(entry.id, entry.createdAt).map { DishPart(it.name, it.grams, it.nutriments(), it.removed) }
         val parts = own.ifEmpty { dishOf(entry)?.parts ?: return null }
         if (own.isEmpty() && parseFoodRef(entry.foodRef) !is FoodRef.User) return null
-        val total = parts.sumOf { it.grams }
+        // Убранное в вес записи не входит и с ним не растягивается: вернут — с тем весом, что был.
+        val total = parts.filterNot { it.removed }.sumOf { it.grams }
         if (total <= 0 || total == entry.grams) return parts
-        return parts.map { it.copy(grams = ((it.grams.toLong() * entry.grams + total / 2) / total).toInt().coerceAtLeast(1)) }
+        return parts.map { part ->
+            if (part.removed) part else part.copy(grams = ((part.grams.toLong() * entry.grams + total / 2) / total).toInt().coerceAtLeast(1))
+        }
     }
 
     /**
      * Поправили продукт в раскрытом блюде — только для этой записи: «сегодня без огурца». Запись
-     * пересчитывается по своему составу, рецепт блюда остаётся прежним. Ноль убирает продукт.
+     * пересчитывается по своему составу, рецепт блюда остаётся прежним. Ноль убирает продукт: он остаётся
+     * в составе зачёркнутым, с прежним весом, — тап вернёт его, см. [restorePart].
      *
      * @return запись после правки; `null` — не блюдо или убрали бы последний продукт
      */
     suspend fun setPart(entry: DiaryEntryEntity, index: Int, grams: Int): DiaryEntryEntity? {
         val current = partsOf(entry) ?: return null
         if (index !in current.indices) return null
-        val parts = current.mapIndexed { i, part -> if (i == index) part.copy(grams = grams) else part }.filter { it.grams > 0 }
-        if (parts.isEmpty()) return null
+        return keep(
+            entry,
+            current.mapIndexed { i, part ->
+                when {
+                    i != index -> part
+                    grams <= 0 -> part.copy(removed = true)
+                    else -> part.copy(grams = grams, removed = false)
+                }
+            },
+        )
+    }
+
+    /** Вернуть убранный продукт в эту запись — с тем весом, что был. */
+    suspend fun restorePart(entry: DiaryEntryEntity, index: Int): DiaryEntryEntity? {
+        val current = partsOf(entry) ?: return null
+        if (index !in current.indices) return null
+        return keep(entry, current.mapIndexed { i, part -> if (i == index) part.copy(removed = false) else part })
+    }
+
+    /** Свой состав записи — в базу, сама запись — по нему. Всё убрано — не сохраняется. */
+    private suspend fun keep(entry: DiaryEntryEntity, parts: List<DishPart>): DiaryEntryEntity? {
+        if (parts.none { !it.removed }) return null
         val per100 = mix(parts)
 
         dishDao.deleteEntryParts(entry.id)
@@ -179,11 +203,12 @@ class DishRepository(
                     fat100 = part.nutriments.fat100,
                     carb100 = part.nutriments.carb100,
                     fiber100 = part.nutriments.fiber100,
+                    removed = part.removed,
                 )
             }
         )
         diaryDao.updateProduct(entry.id, entry.displayName, per100.kcal100, per100.prot100, per100.fat100, per100.carb100, per100.fiber100)
-        diaryDao.updateGrams(entry.id, parts.sumOf { it.grams })
+        diaryDao.updateGrams(entry.id, parts.filterNot { it.removed }.sumOf { it.grams })
         return diaryDao.findById(entry.id)
     }
 }

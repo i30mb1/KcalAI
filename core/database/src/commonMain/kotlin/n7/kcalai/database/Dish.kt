@@ -1,5 +1,6 @@
 package n7.kcalai.database
 
+import androidx.room.ColumnInfo
 import androidx.room.Dao
 import androidx.room.Entity
 import androidx.room.Index
@@ -36,6 +37,8 @@ data class DishPartEntity(
  *
  * @param entryCreatedAt время записи: id записи после удаления может достаться новой, и чужой состав
  * к ней не пристанет
+ * @param removed продукт убран из этой записи: в итог не идёт, но виден зачёркнутым и возвращается тапом —
+ * с прежним весом [grams]
  */
 @Entity(tableName = "entry_part", indices = [Index("entryId")])
 data class EntryPartEntity(
@@ -50,6 +53,7 @@ data class EntryPartEntity(
     val fat100: Int,
     val carb100: Int,
     val fiber100: Int? = null,
+    @ColumnInfo(defaultValue = "0") val removed: Boolean = false,
 )
 
 @Dao

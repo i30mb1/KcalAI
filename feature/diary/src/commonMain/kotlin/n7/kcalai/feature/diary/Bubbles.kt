@@ -1,5 +1,24 @@
 package n7.kcalai.feature.diary
 
+import androidx.compose.material.icons.outlined.Edit
+import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.clipRect
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.animation.shrinkHorizontally
+import androidx.compose.animation.expandHorizontally
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.core.CubicBezierEasing
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.snap
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.EnterExitState
+import androidx.compose.animation.AnimatedVisibilityScope
 import n7.kcalai.model.DishPart
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.mutableStateOf
@@ -144,6 +163,8 @@ fun MealBubble(
     onDishTap: (DiaryEntryEntity) -> Unit = {},
     /** Тап по продукту раскрытого блюда. */
     onEditPart: (DiaryEntryEntity, Int) -> Unit = { _, _ -> },
+    /** Тап по убранному продукту раскрытого блюда — вернуть. */
+    onRestorePart: (DiaryEntryEntity, Int) -> Unit = { _, _ -> },
 ) {
     // Удаляют единственный продукт — уходит весь пузырёк, значит и рассыпается весь.
     val whole = item.entries.size == 1 && item.entries.single().id == vanishing
@@ -154,10 +175,10 @@ fun MealBubble(
                 if (dish) {
                     DishChip(
                         entry = entry,
-                        open = opened?.takeIf { it.entryId == entry.id }?.parts,
+                        open = opened?.takeIf { it.entryId == entry.id },
                         onTap = { onDishTap(entry) },
-                        onHeader = { onEntry(entry) },
                         onPart = { index -> onEditPart(entry, index) },
+                        onRestore = { index -> onRestorePart(entry, index) },
                     )
                 } else {
                     EntryChip(entry) { onEntry(entry) }
@@ -167,7 +188,9 @@ fun MealBubble(
     }
     Vanishing(whole) {
         val name = { onName(item.entries) }.takeIf { item.entries.size > 1 }
-        if (item.timed) TimedBubble(item, chip, name) else PastBubble(item, chip, name)
+        // Раскрыто блюдо этого пузырька — у времени карандаш: правка всего блюда.
+        val pen = item.entries.firstOrNull { it.id == opened?.entryId }?.let { open -> { onEntry(open) } }
+        if (item.timed) TimedBubble(item, chip, name, pen) else PastBubble(item, chip, name, pen)
     }
 }
 
@@ -189,14 +212,17 @@ private fun Modifier.mealCard(key: String): Modifier = this
     .padding(horizontal = BUBBLE_PADDING_H, vertical = BUBBLE_PADDING_V)
 
 @Composable
-private fun TimedBubble(item: FeedItem.Meal, chip: @Composable (DiaryEntryEntity) -> Unit, onName: (() -> Unit)?) {
+private fun TimedBubble(item: FeedItem.Meal, chip: @Composable (DiaryEntryEntity) -> Unit, onName: (() -> Unit)?, onPen: (() -> Unit)?) {
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.Bottom) {
         MealNumbers(item, onName)
         Spacer(Modifier.width(10.dp))
         // Продукты по одному в строке: так хватает места цифрам сбоку.
         Column(Modifier.weight(1f, fill = false).mealCard(item.key), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             item.entries.forEach { chip(it) }
-            Text(item.time, style = KcalTheme.type.time, color = KcalTheme.colors.onBubble2, modifier = Modifier.align(Alignment.End))
+            Row(Modifier.align(Alignment.End), verticalAlignment = Alignment.Bottom) {
+                PenSlot(onPen)
+                Text(item.time, style = KcalTheme.type.time, color = KcalTheme.colors.onBubble2)
+            }
         }
     }
 }
@@ -240,7 +266,7 @@ private fun MealNumbers(item: FeedItem.Meal, onName: (() -> Unit)?) {
 }
 
 @Composable
-private fun PastBubble(item: FeedItem.Meal, chip: @Composable (DiaryEntryEntity) -> Unit, onName: (() -> Unit)?) {
+private fun PastBubble(item: FeedItem.Meal, chip: @Composable (DiaryEntryEntity) -> Unit, onName: (() -> Unit)?, onPen: (() -> Unit)?) {
     val colors = KcalTheme.colors
     val type = KcalTheme.type
 
@@ -291,6 +317,7 @@ private fun PastBubble(item: FeedItem.Meal, chip: @Composable (DiaryEntryEntity)
                     }
                     // Время — всегда у правого края, а не следом за макросами.
                     Spacer(Modifier.weight(1f))
+                    PenSlot(onPen)
                     Text(item.time, style = type.time, color = colors.onBubble2)
                 }
             }
@@ -343,55 +370,47 @@ private fun EntryChip(entry: DiaryEntryEntity, onClick: () -> Unit) {
 }
 
 /**
- * Своё блюдо в пузырьке. Собранное — плашка под плёнкой-голограммой, блик которой едет за наклоном телефона,
- * и стопкой: под ней ещё две со смещением в конце, будто продукты лежат друг на друге.
+ * Своё блюдо в пузырьке: плашка под плёнкой-голограммой, блик которой едет за наклоном телефона, и стопкой —
+ * под ней ещё две со смещением в конце, будто продукты лежат друг на друге.
  *
- * Тап раскрывает его прямо здесь: плёнка уезжает, стопка складывается, и плашка расходится на продукты этой
- * записи под строкой с названием. Собирается обратно само, когда с ним ничего не делают.
+ * Тап раскрывает его прямо здесь. Плашка остаётся на месте и светится — палец на том, что нажал, и видно, что
+ * это одно блюдо, — а карточки стопки уходят вниз, и из-под плашки по очереди выезжают продукты этой записи,
+ * связанные с ней линиями. Тот же тап собирает. Собирается и само, когда с ним ничего не делают, — перед этим
+ * по плёнке пробегает блик.
  *
- * @param open продукты раскрытого; `null` — собрано
+ * @param open раскрытое; `null` — собрано
  */
 @Composable
-private fun DishChip(
-    entry: DiaryEntryEntity,
-    open: List<DishPart>?,
-    onTap: () -> Unit,
-    onHeader: () -> Unit,
-    onPart: (Int) -> Unit,
-) {
+private fun DishChip(entry: DiaryEntryEntity, open: OpenDish?, onTap: () -> Unit, onPart: (Int) -> Unit, onRestore: (Int) -> Unit) {
     val opened = open != null
-    val peel by animateFloatAsState(if (opened) 1f else 0f, tween(FILM_MS, easing = FastOutSlowInEasing))
     // Пока раскрытое сворачивается, его продукты ещё видны.
     var parts by remember { mutableStateOf(emptyList<DishPart>()) }
-    if (open != null) parts = open
-    // Сначала уезжает плёнка, потом плашка расходится на продукты — и в обратном порядке.
-    val late = FILM_MS - FILM_OVERLAP
+    if (open != null) parts = open.parts
+    val glint by animateFloatAsState(
+        targetValue = if (open?.closing == true) 1f else 0f,
+        animationSpec = if (open?.closing == true) tween(WARN_MS.toInt(), easing = LinearEasing) else snap(),
+    )
 
     Column {
-        AnimatedVisibility(
-            visible = !opened,
-            enter = fadeIn(tween(FADE_MS, delayMillis = FILM_OVERLAP)) + expandVertically(tween(RESIZE_MS, delayMillis = FILM_OVERLAP)),
-            exit = fadeOut(tween(FADE_MS, delayMillis = late)) + shrinkVertically(tween(RESIZE_MS, delayMillis = late)),
-        ) {
-            SealedDish(entry, peel = { peel }, onTap)
-        }
+        SealedDish(entry, opened, glint = { glint }, onTap)
         AnimatedVisibility(
             visible = opened,
-            enter = fadeIn(tween(FADE_MS, delayMillis = late)) + expandVertically(tween(RESIZE_MS, delayMillis = late)),
-            exit = fadeOut(tween(FADE_MS)) + shrinkVertically(tween(RESIZE_MS)),
+            enter = expandVertically(tween(TREE_MS, easing = FastOutSlowInEasing), expandFrom = Alignment.Top),
+            exit = shrinkVertically(tween(TREE_CLOSE_MS, easing = FastOutSlowInEasing), shrinkTowards = Alignment.Top),
         ) {
-            OpenDishParts(entry, parts, onHeader, onPart)
+            DishTree(parts, onPart, onRestore)
         }
     }
 }
 
-/** Собранное блюдо: плашка под плёнкой и стопка под ней. [peel] — плёнку снимают, стопка складывается. */
+/** Плашка блюда и стопка под ней. Раскрыли — карточки стопки уходят вниз, туда, откуда выедут продукты. */
 @Composable
-private fun SealedDish(entry: DiaryEntryEntity, peel: () -> Float, onTap: () -> Unit) {
+private fun SealedDish(entry: DiaryEntryEntity, opened: Boolean, glint: () -> Float, onTap: () -> Unit) {
     val colors = KcalTheme.colors
     val shape = RoundedCornerShape(KcalShapes.chip)
     val tilt = rememberTilt()
     val darkBubble = colors.bubble.luminance() < 0.5f
+    val away by animateFloatAsState(if (opened) 1f else 0f, tween(STACK_MS, easing = FastOutSlowInEasing))
     // Верхняя плашка непрозрачная, иначе нижние просвечивали бы сквозь неё.
     val layer = { share: Float -> colors.chipOnBubble.copy(alpha = colors.chipOnBubble.alpha * share).compositeOver(colors.bubble) }
 
@@ -401,10 +420,9 @@ private fun SealedDish(entry: DiaryEntryEntity, peel: () -> Float, onTap: () -> 
                 Modifier
                     .matchParentSize()
                     .graphicsLayer {
-                        val left = 1f - peel()
-                        translationX = (STACK_STEP * step).toPx() * left
-                        translationY = (STACK_DROP * step).toPx() * left
-                        alpha = left
+                        translationX = (STACK_STEP * step).toPx()
+                        translationY = (STACK_DROP * step).toPx() + (STACK_AWAY * step).toPx() * away
+                        alpha = 1f - away
                     }
                     .clip(shape)
                     .background(layer(share))
@@ -418,7 +436,7 @@ private fun SealedDish(entry: DiaryEntryEntity, peel: () -> Float, onTap: () -> 
                 shape = shape,
                 rim = colors.onBubble.copy(alpha = RIM_ALPHA),
                 blend = if (darkBubble) BlendMode.Screen else BlendMode.Multiply,
-                peel = peel,
+                glint = glint,
             ),
         ) {
             Text(
@@ -435,45 +453,147 @@ private fun SealedDish(entry: DiaryEntryEntity, peel: () -> Float, onTap: () -> 
 }
 
 /**
- * Раскрытое блюдо: строка с названием — тап открывает правку всего блюда (половина, рецепт, удалить), — и под
- * ней продукты этой записи: тап — вес продукта только здесь.
+ * Продукты раскрытого блюда деревом. Выезжают по очереди из-под плашки, потом от неё дорисовываются линии —
+ * колено за коленом. Тап по продукту — его вес в этой записи; убранный бледный и зачёркнутый, тап возвращает.
  */
 @Composable
-private fun OpenDishParts(entry: DiaryEntryEntity, parts: List<DishPart>, onHeader: () -> Unit, onPart: (Int) -> Unit) {
+private fun AnimatedVisibilityScope.DishTree(parts: List<DishPart>, onPart: (Int) -> Unit, onRestore: (Int) -> Unit) {
     val colors = KcalTheme.colors
-    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Row(
-            modifier = Modifier
-                .clip(RoundedCornerShape(KcalShapes.chip))
-                .clickable(onClickLabel = "Правка блюда", onClick = onHeader)
-                .padding(horizontal = 4.dp, vertical = 2.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text(entry.displayName, style = KcalTheme.type.chip, color = colors.onBubble2, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            ChipNumbers("· ${formatGrams(entry.grams)}", colors.onBubble2)
-        }
+    Column(Modifier.padding(top = TREE_TOP), verticalArrangement = Arrangement.spacedBy(TREE_GAP)) {
         parts.forEachIndexed { index, part ->
-            KcalChip(onClick = { onPart(index) }, background = colors.chipOnBubble, modifier = Modifier.padding(start = PART_INDENT)) {
-                Text(
-                    part.name,
-                    style = KcalTheme.type.chip,
-                    color = colors.onBubble,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f, fill = false),
+            val shown by transition.animateFloat(
+                transitionSpec = {
+                    if (targetState == EnterExitState.Visible) tween(PART_MS, delayMillis = PART_DELAY + index * PART_STAGGER, easing = SPRING)
+                    else tween(PART_CLOSE_MS)
+                },
+                label = "part",
+            ) { if (it == EnterExitState.Visible) 1f else 0f }
+            val line by transition.animateFloat(
+                transitionSpec = {
+                    if (targetState == EnterExitState.Visible) tween(LINE_MS, delayMillis = LINE_DELAY + index * LINE_MS, easing = LinearEasing)
+                    else tween(PART_CLOSE_MS)
+                },
+                label = "line",
+            ) { if (it == EnterExitState.Visible) 1f else 0f }
+            val first = index == 0
+            val last = index == parts.lastIndex
+            val stroke = colors.onBubble.copy(alpha = LINE_ALPHA)
+
+            Row(Modifier.height(IntrinsicSize.Min), verticalAlignment = Alignment.CenterVertically) {
+                Box(
+                    Modifier
+                        .width(TREE_INDENT)
+                        .fillMaxHeight()
+                        .drawBehind { drawBranch(line, first, last, stroke) }
                 )
-                ChipNumbers("· ${formatGrams(part.grams)}", colors.onBubble2)
+                KcalChip(
+                    onClick = { if (part.removed) onRestore(index) else onPart(index) },
+                    background = colors.chipOnBubble,
+                    modifier = Modifier.graphicsLayer {
+                        translationY = -PART_RISE.toPx() * (1f - shown)
+                        val scale = 0.94f + 0.06f * shown
+                        scaleX = scale
+                        scaleY = scale
+                        alpha = shown.coerceIn(0f, 1f) * if (part.removed) REMOVED_ALPHA else 1f
+                    },
+                ) {
+                    val strike = if (part.removed) TextDecoration.LineThrough else null
+                    Text(
+                        part.name,
+                        style = KcalTheme.type.chip.copy(textDecoration = strike),
+                        color = colors.onBubble,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f, fill = false),
+                    )
+                    ChipNumbers("· ${formatGrams(part.grams)}", colors.onBubble2)
+                }
             }
         }
     }
 }
 
-/** Плёнка и продукты двигаются внахлёст, а не строго друг за другом: так быстрее и живее. */
-private const val FILM_OVERLAP = 150
-private const val FADE_MS = 200
+/**
+ * Ветка дерева у продукта: колено от ствола к нему со скруглением и ствол дальше вниз, к следующему. Рисуется
+ * сверху вниз по [progress]: первая половина — колено, вторая — ствол. У первого ствол начинается от плашки.
+ */
+private fun DrawScope.drawBranch(progress: Float, first: Boolean, last: Boolean, color: Color) {
+    val x = BRANCH_X.toPx()
+    val mid = size.height / 2
+    val radius = BRANCH_RADIUS.toPx()
+    val top = if (first) -(TREE_TOP + STACK_DROP * 2).toPx() else -TREE_GAP.toPx()
+    val width = LINE_WIDTH.toPx()
+    val elbow = (progress * 2f).coerceIn(0f, 1f)
+    val trunk = (progress * 2f - 1f).coerceIn(0f, 1f)
+    if (elbow > 0f) {
+        clipRect(top = top, bottom = top + (mid + radius - top) * elbow, left = -width, right = size.width + width) {
+            val path = Path().apply {
+                moveTo(x, top)
+                lineTo(x, mid - radius)
+                quadraticTo(x, mid, x + radius, mid)
+                lineTo(size.width - BRANCH_GAP.toPx(), mid)
+            }
+            drawPath(path, color, style = Stroke(width, cap = StrokeCap.Round))
+        }
+    }
+    if (!last && trunk > 0f) {
+        val bottom = size.height + TREE_GAP.toPx()
+        drawLine(color, Offset(x, mid), Offset(x, mid + (bottom - mid) * trunk), width)
+    }
+}
 
-/** Продукты раскрытого блюда — чуть правее строки с его названием: видно, чьи они. */
-private val PART_INDENT = 10.dp
+/** Карандаш у времени — правка всего блюда, пока оно раскрыто; собранному места не занимает. */
+@Composable
+private fun PenSlot(onPen: (() -> Unit)?) {
+    val colors = KcalTheme.colors
+    var last by remember { mutableStateOf<(() -> Unit)?>(null) }
+    if (onPen != null) last = onPen
+    AnimatedVisibility(
+        visible = onPen != null,
+        enter = fadeIn(tween(FADE_MS, delayMillis = PART_DELAY)) + scaleIn(tween(PART_MS, delayMillis = PART_DELAY, easing = SPRING), initialScale = 0.6f) +
+            expandHorizontally(tween(TREE_MS)),
+        exit = fadeOut(tween(FADE_MS)) + shrinkHorizontally(tween(TREE_CLOSE_MS)),
+    ) {
+        Box(
+            Modifier
+                .padding(end = 8.dp)
+                .size(PEN_SIZE)
+                .clip(CircleShape)
+                .background(colors.chipOnBubble)
+                .clickable(onClickLabel = "Правка всего блюда") { last?.invoke() },
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(Icons.Outlined.Edit, contentDescription = "Правка всего блюда", tint = colors.onBubble, modifier = Modifier.size(15.dp))
+        }
+    }
+}
+
+/** Пружинящий заход: продукт чуть проскакивает место и встаёт. */
+private val SPRING = CubicBezierEasing(0.2f, 0.9f, 0.25f, 1.12f)
+private const val TREE_MS = 420
+private const val TREE_CLOSE_MS = 300
+private const val STACK_MS = 350
+private const val PART_MS = 480
+private const val PART_DELAY = 80
+private const val PART_STAGGER = 60
+private const val PART_CLOSE_MS = 180
+private const val LINE_MS = 240
+private const val LINE_DELAY = 360
+private const val FADE_MS = 200
+private const val LINE_ALPHA = 0.34f
+private const val REMOVED_ALPHA = 0.42f
+
+/** Карточки стопки при раскрытии уходят вниз на столько за шаг. */
+private val STACK_AWAY = 11.dp
+private val PART_RISE = 12.dp
+private val TREE_TOP = 7.dp
+private val TREE_GAP = 6.dp
+private val TREE_INDENT = 24.dp
+private val BRANCH_X = 8.dp
+private val BRANCH_RADIUS = 8.dp
+private val BRANCH_GAP = 4.dp
+private val LINE_WIDTH = 1.5.dp
+private val PEN_SIZE = 30.dp
 
 /** Смещение плашек стопки — на шаг вправо и вниз. */
 private val STACK_STEP = 4.dp

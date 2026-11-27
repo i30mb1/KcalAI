@@ -191,7 +191,26 @@ class DishTest {
     }
 
     @Test
-    fun `убрали последний продукт — уходит вся запись`() = runTest(dispatcher) {
+    fun `убранный продукт остаётся зачёркнутым, тап возвращает`() = runTest(dispatcher) {
+        val vm = screen()
+        backgroundScope.launch { vm.opened.collect {} }
+        val dish = savedDish(vm)
+        vm.onDishTap(dish)
+        runCurrent()
+
+        vm.onSavePart(dish, index = 1, grams = 0)
+        runCurrent()
+        assertEquals(listOf(false, true), vm.opened.value?.parts?.map { it.removed })
+        assertEquals(200, harness.diaryDao.day(harness.today).single().grams)
+
+        vm.onRestorePart(harness.diaryDao.day(harness.today).single(), index = 1)
+        runCurrent()
+        assertEquals(listOf(false, false), vm.opened.value?.parts?.map { it.removed })
+        assertEquals(350, harness.diaryDao.day(harness.today).single().grams)
+    }
+
+    @Test
+    fun `последний продукт в окне веса не убирается`() = runTest(dispatcher) {
         val vm = screen()
         backgroundScope.launch { vm.opened.collect {} }
         val dish = savedDish(vm)
@@ -200,11 +219,10 @@ class DishTest {
         vm.onSavePart(dish, index = 1, grams = 0)
         runCurrent()
 
-        vm.onSavePart(harness.diaryDao.day(harness.today).single(), index = 0, grams = 0)
-        advanceUntilIdle()
+        vm.onEditPart(harness.diaryDao.day(harness.today).single(), index = 0)
+        runCurrent()
 
-        assertEquals(emptyList(), harness.diaryDao.day(harness.today))
-        assertNull(vm.opened.value)
+        assertEquals(false, assertIs<Overlay.EditPart>(vm.state.value.overlay).removable)
     }
 
     @Test

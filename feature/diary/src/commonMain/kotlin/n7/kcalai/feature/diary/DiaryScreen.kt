@@ -115,6 +115,7 @@ fun DiaryRoute(viewModel: DiaryViewModel, labelDebug: Boolean = false) {
         opened = opened,
         onDishTap = viewModel::onDishTap,
         onEditPart = viewModel::onEditPart,
+        onRestorePart = viewModel::onRestorePart,
         onUndoDelete = viewModel::onUndoDelete,
         onLogWeight = viewModel::onLogWeight,
         onSubmit = viewModel::onSubmit,
@@ -221,6 +222,7 @@ fun DiaryRoute(viewModel: DiaryViewModel, labelDebug: Boolean = false) {
         is Overlay.EditPart -> PartSheet(
             entry = overlay.entry,
             part = overlay.part,
+            removable = overlay.removable,
             onSave = { grams -> viewModel.onSavePart(overlay.entry, overlay.index, grams) },
             onDismiss = viewModel::onDismissOverlay,
         )
@@ -284,6 +286,8 @@ fun DiaryScreen(
     onDishTap: (DiaryEntryEntity) -> Unit,
     /** Тап по продукту раскрытого блюда: его вес в этой записи. */
     onEditPart: (DiaryEntryEntity, Int) -> Unit,
+    /** Тап по убранному продукту раскрытого блюда: вернуть. */
+    onRestorePart: (DiaryEntryEntity, Int) -> Unit,
     onUndoDelete: (FeedItem.Deleted) -> Unit,
     onLogWeight: () -> Unit,
     onSubmit: () -> Boolean,
@@ -448,6 +452,7 @@ fun DiaryScreen(
                     opened = opened,
                     onDishTap = onDishTap,
                     onEditPart = onEditPart,
+                    onRestorePart = onRestorePart,
                     onUndoDelete = onUndoDelete,
                     onPickGap = onPickGap,
                     onDismissGap = onDismissGap,
@@ -597,6 +602,8 @@ private fun Feed(
     onDishTap: (DiaryEntryEntity) -> Unit,
     /** Тап по продукту раскрытого блюда: его вес в этой записи. */
     onEditPart: (DiaryEntryEntity, Int) -> Unit,
+    /** Тап по убранному продукту раскрытого блюда: вернуть. */
+    onRestorePart: (DiaryEntryEntity, Int) -> Unit,
     onUndoDelete: (FeedItem.Deleted) -> Unit,
     onPickGap: (FeedItem.Gap, FoodCandidate) -> Unit,
     onDismissGap: (MealType) -> Unit,
@@ -755,7 +762,7 @@ private fun Feed(
 
                     is FeedItem.EmptyDay -> EmptyDayBubble(item)
 
-                    is FeedItem.Meal -> MealBubble(item, onEditEntry, onNameDish, vanishing, dishes, opened, onDishTap, onEditPart)
+                    is FeedItem.Meal -> MealBubble(item, onEditEntry, onNameDish, vanishing, dishes, opened, onDishTap, onEditPart, onRestorePart)
 
                     is FeedItem.Summary -> SummaryBubble(item, onSetGoal = onOpenGoal)
 

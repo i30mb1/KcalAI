@@ -567,7 +567,8 @@ private fun PortionEditor(
     /** Карандаш — правка продукта или блюда; `null` — карандаша нет. */
     onOpenProduct: (() -> Unit)?,
     onSave: (grams: Int, meal: MealType) -> Unit,
-    onDelete: () -> Unit,
+    /** `null` — удалять нечего: строки «Удалить» нет. */
+    onDelete: (() -> Unit)?,
     /** Как названо удаление: у записи — «Удалить», у продукта раскрытого блюда — «Убрать». */
     deleteLabel: String = "Удалить",
 ) {
@@ -693,7 +694,7 @@ private fun PortionEditor(
             modifier = Modifier.fillMaxWidth().padding(top = 18.dp),
         )
         // Без подтверждения: в ленте после удаления встаёт «Удалил… Вернуть».
-        Text(
+        if (onDelete != null) Text(
             deleteLabel,
             style = KcalTheme.type.chip,
             color = colors.error,
@@ -714,7 +715,7 @@ private fun PortionEditor(
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun PartSheet(entry: DiaryEntryEntity, part: DishPart, onSave: (grams: Int) -> Unit, onDismiss: () -> Unit) {
+fun PartSheet(entry: DiaryEntryEntity, part: DishPart, removable: Boolean, onSave: (grams: Int) -> Unit, onDismiss: () -> Unit) {
     val asEntry = entry.copy(
         displayName = part.name,
         grams = part.grams,
@@ -742,7 +743,8 @@ fun PartSheet(entry: DiaryEntryEntity, part: DishPart, onSave: (grams: Int) -> U
             onMeal = {},
             onOpenProduct = null,
             onSave = { value, _ -> closing { onSave(value) } },
-            onDelete = { closing { onSave(0) } },
+            // Последний продукт не убирается: убрать всё — это удалить запись, для этого правка всего блюда.
+            onDelete = if (removable) ({ closing { onSave(0) } }) else null,
             deleteLabel = "Убрать",
         )
     }
