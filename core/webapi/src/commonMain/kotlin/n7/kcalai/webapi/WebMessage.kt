@@ -74,6 +74,9 @@ sealed interface ToPhone {
 
     data class SetGrams(val entryId: Long, val grams: Int) : ToPhone
 
+    /** Короткое имя продукта записи в ленте — у всех его записей; пустое — снова сокращённое название. */
+    data class Rename(val entryId: Long, val name: String) : ToPhone
+
     data class Delete(val entryId: Long) : ToPhone
 
     /** Пузырёк — своим блюдом: его записи [entryIds] станут одной записью блюда [name]. */
@@ -293,6 +296,7 @@ fun encode(message: ToPhone): String = envelope(
         is ToPhone.Search -> "search"
         is ToPhone.Add -> "add"
         is ToPhone.SetGrams -> "grams"
+        is ToPhone.Rename -> "rename"
         is ToPhone.Delete -> "delete"
         is ToPhone.SaveDish -> "dish"
         is ToPhone.TogglePart -> "part"
@@ -318,6 +322,10 @@ fun encode(message: ToPhone): String = envelope(
         is ToPhone.SetGrams -> {
             put("id", message.entryId)
             put("grams", message.grams)
+        }
+        is ToPhone.Rename -> {
+            put("id", message.entryId)
+            put("name", message.name)
         }
         is ToPhone.Delete -> put("id", message.entryId)
         is ToPhone.SaveDish -> {
@@ -495,6 +503,10 @@ fun parseToPhone(text: String): ToPhone? {
             meal = json.text("meal")?.let { name -> MealType.entries.firstOrNull { it.name == name } ?: return null },
         )
         "grams" -> ToPhone.SetGrams(entryId = json.long("id") ?: return null, grams = json.grams() ?: return null)
+        "rename" -> ToPhone.Rename(
+            entryId = json.long("id") ?: return null,
+            name = json.text("name")?.takeIf { it.length <= WEB_NAME_MAX } ?: return null,
+        )
         "delete" -> ToPhone.Delete(entryId = json.long("id") ?: return null)
         "part" -> ToPhone.TogglePart(
             entryId = json.long("id") ?: return null,

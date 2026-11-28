@@ -283,6 +283,41 @@ class DiaryRepositoryTest {
         assertEquals(220, userFoods.findById(id)!!.kcal100)
     }
 
+    /**
+     * Своё короткое имя — у продукта, а не у записи: переименовал раз — и в прошлых днях, и в следующих
+     * записях оно же. Пустое — снова как было: сокращённое из названия.
+     */
+    @Test
+    fun `короткое имя — у всех записей продукта, прошлых и следующих`() = runBlocking {
+        val cashew = FoodCandidate(FoodRef.Barcode("4600000000000"), "Кешью жареный солёный Global Village 150 г", Nutriments(600, 1800, 4800, 2600), servingG = 30)
+        repository.add(cashew, grams = 30, meal = MealType.SNACK, date = TODAY - 2, source = EntrySource.TEXT, now = 1)
+        add(grams = 200, date = TODAY - 2)
+        repository.add(cashew, grams = 20, meal = MealType.SNACK, date = TODAY, source = EntrySource.TEXT, now = 2)
+        val today = repository.observeDay(TODAY).first().entries.single()
+
+        repository.rename(today.id, "  Кешью к чаю ")
+        repository.add(cashew, grams = 25, meal = MealType.SNACK, date = TODAY, source = EntrySource.TEXT, now = 3)
+
+        val all = diaryDao.since(TODAY - 2)
+        assertEquals(listOf("Кешью к чаю", "Кешью к чаю", "Кешью к чаю"), all.filter { it.foodRef == "barcode:4600000000000" }.map { it.shortName })
+        assertNull(all.single { it.displayName == "Овсянка" }.shortName, "другой продукт не трогается")
+
+        repository.rename(today.id, " ")
+
+        assertTrue(diaryDao.since(TODAY - 2).all { it.shortName == null }, "пустое — снова сокращённое из названия")
+    }
+
+    /** Еда без ссылки на продукт — снимок с соседнего телефона: переименовывается только эта запись. */
+    @Test
+    fun `запись без продукта переименовывается одна`() = runBlocking {
+        val first = repository.addSnapshot("Пирог бабушкин с капустой и яйцом", Nutriments(250, 600, 1000, 3000), 150, MealType.LUNCH, TODAY, EntrySource.MANUAL, now = 1)
+        repository.addSnapshot("Пирог бабушкин с капустой и яйцом", Nutriments(250, 600, 1000, 3000), 150, MealType.LUNCH, TODAY, EntrySource.MANUAL, now = 2)
+
+        repository.rename(first, "Пирог")
+
+        assertEquals(listOf("Пирог", null), diaryDao.since(TODAY).map { it.shortName })
+    }
+
     private fun UserFoodEntity.nutriments() =
         Nutriments(kcal100 = kcal100, prot100 = prot100, fat100 = fat100, carb100 = carb100, fiber100 = fiber100)
 
@@ -346,6 +381,18 @@ internal class FakeDiaryDao : DiaryDao {
     override suspend fun updateMeal(id: Long, meal: MealType) {
         entries.value = entries.value.map { if (it.id == id) it.copy(meal = meal) else it }
     }
+
+
+    override suspend fun renameFood(foodRef: String, shortName: String?) {
+        entries.value = entries.value.map { if (it.foodRef == foodRef) it.copy(shortName = shortName) else it }
+    }
+
+    override suspend fun renameEntry(id: Long, shortName: String?) {
+        entries.value = entries.value.map { if (it.id == id) it.copy(shortName = shortName) else it }
+    }
+
+    override suspend fun shortNameOf(foodRef: String): String? =
+        entries.value.filter { it.foodRef == foodRef && it.shortName != null }.maxByOrNull { it.id }?.shortName
 
     override suspend fun updateProduct(id: Long, name: String, kcal: Int, prot: Int, fat: Int, carb: Int, fiber: Int?) {
         entries.value = entries.value.map {

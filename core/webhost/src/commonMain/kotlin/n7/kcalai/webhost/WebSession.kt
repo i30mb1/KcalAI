@@ -88,6 +88,9 @@ interface WebDiary {
 
     suspend fun setGrams(entryId: Long, grams: Int)
 
+    /** Короткое имя продукта записи — у всех его записей; пустое — снова сокращённое название. */
+    suspend fun rename(entryId: Long, name: String)
+
     suspend fun delete(entryId: Long)
 
     /** Цель с сегодня; калории — из граммов. */
@@ -193,6 +196,7 @@ class WebSession(
                 is ToPhone.Search -> send(diary.suggest(message.query))
                 is ToPhone.Add -> diary.add(message.query, message.index, message.grams, shown.value, message.meal)
                 is ToPhone.SetGrams -> diary.setGrams(message.entryId, message.grams)
+                is ToPhone.Rename -> diary.rename(message.entryId, message.name)
                 is ToPhone.Delete -> diary.delete(message.entryId)
                 is ToPhone.SaveDish -> diary.saveDish(message.entryIds, message.name)
                 is ToPhone.TogglePart -> diary.togglePart(message.entryId, message.index)

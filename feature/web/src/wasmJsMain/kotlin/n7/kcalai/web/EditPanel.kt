@@ -22,6 +22,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.SolidColor
@@ -45,18 +47,20 @@ import n7.kcalai.ui.Macro
 import n7.kcalai.ui.colors
 import n7.kcalai.ui.tileLabel
 import n7.kcalai.webapi.WEB_GRAMS_MAX
+import n7.kcalai.webapi.WEB_NAME_MAX
 import n7.kcalai.webapi.WebEntry
 import n7.kcalai.webapi.stepGrams
 
 /**
- * Правка продукта — панелью справа от ленты, а не в пузырьке: лента под ней не сдвигается. Вес полем и
- * шагами по десять, под ним — сколько выйдет. Enter или «Готово» — записать, Esc или клик мимо — по фону,
- * ленте, строке ввода — оставить как было. Удаление — словом: крестик читался как «закрыть».
+ * Правка продукта — панелью справа от ленты, а не в пузырьке: лента под ней не сдвигается. Заголовок — короткое
+ * имя продукта в ленте, его правят прямо здесь; полное название — под ним. Вес полем и шагами по десять, под ним —
+ * сколько выйдет. Enter или «Готово» — записать, Esc или клик мимо — по фону, ленте, строке ввода — оставить как
+ * было. Удаление — словом: крестик читался как «закрыть».
  *
- * @param onDone новые граммы; `null` — ничего не меняли или передумали
+ * @param onDone новые граммы и новое короткое имя; `null` — это не меняли (или передумали всё)
  */
 @Composable
-fun EditPanel(entry: WebEntry, width: Dp, onDone: (Int?) -> Unit, onDelete: () -> Unit, modifier: Modifier = Modifier) {
+fun EditPanel(entry: WebEntry, width: Dp, onDone: (grams: Int?, name: String?) -> Unit, onDelete: () -> Unit, modifier: Modifier = Modifier) {
     val colors = KcalTheme.colors
     val type = KcalTheme.type
     var typed by remember(entry.id) {
@@ -65,7 +69,23 @@ fun EditPanel(entry: WebEntry, width: Dp, onDone: (Int?) -> Unit, onDelete: () -
     }
     val grams = typed.text.toIntOrNull()?.takeIf { it in 1..WEB_GRAMS_MAX }
     val totals = entry.at(grams ?: 0)
-    val done = { onDone(grams?.takeIf { it != entry.grams }) }
+    var name by remember(entry.id) { mutableStateOf(entry.name) }
+    val fullName = entry.full ?: entry.name
+    val done = { onDone(grams?.takeIf { it != entry.grams }, name.takeIf { it.trim() != entry.name }) }
+    val keys = Modifier.onPreviewKeyEvent { event ->
+        if (event.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
+        when (event.key) {
+            Key.Enter, Key.NumPadEnter -> {
+                if (grams != null) done()
+                true
+            }
+            Key.Escape -> {
+                onDone(null, null)
+                true
+            }
+            else -> false
+        }
+    }
     val focus = remember { FocusRequester() }
     LaunchedEffect(entry.id) { focus.requestFocus() }
     fun step(by: Int) {
@@ -75,7 +95,7 @@ fun EditPanel(entry: WebEntry, width: Dp, onDone: (Int?) -> Unit, onDelete: () -
 
     Column(
         modifier = modifier
-            .dismissOutside { onDone(null) }
+            .dismissOutside { onDone(null, null) }
             .width(width)
             .shadow(12.dp, RoundedCornerShape(PANEL_RADIUS.dp))
             .clip(RoundedCornerShape(PANEL_RADIUS.dp))
@@ -84,9 +104,24 @@ fun EditPanel(entry: WebEntry, width: Dp, onDone: (Int?) -> Unit, onDelete: () -
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-            Text(entry.name, style = type.title, color = colors.text, maxLines = 2, overflow = TextOverflow.Ellipsis)
-            // В ленте — короткое имя; полное — здесь: товар видно целиком.
-            entry.full?.let { Text(it, style = type.macro, color = colors.text2) }
+            // Короткое имя — как в ленте; тонкая линия под ним говорит, что его можно поменять.
+            BasicTextField(
+                value = name,
+                // Две строки, а не одна: длинное название видно целиком, а не уезжает вбок. Enter — «Готово», не перенос.
+                onValueChange = { name = it.replace("\n", "").take(WEB_NAME_MAX) },
+                maxLines = 2,
+                textStyle = type.title.copy(color = colors.text),
+                cursorBrush = SolidColor(colors.text),
+                modifier = keys
+                    .fillMaxWidth()
+                    .drawBehind {
+                        val y = size.height - 1.dp.toPx() / 2
+                        drawLine(colors.chip, Offset(0f, y), Offset(size.width, y), strokeWidth = 1.dp.toPx())
+                    }
+                    .padding(bottom = 5.dp),
+            )
+            // Полное название — под ним: товар видно целиком.
+            if (name.trim() != fullName) Text(fullName, style = type.macro, color = colors.text2)
             Text("на 100 г: ${entry.at(PER_100).kcal} ккал", style = type.macro, color = colors.text3)
         }
         // Вес — посередине, шаги по бокам; поле одной ширины при любом числе — кнопки не съезжают.
@@ -100,23 +135,9 @@ fun EditPanel(entry: WebEntry, width: Dp, onDone: (Int?) -> Unit, onDelete: () -
                     textStyle = type.hero.copy(fontSize = GRAMS_SP.sp, lineHeight = GRAMS_SP.sp, color = colors.text, textAlign = TextAlign.End),
                     cursorBrush = SolidColor(colors.text),
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                    modifier = Modifier
+                    modifier = keys
                         .width(GRAMS_FIELD_DP.dp)
-                        .focusRequester(focus)
-                        .onPreviewKeyEvent { event ->
-                            if (event.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
-                            when (event.key) {
-                                Key.Enter, Key.NumPadEnter -> {
-                                    if (grams != null) done()
-                                    true
-                                }
-                                Key.Escape -> {
-                                    onDone(null)
-                                    true
-                                }
-                                else -> false
-                            }
-                        },
+                        .focusRequester(focus),
                 )
                 Text("г", style = type.title, color = colors.text3, modifier = Modifier.padding(start = 3.dp, bottom = 2.dp))
             }

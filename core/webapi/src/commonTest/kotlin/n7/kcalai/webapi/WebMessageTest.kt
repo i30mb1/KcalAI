@@ -59,6 +59,8 @@ class WebMessageTest {
             ToPhone.Revoke(browserId = 4),
             ToPhone.SetGrace(PageGrace.FOREVER),
             ToPhone.SetGrams(entryId = 7, grams = 150),
+            ToPhone.Rename(entryId = 7, name = "Кешью к чаю"),
+            ToPhone.Rename(entryId = 7, name = ""),
             ToPhone.Delete(entryId = 9),
             ToPhone.SaveDish(entryIds = listOf(3, 4), name = "Гречка с курицей"),
             ToPhone.TogglePart(entryId = 11, index = 1),
@@ -165,5 +167,11 @@ class WebMessageTest {
     fun `невозможные граммы не разбираются`() {
         assertNull(parseToPhone(encode(ToPhone.SetGrams(entryId = 7, grams = 0))))
         assertNull(parseToPhone(encode(ToPhone.Add(query = "гречка", index = 0, grams = 10_000_000))))
+    }
+
+    /** Короткое имя — подпись в чипсе: длиннее подписи со страницы не приходит. */
+    @Test
+    fun `слишком длинное короткое имя не разбирается`() {
+        assertNull(parseToPhone(encode(ToPhone.Rename(entryId = 7, name = "К".repeat(WEB_NAME_MAX + 1)))))
     }
 }

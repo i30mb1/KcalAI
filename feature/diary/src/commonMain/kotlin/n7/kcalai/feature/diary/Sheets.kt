@@ -61,6 +61,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
@@ -482,7 +484,8 @@ fun EntrySheet(
     pickMeal: Boolean,
     /** Состав, если запись — своё блюдо: виден под названием, а карандаш правит его, а не цифры на 100 г. */
     dish: Dish?,
-    onSave: (grams: Int, meal: MealType) -> Unit,
+    /** Сохранить порцию; [name] — короткое имя продукта в ленте, как его оставили в заголовке. */
+    onSave: (grams: Int, meal: MealType, name: String) -> Unit,
     onSaveProduct: (name: String, per100: Nutriments) -> Unit,
     onSaveDish: (name: String, grams: List<Int>) -> Unit,
     onDelete: () -> Unit,
@@ -492,6 +495,8 @@ fun EntrySheet(
     // меняет вес записи само — тогда и поле с ним.
     var grams by remember(entry.grams) { mutableStateOf(entry.grams.toString()) }
     var meal by remember { mutableStateOf(entry.meal) }
+    // Короткое имя — как в ленте; правится прямо в заголовке.
+    var name by remember(entry.feedName) { mutableStateOf(entry.feedName) }
     var productMode by remember { mutableStateOf(false) }
     val anchors = remember { MascotAnchors() }
     val pointer = remember { StagePointer() }
@@ -533,8 +538,10 @@ fun EntrySheet(
                 onGrams = { grams = it },
                 meal = meal,
                 onMeal = { meal = it },
+                name = name,
+                onName = { name = it },
                 onOpenProduct = { productMode = true },
-                onSave = { grams, meal -> closing { onSave(grams, meal) } },
+                onSave = { grams, meal -> closing { onSave(grams, meal, name) } },
                 onDelete = { closing(onDelete) },
             )
         }
@@ -565,6 +572,9 @@ private fun PortionEditor(
     onGrams: (String) -> Unit,
     meal: MealType,
     onMeal: (MealType) -> Unit,
+    /** Короткое имя в заголовке; [onName] `null` — заголовок не правится (продукт в составе блюда). */
+    name: String = entry.feedName,
+    onName: ((String) -> Unit)? = null,
     /** Карандаш — правка продукта или блюда; `null` — карандаша нет. */
     onOpenProduct: (() -> Unit)?,
     onSave: (grams: Int, meal: MealType) -> Unit,
@@ -581,16 +591,19 @@ private fun PortionEditor(
         // Название и под ним цифры на 100 г; карандаш правит сам продукт.
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
             Column(Modifier.weight(1f)) {
-                // Как в ленте — коротким именем; полное — под ним: товар видно целиком.
-                val name = entry.feedName
-                Text(
-                    name,
-                    style = KcalTheme.type.title,
-                    color = colors.text,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                if (name != entry.displayName) {
+                // Как в ленте — коротким именем, его и правят прямо здесь; полное — под ним: товар видно целиком.
+                if (onName != null) {
+                    TitleField(name, onName)
+                } else {
+                    Text(
+                        name,
+                        style = KcalTheme.type.title,
+                        color = colors.text,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+                if (name.trim() != entry.displayName) {
                     Text(entry.displayName, style = KcalTheme.type.macro, color = colors.text2, modifier = Modifier.padding(top = 3.dp))
                 }
                 Text(
@@ -1015,6 +1028,33 @@ private fun NameField(value: String, onValueChange: (String) -> Unit, placeholde
             .padding(horizontal = 12.dp, vertical = 10.dp),
     )
 }
+
+/**
+ * Заголовок, который правится: короткое имя продукта в ленте. Выглядит заголовком, а тонкая линия под ним
+ * говорит, что его можно поменять. Клавиатура — только по тапу. Стёрли — в ленте снова сокращённое название.
+ */
+@Composable
+private fun TitleField(value: String, onValueChange: (String) -> Unit) {
+    val colors = KcalTheme.colors
+    BasicTextField(
+        value = value,
+        onValueChange = { onValueChange(it.take(SHORT_NAME_INPUT)) },
+        textStyle = KcalTheme.type.title.copy(color = colors.text),
+        cursorBrush = SolidColor(colors.text),
+        maxLines = 2,
+        keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = ImeAction.Done),
+        modifier = Modifier
+            .fillMaxWidth()
+            .semantics { contentDescription = "Как звать в ленте" }
+            .drawBehind {
+                val y = size.height - 1.dp.toPx() / 2
+                drawLine(colors.chip, Offset(0f, y), Offset(size.width, y), strokeWidth = 1.dp.toPx())
+            }
+            .padding(bottom = 4.dp),
+    )
+}
+
+private const val SHORT_NAME_INPUT = 40
 
 /** Реплика Яйца в правке продукта: куда уйдут поправленные цифры. */
 internal fun productSpeech(hasBarcode: Boolean): SheetLine = SheetLine(

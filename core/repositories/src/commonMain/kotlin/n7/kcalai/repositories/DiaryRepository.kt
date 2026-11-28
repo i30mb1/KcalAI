@@ -63,7 +63,22 @@ class DiaryRepository(
         date: Long,
         source: EntrySource,
         now: Long,
-    ): Long = diaryDao.insert(candidate.toEntity(grams, meal, date, source, now))
+    ): Long {
+        val entry = candidate.toEntity(grams, meal, date, source, now)
+        return diaryDao.insert(entry.copy(shortName = entry.foodRef?.let { diaryDao.shortNameOf(it) }))
+    }
+
+    /**
+     * Своё короткое имя продукта записи [entryId] — для ленты. Оно у продукта, а не у записи: переименовал
+     * раз — и в прошлых днях, и в следующих записях оно же. Еда без ссылки на продукт переименовывается одна.
+     * Пустое — снова как было: лента сокращает название сама.
+     */
+    suspend fun rename(entryId: Long, shortName: String) {
+        val entry = diaryDao.findById(entryId) ?: return
+        val name = shortName.trim().take(SHORT_NAME_LIMIT).ifEmpty { null }
+        val ref = entry.foodRef
+        if (ref != null) diaryDao.renameFood(ref, name) else diaryDao.renameEntry(entryId, name)
+    }
 
     /**
      * Повторить приём [meal] предыдущего дня в день [date] — теми же снимками, что были записаны.
@@ -94,6 +109,7 @@ class DiaryRepository(
         foodRef: String? = null,
     ): Long = diaryDao.insert(
         DiaryEntryEntity(
+            shortName = foodRef?.let { diaryDao.shortNameOf(it) },
             dateEpochDay = date,
             meal = meal,
             displayName = displayName,
@@ -236,6 +252,9 @@ class DiaryRepository(
 
     suspend fun setGoal(goal: DailyGoalEntity) = goalDao.upsert(goal)
 }
+
+/** Своё короткое имя — подпись в чипсе, а не описание: длиннее строки ленты ему незачем. */
+private const val SHORT_NAME_LIMIT = 40
 
 private fun FoodCandidate.toEntity(
     grams: Int,

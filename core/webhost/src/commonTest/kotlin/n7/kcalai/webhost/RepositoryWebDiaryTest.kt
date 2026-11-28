@@ -300,6 +300,17 @@ class RepositoryWebDiaryTest {
     }
 
     @Test
+    fun `короткое имя со страницы — в ленте вместо названия`() = runTest {
+        val id = diaryDao.insert(entry(day = today).copy(displayName = "Кешью жареный солёный Global Village 150 г", foodRef = "barcode:4600000000000"))
+
+        web.rename(id, "Кешью к чаю")
+
+        val shown = web.day(today).first().entries.single()
+        assertEquals("Кешью к чаю", shown.name)
+        assertEquals("Кешью жареный солёный Global Village 150 г", shown.full)
+    }
+
+    @Test
     fun `сегодняшний день — записи с числами на их вес и цель`() = runTest {
         diaryDao.insert(entry(day = today, grams = 200))
         diaryDao.insert(entry(day = today - 1))
@@ -358,6 +369,18 @@ private class FakeDiaryDao : DiaryDao {
 
     override suspend fun updateMeal(id: Long, meal: MealType) =
         entries.update { list -> list.map { if (it.id == id) it.copy(meal = meal) else it } }
+
+
+    override suspend fun renameFood(foodRef: String, shortName: String?) {
+        entries.value = entries.value.map { if (it.foodRef == foodRef) it.copy(shortName = shortName) else it }
+    }
+
+    override suspend fun renameEntry(id: Long, shortName: String?) {
+        entries.value = entries.value.map { if (it.id == id) it.copy(shortName = shortName) else it }
+    }
+
+    override suspend fun shortNameOf(foodRef: String): String? =
+        entries.value.filter { it.foodRef == foodRef && it.shortName != null }.maxByOrNull { it.id }?.shortName
 
     override suspend fun updateProduct(id: Long, name: String, kcal: Int, prot: Int, fat: Int, carb: Int, fiber: Int?) = Unit
     override suspend fun updatePortion(id: Long, name: String, kcal: Int, prot: Int, fat: Int, carb: Int, fiber: Int?, grams: Int) = Unit

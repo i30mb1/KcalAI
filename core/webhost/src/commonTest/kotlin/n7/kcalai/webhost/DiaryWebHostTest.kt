@@ -60,6 +60,7 @@ class DiaryWebHostTest {
             override suspend fun suggest(query: String) = ToPage.Suggestions(query, emptyList())
             override suspend fun add(query: String, index: Int, grams: Int, day: Long, meal: n7.kcalai.model.MealType?) = Unit
             override suspend fun setGrams(entryId: Long, grams: Int) = Unit
+            override suspend fun rename(entryId: Long, name: String) = Unit
             override suspend fun delete(entryId: Long) = Unit
             override suspend fun setGoal(goal: n7.kcalai.webapi.WebMacros) = Unit
             override suspend fun setName(name: String) = Unit

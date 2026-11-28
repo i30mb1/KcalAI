@@ -56,6 +56,18 @@ interface DiaryDao {
     @Query("UPDATE diary_entry SET meal = :meal WHERE id = :id")
     suspend fun updateMeal(id: Long, meal: MealType)
 
+    /** Своё короткое имя — всем записям продукта: и прошлым дням, и сегодняшним. `null` — снова как было. */
+    @Query("UPDATE diary_entry SET shortName = :shortName WHERE foodRef = :foodRef")
+    suspend fun renameFood(foodRef: String, shortName: String?)
+
+    /** Своё короткое имя одной записи — у еды без ссылки на продукт. */
+    @Query("UPDATE diary_entry SET shortName = :shortName WHERE id = :id")
+    suspend fun renameEntry(id: Long, shortName: String?)
+
+    /** Своё короткое имя продукта — по его записям: следующая запись получает то же. */
+    @Query("SELECT shortName FROM diary_entry WHERE foodRef = :foodRef AND shortName IS NOT NULL ORDER BY id DESC LIMIT 1")
+    suspend fun shortNameOf(foodRef: String): String?
+
     /** Человек поправил сам продукт: название и цифры. Вес и приём пищи не трогаются. */
     @Query(
         "UPDATE diary_entry SET displayName = :name, kcal100 = :kcal, prot100 = :prot, fat100 = :fat, " +

@@ -64,6 +64,8 @@ import kotlinx.coroutines.IO
         AutoMigration(from = 17, to = 18),
         // Убранный из записи блюда продукт — отметкой, чтобы вернуть его тапом; у прежних — не убран.
         AutoMigration(from = 18, to = 19),
+        // Своё короткое имя продукта для ленты — новый столбец, у прежних записей его нет.
+        AutoMigration(from = 19, to = 20),
     ],
 )
 @ConstructedBy(KcalDatabaseConstructor::class)
@@ -84,7 +86,7 @@ abstract class KcalDatabase : RoomDatabase() {
 }
 
 /** Версия схемы базы. Константой — её читают тесты обновления и выгрузки схемы. */
-const val KCAL_DB_VERSION = 19
+const val KCAL_DB_VERSION = 20
 
 /** Реализацию для каждой платформы генерирует Room. */
 @Suppress("KotlinNoActualForExpect")

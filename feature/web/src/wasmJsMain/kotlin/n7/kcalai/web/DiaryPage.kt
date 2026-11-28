@@ -199,8 +199,9 @@ fun DiaryPage(link: PhoneLink) {
                 EditPanel(
                     entry = entry,
                     width = width,
-                    onDone = { grams ->
+                    onDone = { grams, name ->
                         grams?.let { link.send(ToPhone.SetGrams(entry.id, it)) }
+                        name?.let { link.send(ToPhone.Rename(entry.id, it)) }
                         editing = null
                     },
                     onDelete = {

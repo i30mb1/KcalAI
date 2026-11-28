@@ -176,9 +176,11 @@ class WebSessionTest {
         val browser = admitted()
 
         browser.say(ToPhone.SetGrams(entryId = 7, grams = 150))
+        browser.say(ToPhone.Rename(entryId = 7, name = "Кешью к чаю"))
         browser.say(ToPhone.Delete(entryId = 7))
         runCurrent()
 
+        assertEquals(listOf(7L to "Кешью к чаю"), diary.renamed)
         assertEquals(listOf(7L to 150), diary.regrammed)
         assertEquals(listOf(7L), diary.deleted)
     }
@@ -444,6 +446,12 @@ private class FakeWebDiary : WebDiary {
 
     override suspend fun setGrams(entryId: Long, grams: Int) {
         regrammed += entryId to grams
+    }
+
+    val renamed = mutableListOf<Pair<Long, String>>()
+
+    override suspend fun rename(entryId: Long, name: String) {
+        renamed += entryId to name
     }
 
     override suspend fun delete(entryId: Long) {

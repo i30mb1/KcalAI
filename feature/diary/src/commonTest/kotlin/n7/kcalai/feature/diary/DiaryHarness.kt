@@ -272,6 +272,18 @@ internal class FakeDiaryDao : DiaryDao {
         entries.value = entries.value.map { if (it.id == id) it.copy(meal = meal) else it }
     }
 
+
+    override suspend fun renameFood(foodRef: String, shortName: String?) {
+        entries.value = entries.value.map { if (it.foodRef == foodRef) it.copy(shortName = shortName) else it }
+    }
+
+    override suspend fun renameEntry(id: Long, shortName: String?) {
+        entries.value = entries.value.map { if (it.id == id) it.copy(shortName = shortName) else it }
+    }
+
+    override suspend fun shortNameOf(foodRef: String): String? =
+        entries.value.filter { it.foodRef == foodRef && it.shortName != null }.maxByOrNull { it.id }?.shortName
+
     override suspend fun updateProduct(id: Long, name: String, kcal: Int, prot: Int, fat: Int, carb: Int, fiber: Int?) {
         entries.value = entries.value.map {
             if (it.id == id) it.copy(displayName = name, kcal100 = kcal, prot100 = prot, fat100 = fat, carb100 = carb, fiber100 = fiber) else it

@@ -24,7 +24,7 @@ fun DiaryEntryEntity.totals(): NutrimentTotals = nutriments().forGrams(grams)
 fun DiaryEntryEntity.fiber(): FiberTotal = nutriments().fiberFor(grams)
 
 /** Как запись звать в ленте — в приложении и на странице: длинное название товара — коротким именем. */
-val DiaryEntryEntity.feedName: String get() = feedNameOf(displayName, shortName = null, foodRef = foodRef)
+val DiaryEntryEntity.feedName: String get() = feedNameOf(displayName, shortName = shortName, foodRef = foodRef)
 
 /** Клетчатка нескольких записей: приёма в ленте или дня в шапке. */
 fun List<DiaryEntryEntity>.fiber(): FiberTotal = fold(FiberTotal.ZERO) { acc, entry -> acc + entry.fiber() }

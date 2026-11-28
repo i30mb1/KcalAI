@@ -7,6 +7,7 @@ import n7.kcalai.ui.VANISH_MS
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.flow.StateFlow
 import n7.kcalai.database.stepsGoalOrDefault
+import n7.kcalai.database.feedName
 import n7.kcalai.repositories.DaySteps
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -1664,13 +1665,15 @@ class DiaryViewModel(
      * порций, и записывать его на каждое закрытие шита значило бы подтверждать
      * подставленное число от имени человека.
      */
-    fun onSaveEntry(entry: DiaryEntryEntity, grams: Int, meal: MealType) {
+    fun onSaveEntry(entry: DiaryEntryEntity, grams: Int, meal: MealType, name: String? = null) {
         overlay.value = Overlay.None
         if (grams <= 0) return
 
         viewModelScope.launch {
             if (grams != entry.grams) personal.onGramsEdited(entry.id, grams, nowMillis())
             if (meal != entry.meal) diary.moveToMeal(entry.id, meal)
+            // Имя в шите — короткое имя продукта: другое — у всех его записей; пустое — снова сокращённое.
+            if (name != null && name.trim() != entry.feedName) diary.rename(entry.id, name)
             diary.entry(entry.id)?.let { refreshOpen(it) }
         }
     }

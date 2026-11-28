@@ -70,6 +70,24 @@ class EntryEditTest {
         assertEquals(0, harness.diaryDao.day(harness.today).size)
     }
 
+    /** Имя в шите правки — короткое имя продукта: меняется у всех его записей, и вчерашних тоже. */
+    @Test
+    fun `новое имя в правке — у всех записей продукта, то же имя ничего не меняет`() = runTest(dispatcher) {
+        val yesterday = harness.addEntry("Кола", grams = 330, meal = MealType.LUNCH, daysAgo = 1)
+        val today = harness.addEntry("Кола", grams = 50, meal = MealType.LUNCH)
+        val vm = screen()
+
+        vm.onSaveEntry(today, grams = 50, meal = MealType.LUNCH, name = "Кола")
+        advanceUntilIdle()
+        assertNull(harness.diaryDao.findById(today.id)?.shortName, "имя не меняли — своего имени не появилось")
+
+        vm.onSaveEntry(today, grams = 50, meal = MealType.LUNCH, name = "Кола к обеду")
+        advanceUntilIdle()
+
+        assertEquals("Кола к обеду", harness.diaryDao.findById(today.id)?.shortName)
+        assertEquals("Кола к обеду", harness.diaryDao.findById(yesterday.id)?.shortName)
+    }
+
     /** Сегодня приёмы не называют — и в правке их не выбирают; у прошлого дня выбирают. */
     @Test
     fun `приём пищи выбирают только у прошлого дня`() = runTest(dispatcher) {
