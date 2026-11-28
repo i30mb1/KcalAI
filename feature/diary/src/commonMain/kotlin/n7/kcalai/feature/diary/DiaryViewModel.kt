@@ -1,8 +1,9 @@
 package n7.kcalai.feature.diary
 
+import kotlinx.coroutines.withTimeoutOrNull
 import n7.kcalai.ui.DISH_WARN_MS
 import n7.kcalai.ui.DISH_RESEAL_MS
-import n7.kcalai.ui.DUST_MS
+import n7.kcalai.ui.VANISH_MS
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.flow.StateFlow
 import n7.kcalai.database.stepsGoalOrDefault
@@ -113,6 +114,9 @@ data class OpenDish(val entryId: Long, val parts: List<DishPart>, val closing: B
 
 /** Сколько после открытия приложения ждёт вопрос «как вчера»: открыли записать — успеют начать. */
 internal const val REPEAT_OFFER_DELAY_MS = 20_000L
+
+/** Удаления моложе этого — одной репликой «Удалил…». */
+private const val DELETED_MERGE_MS = 5 * 60_000L
 
 /** Сколько раскрытое блюдо ждёт без действий, прежде чем собраться обратно. */
 internal const val RESEAL_MS = DISH_RESEAL_MS
@@ -1710,19 +1714,35 @@ class DiaryViewModel(
         vanishing.value = snapshot.id
 
         viewModelScope.launch {
-            // Сначала продукт на глазах рассыпается, потом уходит из дневника: пузырёк не меняется рывком.
-            delay(DUST_MS.toLong())
+            // Сначала продукт на глазах рассыпается и его место схлопывается, потом он уходит из дневника:
+            // пузырёк не меняется рывком.
+            delay(VANISH_MS.toLong())
             diary.delete(snapshot.id)
+            // Метка снимается, когда лента уже без записи: снятая раньше, она на кадр вернула бы продукт его место.
+            withTimeoutOrNull(VANISH_MS.toLong()) {
+                data.first { loaded -> loaded?.day?.entries?.none { it.id == snapshot.id } != false }
+            }
             vanishing.value = null
-            sessionReplies.value += DayReply(
-                day = snapshot.dateEpochDay,
-                item = FeedItem.Deleted(
-                    id = nextReplyId(),
-                    entry = snapshot,
-                    time = formatTime(nowMillis(), zone),
-                ),
+            val now = nowMillis()
+            // Удаляют подряд — одна реплика на всё: дописывается к той, что моложе пяти минут, и встаёт в конец.
+            val recent = sessionReplies.value.lastOrNull { reply ->
+                val item = reply.item as? FeedItem.Deleted
+                reply.day == snapshot.dateEpochDay && item != null && !item.restored && now - item.at < DELETED_MERGE_MS
+            }
+            val previous = recent?.item as? FeedItem.Deleted
+            val item = FeedItem.Deleted(
+                id = previous?.id ?: nextReplyId(),
+                entries = previous?.entries.orEmpty() + snapshot,
+                time = formatTime(now, zone),
+                at = now,
             )
+            sessionReplies.value = sessionReplies.value.filterNot { it === recent } + DayReply(day = snapshot.dateEpochDay, item = item)
         }
+    }
+
+    /** Корзинка у «Удалил…»: реплика уходит из переписки. */
+    fun onHideDeleted(item: FeedItem.Deleted) {
+        sessionReplies.value = sessionReplies.value.filterNot { (it.item as? FeedItem.Deleted)?.id == item.id }
     }
 
     /**
@@ -1738,12 +1758,14 @@ class DiaryViewModel(
         sessionReplies.value = sessionReplies.value.map { if (it === reply) it.copy(item = deleted.copy(restored = true)) else it }
 
         viewModelScope.launch {
-            try {
-                diary.restore(deleted.entry)
-            } catch (cancellation: CancellationException) {
-                throw cancellation
-            } catch (error: Exception) {
-                Log.e(TAG, "не удалось вернуть запись ${deleted.entry.id}", error)
+            deleted.entries.forEach { entry ->
+                try {
+                    diary.restore(entry)
+                } catch (cancellation: CancellationException) {
+                    throw cancellation
+                } catch (error: Exception) {
+                    Log.e(TAG, "не удалось вернуть запись ${entry.id}", error)
+                }
             }
         }
     }

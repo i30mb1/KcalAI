@@ -1,5 +1,7 @@
 package n7.kcalai.feature.diary
 
+import n7.kcalai.ui.DUST_MS
+import kotlinx.coroutines.test.advanceTimeBy
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
@@ -58,6 +60,9 @@ class EntryEditTest {
         assertEquals(Overlay.None, vm.state.value.overlay)
         assertEquals(entry.id, vm.state.value.vanishing)
         assertEquals(1, harness.diaryDao.day(harness.today).size, "ещё на месте — иначе рассыпаться нечему")
+
+        advanceTimeBy(DUST_MS + 1L)
+        assertEquals(1, harness.diaryDao.day(harness.today).size, "рассыпалось — место праха ещё схлопывается")
 
         advanceUntilIdle()
 

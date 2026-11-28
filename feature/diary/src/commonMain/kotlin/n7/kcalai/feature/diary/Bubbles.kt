@@ -1,5 +1,12 @@
 package n7.kcalai.feature.diary
 
+import n7.kcalai.ui.DUST_CLOSE_MS
+import kotlin.math.roundToInt
+import androidx.compose.animation.togetherWith
+import androidx.compose.animation.SizeTransform
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.snap
+import androidx.compose.animation.core.Animatable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.getValue
 import n7.kcalai.ui.DISH_RESIZE_MS
@@ -162,10 +169,15 @@ fun MealBubble(
         if (state.targetState != target) state.targetState = target
     }
     val resize = dishIds.all { trees[it]?.isIdle != false }
+    // Пока продукт рассыпается и его место схлопывается, рамка идёт за содержимым кадр в кадр: догоняя его
+    // своей анимацией, она отставала, и пузырёк будто обрезало.
+    val follow = item.entries.any { it.id == vanishing }
+    // Цифры слева — уже без удаляемого: столбик в строку перестраивается сразу, плавно, а не в миг удаления.
+    val many = item.entries.count { it.id != vanishing } > 1
     val chip: @Composable (DiaryEntryEntity) -> Unit = { entry ->
         key(entry.id) {
             val dish = (parseFoodRef(entry.foodRef) as? FoodRef.User)?.id in dishes
-            Vanishing(entry.id == vanishing && !whole) {
+            Vanishing(entry.id == vanishing && !whole, narrow = true) {
                 if (dish) {
                     DishChip(
                         entry = entry,
@@ -181,17 +193,26 @@ fun MealBubble(
             }
         }
     }
-    Vanishing(whole) {
+    Vanishing(whole, narrow = false) {
         val name = { onName(item.entries) }.takeIf { item.entries.size > 1 }
         // Раскрыто блюдо этого пузырька — у времени карандаш: правка всего блюда.
         val pen = item.entries.firstOrNull { it.id == opened?.entryId }?.let { open -> { onEntry(open) } }
-        if (item.timed) TimedBubble(item, chip, name, pen, resize) else PastBubble(item, chip, name, pen, resize, stacked = dishIds.isNotEmpty())
+        val size = BubbleSize(resize, follow)
+        if (item.timed) TimedBubble(item, chip, name, pen, size, many) else PastBubble(item, chip, name, pen, size, stacked = dishIds.isNotEmpty())
     }
 }
 
+/**
+ * Как пузырёк меняет размер.
+ *
+ * @param resize плавно; `false` — размер ведёт раскрывающееся блюдо
+ * @param follow кадр в кадр за содержимым — пока схлопывается место удалённого
+ */
+private data class BubbleSize(val resize: Boolean, val follow: Boolean)
+
 /** Тёмная карточка пузырька: форма с «хвостом» справа и плавное изменение размера. */
 @Composable
-private fun Modifier.mealCard(key: String, resize: Boolean = true): Modifier = this
+private fun Modifier.mealCard(key: String, size: BubbleSize): Modifier = this
     .speechObstacle("meal:$key")
     // Форма и фон — снаружи плавного размера: они повторяют пузырёк на каждом кадре роста, и низ остаётся
     // скруглённым, а не обрезанным прямо.
@@ -206,7 +227,13 @@ private fun Modifier.mealCard(key: String, resize: Boolean = true): Modifier = t
     .background(KcalTheme.colors.bubble)
     // Продукт добавился или пропал — пузырёк меняет размер плавно. Пока раскрывается или собирается блюдо,
     // размер ведёт оно само: два плавных размера разом спорили, и пузырёк рос криво.
-    .then(if (resize) Modifier.animateContentSize(tween(RESIZE_MS, easing = FastOutSlowInEasing)) else Modifier)
+    .then(
+        if (size.resize) {
+            Modifier.animateContentSize(if (size.follow) snap() else tween(RESIZE_MS, easing = FastOutSlowInEasing))
+        } else {
+            Modifier
+        }
+    )
     .padding(horizontal = BUBBLE_PADDING_H, vertical = BUBBLE_PADDING_V)
 
 @Composable
@@ -215,13 +242,15 @@ private fun TimedBubble(
     chip: @Composable (DiaryEntryEntity) -> Unit,
     onName: (() -> Unit)?,
     onPen: (() -> Unit)?,
-    resize: Boolean,
+    size: BubbleSize,
+    /** Продуктов больше одного — не считая удаляемого. */
+    many: Boolean,
 ) {
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.Bottom) {
-        MealNumbers(item, onName)
+        MealNumbers(item, many, onName)
         Spacer(Modifier.width(10.dp))
         // Продукты по одному в строке: так хватает места цифрам сбоку.
-        Column(Modifier.weight(1f, fill = false).mealCard(item.key, resize), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Column(Modifier.weight(1f, fill = false).mealCard(item.key, size), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             item.entries.forEach { chip(it) }
             Row(Modifier.align(Alignment.End), verticalAlignment = Alignment.Bottom) {
                 PenSlot(onPen)
@@ -233,7 +262,7 @@ private fun TimedBubble(
 
 /** Калории и макросы пузырька — слева от него. У одного продукта макросы в строку: столбик был бы выше пузырька. */
 @Composable
-private fun MealNumbers(item: FeedItem.Meal, onName: (() -> Unit)?) {
+private fun MealNumbers(item: FeedItem.Meal, many: Boolean, onName: (() -> Unit)?) {
     val colors = KcalTheme.colors
     val type = KcalTheme.type
     val macros: @Composable () -> Unit = {
@@ -261,10 +290,20 @@ private fun MealNumbers(item: FeedItem.Meal, onName: (() -> Unit)?) {
             Text("${item.totals.kcal}", style = type.number, color = colors.text)
             Text("ккал", style = type.label, color = colors.text3)
         }
-        if (item.entries.size > 1) {
-            Column(horizontalAlignment = Alignment.End) { macros() }
-        } else {
-            Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) { macros() }
+        // Столбик и строка сменяют друг друга плавно: удалили продукт — цифры не перескакивают.
+        AnimatedContent(
+            targetState = many,
+            transitionSpec = {
+                fadeIn(tween(NUMBERS_IN_MS, delayMillis = NUMBERS_OUT_MS)) togetherWith fadeOut(tween(NUMBERS_OUT_MS)) using
+                    SizeTransform(clip = false) { _, _ -> tween(RESIZE_MS, easing = FastOutSlowInEasing) }
+            },
+            contentAlignment = Alignment.BottomEnd,
+        ) { column ->
+            if (column) {
+                Column(horizontalAlignment = Alignment.End) { macros() }
+            } else {
+                Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) { macros() }
+            }
         }
     }
 }
@@ -275,7 +314,7 @@ private fun PastBubble(
     chip: @Composable (DiaryEntryEntity) -> Unit,
     onName: (() -> Unit)?,
     onPen: (() -> Unit)?,
-    resize: Boolean,
+    size: BubbleSize,
     /** Есть блюдо — продукты по одному в строке: раскрываясь, блюдо растёт вширь, и в строках вперемешку соседи перескакивали бы со строки на строку. */
     stacked: Boolean,
 ) {
@@ -291,7 +330,7 @@ private fun PastBubble(
                     .wrapContentWidth(Alignment.End)
                     // Ширина — по самому широкому из заголовка, чипсов и макросов.
                     .width(IntrinsicSize.Max)
-                    .mealCard(item.key, resize),
+                    .mealCard(item.key, size),
                 verticalArrangement = Arrangement.spacedBy(6.dp),
             ) {
                 // Заголовок с калориями — итог приёма: тап по нему делает из приёма блюдо.
@@ -350,13 +389,34 @@ private fun PastBubble(
 
 /** Удаляемое рассыпается на крошки — как сообщения с корзинкой. */
 @Composable
-private fun Vanishing(gone: Boolean, content: @Composable () -> Unit) {
+private fun Vanishing(
+    gone: Boolean,
+    /** Схлопывается и вширь: продукт среди соседей. Весь пузырёк — только по высоте, он во всю ширину ленты. */
+    narrow: Boolean,
+    content: @Composable () -> Unit,
+) {
     val dust = rememberDust()
     val cell = with(LocalDensity.current) { CRUMB.roundToPx() }
-    LaunchedEffect(gone) { if (gone) dust.scatter(cell) }
+    // Доля места, что ещё занята. Рассыпалось — место праха схлопывается само, и соседи съезжают плавно; а
+    // не разом в миг, когда запись уходит из дневника. Раз схлопнувшись, назад не раскрывается.
+    val left = remember { Animatable(1f) }
+    LaunchedEffect(gone) {
+        if (gone) {
+            dust.scatter(cell)
+            left.animateTo(0f, tween(DUST_CLOSE_MS, easing = FastOutSlowInEasing))
+        }
+    }
     // Снимок для крошек берётся из того, что уже нарисовано, поэтому обёртка стоит всегда.
-    Box(Modifier.dust(dust)) { content() }
+    Layout({ Box(Modifier.dust(dust)) { content() } }) { measurables, constraints ->
+        val placeable = measurables.single().measure(constraints)
+        val share = left.value
+        val width = if (narrow) (placeable.width * share).roundToInt() else placeable.width
+        layout(width, (placeable.height * share).roundToInt()) { placeable.place(0, 0) }
+    }
 }
+
+private const val NUMBERS_IN_MS = 200
+private const val NUMBERS_OUT_MS = 110
 
 private val CRUMB = 2.dp
 private const val RESIZE_MS = DISH_RESIZE_MS
@@ -937,13 +997,13 @@ fun ReplyBubble(item: FeedItem.Reply) {
  * реплика остаётся, а «Вернуть» гаснет с галочкой.
  */
 @Composable
-fun DeletedBubble(item: FeedItem.Deleted, onUndo: () -> Unit) {
+fun DeletedBubble(item: FeedItem.Deleted, onUndo: () -> Unit, onHide: () -> Unit) {
     val colors = KcalTheme.colors
 
-    IncomingBubble(item) {
+    IncomingBubble(item, onHide = onHide) {
         // Время — в строку с кнопкой, у правого края: своей строки ему не нужно.
         Column(Modifier.width(IntrinsicSize.Max)) {
-            BubbleText("Удалил «${item.entry.displayName} · ${formatGrams(item.entry.grams)}»")
+            BubbleText(deletedText(item.entries))
             Row(Modifier.fillMaxWidth().padding(top = 8.dp), verticalAlignment = Alignment.Bottom) {
                 AnswerChip("Вернуть", chosen = if (item.restored) true else null, primary = true, onClick = onUndo)
                 Spacer(Modifier.weight(1f).widthIn(min = TIME_GAP))
@@ -952,6 +1012,16 @@ fun DeletedBubble(item: FeedItem.Deleted, onUndo: () -> Unit) {
         }
     }
 }
+
+/** «Удалил «Кола · 300 г»», а удалённых подряд — по названиям: «Удалил «Кола», «Орех» и ещё 2». */
+internal fun deletedText(entries: List<DiaryEntryEntity>): String {
+    if (entries.size == 1) return "Удалил «${entries.single().displayName} · ${formatGrams(entries.single().grams)}»"
+    val named = entries.take(DELETED_NAMED).joinToString { "«${it.displayName}»" }
+    val more = entries.size - DELETED_NAMED
+    return "Удалил $named" + if (more > 0) " и ещё $more" else ""
+}
+
+private const val DELETED_NAMED = 3
 
 /**
  * Сообщение персонажа — из шторки или ответ на имя и согласие.

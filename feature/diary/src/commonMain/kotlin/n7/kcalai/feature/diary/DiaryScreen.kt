@@ -118,6 +118,7 @@ fun DiaryRoute(viewModel: DiaryViewModel, labelDebug: Boolean = false) {
         onEditPart = viewModel::onEditPart,
         onTogglePart = viewModel::onTogglePart,
         onUndoDelete = viewModel::onUndoDelete,
+        onHideDeleted = viewModel::onHideDeleted,
         onLogWeight = viewModel::onLogWeight,
         onSubmit = viewModel::onSubmit,
         onOpenGoal = viewModel::onOpenGoal,
@@ -290,6 +291,8 @@ fun DiaryScreen(
     /** Тап по карточке раскрытого блюда: зачеркнуть продукт или вернуть. */
     onTogglePart: (DiaryEntryEntity, Int) -> Unit,
     onUndoDelete: (FeedItem.Deleted) -> Unit,
+    /** Корзинка у «Удалил…». */
+    onHideDeleted: (FeedItem.Deleted) -> Unit,
     onLogWeight: () -> Unit,
     onSubmit: () -> Boolean,
     onOpenGoal: () -> Unit,
@@ -471,6 +474,7 @@ fun DiaryScreen(
                     onEditPart = onEditPart,
                     onTogglePart = onTogglePart,
                     onUndoDelete = onUndoDelete,
+                    onHideDeleted = onHideDeleted,
                     onPickGap = onPickGap,
                     onDismissGap = onDismissGap,
                     onSendOutbox = onSendOutbox,
@@ -622,6 +626,8 @@ private fun Feed(
     /** Тап по карточке раскрытого блюда: зачеркнуть продукт или вернуть. */
     onTogglePart: (DiaryEntryEntity, Int) -> Unit,
     onUndoDelete: (FeedItem.Deleted) -> Unit,
+    /** Корзинка у «Удалил…». */
+    onHideDeleted: (FeedItem.Deleted) -> Unit,
     onPickGap: (FeedItem.Gap, FoodCandidate) -> Unit,
     onDismissGap: (MealType) -> Unit,
     onSendOutbox: () -> Unit,
@@ -807,7 +813,7 @@ private fun Feed(
                     is FeedItem.Reply -> ReplyBubble(item)
                     is FeedItem.Question -> QuestionBubble(item)
                     is FeedItem.Answer -> AnswerBubble(item)
-                    is FeedItem.Deleted -> DeletedBubble(item, onUndo = { onUndoDelete(item) })
+                    is FeedItem.Deleted -> DeletedBubble(item, onUndo = { onUndoDelete(item) }, onHide = { onHideDeleted(item) })
                     is FeedItem.Outbox -> OutboxBubble(item, onSendOutbox, onDeclineOutbox)
                     // Корзинка рассыпает сообщение на крошки, и только потом оно уходит из переписки.
                     is FeedItem.Said -> Crumbling(onHide = { onHideMessage(item.id) }) { hide -> SaidBubble(item, onHide = hide) }

@@ -211,6 +211,12 @@ private fun average(pixels: IntArray, width: Int, x: Int, y: Int, w: Int, h: Int
 
 /** Вся анимация: волна проходит пузырёк, последняя крошка гаснет. */
 const val DUST_MS = 900
+
+/** Сколько после крошек схлопывается место праха — соседи съезжают на него плавно, а не разом. */
+const val DUST_CLOSE_MS = 320
+
+/** Удаление на экране целиком: рассыпалось, место схлопнулось — только тогда запись уходит. */
+const val VANISH_MS = DUST_MS + DUST_CLOSE_MS
 private const val DEFAULT_CELL_PX = 6
 private const val FLIGHT = 0.55f
 private const val WAVE = 0.38f

@@ -294,7 +294,7 @@ class DiaryViewModelTest {
 
         assertTrue(harness.diaryDao.day(harness.today).isEmpty())
         val deleted = vm.state.value.feed.filterIsInstance<FeedItem.Deleted>().single()
-        assertEquals(entry, deleted.entry)
+        assertEquals(listOf(entry), deleted.entries)
         assertFalse(deleted.restored)
 
         vm.onUndoDelete(deleted)
@@ -318,6 +318,55 @@ class DiaryViewModelTest {
 
         assertTrue(vm.state.value.feed.filterIsInstance<FeedItem.Deleted>().single().restored)
         assertEquals(listOf(entry), harness.diaryDao.day(harness.today))
+    }
+
+    /** Удалил несколько подряд — одна реплика на всё, и «Вернуть» возвращает всё разом. */
+    @Test
+    fun `удаления за пять минут — одна реплика, «Вернуть» возвращает всё`() = runTest(dispatcher) {
+        val buckwheat = harness.addEntry("Гречка отварная", grams = 200, meal = n7.kcalai.model.MealType.LUNCH)
+        val nuts = harness.addEntry("Орех", grams = 11, meal = n7.kcalai.model.MealType.LUNCH)
+        val vm = screen()
+
+        vm.onDeleteEntry(buckwheat)
+        advanceUntilIdle()
+        harness.clock.instant += 4.minutes
+        vm.onDeleteEntry(nuts)
+        advanceUntilIdle()
+
+        val deleted = vm.state.value.feed.filterIsInstance<FeedItem.Deleted>().single()
+        assertEquals(listOf(buckwheat, nuts), deleted.entries)
+        vm.onUndoDelete(deleted)
+        advanceUntilIdle()
+        assertEquals(setOf(buckwheat, nuts), harness.diaryDao.day(harness.today).toSet())
+    }
+
+    @Test
+    fun `удаление позже пяти минут — своя реплика`() = runTest(dispatcher) {
+        val buckwheat = harness.addEntry("Гречка отварная", grams = 200, meal = n7.kcalai.model.MealType.LUNCH)
+        val nuts = harness.addEntry("Орех", grams = 11, meal = n7.kcalai.model.MealType.LUNCH)
+        val vm = screen()
+
+        vm.onDeleteEntry(buckwheat)
+        advanceUntilIdle()
+        harness.clock.instant += 6.minutes
+        vm.onDeleteEntry(nuts)
+        advanceUntilIdle()
+
+        assertEquals(2, vm.state.value.feed.filterIsInstance<FeedItem.Deleted>().size)
+    }
+
+    /** «Удалил…» убирается корзинкой, как другие реплики. */
+    @Test
+    fun `реплику про удаление убирает корзинка`() = runTest(dispatcher) {
+        val entry = harness.addEntry("Гречка отварная", grams = 200, meal = n7.kcalai.model.MealType.LUNCH)
+        val vm = screen()
+        vm.onDeleteEntry(entry)
+        advanceUntilIdle()
+
+        vm.onHideDeleted(vm.state.value.feed.filterIsInstance<FeedItem.Deleted>().single())
+        advanceUntilIdle()
+
+        assertTrue(vm.state.value.feed.none { it is FeedItem.Deleted })
     }
 
     /**

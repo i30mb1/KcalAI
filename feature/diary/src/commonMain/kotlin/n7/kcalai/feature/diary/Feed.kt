@@ -203,7 +203,18 @@ sealed interface FeedItem {
      *
      * @param restored запись вернули — кнопка погасла
      */
-    data class Deleted(val id: Int, val entry: DiaryEntryEntity, val time: String, val restored: Boolean = false) : FeedItem {
+    /**
+     * Удалённые записи — одной репликой на несколько минут: удалил подряд — «Вернуть» возвращает всё.
+     *
+     * @param at когда удалили последнюю, мс: к реплике моложе пяти минут дописываются следующие
+     */
+    data class Deleted(
+        val id: Int,
+        val entries: List<DiaryEntryEntity>,
+        val time: String,
+        val restored: Boolean = false,
+        val at: Long = 0,
+    ) : FeedItem {
         override val key get() = "deleted-$id"
     }
 
