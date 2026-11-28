@@ -2,9 +2,6 @@ package n7.kcalai.feature.diary
 
 import n7.kcalai.ui.DUST_CLOSE_MS
 import kotlin.math.roundToInt
-import androidx.compose.animation.togetherWith
-import androidx.compose.animation.SizeTransform
-import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.Animatable
 import androidx.compose.runtime.setValue
@@ -172,8 +169,6 @@ fun MealBubble(
     // Пока продукт рассыпается и его место схлопывается, рамка идёт за содержимым кадр в кадр: догоняя его
     // своей анимацией, она отставала, и пузырёк будто обрезало.
     val follow = item.entries.any { it.id == vanishing }
-    // Цифры слева — уже без удаляемого: столбик в строку перестраивается сразу, плавно, а не в миг удаления.
-    val many = item.entries.count { it.id != vanishing } > 1
     val chip: @Composable (DiaryEntryEntity) -> Unit = { entry ->
         key(entry.id) {
             val dish = (parseFoodRef(entry.foodRef) as? FoodRef.User)?.id in dishes
@@ -198,7 +193,8 @@ fun MealBubble(
         // Раскрыто блюдо этого пузырька — у времени карандаш: правка всего блюда.
         val pen = item.entries.firstOrNull { it.id == opened?.entryId }?.let { open -> { onEntry(open) } }
         val size = BubbleSize(resize, follow)
-        if (item.timed) TimedBubble(item, chip, name, pen, size, many) else PastBubble(item, chip, name, pen, size, stacked = dishIds.isNotEmpty())
+        val stacked = dishIds.isNotEmpty()
+        if (item.timed) TimedBubble(item, chip, name, pen, size, stacked) else PastBubble(item, chip, name, pen, size, stacked)
     }
 }
 
@@ -243,36 +239,52 @@ private fun TimedBubble(
     onName: (() -> Unit)?,
     onPen: (() -> Unit)?,
     size: BubbleSize,
-    /** Продуктов больше одного — не считая удаляемого. */
-    many: Boolean,
+    /** Есть блюдо — продукты по одному в строке: раскрываясь, блюдо растёт вширь, и соседи перескакивали бы. */
+    stacked: Boolean,
 ) {
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.Bottom) {
-        MealNumbers(item, many, onName)
+        MealNumbers(item, onName)
         Spacer(Modifier.width(10.dp))
-        // Продукты по одному в строке: так хватает места цифрам сбоку.
-        Column(Modifier.weight(1f, fill = false).mealCard(item.key, size), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            item.entries.forEach { chip(it) }
-            Row(Modifier.align(Alignment.End), verticalAlignment = Alignment.Bottom) {
-                PenSlot(onPen)
-                Text(item.time, style = KcalTheme.type.time, color = KcalTheme.colors.onBubble2)
+        if (stacked) {
+            Column(Modifier.weight(1f, fill = false).mealCard(item.key, size), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                item.entries.forEach { chip(it) }
+                Row(Modifier.align(Alignment.End), verticalAlignment = Alignment.Bottom) {
+                    PenSlot(onPen)
+                    Text(item.time, style = KcalTheme.type.time, color = KcalTheme.colors.onBubble2)
+                }
             }
+        } else {
+            // Еда — потоком, друг за другом, а время — в конце последней строки: ни пустой строки под ним,
+            // ни строки на каждый короткий продукт.
+            TightFlow(
+                maxWidth = TIMED_FLOW_MAX,
+                spacing = 6.dp,
+                modifier = Modifier.weight(1f, fill = false).mealCard(item.key, size),
+                trailing = {
+                    Text(
+                        item.time,
+                        style = KcalTheme.type.time,
+                        color = KcalTheme.colors.onBubble2,
+                        modifier = Modifier.padding(start = TIME_GAP - 6.dp, bottom = 1.dp),
+                    )
+                },
+            ) { item.entries.forEach { chip(it) } }
         }
     }
 }
 
-/** Калории и макросы пузырька — слева от него. У одного продукта макросы в строку: столбик был бы выше пузырька. */
+/** Ширина, по которой сегодняшний поток отвечает на вопрос «сколько тебе нужно»; меряется он по месту в строке. */
+private val TIMED_FLOW_MAX = 480.dp
+
+/**
+ * Калории и макросы пузырька — слева от него. Макросы всегда в два столбца, «Б Ж» над «У Кл»: три строки —
+ * рост пузырька в одну строку, а еда идёт потоком, и пузырёк в строку — обычное дело. Столбиком цифры были бы
+ * выше пузырька, а смена раскладки от числа продуктов дёргала бы их при каждом добавлении и удалении.
+ */
 @Composable
-private fun MealNumbers(item: FeedItem.Meal, many: Boolean, onName: (() -> Unit)?) {
+private fun MealNumbers(item: FeedItem.Meal, onName: (() -> Unit)?) {
     val colors = KcalTheme.colors
     val type = KcalTheme.type
-    val macros: @Composable () -> Unit = {
-        MacroValue(Macro.PROTEIN, item.totals.protCg, onBubble = false)
-        MacroValue(Macro.FAT, item.totals.fatCg, onBubble = false)
-        MacroValue(Macro.CARB, item.totals.carbCg, onBubble = false)
-        formatFiber(item.fiber)?.let { fiber ->
-            Text("Кл $fiber", style = type.macro.copy(fontWeight = FontWeight.W700), color = colors.fiber.text)
-        }
-    }
     Column(
         horizontalAlignment = Alignment.End,
         modifier = Modifier
@@ -290,19 +302,17 @@ private fun MealNumbers(item: FeedItem.Meal, many: Boolean, onName: (() -> Unit)
             Text("${item.totals.kcal}", style = type.number, color = colors.text)
             Text("ккал", style = type.label, color = colors.text3)
         }
-        // Столбик и строка сменяют друг друга плавно: удалили продукт — цифры не перескакивают.
-        AnimatedContent(
-            targetState = many,
-            transitionSpec = {
-                fadeIn(tween(NUMBERS_IN_MS, delayMillis = NUMBERS_OUT_MS)) togetherWith fadeOut(tween(NUMBERS_OUT_MS)) using
-                    SizeTransform(clip = false) { _, _ -> tween(RESIZE_MS, easing = FastOutSlowInEasing) }
-            },
-            contentAlignment = Alignment.BottomEnd,
-        ) { column ->
-            if (column) {
-                Column(horizontalAlignment = Alignment.End) { macros() }
-            } else {
-                Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) { macros() }
+        // Буквы — друг под другом: столбцы ровные по левому краю.
+        Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+            Column {
+                MacroValue(Macro.PROTEIN, item.totals.protCg, onBubble = false)
+                MacroValue(Macro.CARB, item.totals.carbCg, onBubble = false)
+            }
+            Column {
+                MacroValue(Macro.FAT, item.totals.fatCg, onBubble = false)
+                formatFiber(item.fiber)?.let { fiber ->
+                    Text("Кл $fiber", style = type.macro.copy(fontWeight = FontWeight.W700), color = colors.fiber.text)
+                }
             }
         }
     }
@@ -415,8 +425,6 @@ private fun Vanishing(
     }
 }
 
-private const val NUMBERS_IN_MS = 200
-private const val NUMBERS_OUT_MS = 110
 
 private val CRUMB = 2.dp
 private const val RESIZE_MS = DISH_RESIZE_MS
