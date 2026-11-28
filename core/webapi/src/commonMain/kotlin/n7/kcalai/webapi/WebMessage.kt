@@ -1,5 +1,6 @@
 package n7.kcalai.webapi
 
+import kotlin.math.roundToInt
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
@@ -250,7 +251,17 @@ data class WebEntry(
 
     /** Чей это макрос — по тому же правилу, что точка на чипсе в приложении. */
     val owner: Mascot get() = totals.owner()
+
+    /** Сколько выйдет при другом весе: продукт знает только телефон, поэтому — в пропорции к пришедшей порции. */
+    fun at(grams: Int): NutrimentTotals {
+        if (grams == this.grams) return totals
+        fun scale(value: Int) = (value.toDouble() * grams / this.grams).roundToInt()
+        return NutrimentTotals(scale(kcal), scale(protCg), scale(fatCg), scale(carbCg))
+    }
 }
+
+/** Шаг веса кнопкой правки: не ниже грамма и не выше предела; стёртое поле считается граммом. */
+fun stepGrams(grams: Int?, by: Int): Int = ((grams ?: 1) + by).coerceIn(1, WEB_GRAMS_MAX)
 
 /** Сумма записей — дня или приёма. */
 fun List<WebEntry>.totals(): NutrimentTotals = NutrimentTotals(

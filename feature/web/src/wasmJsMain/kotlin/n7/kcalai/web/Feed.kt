@@ -64,7 +64,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
@@ -102,6 +101,9 @@ import n7.kcalai.webapi.ToPhone
 import n7.kcalai.webapi.WEB_GRAMS_MAX
 import n7.kcalai.webapi.WEB_NAME_MAX
 import n7.kcalai.webapi.WebEntry
+import n7.kcalai.webapi.stepGrams
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.sp
 import n7.kcalai.webapi.fiber
 import n7.kcalai.webapi.line
 import n7.kcalai.webapi.peersLine
@@ -347,7 +349,7 @@ private fun MealCard(
                         },
                     )
                 } else {
-                    EntryChip(entry, onClick = { onEdit(entry.id) }, onDelete = { onDelete(entry.id) })
+                    EntryChip(entry, onClick = { onEdit(entry.id) })
                 }
             }
         }
@@ -490,19 +492,16 @@ private const val WEB_SHINE = 0.45f
 private const val PEN_MS = 460
 private const val PEN_FADE_MS = 200
 
-/**
- * Продукт в пузырьке: точка хозяина макроса, название, вес и крестик. Тап — правка граммов
- * на месте, крестик — удалить сразу: записал не то — убрал одним нажатием.
- */
+/** Продукт в пузырьке: название и вес. Клик — правка порции на месте, удаление — там же, словом. */
 @Composable
-private fun EntryChip(entry: WebEntry, onClick: () -> Unit, onDelete: () -> Unit) {
+private fun EntryChip(entry: WebEntry, onClick: () -> Unit) {
     val colors = KcalTheme.colors
     Row(
         modifier = Modifier
             .enter()
             .press(RoundedCornerShape(KcalShapes.chip), colors.onBubble.copy(alpha = HOVER_ALPHA), onClick)
             .background(colors.chipOnBubble)
-            .padding(start = 12.dp, end = 2.dp, top = 4.dp, bottom = 4.dp),
+            .padding(horizontal = 12.dp, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(
@@ -521,21 +520,13 @@ private fun EntryChip(entry: WebEntry, onClick: () -> Unit, onDelete: () -> Unit
             softWrap = false,
             modifier = Modifier.padding(start = 6.dp),
         )
-        Text(
-            "×",
-            style = KcalTheme.type.bubbleTitle,
-            color = colors.onBubble2,
-            modifier = Modifier
-                .padding(start = 4.dp)
-                .press(RoundedCornerShape(10.dp), colors.error.copy(alpha = 0.18f), onDelete)
-                .padding(horizontal = 8.dp, vertical = 4.dp),
-        )
     }
 }
 
 /**
- * Правка записи на месте: граммы — сразу с фокусом и выделенным числом, Enter — сохранить,
- * Esc или клик мимо — оставить как было, крестик — удалить.
+ * Правка порции на месте — как шит правки в приложении, только в пузырьке: вес полем и шагами по десять,
+ * под ним — сколько выйдет. Enter или «Сохранить» — сохранить, Esc или клик мимо — по фону, ленте, строке
+ * ввода — оставить как было. «Удалить» — словом, а не крестиком: крестик читается как «закрыть».
  *
  * @param onDone новые граммы; `null` — правку отменили
  */
@@ -547,72 +538,105 @@ private fun EntryEditor(entry: WebEntry, onDone: (Int?) -> Unit, onDelete: () ->
         val grams = entry.grams.toString()
         mutableStateOf(TextFieldValue(grams, selection = TextRange(0, grams.length)))
     }
+    val grams = typed.text.toIntOrNull()?.takeIf { it in 1..WEB_GRAMS_MAX }
+    val totals = entry.at(grams ?: 0)
     val focus = remember { FocusRequester() }
-    var focused by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) { focus.requestFocus() }
+    fun step(by: Int) {
+        val next = stepGrams(grams, by).toString()
+        typed = TextFieldValue(next, selection = TextRange(next.length))
+    }
 
-    Row(
+    Column(
         modifier = Modifier
+            .dismissOutside { onDone(null) }
+            .enter()
+            .width(EDITOR_DP.dp)
             .clip(RoundedCornerShape(KcalShapes.chip))
-            .background(colors.onBubble)
-            .padding(start = 12.dp, end = 4.dp, top = 4.dp, bottom = 4.dp),
-        verticalAlignment = Alignment.CenterVertically,
+            .background(colors.surface)
+            .padding(12.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        Text(
-            entry.name,
-            style = type.chip,
-            color = colors.bubble,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.widthIn(max = 220.dp),
-        )
-        Spacer(Modifier.width(8.dp))
-        BasicTextField(
-            value = typed,
-            onValueChange = { value -> typed = value.copy(text = value.text.filter(Char::isDigit).take(5)) },
-            singleLine = true,
-            textStyle = type.numberSmall.copy(color = colors.bubble),
-            cursorBrush = SolidColor(colors.bubble),
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-            // Ширина — по числу: моноширинные цифры, и «г» стоит вплотную, а не через пустоту.
-            modifier = Modifier
-                .width((typed.text.length.coerceAtLeast(1) * DIGIT_DP + CARET_DP).dp)
-                .focusRequester(focus)
-                .onFocusChanged { state ->
-                    if (focused && !state.isFocused) onDone(null)
-                    focused = state.isFocused
-                }
-                .onPreviewKeyEvent { event ->
-                    if (event.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
-                    when (event.key) {
-                        Key.Enter, Key.NumPadEnter -> {
-                            onDone(typed.text.toIntOrNull()?.takeIf { it in 1..WEB_GRAMS_MAX })
-                            true
-                        }
-                        Key.Escape -> {
-                            onDone(null)
-                            true
-                        }
-                        else -> false
-                    }
-                },
-        )
-        Text("г", style = type.numberSmall, color = colors.bubble.copy(alpha = 0.6f))
-        Spacer(Modifier.width(4.dp))
-        Text(
-            "×",
-            style = type.title,
-            color = colors.error,
-            modifier = Modifier
-                .press(RoundedCornerShape(10.dp), colors.error.copy(alpha = HOVER_ALPHA), onDelete)
-                .padding(horizontal = 10.dp, vertical = 2.dp),
-        )
+        Text(entry.name, style = type.chip, color = colors.text, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        // Вес — посередине, шаги по бокам; поле одной ширины при любом числе — кнопки не съезжают.
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+            StepChip("−$GRAMS_STEP") { step(-GRAMS_STEP) }
+            Row(verticalAlignment = Alignment.Bottom) {
+                BasicTextField(
+                    value = typed,
+                    onValueChange = { value -> typed = value.copy(text = value.text.filter(Char::isDigit).take(5)) },
+                    singleLine = true,
+                    textStyle = type.number.copy(fontSize = GRAMS_SP.sp, lineHeight = GRAMS_SP.sp, color = colors.text, textAlign = TextAlign.End),
+                    cursorBrush = SolidColor(colors.text),
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                    modifier = Modifier
+                        .width(GRAMS_FIELD_DP.dp)
+                        .focusRequester(focus)
+                        .onPreviewKeyEvent { event ->
+                            if (event.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
+                            when (event.key) {
+                                Key.Enter, Key.NumPadEnter -> {
+                                    grams?.let(onDone)
+                                    true
+                                }
+                                Key.Escape -> {
+                                    onDone(null)
+                                    true
+                                }
+                                else -> false
+                            }
+                        },
+                )
+                Text("г", style = type.title, color = colors.text3, modifier = Modifier.padding(start = 2.dp, bottom = 2.dp))
+            }
+            StepChip("+$GRAMS_STEP") { step(GRAMS_STEP) }
+        }
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text("${totals.kcal} ккал", style = type.number, color = colors.text2)
+            Spacer(Modifier.weight(1f))
+            MacroValue(Macro.PROTEIN, totals.protCg, onBubble = false)
+            MacroValue(Macro.FAT, totals.fatCg, onBubble = false)
+            MacroValue(Macro.CARB, totals.carbCg, onBubble = false)
+        }
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                "Удалить",
+                style = type.chip,
+                color = colors.error,
+                modifier = Modifier
+                    .press(RoundedCornerShape(KcalShapes.chip), colors.error.copy(alpha = HOVER_ALPHA), onDelete)
+                    .padding(horizontal = 10.dp, vertical = 8.dp),
+            )
+            Spacer(Modifier.weight(1f))
+            PageChip("Сохранить", primary = grams != null, onClick = { grams?.let(onDone) })
+        }
     }
 }
 
+/** Шаг веса — кнопкой, без клавиатуры. */
+@Composable
+private fun StepChip(text: String, onClick: () -> Unit) {
+    val colors = KcalTheme.colors
+    Text(
+        text,
+        style = KcalTheme.type.number,
+        color = colors.text,
+        modifier = Modifier
+            .press(RoundedCornerShape(KcalShapes.chip), colors.text.copy(alpha = HOVER_ALPHA), onClick)
+            .background(colors.chip)
+            .padding(horizontal = 12.dp, vertical = 8.dp),
+    )
+}
+
+/** Правка порции — одной ширины, что бы ни набрали: соседи в пузырьке не прыгают. */
+private const val EDITOR_DP = 300
+private const val GRAMS_STEP = 10
+private const val GRAMS_FIELD_DP = 76
+private const val GRAMS_SP = 24
+
 /**
- * Название для пузырька — полем над ним, сразу с фокусом: Enter — сохранить блюдом, Esc или клик мимо —
- * передумать.
+ * Название для пузырька — полем над ним, сразу с фокусом: Enter — сохранить блюдом, Esc или клик мимо (по фону,
+ * ленте, строке ввода) — передумать.
  */
 @Composable
 private fun DishNamer(onDone: (String?) -> Unit) {
@@ -620,12 +644,12 @@ private fun DishNamer(onDone: (String?) -> Unit) {
     val type = KcalTheme.type
     var typed by remember { mutableStateOf("") }
     val focus = remember { FocusRequester() }
-    var focused by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) { focus.requestFocus() }
     val ready = typed.isNotBlank()
 
     Row(
         modifier = Modifier
+            .dismissOutside { onDone(null) }
             .clip(RoundedCornerShape(KcalShapes.chip))
             .background(colors.surface)
             .padding(start = 14.dp, end = 6.dp, top = 6.dp, bottom = 6.dp),
@@ -642,10 +666,6 @@ private fun DishNamer(onDone: (String?) -> Unit) {
                 modifier = Modifier
                     .fillMaxWidth()
                     .focusRequester(focus)
-                    .onFocusChanged { state ->
-                        if (focused && !state.isFocused) onDone(null)
-                        focused = state.isFocused
-                    }
                     .onPreviewKeyEvent { event ->
                         if (event.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
                         when (event.key) {
@@ -739,6 +759,3 @@ fun IncomingLine(
     }
 }
 
-/** Ширина цифры моноширинного шрифта чисел и запас под курсор — для поля граммов. */
-private const val DIGIT_DP = 8.5f
-private const val CARET_DP = 4f

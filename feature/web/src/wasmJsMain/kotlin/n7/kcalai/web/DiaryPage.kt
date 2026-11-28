@@ -39,6 +39,7 @@ import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -183,7 +184,10 @@ fun DiaryPage(link: PhoneLink) {
     val presence = rememberDiaryPresence(worldShown)
     val shownPart by animateFloatAsState(if (presence.shown) 1f else 0f, tween(CALM_MS, easing = EaseOutStrong))
 
-    BoxWithConstraints(Modifier.fillMaxSize().background(pageBg).then(presence.watch), contentAlignment = Alignment.TopCenter) {
+    // Правка в ленте закрывается кликом мимо — где бы он ни был: по фону, ленте, шапке, строке ввода.
+    val taps = remember { PageTaps() }
+    CompositionLocalProvider(LocalPageTaps provides taps) {
+    BoxWithConstraints(Modifier.fillMaxSize().watchTaps(taps).background(pageBg).then(presence.watch), contentAlignment = Alignment.TopCenter) {
         // Поле справа от колонки: хватает места — шагомер стоит там отдельной панелью, а не поверх ленты.
         val gutter = (maxWidth - COLUMN_MAX) / 2
         val docked = gutter >= DOCK_PANEL + DOCK_MARGIN * 2
@@ -260,6 +264,7 @@ fun DiaryPage(link: PhoneLink) {
                 onClose = { settings = false },
             )
         }
+    }
     }
 }
 
