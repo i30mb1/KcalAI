@@ -83,7 +83,8 @@ fun ScannerDialog(
     step: ScanStep,
     onScanned: (String) -> Unit,
     onNoBarcode: () -> Unit,
-    onSave: (gtin: String?, name: String, nutriments: Nutriments) -> Unit,
+    /** [shortName] — короткое имя для ленты; `null` — название и так короткое или поле стёрли. */
+    onSave: (gtin: String?, name: String, nutriments: Nutriments, shortName: String?) -> Unit,
     findByName: suspend (String) -> FoodCandidate?,
     onPickMatch: (FoodCandidate) -> Unit,
     onDismiss: () -> Unit,
@@ -260,7 +261,7 @@ fun ScannerDialog(
                             ),
                             onSave = { nutriments ->
                                 shown.state.onSaved()
-                                onSave(shown.state.gtin, shown.state.name.text.trim(), nutriments)
+                                onSave(shown.state.gtin, shown.state.name.text.trim(), nutriments, shown.state.savedShortName)
                             },
                             onPickMatch = { candidate ->
                                 shown.state.onPicked(candidate)

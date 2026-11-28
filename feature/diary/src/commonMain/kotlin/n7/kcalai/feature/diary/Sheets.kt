@@ -15,6 +15,8 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -1056,6 +1058,33 @@ private fun TitleField(value: String, onValueChange: (String) -> Unit) {
 
 private const val SHORT_NAME_INPUT = 40
 
+/** Короткое имя нового продукта для ленты — под названием, мельче его. Стёрли — в ленте полное название. */
+@Composable
+private fun ShortNameField(value: String, onValueChange: (String) -> Unit) {
+    val colors = KcalTheme.colors
+    BasicTextField(
+        value = value,
+        onValueChange = { onValueChange(it.take(SHORT_NAME_INPUT)) },
+        textStyle = KcalTheme.type.chip.copy(color = colors.text),
+        cursorBrush = SolidColor(colors.text),
+        singleLine = true,
+        keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = ImeAction.Done),
+        decorationBox = { field ->
+            Box {
+                if (value.isEmpty()) Text("Коротко — для ленты", style = KcalTheme.type.chip, color = colors.text3)
+                field()
+            }
+        },
+        modifier = Modifier
+            .padding(top = 7.dp)
+            .fillMaxWidth()
+            .semantics { contentDescription = "Как звать в ленте" }
+            .clip(RoundedCornerShape(KcalShapes.tile))
+            .background(colors.bg)
+            .padding(horizontal = 12.dp, vertical = 10.dp),
+    )
+}
+
 /** Реплика Яйца в правке продукта: куда уйдут поправленные цифры. */
 internal fun productSpeech(hasBarcode: Boolean): SheetLine = SheetLine(
     Mascot.EGG,
@@ -1107,6 +1136,14 @@ fun NewProductPanel(
         Column {
             SheetSpeech(newProductSpeech(form), Modifier.padding(bottom = 14.dp))
             NameField(form.name, onValueChange = { onChange(form.copy(name = it)) })
+            // Длинное название растянуло бы чипс в ленте на две строки — под ним короткое имя, уже предложенное.
+            androidx.compose.animation.AnimatedVisibility(
+                visible = form.needsShortName,
+                enter = expandVertically() + fadeIn(),
+                exit = shrinkVertically() + fadeOut(),
+            ) {
+                ShortNameField(form.shortNameShown, onValueChange = { onChange(form.copy(shortName = it)) })
+            }
 
             Row(
                 modifier = Modifier.fillMaxWidth().padding(top = 7.dp),

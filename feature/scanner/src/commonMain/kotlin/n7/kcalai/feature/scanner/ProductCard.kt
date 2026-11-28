@@ -1,6 +1,8 @@
 package n7.kcalai.feature.scanner
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
@@ -105,6 +107,14 @@ internal fun ProductCard(
             // Клавиатура забирает полэкрана, и над ней остаётся только то, что сейчас
             // вписывают: иначе вдвоём они закрывают окно целиком.
             NameTile(state)
+            // Длинное название растянуло бы чипс в ленте на две строки — под ним короткое имя, уже предложенное.
+            AnimatedVisibility(
+                visible = state.needsShortName && (typing == null || typing === state.name),
+                enter = expandVertically() + fadeIn(),
+                exit = shrinkVertically() + fadeOut(),
+            ) {
+                ShortNameLine(state)
+            }
             if (typing == null || typing === state.name) NameChoices(state)
             if (typing == null || typing === state.barcode) BarcodeLine(state)
             Spacer(Modifier.height(12.dp))
@@ -239,6 +249,36 @@ private fun NameTile(state: ScanState) {
         )
     }
 }
+
+/** Короткое имя для ленты — под названием, мельче его; камера в него не пишет. Стёрли — в ленте полное название. */
+@Composable
+private fun ShortNameLine(state: ScanState) {
+    val colors = KcalTheme.colors
+    val value = state.shortNameShown
+    BasicTextField(
+        value = value,
+        onValueChange = { state.shortName = it.take(SHORT_NAME_INPUT) },
+        textStyle = KcalTheme.type.chip.copy(color = colors.text),
+        cursorBrush = SolidColor(colors.text),
+        singleLine = true,
+        keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = ImeAction.Done),
+        decorationBox = { field ->
+            Box {
+                if (value.isEmpty()) Text("Коротко — для ленты", style = KcalTheme.type.chip, color = colors.text3)
+                field()
+            }
+        },
+        modifier = Modifier
+            .padding(top = 7.dp)
+            .fillMaxWidth()
+            .semantics { contentDescription = "Как звать в ленте" }
+            .clip(RoundedCornerShape(KcalShapes.tile))
+            .background(colors.chip)
+            .padding(horizontal = 12.dp, vertical = 10.dp),
+    )
+}
+
+private const val SHORT_NAME_INPUT = 40
 
 /** Варианты названия, набравшие голоса кадров. Тап подставляет в поле. */
 @Composable

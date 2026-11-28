@@ -1392,14 +1392,14 @@ class DiaryViewModel(
      * В дневник продукт сам не падает: он показывается чипсом и ждёт тапа.
      * Экран съёмки знает, что это за товар, но не знает, сколько его съели.
      */
-    fun onSaveNewProduct(gtin: String?, name: String, nutriments: Nutriments) {
+    fun onSaveNewProduct(gtin: String?, name: String, nutriments: Nutriments, shortName: String? = null) {
         overlay.value = Overlay.None
         onScanFinished()
         refreshOutbox()
 
         viewModelScope.launch {
             val candidate = try {
-                food.saveOwnProduct(gtin, name, nutriments, nowMillis())
+                food.saveOwnProduct(gtin, name, nutriments, nowMillis(), shortName)
             } catch (cancellation: CancellationException) {
                 throw cancellation
             } catch (error: Exception) {
@@ -1500,7 +1500,7 @@ class DiaryViewModel(
     fun onSaveAddedProduct() {
         val form = (overlay.value as? Overlay.AddProduct)?.form ?: return
         val nutriments = form.nutriments?.takeIf { form.canSave } ?: return
-        onSaveNewProduct(form.gtin, form.name.trim(), nutriments)
+        onSaveNewProduct(form.gtin, form.name.trim(), nutriments, form.savedShortName)
     }
 
     // --- Проверка распознавания этикетки ----------------------------------------------

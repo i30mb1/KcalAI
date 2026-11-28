@@ -73,4 +73,33 @@ class NewProductFormTest {
     private companion object {
         const val GTIN = "4607001771302"
     }
+
+    /** Короткое имя спрашивается только у длинного названия; у короткого его нет. */
+    @Test
+    fun `короткое название — без короткого имени`() {
+        assertFalse(pie.needsShortName)
+        assertNull(pie.copy(shortName = "Пирог").savedShortName, "поле не показано — и не сохраняется")
+    }
+
+    /** Длинное название — поле уже заполнено предложением: убран только упаковочный шум. */
+    @Test
+    fun `длинное название — короткое имя предложено и сохраняется`() {
+        val milk = NewProductForm(name = "Сгущённое молоко цельное с сахаром ГОСТ 31688-2012, 380 г")
+
+        assertTrue(milk.needsShortName)
+        assertEquals("Сгущённое молоко цельное с сахаром", milk.shortNameShown)
+        assertEquals("Сгущённое молоко цельное с сахаром", milk.savedShortName)
+    }
+
+    /** Вписанное человеком не перебивается правкой названия; стёртое — имени нет. */
+    @Test
+    fun `вписанное короткое имя — его, стёртое — нет`() {
+        val milk = NewProductForm(name = "Сгущённое молоко цельное с сахаром ГОСТ 31688-2012, 380 г", shortName = " Сгущёнка ")
+
+        assertEquals("Сгущёнка", milk.copy(name = milk.name + " в банке").savedShortName)
+        assertNull(milk.copy(shortName = "  ").savedShortName)
+        // Убрать нечего — поле пустое, имени нет, в ленте будет полное название.
+        assertEquals("", NewProductForm(name = "Салат из свежих овощей с оливковым маслом").shortNameShown)
+    }
+
 }

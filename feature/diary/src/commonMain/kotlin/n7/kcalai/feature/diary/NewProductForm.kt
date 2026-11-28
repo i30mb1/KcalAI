@@ -3,6 +3,9 @@ package n7.kcalai.feature.diary
 import kotlin.math.roundToInt
 import n7.kcalai.model.Mascot
 import n7.kcalai.model.Nutriments
+import n7.kcalai.model.needsShortName
+import n7.kcalai.model.shortNameShown
+import n7.kcalai.model.shortNameToSave
 import n7.kcalai.repositories.BarcodeValidator
 
 /**
@@ -20,6 +23,8 @@ data class NewProductForm(
     val carb: String = "",
     val fiber: String = "",
     val barcode: String = "",
+    /** Короткое имя для ленты, как его вписал человек; `null` — не трогал, поле предлагает его само. */
+    val shortName: String? = null,
 ) {
     /** Цифры на 100 г; `null` — чего-то из калорий и макросов не хватает. */
     val nutriments: Nutriments?
@@ -43,6 +48,15 @@ data class NewProductForm(
     val barcodeWrong: Boolean get() = barcode.isNotBlank() && gtin == null
 
     val canSave: Boolean get() = name.isNotBlank() && nutriments != null && !barcodeWrong
+
+    /** Название длиннее строки ленты — спрашивается короткое имя; у короткого поля нет. */
+    val needsShortName: Boolean get() = needsShortName(name)
+
+    /** Что в поле короткого имени: вписанное, а пока не трогали — название без упаковочного шума. */
+    val shortNameShown: String get() = shortNameShown(name, shortName)
+
+    /** Короткое имя к сохранению; `null` — поля нет или оно пустое: в ленте будет полное название. */
+    val savedShortName: String? get() = shortNameToSave(name, shortName)
 }
 
 /** Форма для ненайденного слова: название уже вписано — тем, что человек набрал. */

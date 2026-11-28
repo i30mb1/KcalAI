@@ -694,6 +694,19 @@ class DiaryViewModelTest {
         assertEquals("Мамин пирог ", vm.state.value.input)
     }
 
+    /** Короткое имя из формы — у своего продукта: его и покажет лента. */
+    @Test
+    fun `короткое имя из формы сохраняется у продукта`() = runTest(dispatcher) {
+        val vm = screen()
+        vm.onAddProduct("сгущёнка")
+        vm.onProductForm(NewProductForm(name = "Сгущённое молоко цельное с сахаром ГОСТ 31688-2012, 380 г", kcal = "320", prot = "7,2", fat = "8,5", carb = "56", shortName = "Сгущёнка"))
+
+        vm.onSaveAddedProduct()
+        advanceUntilIdle()
+
+        assertEquals("Сгущёнка", harness.userFoodDao.all().single().shortName)
+    }
+
     @Test
     fun `незаполненную форму не сохранить`() = runTest(dispatcher) {
         val vm = screen()

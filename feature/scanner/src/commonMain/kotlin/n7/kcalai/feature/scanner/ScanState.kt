@@ -1,6 +1,9 @@
 package n7.kcalai.feature.scanner
 
 import androidx.compose.runtime.Stable
+import n7.kcalai.model.needsShortName
+import n7.kcalai.model.shortNameShown
+import n7.kcalai.model.shortNameToSave
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -88,6 +91,17 @@ internal class ScanState(
 ) {
 
     val name = ScanField().apply { offer(initialName) }
+
+    /** Короткое имя для ленты, как его вписал человек; `null` — не трогал, поле предлагает его само. */
+    var shortName by mutableStateOf<String?>(null)
+
+    /** Название длиннее строки ленты — под ним спрашивается короткое имя. */
+    val needsShortName: Boolean get() = needsShortName(name.text)
+
+    val shortNameShown: String get() = shortNameShown(name.text, shortName)
+
+    /** Короткое имя к сохранению; `null` — поля нет или оно пустое. */
+    val savedShortName: String? get() = shortNameToSave(name.text, shortName)
     val kcal = ScanField()
     val prot = ScanField()
     val fat = ScanField()

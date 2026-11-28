@@ -37,6 +37,9 @@ class ShortNameTest {
         )
         assertEquals("Йогурт греческий 2% черника Савушкин продукт", shortNameOf("Йогурт греческий 2% черника 4х100 г Савушкин продукт"))
         assertEquals("Сок яблочный осветлённый Добрый для детей", shortNameOf("Сок яблочный осветлённый Добрый 200мл для детей"))
+        // Товары из Open Food Facts — с латинскими единицами.
+        assertEquals("Nutella hazelnut spread with cocoa", shortNameOf("Nutella hazelnut spread with cocoa 350g"))
+        assertEquals("Coca-Cola Zero без сахара в бутылке", shortNameOf("Coca-Cola Zero без сахара 0,5 l в бутылке"))
     }
 
     @Test
@@ -60,4 +63,18 @@ class ShortNameTest {
         // Свой продукт человек назвал сам — даже длинное имя не режем.
         assertEquals(long, feedName(long, shortName = null, foodRef = "user:5"))
     }
+
+    /** Поле короткого имени при заведении продукта: только у длинного названия, пока не трогали — предложенное. */
+    @Test
+    fun `короткое имя к сохранению — вписанное, иначе предложенное, у короткого названия — нет`() {
+        val long = "Сгущённое молоко цельное с сахаром ГОСТ 31688-2012, 380 г"
+        assertEquals(false, needsShortName("Кешью жареный"))
+        assertEquals(true, needsShortName(long))
+        assertEquals("Сгущённое молоко цельное с сахаром", shortNameShown(long, typed = null))
+        assertEquals("Сгущённое молоко цельное с сахаром", shortNameToSave(long, typed = null))
+        assertEquals("Сгущёнка", shortNameToSave(long, typed = " Сгущёнка "))
+        assertNull(shortNameToSave(long, typed = " "))
+        assertNull(shortNameToSave("Кешью жареный", typed = "Кешью"))
+    }
+
 }

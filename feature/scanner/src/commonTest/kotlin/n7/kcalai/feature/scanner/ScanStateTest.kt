@@ -47,6 +47,22 @@ class ScanStateTest {
 
     private fun ScanState.line(mascot: Mascot): MascotLine = mascotLines().single { it.mascot == mascot }
 
+    /** Длинное название с пачки — короткое имя для ленты предложено; вписанное человеком — его; у короткого — нет. */
+    @Test
+    fun `короткое имя — только у длинного названия, вписанное важнее предложенного`() {
+        val card = filled()
+        assertFalse(card.needsShortName)
+        assertNull(card.savedShortName)
+
+        card.name.type("Сгущённое молоко цельное с сахаром ГОСТ 31688-2012, 380 г")
+        assertTrue(card.needsShortName)
+        assertEquals("Сгущённое молоко цельное с сахаром", card.shortNameShown)
+        assertEquals("Сгущённое молоко цельное с сахаром", card.savedShortName)
+
+        card.shortName = "Сгущёнка"
+        assertEquals("Сгущёнка", card.savedShortName)
+    }
+
     /**
      * Штрихкод необязателен и полем карточки не считается: засчитай его — и после
      * промаха скана в карточке «что-то уже есть» ещё до того, как камера прочла
