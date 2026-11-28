@@ -246,6 +246,8 @@ data class WebEntry(
     val time: String = "",
     /** Состав, если запись — своё блюдо: на странице оно раскрывается так же, как в приложении. */
     val parts: List<WebPart>? = null,
+    /** Полное название, когда в ленте [name] — короткое; `null` — оно и есть полное. */
+    val full: String? = null,
 ) {
     val totals: NutrimentTotals get() = NutrimentTotals(kcal, protCg, fatCg, carbCg)
 
@@ -415,6 +417,7 @@ private fun envelope(type: String, body: JsonObjectBuilder.() -> Unit): String =
 private fun WebEntry.toJson() = buildJsonObject {
     put("id", id)
     put("name", name)
+    full?.let { put("full", it) }
     put("grams", grams)
     put("meal", meal.name)
     put("kcal", kcal)
@@ -577,6 +580,7 @@ private fun open(text: String): Pair<String, JsonObject>? {
 private fun JsonObject.toEntry(): WebEntry? = WebEntry(
     id = long("id") ?: return null,
     name = text("name") ?: return null,
+    full = text("full"),
     grams = long("grams")?.toInt() ?: return null,
     meal = text("meal")?.let { name -> MealType.entries.firstOrNull { it.name == name } } ?: return null,
     kcal = long("kcal")?.toInt() ?: return null,

@@ -141,6 +141,18 @@ class WebMessageTest {
         assertEquals(sent, parseToPage(encode(sent)))
     }
 
+    /** В ленте — короткое имя, полное — рядом, для панели правки: товар видно целиком. */
+    @Test
+    fun `короткое имя доходит до страницы вместе с полным`() {
+        val yogurt = WebEntry(
+            id = 12, name = "Йогурт Активиа 2,4% клубника", full = "Йогурт питьевой Активиа 2,4% клубника 870 г", grams = 290,
+            meal = MealType.SNACK, kcal = 232, protCg = 810, fatCg = 700, carbCg = 3_540,
+        )
+        val sent = ToPage.Day(day.copy(entries = listOf(yogurt)))
+
+        assertEquals(sent, parseToPage(encode(sent)))
+    }
+
     /** Блюдо — из двух продуктов и больше и с названием; иначе сохранять нечего. */
     @Test
     fun `блюдо из одного продукта или без названия не разбирается`() {

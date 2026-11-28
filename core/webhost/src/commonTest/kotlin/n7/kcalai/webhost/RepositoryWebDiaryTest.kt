@@ -285,6 +285,21 @@ class RepositoryWebDiaryTest {
     }
 
     @Test
+    fun `длинный товар — в ленте коротким именем, полное — рядом`() = runTest {
+        diaryDao.insert(
+            entry(day = today).copy(displayName = "Кешью жареный солёный Global Village 150 г", foodRef = "barcode:4600000000000"),
+        )
+        diaryDao.insert(entry(day = today))
+
+        val (cashew, buckwheat) = web.day(today).first().entries
+
+        assertEquals("Кешью жареный солёный Global Village", cashew.name)
+        assertEquals("Кешью жареный солёный Global Village 150 г", cashew.full)
+        assertEquals("Гречка отварная", buckwheat.name)
+        assertEquals(null, buckwheat.full, "имя и так короткое — второго нет")
+    }
+
+    @Test
     fun `сегодняшний день — записи с числами на их вес и цель`() = runTest {
         diaryDao.insert(entry(day = today, grams = 200))
         diaryDao.insert(entry(day = today - 1))

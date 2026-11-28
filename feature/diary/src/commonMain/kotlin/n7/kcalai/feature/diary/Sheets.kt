@@ -71,6 +71,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import kotlin.math.roundToInt
 import n7.kcalai.database.DailyGoalEntity
+import n7.kcalai.database.feedName
 import n7.kcalai.database.DiaryEntryEntity
 import n7.kcalai.database.totals
 import n7.kcalai.model.FoodRef
@@ -580,13 +581,18 @@ private fun PortionEditor(
         // Название и под ним цифры на 100 г; карандаш правит сам продукт.
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
             Column(Modifier.weight(1f)) {
+                // Как в ленте — коротким именем; полное — под ним: товар видно целиком.
+                val name = entry.feedName
                 Text(
-                    entry.displayName,
+                    name,
                     style = KcalTheme.type.title,
                     color = colors.text,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                 )
+                if (name != entry.displayName) {
+                    Text(entry.displayName, style = KcalTheme.type.macro, color = colors.text2, modifier = Modifier.padding(top = 3.dp))
+                }
                 Text(
                     "на 100 г: ${entry.kcal100} ккал" + (entry.fiber100?.let { "  ·  Кл ${formatCentigrams(it)}" } ?: ""),
                     style = KcalTheme.type.macro,
@@ -855,7 +861,7 @@ fun NameDishSheet(entries: List<DiaryEntryEntity>, onSave: (name: String) -> Uni
             entries.forEach { entry ->
                 Row(Modifier.fillMaxWidth().padding(vertical = 7.dp), verticalAlignment = Alignment.CenterVertically) {
                     Text(
-                        entry.displayName,
+                        entry.feedName,
                         style = KcalTheme.type.chip,
                         color = colors.text,
                         maxLines = 2,

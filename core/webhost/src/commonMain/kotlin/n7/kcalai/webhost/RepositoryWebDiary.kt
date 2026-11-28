@@ -16,6 +16,7 @@ import kotlinx.datetime.toLocalDateTime
 import kotlinx.datetime.todayIn
 import n7.kcalai.database.DailyGoalEntity
 import n7.kcalai.database.DiaryEntryEntity
+import n7.kcalai.database.feedName
 import n7.kcalai.database.fiber
 import n7.kcalai.database.totals
 import n7.kcalai.model.EntrySource
@@ -235,9 +236,11 @@ class RepositoryWebDiary(
 private fun DiaryEntryEntity.toWeb(zone: TimeZone, parts: List<DishPart>?): WebEntry {
     val totals = totals()
     val fiber = fiber()
+    val name = feedName
     return WebEntry(
         id = id,
-        name = displayName,
+        name = name,
+        full = displayName.takeIf { it != name },
         grams = grams,
         meal = meal,
         kcal = totals.kcal,

@@ -77,6 +77,7 @@ import androidx.compose.ui.unit.constrainWidth
 import androidx.compose.ui.unit.dp
 import kotlin.math.ceil
 import n7.kcalai.database.Choice
+import n7.kcalai.database.feedName
 import n7.kcalai.database.DiaryEntryEntity
 import n7.kcalai.database.fiber
 import n7.kcalai.database.totals
@@ -436,7 +437,7 @@ private fun EntryChip(entry: DiaryEntryEntity, onClick: () -> Unit) {
     KcalChip(onClick = onClick, background = colors.chipOnBubble) {
         // Длинное название — в две строки, а граммы остаются справа целиком.
         Text(
-            entry.displayName,
+            entry.feedName,
             style = KcalTheme.type.chip,
             color = colors.onBubble,
             maxLines = 2,
@@ -470,7 +471,7 @@ private fun DishChip(
     onToggle: (Int) -> Unit,
 ) {
     DishPlaque(
-        name = entry.displayName,
+        name = entry.feedName,
         grams = entry.grams,
         open = open?.parts?.map { DishCard(it.name, it.grams, it.removed) },
         closing = open?.closing == true,
@@ -1023,8 +1024,8 @@ fun DeletedBubble(item: FeedItem.Deleted, onUndo: () -> Unit, onHide: () -> Unit
 
 /** «Удалил «Кола · 300 г»», а удалённых подряд — по названиям: «Удалил «Кола», «Орех» и ещё 2». */
 internal fun deletedText(entries: List<DiaryEntryEntity>): String {
-    if (entries.size == 1) return "Удалил «${entries.single().displayName} · ${formatGrams(entries.single().grams)}»"
-    val named = entries.take(DELETED_NAMED).joinToString { "«${it.displayName}»" }
+    if (entries.size == 1) return "Удалил «${entries.single().feedName} · ${formatGrams(entries.single().grams)}»"
+    val named = entries.take(DELETED_NAMED).joinToString { "«${it.feedName}»" }
     val more = entries.size - DELETED_NAMED
     return "Удалил $named" + if (more > 0) " и ещё $more" else ""
 }

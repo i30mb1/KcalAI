@@ -85,6 +85,8 @@ fun EditPanel(entry: WebEntry, width: Dp, onDone: (Int?) -> Unit, onDelete: () -
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
             Text(entry.name, style = type.title, color = colors.text, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            // В ленте — короткое имя; полное — здесь: товар видно целиком.
+            entry.full?.let { Text(it, style = type.macro, color = colors.text2) }
             Text("на 100 г: ${entry.at(PER_100).kcal} ккал", style = type.macro, color = colors.text3)
         }
         // Вес — посередине, шаги по бокам; поле одной ширины при любом числе — кнопки не съезжают.
