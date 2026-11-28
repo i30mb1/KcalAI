@@ -1,5 +1,8 @@
 package n7.kcalai.remote
 
+import kotlin.concurrent.Volatile
+import kotlin.time.TimeSource
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
@@ -22,19 +25,50 @@ import n7.kcalai.repositories.RemoteProductSource
  * Сервер пишется отдельно, и пока [baseUrl] пуст источник просто пропускается.
  * Клиент от этого не ломается и не ждёт: цепочка идёт дальше, в OFF.
  *
+ * Сервер обычно выключен, а выключенный не отказывает, а молчит: пакеты пропадают,
+ * и без своего срока скан ждал бы таймаута соединения. Поэтому поиск ждёт его не
+ * дольше [LOOKUP_WAIT_MS], а промолчавший сервер сканы шесть часов не спрашивают.
+ * Запоминается только молчание: мгновенный отказ (сети нет, порт закрыт) ничего
+ * не стоил, и сеть могла вернуться через минуту. Помнит процесс, не диск: после
+ * перезапуска приложения сервер спрашивается снова.
+ *
+ * @param lookup GET товара; `null` — ответа нет
+ * @param now монотонные миллисекунды
+ *
  * @see <a href="../../../../../../../docs/server-contract.md">docs/server-contract.md</a>
  */
-class KcalServerSource(
+class KcalServerSource internal constructor(
     private val baseUrl: String?,
     private val userAgent: String,
+    private val lookup: suspend (url: String) -> HttpResponse?,
+    private val now: () -> Long,
 ) : RemoteProductSource, ContributionUploader, SeedSource, ScanUploader, ServerProbe {
+
+    constructor(baseUrl: String?, userAgent: String) : this(
+        baseUrl = baseUrl,
+        userAgent = userAgent,
+        lookup = { url -> Http.get(url, userAgent) },
+        now = TimeSource.Monotonic.markNow().let { start -> { start.elapsedNow().inWholeMilliseconds } },
+    )
+
+    /** До какого момента сканы сервер не спрашивают; `null` — спрашивают. */
+    @Volatile
+    private var silentUntil: Long? = null
 
     private val root: String? get() = baseUrl?.trim()?.trimEnd('/')?.takeIf { it.isNotEmpty() }
 
     override suspend fun fetch(gtin: String): RemoteProduct? {
         val base = root ?: return null
+        silentUntil?.let { if (now() < it) return null }
 
-        val response = Http.get("$base/v1/products/$gtin", userAgent) ?: return null
+        var answered = false
+        val response = withTimeoutOrNull(LOOKUP_WAIT_MS) { lookup("$base/v1/products/$gtin").also { answered = true } }
+        if (!answered) {
+            Log.i(TAG, "сервер молчит — сканы его не ждут ${SILENT_PAUSE_MS / HOUR_MS} ч")
+            silentUntil = now() + SILENT_PAUSE_MS
+            return null
+        }
+        if (response == null) return null
         // 404 — штатный ответ «такого у нас нет», и отличать его от сбоя незачем:
         // дальше в обоих случаях идёт OFF.
         if (!response.isSuccess) return null
@@ -134,6 +168,14 @@ fun interface ScanUploader {
 }
 
 private const val TAG = "KcalServerSource"
+
+/** Живой сервер отвечает за доли секунды и по мобильной сети; молчание дольше — его нет. */
+private const val LOOKUP_WAIT_MS = 4_000L
+
+private const val HOUR_MS = 60 * 60 * 1_000L
+
+/** Сервер включают руками и надолго, так что промолчавший молчит и дальше. */
+private const val SILENT_PAUSE_MS = 6 * HOUR_MS
 
 /**
  * Сервер отдаёт значения уже в наших единицах — калории целыми, макросы в сотых
