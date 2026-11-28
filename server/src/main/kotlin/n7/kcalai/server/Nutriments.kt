@@ -31,6 +31,8 @@ data class Product(
     val servingG: Int?,
     /** Клетчатка, сотые грамма на 100 г; `null` — неизвестна. */
     val fiber100: Int? = null,
+    /** Короткое имя для ленты телефона; `null` — его нет, телефон сокращает название сам. */
+    val shortName: String? = null,
 )
 
 data class Contribution(
@@ -41,6 +43,8 @@ data class Contribution(
     val createdAt: Long,
     /** Клетчатка, сотые грамма на 100 г; `null` — не указана. */
     val fiber100: Int? = null,
+    /** Короткое имя для ленты, как его оставил человек; `null` — не указано. */
+    val shortName: String? = null,
 )
 
 data class Vote(val contribution: Contribution, val receivedAt: Long, val pending: Boolean)

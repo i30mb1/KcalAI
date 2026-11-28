@@ -30,6 +30,7 @@ fun Route.productRoutes(db: Db) {
 fun Product.toJson(): JsonObject = buildJsonObject {
     put("gtin", gtin)
     put("name", name)
+    shortName?.let { put("shortName", it) }
     brand?.let { put("brand", it) }
     put("kcal100", nutriments.kcal100)
     put("prot100", nutriments.prot100)

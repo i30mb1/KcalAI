@@ -63,6 +63,16 @@ class ContributionRoutesTest {
         assertEquals(listOf(4000, null), stored.map { it.fiber100 })
     }
 
+    /** Короткое имя для ленты приходит рядом с названием; без него — пусто, название не трогается. */
+    @Test
+    fun `короткое имя принимается и хранится, а без него — пусто`() = app {
+        val withShort = """{"gtin":"4600699500001","name":"Молоко Простоквашино ультрапастеризованное 3,2% 0,95 л","shortName":" Молоко Простоквашино 3,2% ","kcal100":59,"prot100":290,"fat100":320,"carb100":470,"createdAt":1757721600000}"""
+        send("[$withShort]")
+        send("[$milk]")
+
+        assertEquals(listOf("Молоко Простоквашино 3,2%", null), db.contributionsFor("4600699500001").map { it.shortName })
+    }
+
     @Test
     fun `повтор того же GTIN — ещё один голос`() = app {
         send("[$milk]")

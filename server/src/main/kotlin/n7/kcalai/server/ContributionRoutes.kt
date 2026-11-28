@@ -81,8 +81,12 @@ private fun JsonObject.toContribution(): Contribution? {
         servingG = int("servingG")?.takeIf { it > 0 },
         createdAt = (this["createdAt"] as? JsonPrimitive)?.longOrNull ?: return null,
         fiber100 = int("fiber100")?.takeIf { it in 0..MAX_FIBER_CG },
+        shortName = (this["shortName"] as? JsonPrimitive)?.contentOrNull?.trim()?.takeIf { it.isNotEmpty() }?.take(MAX_SHORT_NAME),
     )
 }
+
+/** Короткое имя — подпись в чипсе ленты: длиннее строки ему незачем. */
+private const val MAX_SHORT_NAME = 40
 
 /** Телефон шлёт пачками по 50 — с запасом вдвое. */
 private const val MAX_ITEMS = 100

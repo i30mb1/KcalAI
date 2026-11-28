@@ -196,6 +196,27 @@ class AdminRoutesTest {
         assertEquals(8500, json("/admin/api/products").jsonArray.single().jsonObject["fiber100"]!!.jsonPrimitive.int)
     }
 
+    /** Короткое имя — как клетчатка: видно в голосах, предлагается последнее присланное, публикуется и уходит телефону. */
+    @Test
+    fun `короткое имя видно в карточке, публикуется и отдаётся телефону`() = app {
+        val milk = Nutriments(59, 290, 320, 470)
+        db.insertContribution(Contribution(MILK, "Молоко Простоквашино 3,2% 0,95 л", milk, null, createdAt = 1, shortName = "Молоко Простоквашино"), receivedAt = 1)
+        db.insertContribution(Contribution(MILK, "Молоко Простоквашино 3,2% 0,95 л", milk, null, createdAt = 2), receivedAt = 2)
+
+        val card = json("/admin/api/gtin/$MILK").jsonObject
+        assertEquals(listOf("\"Молоко Простоквашино\"", "null"), card["contributions"]!!.jsonArray.map { it.jsonObject["shortName"].toString() })
+        assertEquals("Молоко Простоквашино", card["suggestion"]!!.jsonObject["shortName"]!!.jsonPrimitive.content)
+
+        postJson(
+            "/admin/api/gtin/$MILK/publish",
+            """{"name":"Молоко Простоквашино 3,2% 0,95 л","shortName":"Молоко 3,2%","kcal100":59,"prot100":290,"fat100":320,"carb100":470}""",
+        )
+
+        val forPhone = Json.parseToJsonElement(client.get("/v1/products/$MILK").bodyAsText()).jsonObject
+        assertEquals("Молоко 3,2%", forPhone["shortName"]!!.jsonPrimitive.content)
+        assertEquals("Молоко 3,2%", json("/admin/api/products").jsonArray.single().jsonObject["shortName"]!!.jsonPrimitive.content)
+    }
+
     @Test
     fun `клетчатка справочника видна в карточке для сверки`() = app {
         seed(MILK, "Псиллиум", kcal = 42, fiber = 1200)

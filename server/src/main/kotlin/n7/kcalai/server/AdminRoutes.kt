@@ -77,6 +77,7 @@ fun Route.adminRoutes(
                             val c = vote.contribution
                             add(buildJsonObject {
                                 put("name", c.name)
+                                put("shortName", c.shortName)
                                 put("kcal100", c.nutriments.kcal100)
                                 put("prot100", c.nutriments.prot100)
                                 put("fat100", c.nutriments.fat100)
@@ -198,6 +199,8 @@ private fun suggest(votes: List<Vote>, brand: String?): Product? {
         nutriments = Nutriments(median { it.kcal100 }, median { it.prot100 }, median { it.fat100 }, median { it.carb100 }),
         servingG = basis.lastOrNull { it.servingG != null }?.servingG,
         fiber100 = fibers.getOrNull((fibers.size - 1) / 2),
+        // Короткое имя — последнее присланное, как и название; не присылали — нет.
+        shortName = basis.lastOrNull { it.shortName != null }?.shortName,
     )
 }
 
@@ -217,6 +220,7 @@ private suspend fun ApplicationCall.receiveProduct(gtin: String): Product? {
         nutriments = Nutriments(int("kcal100") ?: return null, int("prot100") ?: return null, int("fat100") ?: return null, int("carb100") ?: return null),
         servingG = int("servingG")?.takeIf { it > 0 },
         fiber100 = int("fiber100")?.takeIf { it in 0..MAX_FIBER_CG },
+        shortName = text("shortName"),
     )
 }
 

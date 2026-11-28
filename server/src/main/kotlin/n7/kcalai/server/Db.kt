@@ -35,10 +35,12 @@ class Db(path: String) : AutoCloseable {
                 )
                 """.trimIndent()
             )
-            // Клетчатка пришла с клиентом позже: у уже созданных таблиц столбца нет, дописываем.
+            // Клетчатка и короткое имя пришли с клиентом позже: у уже созданных таблиц столбцов нет, дописываем.
             for (table in listOf("contribution", "product")) {
-                if (stmt.executeQuery("SELECT 1 FROM pragma_table_info('$table') WHERE name = 'fiber100'").use { it.next() }.not()) {
-                    stmt.executeUpdate("ALTER TABLE $table ADD COLUMN fiber100 INTEGER")
+                for ((column, type) in listOf("fiber100" to "INTEGER", "short_name" to "TEXT")) {
+                    if (stmt.executeQuery("SELECT 1 FROM pragma_table_info('$table') WHERE name = '$column'").use { it.next() }.not()) {
+                        stmt.executeUpdate("ALTER TABLE $table ADD COLUMN $column $type")
+                    }
                 }
             }
             stmt.executeUpdate("CREATE INDEX IF NOT EXISTS contribution_gtin ON contribution(gtin)")
@@ -58,7 +60,7 @@ class Db(path: String) : AutoCloseable {
     @Synchronized
     fun findProduct(gtin: String): Product? =
         connection.prepareStatement(
-            "SELECT gtin, name, brand, kcal100, prot100, fat100, carb100, serving_g, fiber100 FROM product WHERE gtin = ?"
+            "SELECT gtin, name, brand, kcal100, prot100, fat100, carb100, serving_g, fiber100, short_name FROM product WHERE gtin = ?"
         ).use { stmt ->
             stmt.setString(1, gtin)
             stmt.executeQuery().use { rows -> if (rows.next()) rows.toProduct() else null }
@@ -68,12 +70,12 @@ class Db(path: String) : AutoCloseable {
     fun upsertProduct(product: Product, now: Long) {
         connection.prepareStatement(
             """
-            INSERT INTO product (gtin, name, brand, kcal100, prot100, fat100, carb100, serving_g, updated_at, fiber100)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            INSERT INTO product (gtin, name, brand, kcal100, prot100, fat100, carb100, serving_g, updated_at, fiber100, short_name)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             ON CONFLICT(gtin) DO UPDATE SET name = excluded.name, brand = excluded.brand,
               kcal100 = excluded.kcal100, prot100 = excluded.prot100, fat100 = excluded.fat100,
               carb100 = excluded.carb100, serving_g = excluded.serving_g, updated_at = excluded.updated_at,
-              fiber100 = excluded.fiber100
+              fiber100 = excluded.fiber100, short_name = excluded.short_name
             """.trimIndent()
         ).use { stmt ->
             stmt.setString(1, product.gtin)
@@ -86,6 +88,7 @@ class Db(path: String) : AutoCloseable {
             stmt.setObject(8, product.servingG)
             stmt.setLong(9, now)
             stmt.setObject(10, product.fiber100)
+            stmt.setString(11, product.shortName)
             stmt.executeUpdate()
         }
     }
@@ -94,8 +97,8 @@ class Db(path: String) : AutoCloseable {
     fun insertContribution(c: Contribution, receivedAt: Long) {
         connection.prepareStatement(
             """
-            INSERT INTO contribution (gtin, name, kcal100, prot100, fat100, carb100, serving_g, created_at, received_at, fiber100)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            INSERT INTO contribution (gtin, name, kcal100, prot100, fat100, carb100, serving_g, created_at, received_at, fiber100, short_name)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             """.trimIndent()
         ).use { stmt ->
             stmt.setString(1, c.gtin)
@@ -108,6 +111,7 @@ class Db(path: String) : AutoCloseable {
             stmt.setLong(8, c.createdAt)
             stmt.setLong(9, receivedAt)
             stmt.setObject(10, c.fiber100)
+            stmt.setString(11, c.shortName)
             stmt.executeUpdate()
         }
     }
@@ -118,7 +122,7 @@ class Db(path: String) : AutoCloseable {
     @Synchronized
     fun votesFor(gtin: String): List<Vote> =
         connection.prepareStatement(
-            "SELECT c.id, c.gtin, c.name, c.kcal100, c.prot100, c.fat100, c.carb100, c.serving_g, c.fiber100, c.created_at, c.received_at, " +
+            "SELECT c.id, c.gtin, c.name, c.kcal100, c.prot100, c.fat100, c.carb100, c.serving_g, c.fiber100, c.short_name, c.created_at, c.received_at, " +
                 "c.id > COALESCE(d.upto_id, 0) AS pending " +
                 "FROM contribution c LEFT JOIN decision d ON d.gtin = c.gtin WHERE c.gtin = ? ORDER BY c.id"
         ).use { stmt ->
@@ -134,6 +138,7 @@ class Db(path: String) : AutoCloseable {
                                 servingG = rows.getInt("serving_g").takeUnless { rows.wasNull() },
                                 createdAt = rows.getLong("created_at"),
                                 fiber100 = rows.getInt("fiber100").takeUnless { rows.wasNull() },
+                                shortName = rows.getString("short_name"),
                             ),
                             receivedAt = rows.getLong("received_at"),
                             pending = rows.getBoolean("pending"),
@@ -198,7 +203,7 @@ class Db(path: String) : AutoCloseable {
     @Synchronized
     fun products(): List<Product> =
         connection.prepareStatement(
-            "SELECT gtin, name, brand, kcal100, prot100, fat100, carb100, serving_g, fiber100 FROM product ORDER BY updated_at DESC"
+            "SELECT gtin, name, brand, kcal100, prot100, fat100, carb100, serving_g, fiber100, short_name FROM product ORDER BY updated_at DESC"
         ).use { stmt ->
             stmt.executeQuery().use { rows -> buildList { while (rows.next()) add(rows.toProduct()) } }
         }
@@ -227,6 +232,7 @@ class Db(path: String) : AutoCloseable {
         nutriments = toNutriments(),
         servingG = getInt("serving_g").takeUnless { wasNull() },
         fiber100 = getInt("fiber100").takeUnless { wasNull() },
+        shortName = getString("short_name"),
     )
 
     companion object {

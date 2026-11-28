@@ -126,7 +126,7 @@ async function renderCard(gtin) {
   const d = await api('/gtin/' + gtin);
   const s = d.suggestion ?? d.product ?? d.seed ?? { name: '', kcal100: 0, prot100: 0, fat100: 0, carb100: 0 };
   const row = (label, x, cls = '', when = '') => `<tr class="${cls}">
-      <td>${label}</td><td>${esc(x.name)}${x.brand ? ` <span class="meta">${esc(x.brand)}</span>` : ''}</td>
+      <td>${label}</td><td>${esc(x.name)}${x.brand ? ` <span class="meta">${esc(x.brand)}</span>` : ''}${x.shortName ? `<div class="meta">в ленте: ${esc(x.shortName)}</div>` : ''}</td>
       <td class="n">${x.kcal100}</td><td class="n">${g(x.prot100)}</td><td class="n">${g(x.fat100)}</td><td class="n">${g(x.carb100)}</td>
       <td class="n">${g(x.fiber100)}</td><td class="n">${x.servingG ?? ''}</td><td class="meta">${when}</td></tr>`;
   const decision = d.decision ? `${d.decision.verdict === 'published' ? 'опубликован' : 'отклонён'} ${ago(d.decision.decidedAt)}` : '';
@@ -146,6 +146,7 @@ async function renderCard(gtin) {
     <form id="form">
       <label class="wide">Штрих-код<input name="gtin" class="mono" inputmode="numeric" value="${esc(gtin)}" required></label>
       <label class="wide">Название<input name="name" value="${esc(s.name)}" required></label>
+      <label class="wide">Короткое имя в ленте<input name="shortName" maxlength="40" value="${esc(s.shortName ?? '')}"></label>
       <label>Бренд<input name="brand" value="${esc(s.brand ?? '')}"></label>
       <label>ккал<input name="kcal100" type="number" min="0" max="900" value="${s.kcal100}"></label>
       <label>Белки, г<input name="prot100" type="number" min="0" max="100" step="0.01" value="${s.prot100 / 100}"></label>
@@ -165,7 +166,7 @@ async function renderCard(gtin) {
   const read = () => {
     const v = Object.fromEntries(new FormData(form));
     return {
-      gtin: v.gtin.trim(), name: v.name.trim(), brand: v.brand.trim() || null, kcal100: Math.round(+v.kcal100),
+      gtin: v.gtin.trim(), name: v.name.trim(), shortName: v.shortName.trim() || null, brand: v.brand.trim() || null, kcal100: Math.round(+v.kcal100),
       prot100: Math.round(+v.prot100 * 100), fat100: Math.round(+v.fat100 * 100), carb100: Math.round(+v.carb100 * 100),
       // Пустое поле — клетчатка неизвестна, а не ноль.
       fiber100: v.fiber100 === '' ? null : Math.round(+v.fiber100 * 100),
