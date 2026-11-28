@@ -66,6 +66,8 @@ import kotlinx.coroutines.IO
         AutoMigration(from = 18, to = 19),
         // Своё короткое имя продукта для ленты — новый столбец, у прежних записей его нет.
         AutoMigration(from = 19, to = 20),
+        // Короткое имя у своих продуктов, кэша сети и вкладов — новые столбцы, у прежних его нет.
+        AutoMigration(from = 20, to = 21),
     ],
 )
 @ConstructedBy(KcalDatabaseConstructor::class)
@@ -86,7 +88,7 @@ abstract class KcalDatabase : RoomDatabase() {
 }
 
 /** Версия схемы базы. Константой — её читают тесты обновления и выгрузки схемы. */
-const val KCAL_DB_VERSION = 20
+const val KCAL_DB_VERSION = 21
 
 /** Реализацию для каждой платформы генерирует Room. */
 @Suppress("KotlinNoActualForExpect")

@@ -12,4 +12,6 @@ data class FoodCandidate(
     val servingG: Int?,
     /** Совпал алиас целиком, а не отдельные слова. Поднимает confidence парсера. */
     val exactMatch: Boolean = false,
+    /** Короткое имя для ленты — данное при заведении своего продукта или с нашего сервера; `null` — его нет. */
+    val shortName: String? = null,
 )

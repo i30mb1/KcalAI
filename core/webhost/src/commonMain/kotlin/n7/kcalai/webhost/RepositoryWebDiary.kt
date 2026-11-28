@@ -188,7 +188,7 @@ class RepositoryWebDiary(
         if (diary.entry(entryId) != null) regram(entryId, grams, clock.now().toEpochMilliseconds())
     }
 
-    override suspend fun rename(entryId: Long, name: String) = diary.rename(entryId, name)
+    override suspend fun rename(entryId: Long, name: String) = diary.rename(entryId, name, clock.now().toEpochMilliseconds())
 
     override suspend fun delete(entryId: Long) = diary.delete(entryId)
 

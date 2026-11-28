@@ -65,19 +65,48 @@ class DiaryRepository(
         now: Long,
     ): Long {
         val entry = candidate.toEntity(grams, meal, date, source, now)
-        return diaryDao.insert(entry.copy(shortName = entry.foodRef?.let { diaryDao.shortNameOf(it) }))
+        // Своё имя, данное в ленте, важнее пришедшего с продуктом.
+        return diaryDao.insert(entry.copy(shortName = entry.foodRef?.let { diaryDao.shortNameOf(it) } ?: candidate.shortName))
     }
 
     /**
      * Своё короткое имя продукта записи [entryId] — для ленты. Оно у продукта, а не у записи: переименовал
      * раз — и в прошлых днях, и в следующих записях оно же. Еда без ссылки на продукт переименовывается одна.
      * Пустое — снова как было: лента сокращает название сама.
+     *
+     * Имя товара со штрих-кодом уходит вкладом — сервер собирает короткие имена от людей; свой продукт с кодом
+     * его ещё и запоминает.
      */
-    suspend fun rename(entryId: Long, shortName: String) {
+    suspend fun rename(entryId: Long, shortName: String, now: Long) {
         val entry = diaryDao.findById(entryId) ?: return
         val name = shortName.trim().take(SHORT_NAME_LIMIT).ifEmpty { null }
         val ref = entry.foodRef
         if (ref != null) diaryDao.renameFood(ref, name) else diaryDao.renameEntry(entryId, name)
+
+        val gtin = when (val food = parseFoodRef(ref)) {
+            is FoodRef.Barcode -> food.gtin
+            is FoodRef.User -> userFoodDao.findById(food.id)?.let { own ->
+                userFoodDao.update(own.copy(shortName = name))
+                own.barcode
+            }
+            else -> null
+        }
+        // «Нет имени» серверу не нужно: стёртое — не вклад.
+        if (gtin == null || name == null) return
+        contributionDao.queue(
+            ContributionEntity(
+                gtin = gtin,
+                name = entry.displayName,
+                kcal100 = entry.kcal100,
+                prot100 = entry.prot100,
+                fat100 = entry.fat100,
+                carb100 = entry.carb100,
+                servingG = null,
+                createdAt = now,
+                fiber100 = entry.fiber100,
+                shortName = name,
+            )
+        )
     }
 
     /**

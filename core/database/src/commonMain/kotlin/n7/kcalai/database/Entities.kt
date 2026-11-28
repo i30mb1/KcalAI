@@ -61,6 +61,8 @@ data class UserFoodEntity(
     val createdAt: Long,
     /** Клетчатка, сотые грамма на 100 г; `null` — на пачке её не было. */
     val fiber100: Int? = null,
+    /** Короткое имя для ленты, данное при заведении; `null` — название и так короткое. */
+    val shortName: String? = null,
 )
 
 /**
@@ -87,6 +89,8 @@ data class CachedProductEntity(
     val fetchedAt: Long,
     /** Клетчатка, сотые грамма на 100 г; `null` — источник её не знал. */
     val fiber100: Int? = null,
+    /** Короткое имя для ленты с нашего сервера; `null` — его нет. */
+    val shortName: String? = null,
 )
 
 /**
@@ -113,6 +117,8 @@ data class ContributionEntity(
     val sentAt: Long? = null,
     /** Клетчатка, сотые грамма на 100 г; `null` — человек её не указал. Последним столбцом: миграция дописывает его в конец. */
     val fiber100: Int? = null,
+    /** Короткое имя для ленты, как его оставил человек; `null` — не указано. */
+    val shortName: String? = null,
 )
 
 /**

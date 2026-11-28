@@ -48,6 +48,18 @@ class FoodRepositoryTest {
         assertEquals(listOf(7000), contributions.queued.map { it.fiber100 })
         assertEquals(7000, userFoods.findByBarcode("4607001234567")!!.fiber100)
     }
+
+    /** Короткое имя, данное при заведении, — у продукта и у кандидата, и уходит вкладом вместе с названием. */
+    @Test
+    fun `короткое имя своего продукта остаётся в нём и уходит вкладом`() = runBlocking {
+        val milk = Nutriments(kcal100 = 59, prot100 = 290, fat100 = 320, carb100 = 470)
+
+        val saved = food.saveOwnProduct("4600699500001", "Молоко Простоквашино ультрапастеризованное 3,2%", milk, now = 1, shortName = " Молоко Простоквашино ")
+
+        assertEquals("Молоко Простоквашино", saved.shortName)
+        assertEquals("Молоко Простоквашино", userFoods.findByBarcode("4600699500001")!!.shortName)
+        assertEquals("Молоко Простоквашино", contributions.queued.single().shortName)
+    }
 }
 
 private object NoCache : CachedProductDao {

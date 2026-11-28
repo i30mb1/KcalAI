@@ -38,6 +38,7 @@ class Migration8ToCurrentChainTest {
             KcalDatabase_AutoMigration_17_18_Impl(),
             KcalDatabase_AutoMigration_18_19_Impl(),
             KcalDatabase_AutoMigration_19_20_Impl(),
+            KcalDatabase_AutoMigration_20_21_Impl(),
         ).forEach { it.migrate(connection) }
 
         val target = schemaOf(KCAL_DB_VERSION)

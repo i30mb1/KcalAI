@@ -208,6 +208,7 @@ internal fun parseServerProduct(gtin: String, body: String): RemoteProduct? {
         nutriments = nutriments,
         servingG = json.int("servingG", 0).takeIf { it > 0 },
         origin = ProductOrigin.SERVER,
+        shortName = json.firstNonBlank("shortName"),
     )
 }
 
@@ -248,6 +249,7 @@ internal fun contributionsJson(items: List<ContributionEntity>): String =
             buildJsonObject {
                 put("gtin", item.gtin)
                 put("name", item.name)
+                item.shortName?.let { put("shortName", it) }
                 put("kcal100", item.kcal100)
                 put("prot100", item.prot100)
                 put("fat100", item.fat100)

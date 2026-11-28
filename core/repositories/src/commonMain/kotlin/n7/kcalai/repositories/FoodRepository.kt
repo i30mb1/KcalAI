@@ -41,6 +41,8 @@ data class RemoteProduct(
     val nutriments: Nutriments?,
     val servingG: Int?,
     val origin: ProductOrigin,
+    /** Короткое имя для ленты — с нашего сервера; `null` — его нет. */
+    val shortName: String? = null,
 )
 
 /** Чем кончился поиск по штрих-коду. */
@@ -172,7 +174,10 @@ class FoodRepository(
         name: String,
         nutriments: Nutriments,
         now: Long,
+        /** Короткое имя для ленты; пустое — название и так короткое. */
+        shortName: String? = null,
     ): FoodCandidate {
+        val short = shortName?.trim()?.takeIf { it.isNotEmpty() }
         // Тот же код мог заводиться раньше: человек пересканировал пачку, чтобы
         // поправить цифру. Тогда это правка существующей строки, а не новый
         // продукт, — иначе `id` меняется, и личная история продукт не узнаёт.
@@ -191,6 +196,7 @@ class FoodRepository(
             // Дата заведения — дата первой встречи с продуктом, а не последней правки.
             createdAt = existing?.createdAt ?: now,
             fiber100 = nutriments.fiber100,
+            shortName = short,
         )
 
         val id = if (existing != null) {
@@ -213,6 +219,7 @@ class FoodRepository(
                     servingG = entity.servingG,
                     createdAt = now,
                     fiber100 = nutriments.fiber100,
+                    shortName = short,
                 )
             )
         }
@@ -222,6 +229,7 @@ class FoodRepository(
             displayName = name,
             nutriments = nutriments,
             servingG = entity.servingG,
+            shortName = short,
         )
     }
 
@@ -303,6 +311,7 @@ private fun UserFoodEntity.toCandidate(): FoodCandidate =
         displayName = name,
         nutriments = toNutriments(),
         servingG = servingG,
+        shortName = shortName,
     )
 
 private fun UserFoodEntity.toNutriments(): Nutriments =
@@ -325,6 +334,7 @@ private fun CachedProductEntity.toCandidate(db: FoodDb): FoodCandidate =
         displayName = brandedName(brand, name),
         nutriments = db.withFiber(name, toNutriments()),
         servingG = servingG,
+        shortName = shortName,
     )
 
 private fun CachedProductEntity.toNutriments(): Nutriments =
@@ -336,6 +346,7 @@ private fun RemoteProduct.toCandidate(nutriments: Nutriments): FoodCandidate =
         displayName = brandedName(brand, name),
         nutriments = nutriments,
         servingG = servingG,
+        shortName = shortName,
     )
 
 private fun RemoteProduct.toEntity(nutriments: Nutriments, fetchedAt: Long): CachedProductEntity =
@@ -351,6 +362,7 @@ private fun RemoteProduct.toEntity(nutriments: Nutriments, fetchedAt: Long): Cac
         origin = origin,
         fetchedAt = fetchedAt,
         fiber100 = nutriments.fiber100,
+        shortName = shortName,
     )
 
 private fun currentTimeMillis(): Long = kotlin.time.Clock.System.now().toEpochMilliseconds()

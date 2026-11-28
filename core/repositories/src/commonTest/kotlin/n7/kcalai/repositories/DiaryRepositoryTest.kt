@@ -295,16 +295,55 @@ class DiaryRepositoryTest {
         repository.add(cashew, grams = 20, meal = MealType.SNACK, date = TODAY, source = EntrySource.TEXT, now = 2)
         val today = repository.observeDay(TODAY).first().entries.single()
 
-        repository.rename(today.id, "  Кешью к чаю ")
+        repository.rename(today.id, "  Кешью к чаю ", now = 5)
         repository.add(cashew, grams = 25, meal = MealType.SNACK, date = TODAY, source = EntrySource.TEXT, now = 3)
 
         val all = diaryDao.since(TODAY - 2)
         assertEquals(listOf("Кешью к чаю", "Кешью к чаю", "Кешью к чаю"), all.filter { it.foodRef == "barcode:4600000000000" }.map { it.shortName })
         assertNull(all.single { it.displayName == "Овсянка" }.shortName, "другой продукт не трогается")
 
-        repository.rename(today.id, " ")
+        repository.rename(today.id, " ", now = 6)
 
         assertTrue(diaryDao.since(TODAY - 2).all { it.shortName == null }, "пустое — снова сокращённое из названия")
+    }
+
+    /** Короткое имя, пришедшее с продуктом (своё при заведении или с сервера), ложится в запись; своё, данное в ленте, важнее. */
+    @Test
+    fun `короткое имя продукта — в записи, а данное в ленте — важнее`() = runBlocking {
+        val milk = FoodCandidate(FoodRef.Barcode("4600699500001"), "Молоко Простоквашино ультрапастеризованное 3,2%", Nutriments(59, 290, 320, 470), servingG = 250, shortName = "Молоко Простоквашино")
+        repository.add(milk, grams = 250, meal = MealType.BREAKFAST, date = TODAY, source = EntrySource.TEXT, now = 1)
+        assertEquals("Молоко Простоквашино", diaryDao.since(TODAY).single().shortName)
+
+        repository.rename(diaryDao.since(TODAY).single().id, "Молоко к кофе", now = 5)
+        repository.add(milk, grams = 100, meal = MealType.BREAKFAST, date = TODAY, source = EntrySource.TEXT, now = 2)
+
+        assertEquals(listOf("Молоко к кофе", "Молоко к кофе"), diaryDao.since(TODAY).map { it.shortName })
+    }
+
+    /**
+     * Короткое имя товара со штрих-кодом уходит вкладом — сервер соберёт имена от людей. Своему продукту с кодом
+     * оно ещё и запоминается. Стёртое — не вклад: «нет имени» серверу не нужно. Генерику отправлять некуда.
+     */
+    @Test
+    fun `короткое имя товара с кодом уходит вкладом, свой продукт его запоминает`() = runBlocking {
+        val cashew = FoodCandidate(FoodRef.Barcode("4600000000000"), "Кешью жареный солёный Global Village 150 г", Nutriments(600, 1800, 4800, 2600, 300), servingG = 30)
+        val ownId = userFoods.insert(UserFoodEntity(barcode = "4607001234567", name = "Псиллиум", kcal100 = 200, prot100 = 200, fat100 = 50, carb100 = 8500, createdAt = 0))
+        val own = FoodCandidate(FoodRef.User(ownId), "Псиллиум", Nutriments(200, 200, 50, 8500), servingG = null)
+        val cashewId = repository.add(cashew, grams = 30, meal = MealType.SNACK, date = TODAY, source = EntrySource.TEXT, now = 1)
+        val ownEntry = repository.add(own, grams = 10, meal = MealType.SNACK, date = TODAY, source = EntrySource.TEXT, now = 1)
+        add(grams = 200, date = TODAY)
+
+        repository.rename(cashewId, "Кешью к чаю", now = 5)
+        repository.rename(ownEntry, "Псиллиум утром", now = 6)
+        repository.rename(diaryDao.since(TODAY).single { it.displayName == "Овсянка" }.id, "Каша", now = 7)
+        repository.rename(cashewId, " ", now = 8)
+
+        assertEquals(
+            listOf(Triple("4600000000000", "Кешью жареный солёный Global Village 150 г", "Кешью к чаю"), Triple("4607001234567", "Псиллиум", "Псиллиум утром")),
+            contributions.queued.map { Triple(it.gtin, it.name, it.shortName) },
+        )
+        assertEquals(300, contributions.queued.first().fiber100, "вклад — с цифрами записи")
+        assertEquals("Псиллиум утром", userFoods.findById(ownId)!!.shortName)
     }
 
     /** Еда без ссылки на продукт — снимок с соседнего телефона: переименовывается только эта запись. */
@@ -313,7 +352,7 @@ class DiaryRepositoryTest {
         val first = repository.addSnapshot("Пирог бабушкин с капустой и яйцом", Nutriments(250, 600, 1000, 3000), 150, MealType.LUNCH, TODAY, EntrySource.MANUAL, now = 1)
         repository.addSnapshot("Пирог бабушкин с капустой и яйцом", Nutriments(250, 600, 1000, 3000), 150, MealType.LUNCH, TODAY, EntrySource.MANUAL, now = 2)
 
-        repository.rename(first, "Пирог")
+        repository.rename(first, "Пирог", now = 5)
 
         assertEquals(listOf("Пирог", null), diaryDao.since(TODAY).map { it.shortName })
     }

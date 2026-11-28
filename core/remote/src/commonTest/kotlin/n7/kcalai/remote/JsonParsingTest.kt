@@ -182,4 +182,26 @@ class JsonParsingTest {
             known,
         )
     }
+
+    /** Короткое имя для ленты уходит рядом с названием и приходит с опубликованным; без него ключа нет. */
+    @Test
+    fun `короткое имя уходит с вкладом и приходит с сервера`() {
+        val sent = contributionsJson(
+            listOf(
+                ContributionEntity(
+                    gtin = "1", name = "Молоко Простоквашино 3,2% 0,95 л", kcal100 = 59, prot100 = 290, fat100 = 320,
+                    carb100 = 470, servingG = null, createdAt = 1, shortName = "Молоко Простоквашино",
+                ),
+            ),
+        )
+        assertEquals(
+            """[{"gtin":"1","name":"Молоко Простоквашино 3,2% 0,95 л","shortName":"Молоко Простоквашино","kcal100":59,""" +
+                """"prot100":290,"fat100":320,"carb100":470,"createdAt":1}]""",
+            sent,
+        )
+
+        val body = """{"name":"Молоко Простоквашино 3,2% 0,95 л","kcal100":59,"prot100":290,"fat100":320,"carb100":470"""
+        assertEquals("Молоко Простоквашино", parseServerProduct("4600699500001", "$body,\"shortName\":\"Молоко Простоквашино\"}")!!.shortName)
+        assertNull(parseServerProduct("4600699500001", "$body}")!!.shortName)
+    }
 }
