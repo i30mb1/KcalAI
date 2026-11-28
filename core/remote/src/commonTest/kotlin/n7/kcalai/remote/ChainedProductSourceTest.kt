@@ -2,6 +2,11 @@ package n7.kcalai.remote
 
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertTrue
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.test.currentTime
 import kotlinx.coroutines.test.runTest
 import n7.kcalai.model.Nutriments
 import n7.kcalai.model.ProductOrigin
@@ -26,6 +31,52 @@ class ChainedProductSourceTest {
         val chain = ChainedProductSource(listOf(RemoteProductSource { named }, RemoteProductSource { null }))
 
         assertEquals(named, chain.fetch(GTIN))
+    }
+
+    @Test
+    fun `источники спрашиваются разом — ожидание не складывается`() = runTest {
+        val chain = ChainedProductSource(
+            listOf(
+                RemoteProductSource { delay(1_000); null },
+                RemoteProductSource { delay(1_000); null },
+                RemoteProductSource { delay(1_000); full },
+            ),
+        )
+
+        assertEquals(full, chain.fetch(GTIN))
+        assertEquals(1_000, currentTime)
+    }
+
+    @Test
+    fun `быстрый ответ дальнего не обгоняет медленный ответ первого`() = runTest {
+        val other = full.copy(origin = ProductOrigin.OFF)
+        val chain = ChainedProductSource(
+            listOf(RemoteProductSource { delay(2_000); full }, RemoteProductSource { delay(100); other }),
+        )
+
+        assertEquals(full, chain.fetch(GTIN))
+    }
+
+    @Test
+    fun `первый ответил числами — остальных не ждём и отменяем`() = runTest {
+        var cancelled = false
+        val chain = ChainedProductSource(
+            listOf(
+                RemoteProductSource { delay(100); full },
+                RemoteProductSource {
+                    try {
+                        awaitCancellation()
+                    } catch (e: CancellationException) {
+                        cancelled = true
+                        throw e
+                    }
+                },
+            ),
+        )
+
+        assertEquals(full, chain.fetch(GTIN))
+        assertEquals(100, currentTime)
+        assertTrue(cancelled)
     }
 
     private companion object {

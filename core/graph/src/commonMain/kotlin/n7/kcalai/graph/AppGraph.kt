@@ -158,7 +158,8 @@ abstract class AppGraph {
     /**
      * Свой сервер спрашивается раньше Open Food Facts: в своём пуле лежат российские
      * товары, которых в OFF нет, и только свой ответ мы вправе раздавать дальше — OFF
-     * лежит под ODbL. ВкусВилл последний: ему достаются одни настоящие промахи.
+     * лежит под ODbL. ВкусВилл последний: его ответ берётся, только если выше чисел не нашлось.
+     * Спрашиваются все разом — порядок решает, чей ответ взять, а не кого ждать.
      */
     val remoteProductSource: RemoteProductSource by lazy {
         ChainedProductSource(listOf(kcalServer, OffProductSource(userAgent), VkusVillProductSource(userAgent)))
