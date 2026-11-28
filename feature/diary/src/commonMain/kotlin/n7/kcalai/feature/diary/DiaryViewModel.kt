@@ -111,6 +111,9 @@ import n7.kcalai.resolver.listParts
  */
 data class OpenDish(val entryId: Long, val parts: List<DishPart>, val closing: Boolean = false)
 
+/** Сколько после открытия приложения ждёт вопрос «как вчера»: открыли записать — успеют начать. */
+internal const val REPEAT_OFFER_DELAY_MS = 20_000L
+
 /** Сколько раскрытое блюдо ждёт без действий, прежде чем собраться обратно. */
 internal const val RESEAL_MS = DISH_RESEAL_MS
 
@@ -648,9 +651,18 @@ class DiaryViewModel(
         // знает, что мешать сейчас не надо.
         // Не было три часа и больше — встречают.
         viewModelScope.launch { show(brain.onAppOpened(clock.now())) }
-        // Вчерашний приём — предложением, в свою очередь и не чаще, чем на него соглашаются.
-        viewModelScope.launch { brain.offerRepeat(clock) }
+        // Вчерашний приём — предложением, в свою очередь и не чаще, чем на него соглашаются. Не в ту же секунду:
+        // приложение открывают, чтобы записать еду, и вопрос вставал прямо перед записью. Спрашивают, когда
+        // человек постоял без дела; начал писать — не спрашивают вовсе (см. onInputChange).
+        repeatOffer?.cancel()
+        repeatOffer = viewModelScope.launch {
+            delay(REPEAT_OFFER_DELAY_MS)
+            brain.offerRepeat(clock)
+        }
     }
+
+    /** Отложенный вопрос «как вчера» — до первого слова в строке ввода. */
+    private var repeatOffer: Job? = null
 
     /** Дневник открыт тапом по уведомлению персонажа: автор радуется, что его прочитали. */
     fun onOpenedFromMessage(messageId: Long) {
@@ -1082,6 +1094,8 @@ class DiaryViewModel(
 
     fun onInputChange(text: String) {
         input.value = text
+        // Человек пишет сам — «как вчера» его уже не перебивает.
+        if (text.isNotBlank()) repeatOffer?.cancel()
         if (text.isBlank()) answer.value = null
 
         // Отсканированное держится, пока в строке стоит его название: человек

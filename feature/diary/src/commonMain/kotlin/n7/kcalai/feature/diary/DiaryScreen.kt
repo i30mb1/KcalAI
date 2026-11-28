@@ -1,5 +1,6 @@
 package n7.kcalai.feature.diary
 
+import kotlinx.coroutines.flow.distinctUntilChanged
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.foundation.gestures.animateScrollBy
@@ -414,6 +415,22 @@ fun DiaryScreen(
     val feed by rememberUpdatedState(state.feed)
     // Подсказки «обычно» — только пока строка ввода в фокусе; персонаж стоит на том ряде, что виден.
     var composerFocused by remember { mutableStateOf(false) }
+    // Свайп назад, пока пишут, — снять курсор: уходят клавиатура и подсказки над строкой, а не приложение.
+    NavigationBackHandler(
+        state = rememberNavigationEventState(NavigationEventInfo.None),
+        isBackEnabled = composerFocused,
+        onBackCompleted = { focus.clearFocus() },
+    )
+    // Клавиатуру убрала сама система (первый «назад» часто забирает она) — курсор уходит вместе с ней,
+    // а с ним подсказки: иначе их не закрыть, а следующий «назад» закрыл бы приложение.
+    val imeInsets = WindowInsets.ime
+    val screenDensity = LocalDensity.current
+    LaunchedEffect(focus, imeInsets, screenDensity) {
+        snapshotFlow { imeInsets.getBottom(screenDensity) > 0 }
+            .distinctUntilChanged()
+            .drop(1)
+            .collect { shown -> if (!shown && composerFocused) focus.clearFocus() }
+    }
     val row = visibleRow(state.composer, composerFocused)
     val owner by rememberUpdatedState(chipOwner(row))
     // Шиты со своими персонажами: на главном экране их на это время нет.

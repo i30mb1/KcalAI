@@ -1,5 +1,8 @@
 package n7.kcalai.feature.diary
 
+import kotlinx.coroutines.test.advanceTimeBy
+import kotlin.test.assertTrue
+import kotlin.test.assertFalse
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
@@ -33,14 +36,47 @@ class RepeatMealTest {
     @AfterTest
     fun tearDown() = Dispatchers.resetMain()
 
-    private suspend fun ate(name: String, grams: Int, day: Long) {
+    private suspend fun ate(name: String, grams: Int, day: Long, meal: MealType = MealType.LUNCH) {
         harness.diaryDao.insert(
             DiaryEntryEntity(
-                dateEpochDay = day, meal = MealType.LUNCH, foodRef = null, displayName = name, grams = grams, kcal100 = 110,
+                dateEpochDay = day, meal = meal, foodRef = null, displayName = name, grams = grams, kcal100 = 110,
                 prot100 = 400, fat100 = 100, carb100 = 2_000, source = EntrySource.TEXT,
                 createdAt = (harness.clock.now() - 1.days).toEpochMilliseconds(),
             ),
         )
+    }
+
+    private fun asked() = harness.mascotDao.messages.value.any { it.topic == MascotQuestion.REPEAT.topic }
+
+    /** Открыл приложение, чтобы записать еду, — Яйцо не перебивает вопросом в ту же секунду. */
+    @Test
+    fun `«как вчера» — не сразу при открытии, а когда человек ничего не делает`() = runTest(dispatcher) {
+        ate("Овсянка", 250, harness.today - 1, MealType.BREAKFAST)
+        ate("Кофе", 200, harness.today - 1, MealType.BREAKFAST)
+        val vm = harness.viewModel(dispatcher)
+        vm.state.launchIn(backgroundScope)
+
+        vm.onResume()
+        advanceTimeBy(REPEAT_OFFER_DELAY_MS / 2)
+        assertFalse(asked(), "сразу при открытии не спрашивают")
+
+        advanceUntilIdle()
+        assertTrue(asked(), "постоял без дела — спросили")
+    }
+
+    @Test
+    fun `начал писать — «как вчера» не спрашивают`() = runTest(dispatcher) {
+        ate("Овсянка", 250, harness.today - 1, MealType.BREAKFAST)
+        ate("Кофе", 200, harness.today - 1, MealType.BREAKFAST)
+        val vm = harness.viewModel(dispatcher)
+        vm.state.launchIn(backgroundScope)
+
+        vm.onResume()
+        advanceTimeBy(1_000)
+        vm.onInputChange("протеин")
+        advanceUntilIdle()
+
+        assertFalse(asked())
     }
 
     @Test
