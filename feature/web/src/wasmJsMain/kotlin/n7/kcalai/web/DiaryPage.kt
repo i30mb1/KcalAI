@@ -55,6 +55,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.IntOffset
@@ -116,6 +117,8 @@ private val PLATE_CORNER = 22.dp
 private val DOCK_PANEL = 280.dp
 private val DOCK_PANEL_MAX = 360.dp
 private val DOCK_MARGIN = 24.dp
+/** Панель правки продукта. */
+private val EDIT_PANEL = 300.dp
 
 /** Число калорий доезжает до нового — но быстро: это ответ на действие, а не заставка. */
 internal const val NUMBER_MS = 280
@@ -186,11 +189,35 @@ fun DiaryPage(link: PhoneLink) {
 
     // Правка в ленте закрывается кликом мимо — где бы он ни был: по фону, ленте, шапке, строке ввода.
     val taps = remember { PageTaps() }
+    // Продукт, который правят в панели справа. Другой день — правка закрывается.
+    var editing by remember { mutableStateOf<Long?>(null) }
+    LaunchedEffect(diary?.day?.date) { editing = null }
+    val edited = diary?.day?.entries?.firstOrNull { it.id == editing }
+    val editPanel: @Composable (Modifier, Dp) -> Unit = { modifier, width ->
+        edited?.let { entry ->
+            key(entry.id) {
+                EditPanel(
+                    entry = entry,
+                    width = width,
+                    onDone = { grams ->
+                        grams?.let { link.send(ToPhone.SetGrams(entry.id, it)) }
+                        editing = null
+                    },
+                    onDelete = {
+                        link.send(ToPhone.Delete(entry.id))
+                        editing = null
+                    },
+                    modifier = modifier.enter(TransformOrigin(1f, 1f)),
+                )
+            }
+        }
+    }
     CompositionLocalProvider(LocalPageTaps provides taps) {
     BoxWithConstraints(Modifier.fillMaxSize().watchTaps(taps).background(pageBg).then(presence.watch), contentAlignment = Alignment.TopCenter) {
         // Поле справа от колонки: хватает места — шагомер стоит там отдельной панелью, а не поверх ленты.
         val gutter = (maxWidth - COLUMN_MAX) / 2
         val docked = gutter >= DOCK_PANEL + DOCK_MARGIN * 2
+        val pageWidth = maxWidth
         val panelDay = diary?.let { walkPanelDay(it.day, worldDay, worldShown) }
         Column(Modifier.widthIn(max = COLUMN_MAX).fillMaxSize().blur(blur)) {
             if (diary == null) {
@@ -226,9 +253,11 @@ fun DiaryPage(link: PhoneLink) {
                         },
                         modifier = Modifier.fillMaxSize(),
                         label = "day",
-                    ) { shown -> Feed(shown, link, Modifier.fillMaxSize()) }
-                    // Шаги дня — поверх ленты, в углу: окошко ничего не сдвигает (когда поля справа нет).
-                    if (!docked && panelDay != null) {
+                    ) { shown -> Feed(shown, link, editing = editing, onEdit = { editing = it }, modifier = Modifier.fillMaxSize()) }
+                    // Поля справа нет — правка встаёт поверх ленты в углу, на место шагов: окошко ничего не сдвигает.
+                    if (!docked && edited != null) {
+                        editPanel(Modifier.align(Alignment.TopEnd).padding(top = 10.dp, end = 16.dp), minOf(EDIT_PANEL, pageWidth - 32.dp))
+                    } else if (!docked && panelDay != null) {
                         WalkPanel(panelDay, live, walking, onSetSteps = setSteps, modifier = Modifier.align(Alignment.TopEnd).padding(top = 10.dp, end = 16.dp))
                     }
                 }
@@ -248,6 +277,13 @@ fun DiaryPage(link: PhoneLink) {
                 docked = true,
                 ribbon = worldShown,
                 width = minOf(DOCK_PANEL_MAX, gutter - DOCK_MARGIN * 2),
+            )
+        }
+        // В поле справа правка стоит внизу, вплотную к ленте — рядом с пузырьком, который правят; шаги — наверху.
+        if (docked) {
+            editPanel(
+                Modifier.align(Alignment.BottomStart).padding(start = pageWidth - gutter + DOCK_MARGIN, bottom = DOCK_MARGIN),
+                minOf(EDIT_PANEL, gutter - DOCK_MARGIN * 2),
             )
         }
         if (diary != null && offline) {

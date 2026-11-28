@@ -98,7 +98,6 @@ import n7.kcalai.webapi.PageLine
 import n7.kcalai.webapi.WebSaid
 import n7.kcalai.webapi.PageState
 import n7.kcalai.webapi.ToPhone
-import n7.kcalai.webapi.WEB_GRAMS_MAX
 import n7.kcalai.webapi.WEB_NAME_MAX
 import n7.kcalai.webapi.WebEntry
 import n7.kcalai.webapi.fiber
@@ -140,9 +139,15 @@ private sealed interface FeedRow {
  * как в мессенджере; новая запись — лента доезжает до неё.
  */
 @Composable
-fun Feed(diary: PageState.Diary, link: PhoneLink, modifier: Modifier) {
+fun Feed(
+    diary: PageState.Diary,
+    link: PhoneLink,
+    /** Продукт, который правят в панели справа; его чипс подсвечен. */
+    editing: Long?,
+    onEdit: (Long) -> Unit,
+    modifier: Modifier,
+) {
     val day = diary.day
-    var editing by remember { mutableStateOf<Long?>(null) }
     /** Пузырёк, которому сейчас дают название, — по его первой записи. */
     var naming by remember { mutableStateOf<Long?>(null) }
     // Раскрытое блюдо — как в приложении: одно на ленту, собирается само, когда с ним ничего не делают, а перед
@@ -220,9 +225,7 @@ fun Feed(diary: PageState.Diary, link: PhoneLink, modifier: Modifier) {
                         meal = row.meal,
                         entries = row.entries,
                         editing = editing,
-                        onEdit = { id -> editing = id },
-                        onGrams = { id, grams -> link.send(ToPhone.SetGrams(id, grams)) },
-                        onDelete = { id -> link.send(ToPhone.Delete(id)) },
+                        onEdit = onEdit,
                         naming = naming == row.entries.first().id,
                         onName = { naming = row.entries.first().id }.takeIf { row.entries.size > 1 },
                         onNamed = { name ->
@@ -261,9 +264,7 @@ private fun MealBubble(
     meal: MealType?,
     entries: List<WebEntry>,
     editing: Long?,
-    onEdit: (Long?) -> Unit,
-    onGrams: (Long, Int) -> Unit,
-    onDelete: (Long) -> Unit,
+    onEdit: (Long) -> Unit,
     naming: Boolean,
     /** Клик по цифрам; `null` — продукт один, и блюда из него не бывает. */
     onName: (() -> Unit)?,
@@ -273,7 +274,7 @@ private fun MealBubble(
 ) {
     Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(8.dp)) {
         if (naming) DishNamer(onNamed)
-        MealCard(meal, entries, editing, onEdit, onGrams, onDelete, onName, dish)
+        MealCard(meal, entries, editing, onEdit, onName, dish)
     }
 }
 
@@ -296,9 +297,7 @@ private fun MealCard(
     meal: MealType?,
     entries: List<WebEntry>,
     editing: Long?,
-    onEdit: (Long?) -> Unit,
-    onGrams: (Long, Int) -> Unit,
-    onDelete: (Long) -> Unit,
+    onEdit: (Long) -> Unit,
     onName: (() -> Unit)?,
     dish: DishView,
 ) {
@@ -319,7 +318,7 @@ private fun MealCard(
         entries.forEach { entry ->
             key(entry.id) {
                 val parts = entry.parts
-                if (parts != null && editing != entry.id) {
+                if (parts != null) {
                     DishPlaque(
                         name = entry.name,
                         grams = entry.grams,
@@ -333,20 +332,8 @@ private fun MealCard(
                         // На большом экране та же полоса бьёт в глаза — здесь она вдвое тише.
                         shine = WEB_SHINE,
                     )
-                } else if (editing == entry.id) {
-                    EntryEditor(
-                        entry = entry,
-                        onDone = { grams ->
-                            grams?.let { onGrams(entry.id, it) }
-                            onEdit(null)
-                        },
-                        onDelete = {
-                            onDelete(entry.id)
-                            onEdit(null)
-                        },
-                    )
                 } else {
-                    EntryChip(entry, onClick = { onEdit(entry.id) }, onDelete = { onDelete(entry.id) })
+                    EntryChip(entry, selected = editing == entry.id, onClick = { onEdit(entry.id) })
                 }
             }
         }
@@ -490,24 +477,25 @@ private const val PEN_MS = 460
 private const val PEN_FADE_MS = 200
 
 /**
- * Продукт в пузырьке: точка хозяина макроса, название, вес и крестик. Тап — правка граммов
- * на месте, крестик — удалить сразу: записал не то — убрал одним нажатием.
+ * Продукт в пузырьке: название и вес. Клик — правка в панели справа, удаление — там же; правят этот —
+ * он подсвечен, чтобы было видно, чей вес в панели.
  */
 @Composable
-private fun EntryChip(entry: WebEntry, onClick: () -> Unit, onDelete: () -> Unit) {
+private fun EntryChip(entry: WebEntry, selected: Boolean, onClick: () -> Unit) {
     val colors = KcalTheme.colors
+    val ink = if (selected) colors.bubble else colors.onBubble
     Row(
         modifier = Modifier
             .enter()
-            .press(RoundedCornerShape(KcalShapes.chip), colors.onBubble.copy(alpha = HOVER_ALPHA), onClick)
-            .background(colors.chipOnBubble)
-            .padding(start = 12.dp, end = 2.dp, top = 4.dp, bottom = 4.dp),
+            .press(RoundedCornerShape(KcalShapes.chip), ink.copy(alpha = HOVER_ALPHA), onClick)
+            .background(if (selected) colors.onBubble else colors.chipOnBubble)
+            .padding(horizontal = 12.dp, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(
             entry.name,
             style = KcalTheme.type.chip,
-            color = colors.onBubble,
+            color = ink,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.widthIn(max = 280.dp),
@@ -515,95 +503,15 @@ private fun EntryChip(entry: WebEntry, onClick: () -> Unit, onDelete: () -> Unit
         Text(
             "· ${formatGrams(entry.grams)}",
             style = KcalTheme.type.time,
-            color = colors.onBubble2,
+            color = ink.copy(alpha = GRAMS_ALPHA),
             maxLines = 1,
             softWrap = false,
             modifier = Modifier.padding(start = 6.dp),
         )
-        Text(
-            "×",
-            style = KcalTheme.type.bubbleTitle,
-            color = colors.onBubble2,
-            modifier = Modifier
-                .padding(start = 4.dp)
-                .press(RoundedCornerShape(10.dp), colors.error.copy(alpha = 0.18f), onDelete)
-                .padding(horizontal = 8.dp, vertical = 4.dp),
-        )
     }
 }
 
-/**
- * Правка записи на месте: граммы — сразу с фокусом и выделенным числом, Enter — сохранить,
- * Esc или клик мимо — по фону, ленте, строке ввода — оставить как было, крестик — удалить.
- *
- * @param onDone новые граммы; `null` — правку отменили
- */
-@Composable
-private fun EntryEditor(entry: WebEntry, onDone: (Int?) -> Unit, onDelete: () -> Unit) {
-    val colors = KcalTheme.colors
-    val type = KcalTheme.type
-    var typed by remember {
-        val grams = entry.grams.toString()
-        mutableStateOf(TextFieldValue(grams, selection = TextRange(0, grams.length)))
-    }
-    val focus = remember { FocusRequester() }
-    LaunchedEffect(Unit) { focus.requestFocus() }
-
-    Row(
-        modifier = Modifier
-            .dismissOutside { onDone(null) }
-            .clip(RoundedCornerShape(KcalShapes.chip))
-            .background(colors.onBubble)
-            .padding(start = 12.dp, end = 4.dp, top = 4.dp, bottom = 4.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Text(
-            entry.name,
-            style = type.chip,
-            color = colors.bubble,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.widthIn(max = 220.dp),
-        )
-        Spacer(Modifier.width(8.dp))
-        BasicTextField(
-            value = typed,
-            onValueChange = { value -> typed = value.copy(text = value.text.filter(Char::isDigit).take(5)) },
-            singleLine = true,
-            textStyle = type.numberSmall.copy(color = colors.bubble),
-            cursorBrush = SolidColor(colors.bubble),
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-            // Ширина — по числу: моноширинные цифры, и «г» стоит вплотную, а не через пустоту.
-            modifier = Modifier
-                .width((typed.text.length.coerceAtLeast(1) * DIGIT_DP + CARET_DP).dp)
-                .focusRequester(focus)
-                .onPreviewKeyEvent { event ->
-                    if (event.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
-                    when (event.key) {
-                        Key.Enter, Key.NumPadEnter -> {
-                            onDone(typed.text.toIntOrNull()?.takeIf { it in 1..WEB_GRAMS_MAX })
-                            true
-                        }
-                        Key.Escape -> {
-                            onDone(null)
-                            true
-                        }
-                        else -> false
-                    }
-                },
-        )
-        Text("г", style = type.numberSmall, color = colors.bubble.copy(alpha = 0.6f))
-        Spacer(Modifier.width(4.dp))
-        Text(
-            "×",
-            style = type.title,
-            color = colors.error,
-            modifier = Modifier
-                .press(RoundedCornerShape(10.dp), colors.error.copy(alpha = HOVER_ALPHA), onDelete)
-                .padding(horizontal = 10.dp, vertical = 2.dp),
-        )
-    }
-}
+private const val GRAMS_ALPHA = 0.62f
 
 /**
  * Название для пузырька — полем над ним, сразу с фокусом: Enter — сохранить блюдом, Esc или клик мимо (по фону,
@@ -730,6 +638,3 @@ fun IncomingLine(
     }
 }
 
-/** Ширина цифры моноширинного шрифта чисел и запас под курсор — для поля граммов. */
-private const val DIGIT_DP = 8.5f
-private const val CARET_DP = 4f
