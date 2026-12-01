@@ -16,7 +16,6 @@ import n7.kcalai.model.FoodCandidate
 import n7.kcalai.model.Mascot
 import n7.kcalai.model.MealType
 import n7.kcalai.model.NutrimentTotals
-import n7.kcalai.model.formatTime
 import n7.kcalai.model.plus
 import n7.kcalai.personal.CLUSTER_GAP_MS
 import n7.kcalai.personal.DayOutline
@@ -52,14 +51,12 @@ sealed interface FeedItem {
      * Исходящий пузырёк: то, что записал человек.
      *
      * @param active сюда попадёт запись, добавленная прямо сейчас
-     * @param time время первой записи пузырька
      */
     data class Meal(
         override val key: String,
         val meal: MealType,
         val entries: List<DiaryEntryEntity>,
         val totals: NutrimentTotals,
-        val time: String,
         val active: Boolean,
         val fiber: FiberTotal = FiberTotal.ZERO,
         /** Приём, отделённый от своего начала репликой персонажа. */
@@ -140,7 +137,7 @@ sealed interface FeedItem {
      * Живёт до конца сессии экрана, как [Reply]: вопрос и ответ — разговор,
      * а не запись дневника.
      */
-    data class Question(val id: Int, val text: String, val time: String) : FeedItem {
+    data class Question(val id: Int, val text: String) : FeedItem {
         override val key get() = "question-$id"
     }
 
@@ -149,7 +146,7 @@ sealed interface FeedItem {
      *
      * @param done модель закончила: пока нет, вместо пустого текста — многоточие
      */
-    data class Answer(val id: Int, val text: String, val time: String, val done: Boolean) : FeedItem {
+    data class Answer(val id: Int, val text: String, val done: Boolean) : FeedItem {
         override val key get() = "answer-$id"
     }
 
@@ -160,7 +157,7 @@ sealed interface FeedItem {
      * взвешивания одной минутой в один элемент, а `LazyColumn` на повторяющемся
      * ключе падает.
      */
-    data class WeightLogged(val id: Int, val grams: Int, val time: String) : FeedItem {
+    data class WeightLogged(val id: Int, val grams: Int) : FeedItem {
         override val key get() = "weight-$id"
     }
 
@@ -187,7 +184,7 @@ sealed interface FeedItem {
     }
 
     /** Ответ на действие: «Отправлено: 2 сессии». Живёт до конца сессии экрана, как [WeightLogged]. */
-    data class Reply(val id: Int, val text: String, val time: String) : FeedItem {
+    data class Reply(val id: Int, val text: String) : FeedItem {
         override val key get() = "reply-$id"
     }
 
@@ -211,7 +208,6 @@ sealed interface FeedItem {
     data class Deleted(
         val id: Int,
         val entries: List<DiaryEntryEntity>,
-        val time: String,
         val restored: Boolean = false,
         val at: Long = 0,
     ) : FeedItem {
@@ -249,7 +245,6 @@ sealed interface FeedItem {
         val id: Long,
         val mascot: Mascot,
         val text: String,
-        val time: String,
         override val minute: Int,
         override val at: Long = Long.MAX_VALUE,
         /** Ссылка, которой можно поделиться, — адрес страницы дневника; `null` — делиться нечем. */
@@ -270,7 +265,6 @@ sealed interface FeedItem {
         val id: Long,
         val question: MascotQuestion,
         val text: String,
-        val time: String,
         override val minute: Int,
         override val at: Long = Long.MAX_VALUE,
         val choice: Choice? = null,
@@ -292,7 +286,6 @@ sealed interface FeedItem {
         val fromName: String,
         val food: String,
         val grams: Int,
-        val time: String,
         override val minute: Int,
         override val at: Long = Long.MAX_VALUE,
         val choice: Choice? = null,
@@ -309,7 +302,6 @@ sealed interface FeedItem {
         val id: Long,
         val label: String,
         val code: String,
-        val time: String,
         override val minute: Int,
         override val at: Long = Long.MAX_VALUE,
         val choice: Choice? = null,
@@ -434,7 +426,7 @@ fun groupIntoBubbles(
     if (entries.isEmpty()) return emptyList()
 
     val sorted = entries.sortedWith(compareBy({ it.createdAt }, { it.id }))
-    if (activeMeal == null) return pausedBubbles(sorted, breaks, zone)
+    if (activeMeal == null) return pausedBubbles(sorted, breaks)
     val groups = mutableListOf<MutableList<DiaryEntryEntity>>()
     val byMeal = HashMap<MealType, MutableList<DiaryEntryEntity>>()
     var lastSnack: MutableList<DiaryEntryEntity>? = null
@@ -472,7 +464,7 @@ fun groupIntoBubbles(
         ?.takeUnless { spokenAfter(it, Long.MAX_VALUE) }
 
     return groups.sortedBy { bubbleOrder(it, zone, it.first().id in continued) }.map { group ->
-        bubble(group, zone, active = group === activeGroup, continued = group.first().id in continued)
+        bubble(group, active = group === activeGroup, continued = group.first().id in continued)
     }
 }
 
@@ -480,7 +472,7 @@ fun groupIntoBubbles(
  * Сегодня пузырёк — это записанное подряд: пауза дольше четверти часа или чья-то реплика между
  * записями начинают новый, ниже. Не нужно гадать, в какой из пузырьков выше уехало блюдо.
  */
-private fun pausedBubbles(sorted: List<DiaryEntryEntity>, breaks: List<Long>, zone: TimeZone): List<FeedItem.Meal> {
+private fun pausedBubbles(sorted: List<DiaryEntryEntity>, breaks: List<Long>): List<FeedItem.Meal> {
     val groups = mutableListOf<MutableList<DiaryEntryEntity>>()
     for (entry in sorted) {
         val last = groups.lastOrNull()?.takeIf { group ->
@@ -489,14 +481,13 @@ private fun pausedBubbles(sorted: List<DiaryEntryEntity>, breaks: List<Long>, zo
         }
         if (last != null) last += entry else groups += mutableListOf(entry)
     }
-    return groups.map { bubble(it, zone, timed = true) }
+    return groups.map { bubble(it, timed = true) }
 }
 
 private const val BUBBLE_PAUSE_MS = 15 * 60 * 1000L
 
 private fun bubble(
     group: List<DiaryEntryEntity>,
-    zone: TimeZone,
     active: Boolean = false,
     continued: Boolean = false,
     timed: Boolean = false,
@@ -505,7 +496,6 @@ private fun bubble(
     meal = group.first().meal,
     entries = group,
     totals = group.fold(NutrimentTotals.ZERO) { acc, entry -> acc + entry.totals() },
-    time = formatTime(group.first().createdAt, zone),
     active = active,
     fiber = group.fiber(),
     continued = continued,

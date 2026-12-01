@@ -50,7 +50,6 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -66,7 +65,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.layout.LastBaseline
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.font.FontWeight
@@ -111,11 +109,8 @@ private const val BUBBLE_WIDTH = 0.88f
 private val BUBBLE_PADDING_H = 12.dp
 private val BUBBLE_PADDING_V = 8.dp
 
-/** Между концом фразы и временем. */
-private val TIME_GAP = 8.dp
-
-/** Время чуть ниже строки, а не на её линии: так оно читается подписью, а не словом фразы. */
-private val TIME_DROP = 3.dp
+/** Между концом фразы и кнопками ответа. */
+private val ANSWER_INLINE_GAP = 8.dp
 
 /**
  * Место персонажа у реплики. Крупнее, чем был аватар у каждой реплики:
@@ -191,7 +186,7 @@ fun MealBubble(
     }
     Vanishing(whole, narrow = false) {
         val name = { onName(item.entries) }.takeIf { item.entries.size > 1 }
-        // Раскрыто блюдо этого пузырька — у времени карандаш: правка всего блюда.
+        // Раскрыто блюдо этого пузырька — в углу карандаш: правка всего блюда.
         val pen = item.entries.firstOrNull { it.id == opened?.entryId }?.let { open -> { onEntry(open) } }
         val size = BubbleSize(resize, follow)
         val stacked = dishIds.isNotEmpty()
@@ -249,26 +244,14 @@ private fun TimedBubble(
         if (stacked) {
             Column(Modifier.weight(1f, fill = false).mealCard(item.key, size), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 item.entries.forEach { chip(it) }
-                Row(Modifier.align(Alignment.End), verticalAlignment = Alignment.Bottom) {
-                    PenSlot(onPen)
-                    Text(item.time, style = KcalTheme.type.time, color = KcalTheme.colors.onBubble2)
-                }
+                Box(Modifier.align(Alignment.End)) { PenSlot(onPen) }
             }
         } else {
-            // Еда — потоком, друг за другом, а время — в конце последней строки: ни пустой строки под ним,
-            // ни строки на каждый короткий продукт.
+            // Еда — потоком, друг за другом: не строка на каждый короткий продукт.
             TightFlow(
                 maxWidth = TIMED_FLOW_MAX,
                 spacing = 6.dp,
                 modifier = Modifier.weight(1f, fill = false).mealCard(item.key, size),
-                trailing = {
-                    Text(
-                        item.time,
-                        style = KcalTheme.type.time,
-                        color = KcalTheme.colors.onBubble2,
-                        modifier = Modifier.padding(start = TIME_GAP - 6.dp, bottom = 1.dp),
-                    )
-                },
             ) { item.entries.forEach { chip(it) } }
         }
     }
@@ -379,10 +362,9 @@ private fun PastBubble(
                         Text("Кл $fiber", style = type.macro.copy(fontWeight = FontWeight.W700), color = colors.fiber.onBubble)
                         Spacer(Modifier.width(12.dp))
                     }
-                    // Время — всегда у правого края, а не следом за макросами.
+                    // Карандаш — у правого края, а не следом за макросами.
                     Spacer(Modifier.weight(1f))
                     PenSlot(onPen)
-                    Text(item.time, style = type.time, color = colors.onBubble2)
                 }
             }
 
@@ -484,7 +466,7 @@ private fun DishChip(
     )
 }
 
-/** Карандаш у времени — правка всего блюда, пока оно раскрыто; собранному места не занимает. */
+/** Карандаш в углу пузырька — правка всего блюда, пока оно раскрыто; собранному места не занимает. */
 @Composable
 private fun PenSlot(onPen: (() -> Unit)?) {
     val colors = KcalTheme.colors
@@ -492,7 +474,7 @@ private fun PenSlot(onPen: (() -> Unit)?) {
     if (onPen != null) last = onPen
     AnimatedVisibility(
         visible = onPen != null,
-        // Место под карандашом растёт и сжимается вместе с пузырьком, той же долей: он выше подписи времени,
+        // Место под карандашом растёт и сжимается вместе с пузырьком, той же долей: он выше строки макросов,
         // и появлявшийся или пропадавший разом, он дёргал низ пузырька — в начале раскрытия и в конце сборки.
         enter = expandIn(tween(RESIZE_MS, easing = FastOutSlowInEasing), expandFrom = Alignment.BottomEnd) +
             fadeIn(tween(FADE_MS, delayMillis = PART_DELAY)) + scaleIn(tween(PART_MS, delayMillis = PART_DELAY, easing = DishSpring), initialScale = 0.6f),
@@ -632,56 +614,10 @@ fun IncomingBubble(
     }
 }
 
-/** Фраза в реплике приложения. С [time] — время в углу, в строку с концом фразы. */
+/** Фраза в реплике приложения. */
 @Composable
-private fun BubbleText(text: String, modifier: Modifier = Modifier, time: String? = null) {
-    if (time != null) {
-        TimedText(text, time, modifier)
-    } else {
-        Text(text, style = KcalTheme.type.body, color = KcalTheme.colors.text, modifier = modifier)
-    }
-}
-
-/**
- * Фраза со временем в углу — как в мессенджере.
- *
- * Время не занимает своей строки: оно встаёт в строку с концом фразы, чуть ниже
- * её, а пузырёк при нужде становится чуть шире. Последняя строка длинная — время
- * уходит строкой ниже, к правому краю. Где кончается последняя строка, знает
- * только раскладка текста, поэтому она запоминается прямо во время замера.
- */
-@Composable
-private fun TimedText(text: String, time: String, modifier: Modifier = Modifier) {
-    val colors = KcalTheme.colors
-    val laidOut = remember { arrayOfNulls<TextLayoutResult>(1) }
-
-    Layout(
-        content = {
-            Text(
-                remember(text) { mailLinked(text) },
-                style = KcalTheme.type.body,
-                color = colors.text,
-                onTextLayout = { laidOut[0] = it },
-            )
-            Text(time, style = KcalTheme.type.time, color = colors.text3)
-        },
-        modifier = modifier,
-    ) { measurables, constraints ->
-        val body = measurables[0].measure(constraints.copy(minWidth = 0))
-        val stamp = measurables[1].measure(Constraints())
-        val lastLineRight = laidOut[0]?.let { ceil(it.getLineRight(it.lineCount - 1)).toInt() } ?: body.width
-        val slot = timeSlot(body.width, lastLineRight, stamp.width, TIME_GAP.roundToPx(), constraints.maxWidth)
-        val stampY = if (slot.inline) {
-            body[LastBaseline] + TIME_DROP.roundToPx() - stamp[LastBaseline]
-        } else {
-            body.height
-        }
-        val width = constraints.constrainWidth(slot.width)
-        layout(width, constraints.constrainHeight(maxOf(body.height, stampY + stamp.height))) {
-            body.place(0, 0)
-            stamp.place(width - stamp.width, stampY)
-        }
-    }
+private fun BubbleText(text: String, modifier: Modifier = Modifier) {
+    Text(remember(text) { mailLinked(text) }, style = KcalTheme.type.body, color = KcalTheme.colors.text, modifier = modifier)
 }
 
 /** Заголовок реплики приложения. */
@@ -786,7 +722,7 @@ private val OUTLINE_ALPHA = floatArrayOf(0.85f, 0.6f, 0.4f, 0.25f)
 /** Корзинка тише текста: действие на случай, а не главное в пузырьке. */
 private const val HIDE_ALPHA = 0.7f
 
-/** Кнопка ответа — небольшая, в строке со временем; строка этой высоты и после ответа — пузырёк не прыгает. */
+/** Кнопка ответа — небольшая, в строку с концом фразы; строка этой высоты и после ответа — пузырёк не прыгает. */
 private const val ANSWER_DP = 32
 
 /**
@@ -964,8 +900,6 @@ fun QuestionBubble(item: FeedItem.Question) {
             verticalAlignment = Alignment.Bottom,
         ) {
             Text(item.text, style = KcalTheme.type.body, color = colors.onBubble, modifier = Modifier.weight(1f, fill = false))
-            Spacer(Modifier.width(TIME_GAP))
-            Text(item.time, style = KcalTheme.type.time, color = colors.onBubble2)
         }
     }
 }
@@ -976,7 +910,6 @@ fun AnswerBubble(item: FeedItem.Answer) {
     IncomingBubble(item) {
         when {
             item.text.isEmpty() -> BubbleText("…")
-            item.done -> BubbleText(item.text, time = item.time)
             else -> BubbleText(item.text)
         }
     }
@@ -986,7 +919,7 @@ fun AnswerBubble(item: FeedItem.Answer) {
 @Composable
 fun WeightBubble(item: FeedItem.WeightLogged) {
     IncomingBubble(item) {
-        BubbleText("Записал ${formatKg(item.grams)}", time = item.time)
+        BubbleText("Записал ${formatKg(item.grams)}")
     }
 }
 
@@ -994,7 +927,7 @@ fun WeightBubble(item: FeedItem.WeightLogged) {
 @Composable
 fun ReplyBubble(item: FeedItem.Reply) {
     IncomingBubble(item) {
-        BubbleText(item.text, time = item.time)
+        BubbleText(item.text)
     }
 }
 
@@ -1007,16 +940,11 @@ fun ReplyBubble(item: FeedItem.Reply) {
  */
 @Composable
 fun DeletedBubble(item: FeedItem.Deleted, onUndo: () -> Unit, onHide: () -> Unit) {
-    val colors = KcalTheme.colors
-
     IncomingBubble(item, onHide = onHide) {
-        // Время — в строку с кнопкой, у правого края: своей строки ему не нужно.
-        Column(Modifier.width(IntrinsicSize.Max)) {
+        Column {
             BubbleText(deletedText(item.entries))
-            Row(Modifier.fillMaxWidth().padding(top = 8.dp), verticalAlignment = Alignment.Bottom) {
+            Box(Modifier.padding(top = 8.dp)) {
                 AnswerChip("Вернуть", chosen = if (item.restored) true else null, primary = true, onClick = onUndo)
-                Spacer(Modifier.weight(1f).widthIn(min = TIME_GAP))
-                Text(item.time, style = KcalTheme.type.time, color = colors.text3)
             }
         }
     }
@@ -1035,7 +963,7 @@ private const val DELETED_NAMED = 3
 /**
  * Сообщение персонажа — из шторки или ответ на имя и согласие.
  *
- * Обычный входящий пузырёк со временем: персонаж в переписке такой же
+ * Обычный входящий пузырёк: персонаж в переписке такой же
  * собеседник, как в шторке, и его слова стоят там же, где были сказаны.
  */
 @Composable
@@ -1049,7 +977,7 @@ fun SaidBubble(item: FeedItem.Said, onHide: (() -> Unit)? = null) {
         trailing = link?.let { { ShareButton(onClick = { share.share(it) }) } },
         onHide = onHide,
     ) {
-        BubbleText(item.text, time = item.time)
+        BubbleText(item.text)
     }
 }
 
@@ -1090,7 +1018,7 @@ fun AskBubble(item: FeedItem.Ask, onYes: () -> Unit, onNo: () -> Unit, onHide: (
         MascotQuestion.DISH -> "Расскажи" to "Не сейчас"
     }
     IncomingBubble(item, onHide = onHide, hideLater = true) {
-        Answerable(item.choice, yes, no, onYes, onNo, item.text, item.time)
+        Answerable(item.choice, yes, no, onYes, onNo, item.text)
     }
 }
 
@@ -1128,7 +1056,7 @@ fun NearbyBubble(item: FeedItem.Nearby, onSend: (String) -> Unit) {
 @Composable
 fun OfferBubble(item: FeedItem.Offer, onYes: () -> Unit, onNo: () -> Unit, onHide: (() -> Unit)? = null) {
     IncomingBubble(item, onHide = onHide, hideLater = true) {
-        Answerable(item.choice, "Записать", "Не надо", onYes, onNo, peerOffer(item.fromName, item.food, item.grams), item.time)
+        Answerable(item.choice, "Записать", "Не надо", onYes, onNo, peerOffer(item.fromName, item.food, item.grams))
     }
 }
 
@@ -1140,21 +1068,21 @@ fun OfferBubble(item: FeedItem.Offer, onYes: () -> Unit, onNo: () -> Unit, onHid
 @Composable
 fun BrowserBubble(item: FeedItem.Browser, onYes: () -> Unit, onNo: () -> Unit, onHide: (() -> Unit)? = null) {
     IncomingBubble(item, onHide = onHide, hideLater = true) {
-        Answerable(item.choice, "Пустить", "Нет", onYes, onNo, browserAsks(item.label, item.code), item.time)
+        Answerable(item.choice, "Пустить", "Нет", onYes, onNo, browserAsks(item.label, item.code))
     }
 }
 
 /**
- * Реплика с ответом в две тихие кнопки рядом со временем: галочка — да, крестик — нет. Пузырёк не растёт
+ * Реплика с ответом в две тихие кнопки: галочка — да, крестик — нет. Пузырёк не растёт
  * и не кричит цветом; слова ответов — подпись для экранного диктора. Ответили — на месте кнопок остаётся
  * выбранное словом («✓ Сказать»), и второй тап ничего не запускает.
  *
- * Кнопки со временем встают в строку с концом фразы, если там хватает места, как время в мессенджере;
+ * Кнопки встают в строку с концом фразы, если там хватает места, как время в мессенджере;
  * иначе — строкой ниже. Место меряется по самому широкому варианту строки — кнопкам или любому ответу
  * словом, — поэтому после ответа пузырёк не перескакивает.
  */
 @Composable
-private fun Answerable(chosen: Choice?, yes: String, no: String, onYes: () -> Unit, onNo: () -> Unit, text: String, time: String) {
+private fun Answerable(chosen: Choice?, yes: String, no: String, onYes: () -> Unit, onNo: () -> Unit, text: String) {
     val colors = KcalTheme.colors
     val laidOut = remember { arrayOfNulls<TextLayoutResult>(1) }
     val footer: @Composable (Choice?) -> Unit = { state ->
@@ -1171,7 +1099,6 @@ private fun Answerable(chosen: Choice?, yes: String, no: String, onYes: () -> Un
                 Choice.YES -> Answered(Icons.Default.Check, yes, colors.carb.fill)
                 Choice.NO -> Answered(Icons.Default.Close, no, colors.text3)
             }
-            Text(time, style = KcalTheme.type.time, color = colors.text3)
         }
     }
     Layout(
@@ -1192,7 +1119,7 @@ private fun Answerable(chosen: Choice?, yes: String, no: String, onYes: () -> Un
         val text = laidOut[0]
         val last = (text?.lineCount ?: 1) - 1
         val lastLineRight = text?.let { ceil(it.getLineRight(last)).toInt() } ?: body.width
-        val slot = timeSlot(body.width, lastLineRight, widest.width, TIME_GAP.roundToPx(), constraints.maxWidth)
+        val slot = timeSlot(body.width, lastLineRight, widest.width, ANSWER_INLINE_GAP.roundToPx(), constraints.maxWidth)
         val placed = footerPlacement(
             inline = slot.inline,
             lastLineTop = text?.getLineTop(last)?.toInt() ?: 0,

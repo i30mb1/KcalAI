@@ -304,7 +304,6 @@ private fun MealCard(
     val colors = KcalTheme.colors
     val type = KcalTheme.type
     val totals = entries.totals()
-    val time = entries.firstOrNull()?.time.orEmpty()
     // У каждого блюда пузырька своё раскрытие: другое блюдо — одно собирается, другое раскрывается.
     val trees = remember { HashMap<Long, MutableTransitionState<Boolean>>() }
     entries.filter { it.parts != null }.forEach { entry ->
@@ -312,7 +311,7 @@ private fun MealCard(
         val target = dish.open == entry.id
         if (state.targetState != target) state.targetState = target
     }
-    // Раскрыто блюдо этого пузырька — у времени карандаш: правка веса всей записи.
+    // Раскрыто блюдо этого пузырька — в углу карандаш: правка веса всей записи.
     val pen = entries.firstOrNull { it.id == dish.open && editing != it.id }?.let { open -> { onEdit(open.id) } }
     val chips: @Composable () -> Unit = {
         entries.forEach { entry ->
@@ -390,10 +389,7 @@ private fun MealCard(
             Spacer(Modifier.width(10.dp))
             Column(card, verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 chips()
-                Row(Modifier.align(Alignment.End), verticalAlignment = Alignment.Bottom) {
-                    DishPen(pen)
-                    Text(time, style = type.time, color = colors.onBubble2)
-                }
+                Box(Modifier.align(Alignment.End)) { DishPen(pen) }
             }
         }
         return
@@ -430,12 +426,11 @@ private fun MealCard(
                 } else {
                     TightFlow(maxWidth = room, spacing = 7.dp) { chips() }
                 }
-                // Время — всегда у правого края, а не следом за макросами.
+                // Карандаш — у правого края, а не следом за макросами.
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     macros(true)
                     Spacer(Modifier.weight(1f))
                     DishPen(pen)
-                    if (time.isNotEmpty()) Text(time, style = type.time, color = colors.onBubble2)
                 }
             }
         }

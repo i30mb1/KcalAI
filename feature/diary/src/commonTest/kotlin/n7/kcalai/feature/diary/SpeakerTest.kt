@@ -63,8 +63,8 @@ class SpeakerTest {
     fun `остальное говорит Яйцо`() {
         assertEquals(Mascot.EGG, speakerOf(FeedItem.Summary("Доброе утро", outline = null)))
         assertEquals(Mascot.EGG, speakerOf(FeedItem.NotFound("хрючево")))
-        assertEquals(Mascot.EGG, speakerOf(FeedItem.WeightLogged(id = 1, grams = 82_400, time = "08:00")))
-        assertEquals(Mascot.EGG, speakerOf(FeedItem.Reply(id = 1, text = "Отправлено", time = "08:00")))
+        assertEquals(Mascot.EGG, speakerOf(FeedItem.WeightLogged(id = 1, grams = 82_400)))
+        assertEquals(Mascot.EGG, speakerOf(FeedItem.Reply(id = 1, text = "Отправлено")))
         assertEquals(Mascot.EGG, speakerOf(FeedItem.Outbox(OutboxCount(scans = 1, products = 0), sending = false)))
     }
 
@@ -78,12 +78,12 @@ class SpeakerTest {
 
     @Test
     fun `сообщение говорит его автор`() {
-        assertEquals(Mascot.BUTTER, speakerOf(FeedItem.Said(id = 1, mascot = Mascot.BUTTER, text = "Мур.", time = "10:00", minute = 600)))
+        assertEquals(Mascot.BUTTER, speakerOf(FeedItem.Said(id = 1, mascot = Mascot.BUTTER, text = "Мур.", minute = 600)))
     }
 
     @Test
     fun `имя спрашивает Яйцо разрешение писать — Зёрнышко`() {
-        fun ask(question: MascotQuestion) = FeedItem.Ask(id = 1, question = question, text = question.text, time = "10:00", minute = 600)
+        fun ask(question: MascotQuestion) = FeedItem.Ask(id = 1, question = question, text = question.text, minute = 600)
 
         assertEquals(Mascot.EGG, speakerOf(ask(MascotQuestion.NAME)))
         assertEquals(Mascot.GRAIN, speakerOf(ask(MascotQuestion.WRITE)))
