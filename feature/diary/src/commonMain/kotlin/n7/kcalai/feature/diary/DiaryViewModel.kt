@@ -74,6 +74,7 @@ import n7.kcalai.model.Sex
 import n7.kcalai.model.dayLabel
 import n7.kcalai.model.fiberSpeech
 import n7.kcalai.model.formatDayFull
+import n7.kcalai.model.formatTime
 import n7.kcalai.model.parseFoodRef
 import n7.kcalai.model.Dish
 import n7.kcalai.model.DishPart
@@ -1269,8 +1270,9 @@ class DiaryViewModel(
         input.value = ""
         answer.value = null
 
-        val asked = FeedItem.Question(nextReplyId(), question.trim())
-        val reply = FeedItem.Answer(nextReplyId(), text = "", done = false)
+        val time = formatTime(nowMillis(), zone)
+        val asked = FeedItem.Question(nextReplyId(), question.trim(), time)
+        val reply = FeedItem.Answer(nextReplyId(), text = "", time = time, done = false)
         val day = shownDay
         sessionReplies.value += listOf(DayReply(day, asked), DayReply(day, reply))
 
@@ -1287,7 +1289,7 @@ class DiaryViewModel(
                 Log.e(TAG, "нейросеть не ответила на «${asked.text}»", error)
             }
             val final = text.trim().ifEmpty { NO_ANSWER }
-            updateAnswer(reply.id) { it.copy(text = final, done = true) }
+            updateAnswer(reply.id) { it.copy(text = final, time = formatTime(nowMillis(), zone), done = true) }
         }
     }
 
@@ -1734,6 +1736,7 @@ class DiaryViewModel(
             val item = FeedItem.Deleted(
                 id = previous?.id ?: nextReplyId(),
                 entries = previous?.entries.orEmpty() + snapshot,
+                time = formatTime(now, zone),
                 at = now,
             )
             sessionReplies.value = sessionReplies.value.filterNot { it === recent } + DayReply(day = snapshot.dateEpochDay, item = item)
@@ -1998,6 +2001,7 @@ class DiaryViewModel(
             item = FeedItem.Reply(
                 id = nextReplyId(),
                 text = text,
+                time = formatTime(nowMillis(), zone),
             ),
         )
     }
@@ -2012,6 +2016,7 @@ class DiaryViewModel(
             fromName = fromName,
             food = displayName,
             grams = grams,
+            time = formatTime(createdAt, zone),
             minute = local.hour * 60 + local.minute,
             at = createdAt,
             choice = choice,
@@ -2066,6 +2071,7 @@ class DiaryViewModel(
             id = id,
             label = label,
             code = code,
+            time = formatTime(createdAt, zone),
             minute = local.hour * 60 + local.minute,
             at = createdAt,
             choice = choice,
@@ -2151,14 +2157,16 @@ class DiaryViewModel(
     private fun MascotMessageEntity.toFeedItem(address: String?): FeedItem.Message {
         val local = Instant.fromEpochMilliseconds(createdAt).toLocalDateTime(zone)
         val minute = local.hour * 60 + local.minute
+        val time = formatTime(createdAt, zone)
         val asked = question
         return if (asked != null) {
-            FeedItem.Ask(id, asked, text, minute, at = createdAt, choice = choice)
+            FeedItem.Ask(id, asked, text, time, minute, at = createdAt, choice = choice)
         } else {
             FeedItem.Said(
                 id,
                 mascot,
                 text,
+                time,
                 minute,
                 at = createdAt,
                 share = address?.takeIf { topic == Topic.WEB_ADDRESS.name },
@@ -2316,6 +2324,7 @@ class DiaryViewModel(
                 item = FeedItem.WeightLogged(
                     id = nextReplyId(),
                     grams = grams,
+                    time = formatTime(nowMillis(), zone),
                 ),
             )
             recompute(shownEntries)

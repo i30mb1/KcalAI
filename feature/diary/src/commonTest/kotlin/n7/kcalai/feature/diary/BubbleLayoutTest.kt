@@ -74,8 +74,8 @@ class BubbleLayoutTest {
 
     @Test
     fun `реплики одной стороны подряд — тесно смена стороны — просторнее`() {
-        val reply = FeedItem.Reply(id = 1, text = "Отправлено")
-        val weight = FeedItem.WeightLogged(id = 2, grams = 82_400)
+        val reply = FeedItem.Reply(id = 1, text = "Отправлено", time = "09:00")
+        val weight = FeedItem.WeightLogged(id = 2, grams = 82_400, time = "09:01")
 
         assertEquals(SAME_SIDE_GAP, gapBefore(reply, weight))
         assertEquals(SAME_SIDE_GAP, gapBefore(meal(), meal()))
@@ -86,8 +86,8 @@ class BubbleLayoutTest {
 
     @Test
     fun `вопрос к дневнику стоит на стороне человека ответ на него — на стороне приложения`() {
-        val question = FeedItem.Question(id = 1, text = "сколько белка?")
-        val answer = FeedItem.Answer(id = 2, text = "62 г", done = true)
+        val question = FeedItem.Question(id = 1, text = "сколько белка?", time = "09:00")
+        val answer = FeedItem.Answer(id = 2, text = "62 г", time = "09:00", done = true)
 
         assertEquals(SAME_SIDE_GAP, gapBefore(meal(), question))
         assertEquals(SIDE_CHANGE_GAP, gapBefore(question, answer))
@@ -100,7 +100,7 @@ class BubbleLayoutTest {
 
         assertEquals(0.dp, gapBefore(null, separator))
         assertEquals(SIDE_CHANGE_GAP, gapBefore(separator, meal()))
-        assertEquals(SIDE_CHANGE_GAP, gapBefore(separator, FeedItem.Reply(id = 1, text = "Привет")))
+        assertEquals(SIDE_CHANGE_GAP, gapBefore(separator, FeedItem.Reply(id = 1, text = "Привет", time = "09:00")))
     }
 
     private fun meal(): FeedItem = groupIntoBubbles(

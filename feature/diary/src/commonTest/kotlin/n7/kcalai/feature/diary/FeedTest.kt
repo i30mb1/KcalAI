@@ -59,6 +59,7 @@ class FeedTest {
 
         assertEquals(listOf(listOf(1L, 2L, 3L), listOf(4L)), bubbles.map { bubble -> bubble.entries.map { it.id } })
         assertEquals(listOf(true, true), bubbles.map { it.timed })
+        assertEquals(listOf("13:00", "13:45"), bubbles.map { it.time })
         assertEquals(listOf(false, false), bubbles.map { it.active }, "куда добавится, не гадают: вниз")
     }
 
@@ -70,7 +71,7 @@ class FeedTest {
             zone,
         )
 
-        assertEquals(listOf(listOf(1L), listOf(2L)), bubbles.map { bubble -> bubble.entries.map { it.id } })
+        assertEquals(listOf("18:00", "19:00"), bubbles.map { it.time })
     }
 
     // --- Пузырьки ------------------------------------------------------------------------
@@ -88,6 +89,7 @@ class FeedTest {
 
         assertEquals(1, bubbles.size)
         assertEquals(2, bubbles.single().entries.size)
+        assertEquals("08:00", bubbles.single().time)
         assertEquals(200, bubbles.single().totals.kcal)
     }
 
@@ -275,7 +277,7 @@ class FeedTest {
             listOf(entry(1, hour = 8, meal = MealType.BREAKFAST), entry(2, hour = 13, meal = MealType.LUNCH)),
             zone,
         )
-        val said = FeedItem.Said(id = 7, mascot = Mascot.GRAIN, text = "Эй!", minute = 10 * 60 + 30)
+        val said = FeedItem.Said(id = 7, mascot = Mascot.GRAIN, text = "Эй!", time = "10:30", minute = 10 * 60 + 30)
 
         assertEquals(listOf(bubbles[0], said, bubbles[1]), interleave(bubbles, listOf(said), zone))
     }
@@ -283,7 +285,7 @@ class FeedTest {
     @Test
     fun `сообщение в ту же минуту что запись — после неё`() {
         val bubbles = groupIntoBubbles(listOf(entry(1, hour = 8, meal = MealType.BREAKFAST)), zone)
-        val said = FeedItem.Said(id = 7, mascot = Mascot.EGG, text = "Принято.", minute = 8 * 60)
+        val said = FeedItem.Said(id = 7, mascot = Mascot.EGG, text = "Принято.", time = "08:00", minute = 8 * 60)
 
         assertEquals(listOf(bubbles[0], said), interleave(bubbles, listOf(said), zone))
     }
@@ -295,8 +297,8 @@ class FeedTest {
     @Test
     fun `сообщение написанное до записи в ту же минуту — перед ней`() {
         val bubbles = groupIntoBubbles(listOf(entry(1, hour = 8, meal = MealType.BREAKFAST)), zone)
-        val asked = FeedItem.Said(id = 7, mascot = Mascot.GRAIN, text = "Время завтрака!", minute = 8 * 60, at = at(8) - 5_000)
-        val answered = FeedItem.Said(id = 8, mascot = Mascot.GRAIN, text = "Записал!", minute = 8 * 60, at = at(8) + 2_000)
+        val asked = FeedItem.Said(id = 7, mascot = Mascot.GRAIN, text = "Время завтрака!", time = "08:00", minute = 8 * 60, at = at(8) - 5_000)
+        val answered = FeedItem.Said(id = 8, mascot = Mascot.GRAIN, text = "Записал!", time = "08:00", minute = 8 * 60, at = at(8) + 2_000)
 
         assertEquals(listOf(asked, bubbles[0], answered), interleave(bubbles, listOf(asked, answered), zone))
     }
@@ -312,6 +314,7 @@ class FeedTest {
             id = 7,
             question = MascotQuestion.NAME,
             text = MascotQuestion.NAME.text,
+            time = "08:00",
             minute = 8 * 60,
             at = at(8) + 1_000,
             choice = Choice.NO,
@@ -326,7 +329,7 @@ class FeedTest {
             listOf(entry(1, hour = 8, meal = MealType.BREAKFAST), entry(2, hour = 19, meal = MealType.DINNER)),
             zone,
         )
-        val said = FeedItem.Said(id = 7, mascot = Mascot.GRAIN, text = "Обед где-то бегает?", minute = 14 * 60)
+        val said = FeedItem.Said(id = 7, mascot = Mascot.GRAIN, text = "Обед где-то бегает?", time = "14:00", minute = 14 * 60)
         val body = interleave(bubbles, listOf(said), zone)
         val gap = MealGap(MealType.LUNCH, typicalHour = 13, suggestions = emptyList())
 

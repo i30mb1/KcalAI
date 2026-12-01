@@ -53,8 +53,8 @@ class MascotPlacementTest {
 
     @Test
     fun `у последней видимой реплики — не у первой`() {
-        val older = FeedItem.Reply(id = 1, text = "раньше")
-        val newer = FeedItem.Reply(id = 2, text = "сейчас")
+        val older = FeedItem.Reply(id = 1, text = "раньше", time = "08:00")
+        val newer = FeedItem.Reply(id = 2, text = "сейчас", time = "09:00")
         val places = mascotPlaces(listOf(greeting, older, newer, gap), shownKeys = setOf(greeting.key, older.key, newer.key, gap.key), chipOwner = null)
 
         assertEquals(MascotPlace.Reply(newer.key), places[Mascot.EGG])
