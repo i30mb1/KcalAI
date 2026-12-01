@@ -175,7 +175,7 @@ fun DiaryRoute(viewModel: DiaryViewModel, labelDebug: Boolean = false) {
             dish = overlay.dish,
             onSaveDish = { name, grams -> viewModel.onSaveDishParts(overlay.entry, name, grams) },
             onSave = { grams, meal, name -> viewModel.onSaveEntry(overlay.entry, grams, meal, name) },
-            onSaveProduct = { name, per100 -> viewModel.onCorrectProduct(overlay.entry, name, per100) },
+            onSaveProduct = { name, per100, shortName -> viewModel.onCorrectProduct(overlay.entry, name, per100, shortName) },
             onDelete = { viewModel.onDeleteEntry(overlay.entry) },
             onDismiss = viewModel::onDismissOverlay,
         )

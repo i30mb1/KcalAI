@@ -1684,10 +1684,13 @@ class DiaryViewModel(
      * Шит остаётся открытым и уже с поправленным продуктом: порцию считают по новым
      * цифрам, а следующая правка сравнивается с ними, а не с тем, что было при открытии.
      */
-    fun onCorrectProduct(entry: DiaryEntryEntity, name: String, per100: Nutriments) {
+    fun onCorrectProduct(entry: DiaryEntryEntity, name: String, per100: Nutriments, shortName: String? = null) {
+        // Короткое имя из правки продукта — как из заголовка порции: другое — у всех записей продукта, пустое — снова сокращённое.
+        val renamed = shortName?.trim()?.takeIf { it != entry.shortName.orEmpty() }
         overlay.value = Overlay.EditEntry(
             entry.copy(
                 displayName = name.trim().ifBlank { entry.displayName },
+                shortName = if (renamed != null) renamed.ifEmpty { null } else entry.shortName,
                 kcal100 = per100.kcal100,
                 prot100 = per100.prot100,
                 fat100 = per100.fat100,
@@ -1698,6 +1701,7 @@ class DiaryViewModel(
         )
         viewModelScope.launch {
             diary.correctProduct(entry, name, per100, nowMillis())
+            if (renamed != null) diary.rename(entry.id, renamed, nowMillis())
             // Правка продукта с кодом легла в очередь — Яйцо предложит ею поделиться.
             refreshOutbox()
         }

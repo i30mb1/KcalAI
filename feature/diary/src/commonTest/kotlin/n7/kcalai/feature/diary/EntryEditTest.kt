@@ -20,6 +20,7 @@ import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
+import n7.kcalai.database.feedName
 import n7.kcalai.model.FiberTotal
 import n7.kcalai.model.Mascot
 import n7.kcalai.model.MealType
@@ -86,6 +87,21 @@ class EntryEditTest {
 
         assertEquals("Кола к обеду", harness.diaryDao.findById(today.id)?.shortName)
         assertEquals("Кола к обеду", harness.diaryDao.findById(yesterday.id)?.shortName)
+    }
+
+    /** Короткое имя правится и в правке продукта: ложится у продукта, и шит порции уже с ним. */
+    @Test
+    fun `короткое имя из правки продукта — у записи и в открытом шите`() = runTest(dispatcher) {
+        val entry = harness.addEntry("Высокобелковый Коктейль Со Вкусом Липы И Мелиссы", grams = 200, meal = MealType.LUNCH, kcal100 = 60)
+        val vm = screen()
+        vm.onEditEntry(entry)
+        val per100 = Nutriments(kcal100 = 60, prot100 = 1_000, fat100 = 100, carb100 = 300)
+
+        vm.onCorrectProduct(entry, entry.displayName, per100, shortName = "Протеиновый коктейль")
+        advanceUntilIdle()
+
+        assertEquals("Протеиновый коктейль", harness.diaryDao.findById(entry.id)?.shortName)
+        assertEquals("Протеиновый коктейль", assertIs<Overlay.EditEntry>(vm.state.value.overlay).entry.feedName)
     }
 
     /** Сегодня приёмы не называют — и в правке их не выбирают; у прошлого дня выбирают. */

@@ -70,11 +70,28 @@ class ShortNameTest {
         val long = "Сгущённое молоко цельное с сахаром ГОСТ 31688-2012, 380 г"
         assertEquals(false, needsShortName("Кешью жареный"))
         assertEquals(true, needsShortName(long))
-        assertEquals("Сгущённое молоко цельное с сахаром", shortNameShown(long, typed = null))
-        assertEquals("Сгущённое молоко цельное с сахаром", shortNameToSave(long, typed = null))
+        assertEquals("Сгущённое молоко цельное", shortNameShown(long, typed = null))
+        assertEquals("Сгущённое молоко цельное", shortNameToSave(long, typed = null))
         assertEquals("Сгущёнка", shortNameToSave(long, typed = " Сгущёнка "))
         assertNull(shortNameToSave(long, typed = " "))
         assertNull(shortNameToSave("Кешью жареный", typed = "Кешью"))
+    }
+
+    /**
+     * Подсказка в поле смелее ленты: человек её видит и поправит. Хвосты «со вкусом…», «с сахаром»
+     * отрезаются, пока имя не влезет в строку, а Каждое Слово С Большой — как в предложении.
+     */
+    @Test
+    fun `подсказка короткого имени влезает в строку`() {
+        assertEquals("Высокобелковый коктейль", suggestShortName("Высокобелковый Коктейль Со Вкусом Липы И Мелиссы"))
+        assertEquals("Салат из свежих овощей", suggestShortName("Салат из свежих овощей с оливковым маслом"))
+        assertEquals("Йогурт питьевой Активиа 2,4%", suggestShortName("Йогурт питьевой Активиа 2,4% клубника-земляника 870 г"))
+        // Шума убрать хватило — дальше не режем.
+        assertEquals("Кешью жареный солёный", suggestShortName("Кешью жареный солёный 150 г, ГОСТ 1234-89"))
+        assertNull(suggestShortName("Кешью жареный"))
+        // Товары Open Food Facts — по-английски.
+        assertEquals("Protein shake", suggestShortName("Protein Shake With Linden And Melissa Flavour 330ml"))
+        SHORT_NAME_MAX.let { max -> assertEquals(true, suggestShortName("Хлеб 7 злаков нарезной в упаковке большой")!!.length <= max) }
     }
 
 }

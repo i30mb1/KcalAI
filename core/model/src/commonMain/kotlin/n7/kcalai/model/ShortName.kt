@@ -57,8 +57,41 @@ fun feedName(displayName: String, shortName: String?, foodRef: String?): String 
 /** Название длиннее строки ленты — при заведении продукта спрашивается короткое имя; у короткого поля нет. */
 fun needsShortName(name: String): Boolean = name.trim().length > SHORT_NAME_MAX
 
+/**
+ * Подсказка в поле короткого имени — смелее [shortNameOf]: её видит человек и поправит, если не так.
+ *
+ * Сначала уходит упаковочный шум. Не влезло в строку — остаётся само блюдо: всё с первого предлога
+ * или союза («со вкусом липы и мелиссы», «с сахаром») отрезается; не влезло и так — последние слова.
+ * «Каждое Слово С Большой», как пишут на упаковках, становится обычным предложением.
+ *
+ * @return `null` — название и так влезает
+ */
+fun suggestShortName(full: String): String? {
+    if (!needsShortName(full)) return null
+    var name = (shortNameOf(full) ?: full.trim().replace(SPACES, " ")).let(::sentenceCase)
+    if (name.length > SHORT_NAME_MAX) TAIL.find(name)?.let { name = name.substring(0, it.range.first).tidy() }
+    while (name.length > SHORT_NAME_MAX) name = name.substringBeforeLast(' ', "").tidy()
+    return name.takeIf { it.isNotBlank() }
+}
+
+private fun String.tidy(): String = trim().trim(',', ';', '-', '–', '—', '/', ' ')
+
+/** Где начинается хвост названия: предлог или союз перед уточнением, или запятая. */
+private val TAIL = Regex("(?:\\s+(?:со|с|и|в|во|для|без|на|with|and|in|for)\\s|,\\s+)", RegexOption.IGNORE_CASE)
+
+/** «Коктейль Со Вкусом Липы» -> «Коктейль со вкусом липы»; обычный регистр не трогается. */
+private fun sentenceCase(name: String): String {
+    val words = name.split(' ')
+    val titled = words.size >= 3 && words.all { word -> word.firstOrNull()?.let { !it.isLetter() || it.isUpperCase() } ?: true }
+    if (!titled) return name
+    return words.mapIndexed { index, word ->
+        // Аббревиатура («ГОСТ», «UHT») остаётся заглавной.
+        if (index == 0 || word.count(Char::isUpperCase) > 1) word else word.lowercase()
+    }.joinToString(" ")
+}
+
 /** Что в поле короткого имени: вписанное человеком, а пока не трогали ([typed] `null`) — предложенное. */
-fun shortNameShown(name: String, typed: String?): String = typed ?: shortNameOf(name).orEmpty()
+fun shortNameShown(name: String, typed: String?): String = typed ?: suggestShortName(name).orEmpty()
 
 /** Короткое имя к сохранению; `null` — поля нет или оно пустое: в ленте будет полное название. */
 fun shortNameToSave(name: String, typed: String?): String? =

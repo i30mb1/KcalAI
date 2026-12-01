@@ -83,6 +83,8 @@ import n7.kcalai.model.GoalMacros
 import n7.kcalai.model.Mascot
 import n7.kcalai.model.MealType
 import n7.kcalai.model.Nutriments
+import n7.kcalai.model.needsShortName
+import n7.kcalai.model.shortNameShown
 import n7.kcalai.model.Sex
 import n7.kcalai.model.formatCentigrams
 import n7.kcalai.model.parseFoodRef
@@ -488,7 +490,8 @@ fun EntrySheet(
     dish: Dish?,
     /** Сохранить порцию; [name] — короткое имя продукта в ленте, как его оставили в заголовке. */
     onSave: (grams: Int, meal: MealType, name: String) -> Unit,
-    onSaveProduct: (name: String, per100: Nutriments) -> Unit,
+    /** Поправить продукт; [shortName] — короткое имя из его правки, `null` — поля не было. */
+    onSaveProduct: (name: String, per100: Nutriments, shortName: String?) -> Unit,
     onSaveDish: (name: String, grams: List<Int>) -> Unit,
     onDelete: () -> Unit,
     onDismiss: () -> Unit,
@@ -525,8 +528,8 @@ fun EntrySheet(
         } else if (productMode) {
             ProductEditor(
                 entry = entry,
-                onSave = { name, per100 ->
-                    onSaveProduct(name, per100)
+                onSave = { name, per100, shortName ->
+                    onSaveProduct(name, per100, shortName)
                     productMode = false
                 },
                 onBack = { productMode = false },
@@ -932,9 +935,16 @@ private fun PortionTile(macro: Macro, centigrams: Int, modifier: Modifier) {
  * с поправленным продуктом, и следующая правка начинается с новых цифр.
  */
 @Composable
-private fun ProductEditor(entry: DiaryEntryEntity, onSave: (name: String, per100: Nutriments) -> Unit, onBack: () -> Unit) {
+private fun ProductEditor(
+    entry: DiaryEntryEntity,
+    onSave: (name: String, per100: Nutriments, shortName: String?) -> Unit,
+    onBack: () -> Unit,
+) {
     val colors = KcalTheme.colors
     var name by remember(entry) { mutableStateOf(entry.displayName) }
+    // Своё короткое имя продукта; нет — поле предлагает его само.
+    var shortName by remember(entry) { mutableStateOf(entry.shortName) }
+    val savedShortName = if (needsShortName(name)) shortNameShown(name, shortName).trim() else null
     var kcal by remember(entry) { mutableStateOf(entry.kcal100.toString()) }
     var prot by remember(entry) { mutableStateOf(entry.prot100.gramsField()) }
     var fat by remember(entry) { mutableStateOf(entry.fat100.gramsField()) }
@@ -948,6 +958,14 @@ private fun ProductEditor(entry: DiaryEntryEntity, onSave: (name: String, per100
             Modifier.padding(bottom = 14.dp),
         )
         NameField(name, onValueChange = { name = it })
+        // Длинное название растянуло бы чипс в ленте на две строки — под ним короткое имя, уже предложенное.
+        androidx.compose.animation.AnimatedVisibility(
+            visible = needsShortName(name),
+            enter = expandVertically() + fadeIn(),
+            exit = shrinkVertically() + fadeOut(),
+        ) {
+            ShortNameField(shortNameShown(name, shortName), onValueChange = { shortName = it })
+        }
 
         Row(
             modifier = Modifier.fillMaxWidth().padding(top = 7.dp),
@@ -996,7 +1014,7 @@ private fun ProductEditor(entry: DiaryEntryEntity, onSave: (name: String, per100
             WideButton(
                 text = "Сохранить",
                 enabled = per100 != null && name.isNotBlank(),
-                onClick = { if (per100 != null && name.isNotBlank()) onSave(name, per100) },
+                onClick = { if (per100 != null && name.isNotBlank()) onSave(name, per100, savedShortName) },
                 modifier = Modifier.weight(1f),
             )
         }

@@ -56,8 +56,8 @@ class ScanStateTest {
 
         card.name.type("Сгущённое молоко цельное с сахаром ГОСТ 31688-2012, 380 г")
         assertTrue(card.needsShortName)
-        assertEquals("Сгущённое молоко цельное с сахаром", card.shortNameShown)
-        assertEquals("Сгущённое молоко цельное с сахаром", card.savedShortName)
+        assertEquals("Сгущённое молоко цельное", card.shortNameShown)
+        assertEquals("Сгущённое молоко цельное", card.savedShortName)
 
         card.shortName = "Сгущёнка"
         assertEquals("Сгущёнка", card.savedShortName)

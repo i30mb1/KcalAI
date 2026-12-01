@@ -81,14 +81,14 @@ class NewProductFormTest {
         assertNull(pie.copy(shortName = "Пирог").savedShortName, "поле не показано — и не сохраняется")
     }
 
-    /** Длинное название — поле уже заполнено предложением: убран только упаковочный шум. */
+    /** Длинное название — поле уже заполнено предложением, которое влезает в строку ленты. */
     @Test
     fun `длинное название — короткое имя предложено и сохраняется`() {
         val milk = NewProductForm(name = "Сгущённое молоко цельное с сахаром ГОСТ 31688-2012, 380 г")
 
         assertTrue(milk.needsShortName)
-        assertEquals("Сгущённое молоко цельное с сахаром", milk.shortNameShown)
-        assertEquals("Сгущённое молоко цельное с сахаром", milk.savedShortName)
+        assertEquals("Сгущённое молоко цельное", milk.shortNameShown)
+        assertEquals("Сгущённое молоко цельное", milk.savedShortName)
     }
 
     /** Вписанное человеком не перебивается правкой названия; стёртое — имени нет. */
@@ -98,8 +98,8 @@ class NewProductFormTest {
 
         assertEquals("Сгущёнка", milk.copy(name = milk.name + " в банке").savedShortName)
         assertNull(milk.copy(shortName = "  ").savedShortName)
-        // Убрать нечего — поле пустое, имени нет, в ленте будет полное название.
-        assertEquals("", NewProductForm(name = "Салат из свежих овощей с оливковым маслом").shortNameShown)
+        // Упаковочного шума нет — подсказка отрезает хвост, чтобы влезло в строку.
+        assertEquals("Салат из свежих овощей", NewProductForm(name = "Салат из свежих овощей с оливковым маслом").shortNameShown)
     }
 
 }
