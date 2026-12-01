@@ -17,6 +17,7 @@ import { createPost } from './render/post.js';
 import { createMaterials, paperUniforms } from './render/materials.js';
 import { createPaperAudio } from './audio/paper.js';
 import { createMusic } from './audio/music.js';
+import { armSoundUnlock } from '../kcal/sound-unlock.js';
 import { createDayNight } from './render/daynight.js';
 import { createLife } from './life/life.js';
 import { createAnimals } from './life/animals.js';
@@ -69,6 +70,7 @@ async function boot() {
   const post = createPost({ renderer, scene, camera: follow.camera, quality });
   const audio = createPaperAudio({ muted });
   const music = createMusic({ audio });
+  if (window.KcalEmbedded) armSoundUnlock(window, audio);
   const daynight = createDayNight({ scene, night: params.get('night') === '1' });
   // ambient life + weather (leaves, snow, rain, birds, chimney smoke, fireflies ...): 2 draw calls; ?life=0 disables it
   const life = params.get('life') === '0' || CONFIG.life.enabled === false ? null : createLife({ scene, assets, wfc, world, daynight, camera: follow.camera, quality, seed });
