@@ -77,6 +77,8 @@ uiautomator = "2.4.1"
 [libraries]
 # Сборка для телефона с паком модели, как из Play: gradlew :app:installLocalRelease
 bundletool = { module = "com.android.tools.build:bundletool", version.ref = "bundletool" }
+# Нужна bundletool для работы с телефоном, но в его зависимостях не объявлена.
+kotlin-stdlib = { module = "org.jetbrains.kotlin:kotlin-stdlib", version.ref = "kotlin" }
 play-services-fitness = { module = "com.google.android.gms:play-services-fitness", version.ref = "playServicesFitness" }
 litertlm-android = { group = "com.google.ai.edge.litertlm", name = "litertlm-android", version.ref = "litertlm" }
 play-asset-delivery-ktx = { group = "com.google.android.play", name = "asset-delivery-ktx", version.ref = "playAssetDelivery" }

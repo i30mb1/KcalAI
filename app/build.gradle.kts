@@ -230,6 +230,7 @@ dependencies {
 
     debugImplementation(libs.androidx.compose.ui.tooling)
     bundletool(libs.bundletool)
+    bundletool(libs.kotlin.stdlib)
 
     testImplementation(libs.junit)
     androidTestImplementation(libs.androidx.espresso.core)
