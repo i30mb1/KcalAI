@@ -110,7 +110,7 @@ internal val ButterVoice: Voice = voice(Mascot.BUTTER) {
         val core = pool {
             +"Уже {gap} без еды. Я начинаю волноваться."
             +"Без еды уже {gap}. Ты как там?"
-            +"Последнее в дневнике — {last}, в {lastTime}. С тех пор тишина."
+            +"Последнее в дневнике — {last}. С тех пор тишина."
             +"{gap} без еды — для меня это вечность."
             +"Тихонько напоминаю: без еды уже {gap}."
             "Вечер, а последняя еда была в {lastTime}." given { it.partOfDay == PartOfDay.EVENING }

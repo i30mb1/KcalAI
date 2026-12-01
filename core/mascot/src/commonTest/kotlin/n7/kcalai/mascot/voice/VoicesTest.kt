@@ -161,6 +161,14 @@ class VoicesTest {
         }
     }
 
+    /** Что съедено последним, видно в ленте вместе со временем: «банан в 10:23» повторяет пузырёк над репликой. */
+    @Test
+    fun `последнюю еду называют без времени`() {
+        allLines.filter { "{last}" in it.text }.forEach { line ->
+            assertFalse("{lastTime}" in line.text, "«${line.text}» — время и так видно на пузырьке")
+        }
+    }
+
     @Test
     fun `в вариантах нет цифр`() {
         allLines.forEach { assertTrue(it.text.none(Char::isDigit), "цифра в «${it.text}»") }
