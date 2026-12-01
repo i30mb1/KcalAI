@@ -1,7 +1,7 @@
 // Gameplay layer (owner: orchestrator): exploration progress, scraps, lantern lighting and the
 // atlas map page. Each feature is one module with the same shape:
 //   create<Feature>(ctx) -> { update(dt), settle(), dispose(), ...own API }
-// ctx = { scene, renderer, world, wfc, traveller, follow, controls, lights, post, daynight, music, audio, life, assets,
+// ctx = { scene, renderer, world, wfc, traveller, follow, controls, lights, post, daynight, audio, life, assets,
 //         materials, progress, seed, quality, game }  (ctx.game = this object: features may call each other through it)
 // update order each tick (after world/life update): explore tracking -> scraps -> lanterns -> atlasmap.
 import { TILE_SIZE } from '../core/config.js';

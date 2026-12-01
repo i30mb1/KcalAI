@@ -281,7 +281,6 @@ export function createLanterns(ctx) {
     lit[e] = 1; lT[e] = 0; anyAnim = true;
     burst(lX[e], lY[e] + 0.05, lZ[e]);
     progress.light(lKey[e], lX[e], lZ[e]);
-    if (ctx.music && ctx.music.chime) ctx.music.chime('lantern');
     return true;
   }
 

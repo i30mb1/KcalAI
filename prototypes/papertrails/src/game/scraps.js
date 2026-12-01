@@ -421,7 +421,6 @@ vec3 scrapBend( vec3 p ) {
     byCell.delete(sl.ck);
     if (!progress.collect(d.key, d.kind, d.x, d.z)) { release(sl); return; }
     sl.state = PICK; sl.t = 0;
-    if (ctx.music && ctx.music.chime) ctx.music.chime('scrap');
     const n = progress.scrapCount(d.kind);
     if (S.flourishEvery > 0 && n > 0 && n % S.flourishEvery === 0) {
       for (let i = 0; i < S.flourishCount; i++) {

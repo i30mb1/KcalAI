@@ -16,7 +16,6 @@ import { createLights } from './render/lights.js';
 import { createPost } from './render/post.js';
 import { createMaterials, paperUniforms } from './render/materials.js';
 import { createPaperAudio } from './audio/paper.js';
-import { createMusic } from './audio/music.js';
 import { armSoundUnlock } from '../kcal/sound-unlock.js';
 import { createDayNight } from './render/daynight.js';
 import { createLife } from './life/life.js';
@@ -69,7 +68,6 @@ async function boot() {
   const views = createViews({ follow }); // V cycles camera views
   const post = createPost({ renderer, scene, camera: follow.camera, quality });
   const audio = createPaperAudio({ muted });
-  const music = createMusic({ audio });
   if (window.KcalEmbedded) armSoundUnlock(window, audio);
   const daynight = createDayNight({ scene, night: params.get('night') === '1' });
   // ambient life + weather (leaves, snow, rain, birds, chimney smoke, fireflies ...): 2 draw calls; ?life=0 disables it
@@ -77,14 +75,13 @@ async function boot() {
   // living animals (cats, sheep, hens, ducks ...): cut-paper cards on risen tiles, 2 draw calls; ?animals=0 disables them
   const animals = params.get('animals') === '0' || CONFIG.animals.enabled === false ? null : createAnimals({ scene, renderer, world, wfc, traveller, daynight, assets, seed, quality });
   // Gameplay progress is saved independently for each world seed.
-  const game = createGame({ scene, renderer, world, wfc, traveller, follow, controls, lights, post, daynight, music, audio, life, assets, materials, seed, quality, persist: !window.KcalEmbedded });
+  const game = createGame({ scene, renderer, world, wfc, traveller, follow, controls, lights, post, daynight, audio, life, assets, materials, seed, quality, persist: !window.KcalEmbedded });
   follow.setAssistGate(game.modal);
-  // N: day / night, M: music on / off (keys only - no on-screen UI)
+  // N: day / night (keys only - no on-screen UI)
   window.addEventListener('keydown', (e) => {
     if (e.repeat || e.ctrlKey || e.metaKey || e.altKey || window.KcalEmbedded) return; // KcalAI: буквы — для поля ввода
     if (e.code === 'KeyN') daynight.toggle();
     else if (e.code === 'KeyV' && !game.modal()) views.next();
-    else if (e.code === 'KeyM') music.toggle();
   });
 
   // The tiles cast shadows through BatchedMeshes, everything else through plain meshes.
