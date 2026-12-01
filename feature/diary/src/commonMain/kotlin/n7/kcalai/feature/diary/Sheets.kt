@@ -63,8 +63,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
@@ -92,6 +90,8 @@ import n7.kcalai.model.title
 import n7.kcalai.personal.TdeeEstimate
 import n7.kcalai.ui.CapsLabel
 import n7.kcalai.ui.KcalChip
+import androidx.compose.foundation.layout.widthIn
+import n7.kcalai.ui.ChipNumbers
 import n7.kcalai.ui.KcalShapes
 import n7.kcalai.ui.KcalTheme
 import n7.kcalai.ui.Macro
@@ -501,7 +501,10 @@ fun EntrySheet(
     var grams by remember(entry.grams) { mutableStateOf(entry.grams.toString()) }
     var meal by remember { mutableStateOf(entry.meal) }
     // Короткое имя — как в ленте; правится прямо в заголовке.
-    var name by remember(entry.feedName) { mutableStateOf(entry.feedName) }
+    // У длинного товара без своего имени — уже предложенное: сохранишь порцию — запомнится.
+    var name by remember(entry.feedName, entry.shortName) { mutableStateOf(portionTitle(entry)) }
+    // Пока имени нет, Яйцо говорит, что его можно поправить. Реплика — с открытия шита: интерфейс не прыгает.
+    val nameSpeech = remember(entry.shortName) { portionNameSpeech(entry) }
     var productMode by remember { mutableStateOf(false) }
     val anchors = remember { MascotAnchors() }
     val pointer = remember { StagePointer() }
@@ -534,7 +537,8 @@ fun EntrySheet(
                 },
                 onBack = { productMode = false },
             )
-        } else {
+        } else Column {
+            nameSpeech?.let { SheetSpeech(it, Modifier.padding(bottom = 14.dp)) }
             PortionEditor(
                 entry = entry,
                 dish = dish,
@@ -551,7 +555,7 @@ fun EntrySheet(
             )
         }
         MascotStage(
-            places = entrySheetPlaces(productMode),
+            places = entrySheetPlaces(productMode, nameSpeech = nameSpeech != null),
             anchors = anchors,
             pointer = pointer,
             input = grams,
@@ -964,7 +968,7 @@ private fun ProductEditor(
             enter = expandVertically() + fadeIn(),
             exit = shrinkVertically() + fadeOut(),
         ) {
-            ShortNameField(shortNameShown(name, shortName), onValueChange = { shortName = it })
+            ShortNameField(shortNameShown(name, shortName), onValueChange = { shortName = it }, grams = entry.grams)
         }
 
         Row(
@@ -1050,8 +1054,8 @@ private fun NameField(value: String, onValueChange: (String) -> Unit, placeholde
 }
 
 /**
- * Заголовок, который правится: короткое имя продукта в ленте. Выглядит заголовком, а тонкая линия под ним
- * говорит, что его можно поменять. Клавиатура — только по тапу. Стёрли — в ленте снова сокращённое название.
+ * Заголовок, который правится: короткое имя продукта в ленте. Плиткой, как поля ввода, — видно, что его можно
+ * поменять. Клавиатура — только по тапу. Стёрли — в ленте снова сокращённое название.
  */
 @Composable
 private fun TitleField(value: String, onValueChange: (String) -> Unit) {
@@ -1066,41 +1070,53 @@ private fun TitleField(value: String, onValueChange: (String) -> Unit) {
         modifier = Modifier
             .fillMaxWidth()
             .semantics { contentDescription = "Как звать в ленте" }
-            .drawBehind {
-                val y = size.height - 1.dp.toPx() / 2
-                drawLine(colors.chip, Offset(0f, y), Offset(size.width, y), strokeWidth = 1.dp.toPx())
-            }
-            .padding(bottom = 4.dp),
+            .clip(RoundedCornerShape(KcalShapes.tile))
+            .background(colors.bg)
+            .padding(horizontal = 12.dp, vertical = 10.dp),
     )
 }
 
 private const val SHORT_NAME_INPUT = 40
 
-/** Короткое имя нового продукта для ленты — под названием, мельче его. Стёрли — в ленте полное название. */
+/**
+ * Короткое имя продукта для ленты — под названием, видом чипса ленты: без подписей ясно, что так он будет
+ * зваться в ленте. Стёрли — в ленте полное название.
+ *
+ * @param grams вес порции, как на чипсе; `null` — порции ещё нет
+ */
 @Composable
-private fun ShortNameField(value: String, onValueChange: (String) -> Unit) {
+private fun ShortNameField(value: String, onValueChange: (String) -> Unit, grams: Int? = null) {
     val colors = KcalTheme.colors
-    BasicTextField(
-        value = value,
-        onValueChange = { onValueChange(it.take(SHORT_NAME_INPUT)) },
-        textStyle = KcalTheme.type.chip.copy(color = colors.text),
-        cursorBrush = SolidColor(colors.text),
-        singleLine = true,
-        keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = ImeAction.Done),
-        decorationBox = { field ->
-            Box {
-                if (value.isEmpty()) Text("Коротко — для ленты", style = KcalTheme.type.chip, color = colors.text3)
-                field()
-            }
-        },
-        modifier = Modifier
+    Box(
+        Modifier
             .padding(top = 7.dp)
-            .fillMaxWidth()
-            .semantics { contentDescription = "Как звать в ленте" }
-            .clip(RoundedCornerShape(KcalShapes.tile))
-            .background(colors.bg)
-            .padding(horizontal = 12.dp, vertical = 10.dp),
-    )
+            .clip(RoundedCornerShape(KcalShapes.bubble))
+            .background(colors.bubble)
+            .padding(6.dp),
+    ) {
+        KcalChip(onClick = null, background = colors.chipOnBubble) {
+            BasicTextField(
+                value = value,
+                onValueChange = { onValueChange(it.take(SHORT_NAME_INPUT)) },
+                textStyle = KcalTheme.type.chip.copy(color = colors.onBubble),
+                cursorBrush = SolidColor(colors.onBubble),
+                singleLine = true,
+                keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = ImeAction.Done),
+                decorationBox = { field ->
+                    Box {
+                        if (value.isEmpty()) Text("Коротко — для ленты", style = KcalTheme.type.chip, color = colors.onBubble2)
+                        field()
+                    }
+                },
+                modifier = Modifier
+                    .weight(1f, fill = false)
+                    .width(IntrinsicSize.Min)
+                    .widthIn(min = 120.dp)
+                    .semantics { contentDescription = "Как звать в ленте" },
+            )
+            grams?.let { ChipNumbers("· ${formatGrams(it)}", colors.onBubble2) }
+        }
+    }
 }
 
 /** Реплика Яйца в правке продукта: куда уйдут поправленные цифры. */
@@ -1111,9 +1127,9 @@ internal fun productSpeech(hasBarcode: Boolean): SheetLine = SheetLine(
 )
 
 /** Кто где стоит в шите записи: в правке продукта и блюда Яйцо у реплики, в остальное время все за сценой. */
-internal fun entrySheetPlaces(productMode: Boolean): Map<Mascot, MascotPlace> =
+internal fun entrySheetPlaces(productMode: Boolean, nameSpeech: Boolean = false): Map<Mascot, MascotPlace> =
     Mascot.entries.associateWith { mascot ->
-        if (productMode && mascot == Mascot.EGG) MascotPlace.Reply(SHEET_SPEECH_ANCHOR) else MascotPlace.Offstage
+        if ((productMode || nameSpeech) && mascot == Mascot.EGG) MascotPlace.Reply(SHEET_SPEECH_ANCHOR) else MascotPlace.Offstage
     }
 
 /**

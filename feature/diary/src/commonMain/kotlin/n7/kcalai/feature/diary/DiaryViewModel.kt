@@ -1673,7 +1673,8 @@ class DiaryViewModel(
             if (grams != entry.grams) personal.onGramsEdited(entry.id, grams, nowMillis())
             if (meal != entry.meal) diary.moveToMeal(entry.id, meal)
             // Имя в шите — короткое имя продукта: другое — у всех его записей; пустое — снова сокращённое.
-            if (name != null && name.trim() != entry.feedName) diary.rename(entry.id, name, nowMillis())
+            // У длинного товара без своего имени запоминается и предложенное: человек его видел и сохранил.
+            if (name != null && (name.trim() != entry.feedName || entry.awaitsShortName())) diary.rename(entry.id, name, nowMillis())
             diary.entry(entry.id)?.let { refreshOpen(it) }
         }
     }

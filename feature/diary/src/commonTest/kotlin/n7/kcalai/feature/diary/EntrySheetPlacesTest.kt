@@ -23,6 +23,14 @@ class EntrySheetPlacesTest {
         assertEquals(setOf(MascotPlace.Offstage), places.values.toSet())
     }
 
+    /** Длинный товар без своего имени: в порции Яйцо говорит про имя — у своей реплики. */
+    @Test
+    fun `в правке порции Яйцо выходит к реплике про имя`() {
+        val places = entrySheetPlaces(productMode = false, nameSpeech = true)
+
+        assertEquals(MascotPlace.Reply(SHEET_SPEECH_ANCHOR), places.getValue(Mascot.EGG))
+    }
+
     @Test
     fun `в правке продукта Яйцо говорит у реплики и остальные за сценой`() {
         val places = entrySheetPlaces(productMode = true)

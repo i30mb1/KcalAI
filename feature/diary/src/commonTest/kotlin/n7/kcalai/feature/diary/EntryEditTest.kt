@@ -89,6 +89,20 @@ class EntryEditTest {
         assertEquals("Кола к обеду", harness.diaryDao.findById(yesterday.id)?.shortName)
     }
 
+    /** Длинный товар без своего имени: сохранил порцию с предложенным именем — оно запомнилось, Яйцо больше не скажет. */
+    @Test
+    fun `сохранение порции запоминает предложенное имя длинного товара`() = runTest(dispatcher) {
+        val entry = harness.addEntry("Кешью жареный солёный 150 г, ГОСТ 1234-89", grams = 30, meal = MealType.LUNCH)
+        val vm = screen()
+
+        vm.onSaveEntry(entry, grams = 30, meal = MealType.LUNCH, name = portionTitle(entry))
+        advanceUntilIdle()
+
+        val saved = harness.diaryDao.findById(entry.id)!!
+        assertEquals("Кешью жареный солёный", saved.shortName)
+        assertNull(portionNameSpeech(saved))
+    }
+
     /** Короткое имя правится и в правке продукта: ложится у продукта, и шит порции уже с ним. */
     @Test
     fun `короткое имя из правки продукта — у записи и в открытом шите`() = runTest(dispatcher) {
