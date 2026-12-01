@@ -1,4 +1,5 @@
 [versions]
+bundletool = "1.18.3"
 playServicesFitness = "21.3.0"
 agp = "9.5.1"
 # Новее встроенного в AGP 9.3.2 (2.2.10): iOS-клибы Compose Multiplatform 1.12 собраны 2.3.20,
@@ -74,6 +75,8 @@ espressoCore = "3.7.0"
 uiautomator = "2.4.1"
 
 [libraries]
+# Сборка для телефона с паком модели, как из Play: gradlew :app:installLocalRelease
+bundletool = { module = "com.android.tools.build:bundletool", version.ref = "bundletool" }
 play-services-fitness = { module = "com.google.android.gms:play-services-fitness", version.ref = "playServicesFitness" }
 litertlm-android = { group = "com.google.ai.edge.litertlm", name = "litertlm-android", version.ref = "litertlm" }
 play-asset-delivery-ktx = { group = "com.google.android.play", name = "asset-delivery-ktx", version.ref = "playAssetDelivery" }

@@ -127,6 +127,61 @@ android {
     assetPacks += ":assets:embedding"
 }
 
+// Release на свой телефон — с моделью, как её получают люди. APK из Android Studio паков не содержит,
+// поэтому AAB раскладывается bundletool в режиме --local-testing: пак embedding едет на телефон рядом,
+// и Play Core отдаёт его приложению так же, как скачанный из Play. Подпись — отладочным ключом:
+// встаёт поверх debug из Studio с сохранением дневника, а версия из Play (там ключ Google) — нет.
+// Телефонов несколько — какой, говорит ANDROID_SERIAL.
+val bundletool by configurations.creating {
+    isCanBeConsumed = false
+}
+
+val localReleaseApks = layout.buildDirectory.file("outputs/local-release/kcal.apks")
+
+val buildLocalReleaseApks by tasks.registering(JavaExec::class) {
+    description = "Release в .apks с паком модели для локальной установки"
+    dependsOn("bundleRelease")
+    val aab = layout.buildDirectory.file("outputs/bundle/release/app-release.aab")
+    val debugKey = android.signingConfigs.getByName("debug")
+    // В bundletool из Maven нет своего aapt2 — берётся тот, которым собирает AGP.
+    val sdk = androidComponents.sdkComponents.sdkDirectory.get().asFile
+    val aapt2 = sdk.resolve("build-tools/${android.buildToolsVersion}")
+        .resolve(if (System.getProperty("os.name").startsWith("Windows")) "aapt2.exe" else "aapt2")
+    inputs.file(aab)
+    outputs.file(localReleaseApks)
+    classpath = bundletool
+    mainClass.set("com.android.tools.build.bundletool.BundleToolMain")
+    args(
+        "build-apks",
+        "--local-testing",
+        "--overwrite",
+        "--aapt2=${aapt2.path}",
+        "--bundle=${aab.get().asFile.path}",
+        "--output=${localReleaseApks.get().asFile.path}",
+        "--ks=${debugKey.storeFile!!.path}",
+        "--ks-pass=pass:${debugKey.storePassword}",
+        "--ks-key-alias=${debugKey.keyAlias}",
+        "--key-pass=pass:${debugKey.keyPassword}",
+    )
+}
+
+tasks.register<JavaExec>("installLocalRelease") {
+    group = "install"
+    description = "Ставит release на подключённый телефон вместе с моделью поиска по смыслу"
+    dependsOn(buildLocalReleaseApks)
+    classpath = bundletool
+    mainClass.set("com.android.tools.build.bundletool.BundleToolMain")
+    val device = providers.environmentVariable("ANDROID_SERIAL").orNull
+    args(
+        listOfNotNull(
+            "install-apks",
+            "--apks=${localReleaseApks.get().asFile.path}",
+            "--adb=${androidComponents.sdkComponents.adb.get().asFile.path}",
+            device?.let { "--device-id=$it" },
+        )
+    )
+}
+
 // Публикация: :app:publishReleaseBundle выкладывает подписанный AAB в production на всех сразу.
 // Заметка к версии — в src/main/play/release-notes. Страницу в Play эта задача не трогает.
 play {
@@ -174,6 +229,7 @@ dependencies {
     implementation(libs.androidx.lifecycle.viewmodel.compose)
 
     debugImplementation(libs.androidx.compose.ui.tooling)
+    bundletool(libs.bundletool)
 
     testImplementation(libs.junit)
     androidTestImplementation(libs.androidx.espresso.core)
