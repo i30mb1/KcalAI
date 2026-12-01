@@ -26,9 +26,9 @@ import n7.kcalai.resolver.ResolvedItem
  */
 class DiaryTools(
     private val search: suspend (query: String, limit: Int) -> List<FoodCandidate>,
-    private val day: suspend (epochDay: Long) -> List<DiaryEntryEntity>,
-    private val goal: suspend (epochDay: Long) -> DailyGoalEntity?,
-    private val today: () -> Long,
+    internal val day: suspend (epochDay: Long) -> List<DiaryEntryEntity>,
+    internal val goal: suspend (epochDay: Long) -> DailyGoalEntity?,
+    internal val today: () -> Long,
 ) {
 
     /**
@@ -39,6 +39,19 @@ class DiaryTools(
      */
     private val seen = mutableMapOf<String, FoodCandidate>()
     private val lock = Mutex()
+
+    /**
+     * Все числа, что инструменты показывали модели. Число в её ответе не отсюда —
+     * выдуманное или посчитанное ею самой, см. [answer].
+     */
+    private val shown = mutableSetOf<String>()
+
+    internal suspend fun shownNumbers(): Set<String> = lock.withLock { shown.toSet() }
+
+    private suspend fun show(output: String): String {
+        lock.withLock { shown += numbersIn(output) }
+        return output
+    }
 
     /** Инструмент `search_food`: продукты из локальной базы с ключами и КБЖУ на 100 г. */
     suspend fun searchFood(query: String): String {
@@ -76,7 +89,9 @@ class DiaryTools(
     suspend fun diaryDays(days: Int): String {
         val now = today()
         val lines = mutableListOf<String>()
-        for (back in 0 until days.coerceIn(1, MAX_DAYS)) {
+        val span = days.coerceIn(1, MAX_DAYS)
+        var total = NutrimentTotals.ZERO
+        for (back in 0 until span) {
             val date = now - back
             val entries = day(date)
             val label = dayLabel(back)
@@ -86,6 +101,7 @@ class DiaryTools(
             }
 
             val eaten = entries.sumTotals()
+            total += eaten
             val target = goal(date)
             lines += buildString {
                 append("$label: ${eaten.describe()}")
@@ -97,7 +113,9 @@ class DiaryTools(
                 }
             }
         }
-        return lines.joinToString("\n")
+        // Итог посчитан здесь: складывать дни модели не доверяем.
+        if (span > 1) lines += "итого за $span дн.: ${total.describe()}"
+        return show(lines.joinToString("\n"))
     }
 
     /** Инструмент `day_entries`: что записано в день, [daysAgo] дней назад. */
@@ -105,9 +123,11 @@ class DiaryTools(
         val back = daysAgo.coerceIn(0, MAX_DAYS_BACK)
         val entries = day(today() - back)
         if (entries.isEmpty()) return "${dayLabel(back)}: записей нет"
-        return entries.joinToString("\n") { entry ->
-            "${entry.meal.title}: ${entry.displayName} ${entry.grams} г, ${entry.totals().kcal} ккал"
-        }
+        return show(
+            entries.joinToString("\n") { entry ->
+                "${entry.meal.title}: ${entry.displayName} ${entry.grams} г, ${entry.totals().kcal} ккал"
+            }
+        )
     }
 
     private fun FoodCandidate.describe(): String = buildString {
@@ -156,5 +176,5 @@ private fun Any?.toGrams(): Int? = when (this) {
     else -> null
 }
 
-private fun List<DiaryEntryEntity>.sumTotals(): NutrimentTotals =
+internal fun List<DiaryEntryEntity>.sumTotals(): NutrimentTotals =
     fold(NutrimentTotals.ZERO) { sum, entry -> sum + entry.totals() }

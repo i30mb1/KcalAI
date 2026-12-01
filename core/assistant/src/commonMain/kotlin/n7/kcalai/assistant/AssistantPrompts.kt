@@ -27,7 +27,8 @@ object AssistantPrompts {
     /** Как отвечать на вопрос о дневнике. Одни правила на все модели. */
     val ANSWER_RULES = """
         Reply in Russian, in one to three short sentences, addressing the user informally ("ты").
-        Use only the numbers you are given. Do not compute calories yourself beyond adding a few numbers.
+        Use only the numbers you are given, exactly as given. Never add, subtract or compute numbers yourself:
+        totals are already in the data. A sentence with any other number is removed from your reply.
         If the diary has no data for the question, say so.
         Give no medical advice and no diets.
     """.trimIndent()

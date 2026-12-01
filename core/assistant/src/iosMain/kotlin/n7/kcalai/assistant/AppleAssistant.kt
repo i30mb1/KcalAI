@@ -66,7 +66,10 @@ class AppleAssistant(
         return proposalsFrom(json, text, tools)
     }
 
-    override fun answer(question: String): Flow<String> = callbackFlow {
+    /** Точное считает код, а из слов модели уходят выдуманные числа — см. [DiaryTools.answer]. */
+    override fun answer(question: String): Flow<String> = tools.answer(question) { modelAnswer(question) }
+
+    private fun modelAnswer(question: String): Flow<String> = callbackFlow {
         val diary = tools.diaryDays(DIARY_DAYS)
         // Каждое значение — весь ответ на этот момент, а не очередной кусок:
         // экран просто показывает последнее.

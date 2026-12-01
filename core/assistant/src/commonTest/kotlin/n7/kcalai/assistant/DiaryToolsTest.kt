@@ -176,7 +176,9 @@ class DiaryToolsTest {
     fun `сводка не уходит дальше двух недель`() = runTest {
         val summary = tools.diaryDays(400)
 
-        assertEquals(14, summary.lines().count { it.isNotBlank() })
+        // Две недели и строка итога.
+        assertEquals(14, summary.lines().count { it.isNotBlank() && !it.startsWith("итого") })
+        assertTrue("итого за 14 дн." in summary, summary)
     }
 
     @Test

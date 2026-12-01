@@ -119,7 +119,10 @@ class NanoAssistant(
         return picks.distinctBy { it.candidate?.ref }
     }
 
-    override fun answer(question: String): Flow<String> = flow {
+    /** Точное считает код, а из слов модели уходят выдуманные числа — см. [DiaryTools.answer]. */
+    override fun answer(question: String): Flow<String> = tools.answer(question) { modelAnswer(question) }
+
+    private fun modelAnswer(question: String): Flow<String> = flow {
         val agent = Agent.builder()
             .setName("KcalDiary")
             .setInstructions(AssistantPrompts.ANSWER_WITH_TOOLS)
