@@ -149,6 +149,15 @@ class VoicesTest {
         }
     }
 
+    /** Итог недели читается на ходу: пара цифр, а не абзац с шагами и «новая начинается». */
+    @Test
+    fun `итог недели — коротко`() {
+        repeat(200) { seed ->
+            val said = Voices.of(BUTTER).compose(Topic.WEEK_SUMMARY, longest, emptyList(), Random(seed)) ?: fail("Масло молчит об итоге недели")
+            assertTrue(said.text.length <= WEEK_SUMMARY_MAX, "${said.text.length}: ${said.text}")
+        }
+    }
+
     /** Дорожки у многих нет: о шагах телефона говорят, не упоминая её. */
     @Test
     fun `о шагах телефона — без дорожки`() {
@@ -268,6 +277,7 @@ class VoicesTest {
 
     private companion object {
         const val MEMORY = 40
+        const val WEEK_SUMMARY_MAX = 75
 
         val BANNED = listOf(
             "обжор", "толст", "жирдя", "позор", "стыд", "срыв", "сорвал", "диет", "похуд",

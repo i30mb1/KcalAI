@@ -565,12 +565,11 @@ fun IncomingBubble(
             Spacer(Modifier.width(4.dp))
         }
         // Пузырёк облегает реплику, как в мессенджере, а не тянется на всю ширину:
-        // короткое «Записал 82,4 кг» в широком пузыре — полэкрана пустоты.
+        // короткое «Записал 82,4 кг» в широком пузыре — полэкрана пустоты. Длинной реплике —
+        // вся строка до корзинки: узкий столбик из коротких строк читается хуже.
         Row(
             modifier = Modifier
                 .weight(1f, fill = false)
-                .fillMaxWidth(BUBBLE_WIDTH)
-                .wrapContentWidth(Alignment.Start)
                 .speechObstacle("bubble:${speaking.key}")
                 .clip(
                     RoundedCornerShape(
@@ -611,7 +610,7 @@ fun IncomingBubble(
             Box(
                 modifier = Modifier
                     .align(Alignment.Top)
-                    .size(36.dp)
+                    .size(HIDE_SLOT)
                     .then(if (onHide != null) Modifier.clip(CircleShape).clickable(onClick = onHide) else Modifier),
                 contentAlignment = Alignment.Center,
             ) {
@@ -628,9 +627,15 @@ fun IncomingBubble(
         if (trailing != null) {
             Spacer(Modifier.width(6.dp))
             trailing()
+        } else if (onHide == null && !hideLater) {
+            // Без корзинки пузырёк всё равно не доходит до края: со стороны собеседника — воздух.
+            Spacer(Modifier.width(HIDE_SLOT))
         }
     }
 }
+
+/** Место корзинки справа от входящего пузырька. */
+private val HIDE_SLOT = 36.dp
 
 /** Фраза в реплике приложения. С [time] — время в углу, в строку с концом фразы. */
 @Composable

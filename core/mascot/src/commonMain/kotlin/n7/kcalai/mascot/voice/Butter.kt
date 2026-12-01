@@ -135,26 +135,17 @@ internal val ButterVoice: Voice = voice(Mascot.BUTTER) {
         recipe { slot(core); slot(personal, skip = 0.15); slot(bye, skip = 0.25) }
     }
 
-    // Итог прошлой недели — раз в неделю, тепло: что получилось, без упрёков за остальное.
+    // Итог прошлой недели — раз в неделю, тепло и коротко: пара цифр, без упрёков за остальное.
     topic(Topic.WEEK_SUMMARY) {
         val core = pool {
-            +"Итог недели: записи были {weekDays} из семи, в цель — {weekGoal}. Подтаиваю от гордости."
-            +"Прошлая неделя: {weekDays} в дневнике, {weekGoal} — точно в цель. Тепло вспомнить."
-            +"Неделя позади: {weekDays} с записями. Чаще всего на тарелке — {weekFood}."
-            +"За неделю — {weekDays} в дневнике. Любимое блюдо недели — {weekFood}."
-            +"Подвожу итог недели: {weekDays} с записями. Новая начинается — я рядом."
-            +"Неделя закрыта: {weekDays} в дневнике. Спасибо, что не бросаешь, — таю."
+            +"Неделя: {weekDays} в дневнике, {weekGoal} в цель."
+            +"За неделю {weekDays} с записями, {weekGoal} — точно в цель. Таю."
+            +"Неделя позади: {weekDays} в дневнике. Спасибо!"
+            +"Неделя закрыта: {weekDays} с записями. Тепло!"
+            +"Неделя: {weekDays} в дневнике и {weekSteps}."
+            +"За неделю {weekSteps}, цель шагов взята {weekWalked}."
         }
-        // Шаги — хвостиком того же итога, без второго сообщения.
-        val walked = pool {
-            +"А ногами — {weekSteps}, цель шагов взята {weekWalked}."
-            +"Ещё {weekSteps} пешком, из них с целью — {weekWalked}."
-            +"Нашагалось {weekSteps}: цель шагов — {weekWalked}."
-            "А ногами за неделю — {weekSteps}." given { it.week?.stepGoalDays == 0 }
-            "Ещё нашагалось {weekSteps} — тоже в копилку." given { it.week?.stepGoalDays == 0 }
-        }
-        // Пропускается, только когда сказать нечего: шагов нет.
-        recipe { slot(core); slot(walked, skip = 0.000001) }
+        recipe { slot(core) }
     }
 
     topic(Topic.YESTERDAY_WIN) {
