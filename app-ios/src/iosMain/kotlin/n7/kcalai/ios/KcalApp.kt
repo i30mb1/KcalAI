@@ -55,7 +55,6 @@ object KcalApp {
         scope.launch { container.mascotRoutines.onLaunch() }
         // Итоги прогулок по дорожке — так же, как на Android.
         scope.launch { container.mascotRoutines.tellWalks() }
-        scope.launch { container.mascotRoutines.askTreadmill(container.webUsed) }
         scope.launch { container.mascotRoutines.announceTreadmill(container.treadmillFeed.live, treadmill.chosen) }
         // Знакомая беговая дорожка — iOS подключится к ней сама, когда её включат.
         treadmill.resume()
@@ -69,6 +68,8 @@ object KcalApp {
         container.notifier.cancelAll()
         // Шаги предлагают на глазах у человека — тот же общий код, что на Android.
         scope.launch { container.mascotRoutines.offerSteps(container.iosSteps.available) }
+        // Про дорожку — тоже на глазах, у того, кто считает шаги. CoreBluetooth есть у любого iPhone.
+        scope.launch { container.mascotRoutines.askTreadmill(available = true) }
     }
 
     /**

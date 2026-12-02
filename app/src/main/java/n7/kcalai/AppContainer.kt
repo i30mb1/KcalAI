@@ -92,7 +92,6 @@ class AppContainer(context: Context) : AppGraph() {
         appScope.launch { mascotRoutines.narrate(BackgroundModel.ASSISTANT, nano.delivery.filterNotNull()) }
         appScope.launch { mascotRoutines.onLaunch() }
         appScope.launch { mascotRoutines.tellWalks() }
-        appScope.launch { mascotRoutines.askTreadmill(webUsed) }
         appScope.launch { mascotRoutines.announceTreadmill(treadmillFeed.live, treadmillCompanion.chosen) }
         // Запись шагов включается сама, если «Физическую активность» уже разрешили.
         appScope.launch { recordedSteps.start() }

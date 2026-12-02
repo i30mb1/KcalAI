@@ -135,13 +135,13 @@ class MascotRoutines(
     }
 
     /**
-     * Спросить про беговую дорожку — когда дневник впервые открыли с компьютера: прогулка с дорожкой
-     * видна на странице дневника. Спрашивают один раз за всю жизнь, см. [MascotBrain.askTreadmill].
+     * Спросить про беговую дорожку — у того, кто считает шаги, на следующий день, см. [MascotBrain.askTreadmill].
+     * Зовётся, пока дневник на экране: вопрос задаётся на глазах.
      *
-     * @param webUsed пущен ли в дневник хоть один браузер
+     * @param available телефон умеет подключать дорожки
      */
-    suspend fun askTreadmill(webUsed: Flow<Boolean>) {
-        webUsed.first { it }
+    suspend fun askTreadmill(available: Boolean) {
+        if (!available) return
         guarded("не удалось спросить про дорожку") { brain.askTreadmill(clock) }
     }
 

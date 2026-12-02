@@ -125,6 +125,12 @@ class MainActivity : ComponentActivity() {
             }
         }
         lifecycleScope.launch {
+            // Про дорожку — тоже на глазах, у того, кто считает шаги.
+            repeatOnLifecycle(Lifecycle.State.RESUMED) {
+                container.mascotRoutines.askTreadmill(treadmill.supported)
+            }
+        }
+        lifecycleScope.launch {
             // Тряску ловим, только пока дневник на экране: в кармане она — не игра.
             repeatOnLifecycle(Lifecycle.State.RESUMED) {
                 phoneShakes(this@MainActivity).collect { diary.onPhoneShaken() }

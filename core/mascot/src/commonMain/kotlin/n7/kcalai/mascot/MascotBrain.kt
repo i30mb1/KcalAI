@@ -101,6 +101,8 @@ class MascotBrain(
     suspend fun hide(messageId: Long, now: Instant) {
         val message = dao.findById(messageId) ?: return
         if (message.question != null && message.choice == null) return
+        // Адрес страницы потом ищут: удалишь — и не вспомнишь, как открыть дневник с компьютера.
+        if (message.topic == Topic.WEB_ADDRESS.name) return
         dao.hide(messageId, now.toEpochMilliseconds())
     }
 
@@ -233,12 +235,18 @@ class MascotBrain(
     }
 
     /**
-     * Спросить про беговую дорожку — один раз за всю жизнь, в свою очередь, см. [inTurn].
-     * Дальше подключение — по слову «дорожка».
+     * Спросить про беговую дорожку — один раз за всю жизнь, в свою очередь, см. [inTurn], и только у того,
+     * кто считает шаги, — не раньше следующего дня. Дальше подключение — по слову «дорожка» и в окошке шагов.
      *
-     * @return заданный вопрос; `null` — уже спрашивали
+     * @return заданный вопрос; `null` — уже спрашивали, шаги не считаются или включены сегодня
      */
-    suspend fun askTreadmill(clock: Clock = Clock.System): MascotMessageEntity? = askOnce(MascotQuestion.TREADMILL, clock)
+    suspend fun askTreadmill(clock: Clock = Clock.System): MascotMessageEntity? {
+        // Кто считает шаги, тому и дорожка интересна. Не в тот же день: шаги только что включили, хватит на сегодня.
+        val stepsOn = dao.lastSaid(Topic.STEPS_YES.name) ?: return null
+        val today = clock.now().toLocalDateTime(zone).date.toEpochDays()
+        if (Instant.fromEpochMilliseconds(stepsOn).toLocalDateTime(zone).date.toEpochDays() >= today) return null
+        return askOnce(MascotQuestion.TREADMILL, clock)
+    }
 
     /** Задать вопрос один раз за всю жизнь — в свою очередь, как новости. */
     private suspend fun askOnce(question: MascotQuestion, clock: Clock): MascotMessageEntity? {

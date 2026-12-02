@@ -24,6 +24,7 @@ import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
+import kotlinx.datetime.toLocalDateTime
 import n7.kcalai.database.Choice
 import n7.kcalai.database.DailyGoalEntity
 import n7.kcalai.database.Delivery
@@ -956,12 +957,24 @@ class MascotBrainTest {
     fun `скрытое сообщение уходит из переписки, но не из памяти`() = runTest {
         started()
         val brain = brain()
-        val said = brain.answerWebAddress(PAGE, now)!!
+        val said = brain.stepsResult(granted = true, now)!!
 
         brain.hide(said.id, now)
 
         assertTrue(brain.messages(today).first().none { it.id == said.id })
         assertTrue(said.id in mascots.recent(10).map { it.id }, "персонажи помнят сказанное")
+    }
+
+    /** Адрес страницы — то, что потом ищут: удалишь — и забудешь, как открыть дневник с компьютера. */
+    @Test
+    fun `сообщение с адресом страницы не скрывается`() = runTest {
+        started()
+        val brain = brain()
+        val said = brain.answerWebAddress(PAGE, now)!!
+
+        brain.hide(said.id, now)
+
+        assertTrue(brain.messages(today).first().any { it.id == said.id })
     }
 
     @Test
@@ -1016,10 +1029,14 @@ class MascotBrainTest {
         assertEquals(Topic.STEPS_FAILED.name, brain.stepsResult(granted = false, now)?.topic)
     }
 
-    /** Про дорожку Зёрнышко спрашивает само один раз — вопросом в ленте, в свою очередь. */
+    /**
+     * Про дорожку Зёрнышко спрашивает само один раз — вопросом в ленте, в свою очередь. Кто считает шаги, тому
+     * и дорожка интересна: спрашивают на следующий день после того, как шаги пошли.
+     */
     @Test
     fun `про беговую дорожку спрашивают один раз`() = runTest {
         started()
+        stepsOn(now - 1.days)
 
         val asked = brain().askTreadmill(at(now))
 
@@ -1028,17 +1045,28 @@ class MascotBrainTest {
         assertNull(brain().askTreadmill(at(now + 3.days)))
     }
 
-    /** Браузер пустили — и про дорожку, и про шаги пора спросить в одну секунду: говорят всё равно по одному. */
+    @Test
+    fun `про дорожку не спрашивают, пока шаги не считаются, и в день, когда их включили`() = runTest {
+        started()
+        assertNull(brain().askTreadmill(at(now)))
+
+        stepsOn(now - 1.minutes)
+        assertNull(brain().askTreadmill(at(now)))
+        assertEquals(MascotQuestion.TREADMILL, brain().askTreadmill(at(now + 1.days))?.question)
+    }
+
+    /** И про дорожку, и про шаги пора спросить в одну секунду: говорят всё равно по одному. */
     @Test
     fun `два вопроса разом не задаются — второй ждёт ответа на первый`() = runTest {
         started()
+        stepsOn(now - 1.days)
         val brain = brain()
 
         val treadmill = async { brain.askTreadmill(at(now)) }
         val steps = async { brain.offerSteps(used = { false }, clock = at(now)) }
         advanceUntilIdle()
 
-        assertEquals(listOf<MascotQuestion?>(MascotQuestion.TREADMILL), mascots.messages.value.map { it.question })
+        assertEquals(listOf(MascotQuestion.TREADMILL), mascots.messages.value.mapNotNull { it.question })
         assertFalse(steps.isCompleted)
 
         brain.answerTreadmill(false, now + 1.minutes)
@@ -1223,6 +1251,21 @@ class MascotBrainTest {
     /** Человек уже ведёт дневник: вчера была запись, и знакомство позади. */
     private suspend fun started() {
         eat("Гречка", now - 1.days)
+    }
+
+    /** Телефон дал читать шаги — Зёрнышко это сказало. */
+    private suspend fun stepsOn(at: Instant) {
+        mascots.insert(
+            MascotMessageEntity(
+                mascot = Mascot.GRAIN,
+                topic = Topic.STEPS_YES.name,
+                text = "Считаю шаги!",
+                lineIds = "",
+                delivery = Delivery.FEED,
+                dateEpochDay = at.toLocalDateTime(zone).date.toEpochDays(),
+                createdAt = at.toEpochMilliseconds(),
+            )
+        )
     }
 
     /** Вопрос, заданный минуту назад и ждущий ответа. */

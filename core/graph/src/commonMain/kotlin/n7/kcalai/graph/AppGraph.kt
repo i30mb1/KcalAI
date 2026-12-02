@@ -218,9 +218,6 @@ abstract class AppGraph {
     /** Дорожка у телефона: платформа отдаёт сюда пакеты Bluetooth, отсюда — прогулки и живые числа. */
     val treadmillFeed: TreadmillFeed by lazy { TreadmillFeed(walkRepository) }
 
-    /** Пущен ли в дневник хоть один браузер — тогда Зёрнышко спросит про дорожку. */
-    val webUsed get() = database.webClientDao().observeAdmitted().map { it.isNotEmpty() }
-
     /**
      * Зона нужна моделям: `createdAt` хранится в UTC, а привычки у человека
      * в местном времени — завтрак в восемь утра остаётся завтраком и после перелёта.
