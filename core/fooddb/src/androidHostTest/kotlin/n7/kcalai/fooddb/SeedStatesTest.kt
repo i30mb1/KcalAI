@@ -5,6 +5,7 @@ import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
+import n7.kcalai.model.SHORT_NAME_MAX
 
 /**
  * Сырое и готовое — разные цифры: в отварной грудке 29,5 г белка, в сырой 23,6. Название без состояния
@@ -39,6 +40,17 @@ class SeedStatesTest {
                 val first = db.searchGeneric(query, limit = 1).firstOrNull()?.nameRu.orEmpty().lowercase()
                 assertTrue("сыр" in first, "$query → $first")
             }
+    }
+
+    /** Название продукта стоит в ленте одной строкой; справочное сократить нечем — оно должно влезать само. */
+    @Test
+    fun `названия справочника влезают в строку ленты`() {
+        val all = (1L..5000L).chunked(500).flatMap { db.genericsByIds(it) }
+        val long = all.map { it.nameRu }.filter { it.length > SHORT_NAME_MAX }
+
+        assertTrue(all.size > 800, "прочитано ${all.size}")
+        assertEquals(emptyList(), long)
+        assertTrue(all.any { it.nameRu == "Овсяные хлопья сухие" })
     }
 
     private companion object {

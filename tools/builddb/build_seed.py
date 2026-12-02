@@ -28,6 +28,7 @@ ASSETS = HERE.parent.parent / "app" / "src" / "main" / "assets"
 KCAL_MAX = 900          # ккал на 100 г; выше физически невозможно
 MACRO_MAX_CG = 10_000   # 100.00 г на 100 г
 MASS_SLACK_CG = 100     # грамм на округление табличных чисел
+SHORT_NAME_MAX = 28     # знаков в строке ленты, как SHORT_NAME_MAX в n7.kcalai.model
 
 # У этих позиций калории приходят не только из Б/Ж/У: этанол даёт 7 ккал/г,
 # но макросом не является и в таблицу не попадает. Сверка энергобаланса для них
@@ -283,6 +284,14 @@ def verify_seed(db_path: Path) -> list[str]:
         ).fetchone()[0]
         if no_alias:
             problems.append(f"generic: {no_alias} позиций без единого алиаса — их нельзя найти поиском")
+
+        # Название — то, что стоит в ленте одной строкой: длиннее, и лента показывает его целиком,
+        # сократить продукт справочника нечем. Граница — SHORT_NAME_MAX в n7.kcalai.model.
+        long_names = [r[0] for r in conn.execute(
+            "SELECT name_ru FROM generic WHERE length(name_ru) > ?", (SHORT_NAME_MAX,)
+        )]
+        if long_names:
+            problems.append(f"generic: {len(long_names)} названий длиннее {SHORT_NAME_MAX} знаков: {', '.join(long_names[:5])}")
 
         # Один алиас на два продукта — поиск станет недетерминированным.
         collisions = conn.execute(
