@@ -474,7 +474,8 @@ fun DiaryScreen(
     val row = visibleRow(state.composer, composerFocused)
     val owner by rememberUpdatedState(chipOwner(row))
     // Шиты со своими персонажами: на главном экране их на это время нет.
-    val offstage by rememberUpdatedState(state.overlay is Overlay.Goal || state.overlay is Overlay.AddProduct || state.overlay is Overlay.Steps)
+    val offstage by rememberUpdatedState(state.overlay is Overlay.Goal || state.overlay is Overlay.AddProduct || state.overlay is Overlay.Steps ||
+        state.overlay is Overlay.NameDish)
     val places by remember(anchors) {
         derivedStateOf {
             mascotPlaces(feed, shownAnchors(anchors.rects, anchors.coverBottom, anchors.floorTop), owner, offstage)

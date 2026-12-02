@@ -59,6 +59,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
@@ -870,21 +871,27 @@ private val DISH_SPEECH = SheetLine(Mascot.EGG, "Поправь граммы —
 private val DISH_GRAMS_WIDTH = 56.dp
 
 /**
- * Название для пузырька: его продукты станут одним своим блюдом. Состав, общий вес и итог — чтобы было
- * видно, что именно сохраняется. Клавиатура — только по тапу в поле.
+ * Название для пузырька: его продукты станут одним своим блюдом. Что происходит, говорит Яйцо — хозяин
+ * блюд; состав, общий вес и итог — чтобы было видно, что именно сохраняется. Клавиатура — только по тапу в поле.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun NameDishSheet(entries: List<DiaryEntryEntity>, onSave: (name: String) -> Unit, onDismiss: () -> Unit) {
     val colors = KcalTheme.colors
-    var name by remember { mutableStateOf("") }
+    var name by rememberSaveable { mutableStateOf("") }
     val sheet = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val scope = rememberCoroutineScope()
     val totals = entries.fold(NutrimentTotals.ZERO) { acc, entry -> acc + entry.totals() }
     val ready = name.isNotBlank()
+    val anchors = remember { MascotAnchors() }
+    val pointer = remember { StagePointer() }
 
     SheetOn(onDismiss, sheet) {
-        NameField(name, onValueChange = { name = it }, placeholder = "Как назвать?")
+    CompositionLocalProvider(LocalMascotAnchors provides anchors) {
+    Box(Modifier.observeTouches(pointer)) {
+    Column {
+        SheetSpeech(NAME_DISH_SPEECH, Modifier.padding(bottom = 14.dp))
+        NameField(name, onValueChange = { name = it }, placeholder = "Название")
         Column(Modifier.padding(top = 10.dp)) {
             entries.forEach { entry ->
                 Row(Modifier.fillMaxWidth().padding(vertical = 7.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -922,7 +929,28 @@ fun NameDishSheet(entries: List<DiaryEntryEntity>, onSave: (name: String) -> Uni
             modifier = Modifier.fillMaxWidth().padding(top = 18.dp),
         )
     }
+        MascotStage(
+            places = nameDishSheetPlaces(),
+            anchors = anchors,
+            pointer = pointer,
+            input = name,
+            speech = emptyList(),
+            cue = null,
+            night = false,
+            onEvent = {},
+            modifier = Modifier.matchParentSize(),
+        )
+    }
+    }
+    }
 }
+
+/** Реплика Яйца в шите «сохранить блюдом»: что станет с продуктами пузырька. */
+internal val NAME_DISH_SPEECH = SheetLine(Mascot.EGG, "Сложу эти продукты в одно блюдо — потом запишешь его целиком. Как назовём?")
+
+/** Кто где стоит в шите «сохранить блюдом»: Яйцо у реплики, остальные за сценой. */
+internal fun nameDishSheetPlaces(): Map<Mascot, MascotPlace> =
+    Mascot.entries.associateWith { if (it == Mascot.EGG) MascotPlace.Reply(SHEET_SPEECH_ANCHOR) else MascotPlace.Offstage }
 
 /** Макрос порции плиткой его цвета. */
 @Composable
