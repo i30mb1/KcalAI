@@ -40,6 +40,7 @@ import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.delay
 import n7.kcalai.model.MealType
 import n7.kcalai.model.formatGrams
+import n7.kcalai.model.gramsTypedAfter
 import n7.kcalai.model.title
 import n7.kcalai.ui.KcalShapes
 import n7.kcalai.ui.KcalTheme
@@ -72,9 +73,13 @@ fun Composer(diary: PageState.Diary, link: PhoneLink) {
     // В прошлый день «сейчас» нет: приём выбирает человек, по умолчанию — первый незаписанный.
     val past = diary.day.date < diary.day.today
     var meal by remember(diary.day.date) { mutableStateOf(diary.day.defaultMeal()) }
+    // Вписанное первым тапом: держится, пока в строке стоит его название, — к нему дописывают вес.
+    var chosen by remember { mutableStateOf<Chosen?>(null) }
+    val pick = chosen?.takeIf { input.startsWith(it.item.name) }
 
     LaunchedEffect(input) {
-        if (input.isBlank()) return@LaunchedEffect
+        if (chosen != null && pick == null) chosen = null
+        if (input.isBlank() || pick != null) return@LaunchedEffect
         delay(SEARCH_DEBOUNCE_MS)
         link.send(ToPhone.Search(input.trim()))
     }
@@ -87,14 +92,36 @@ fun Composer(diary: PageState.Diary, link: PhoneLink) {
     /** Строка после записи: из перечня в ней остаётся только ненайденное. */
     fun rest() = several?.unknown.orEmpty().joinToString(", ")
 
+    /** Второй тап или Enter: записать вписанное — с дописанным весом, а нет его — с угаданным. */
+    fun record(pick: Chosen) {
+        val grams = gramsTypedAfter(pick.item.name, input) ?: pick.item.grams
+        link.send(ToPhone.Add(query = pick.query, index = pick.index, grams = grams, meal = meal.takeIf { past }))
+        chosen = null
+        field.clearText()
+    }
+
     fun add(index: Int) {
-        if (found.getOrNull(index) == null) return
+        val item = found.getOrNull(index) ?: return
+        // Вес не назван — первый тап вписывает продукт в строку: можно дописать граммы. Угаданная порция —
+        // вторым тапом. Перечень — несколько блюд одной строки, его не подменить одним названием.
+        if (item.guessed && several == null) {
+            chosen = Chosen(input.trim(), index, item)
+            field.setTextAndPlaceCursorAtEnd("${item.name} ")
+            return
+        }
         send(index)
         if (several != null && (taken + index).size < found.size) taken = taken + index else field.setTextAndPlaceCursorAtEnd(rest())
     }
 
     fun submit() {
-        if (several == null) return add(selected)
+        if (pick != null) return record(pick)
+        // Enter — «принять выбранный чипс» как есть: человек нажал запись, а не выбирал.
+        if (several == null) {
+            if (found.getOrNull(selected) == null) return
+            send(selected)
+            field.setTextAndPlaceCursorAtEnd(rest())
+            return
+        }
         found.indices.filter { it !in taken }.forEach(::send)
         field.setTextAndPlaceCursorAtEnd(rest())
     }
@@ -111,7 +138,12 @@ fun Composer(diary: PageState.Diary, link: PhoneLink) {
             }
         }
         // Подсказки встают над полем, когда есть что подсказать, — и лента над ними уступает место.
-        if (found.isNotEmpty() || diary.nothingFor(input)) {
+        if (pick != null) {
+            val grams = gramsTypedAfter(pick.item.name, input)
+            Row {
+                SuggestionChip(pick.item.copy(grams = grams ?: pick.item.grams, guessed = grams == null), chosen = true, onClick = { record(pick) })
+            }
+        } else if (found.isNotEmpty() || diary.nothingFor(input)) {
             FlowRow(
                 Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(7.dp),
@@ -173,7 +205,17 @@ fun Composer(diary: PageState.Diary, link: PhoneLink) {
     }
 }
 
-/** Подсказка: точка хозяина макроса, название, порция и калории. Выбранная — тёмная, с ↵. */
+/**
+ * Вписанное в строку первым тапом.
+ *
+ * @param query строка, по которой нашлось, и [index] в той выдаче — по ним телефон знает, что записать
+ */
+private class Chosen(val query: String, val index: Int, val item: WebSuggestion)
+
+/**
+ * Подсказка: название, а порция — только угаданная. Выбирают по названию, калории видны у записи.
+ * Выбранная — тёмная, с ↵.
+ */
 @Composable
 private fun SuggestionChip(item: WebSuggestion, chosen: Boolean, onClick: () -> Unit) {
     val colors = KcalTheme.colors
@@ -193,14 +235,16 @@ private fun SuggestionChip(item: WebSuggestion, chosen: Boolean, onClick: () -> 
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.widthIn(max = 280.dp),
         )
-        Text(
-            "· ${formatGrams(item.grams)} · ${item.kcal}",
-            style = KcalTheme.type.time,
-            color = if (chosen) colors.onBubble2 else colors.text3,
-            maxLines = 1,
-            softWrap = false,
-            modifier = Modifier.padding(start = 6.dp),
-        )
+        if (item.guessed) {
+            Text(
+                "· ${formatGrams(item.grams)}",
+                style = KcalTheme.type.time,
+                color = if (chosen) colors.onBubble2 else colors.text3,
+                maxLines = 1,
+                softWrap = false,
+                modifier = Modifier.padding(start = 6.dp),
+            )
+        }
         if (chosen) {
             Text("↵", style = KcalTheme.type.time, color = colors.onBubble2, modifier = Modifier.padding(start = 8.dp))
         }

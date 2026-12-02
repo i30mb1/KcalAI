@@ -23,6 +23,15 @@ fun formatGrams(grams: Int): String =
     if (grams >= 1000) "${formatCentigrams(grams / 10)} кг" else "$grams г"
 
 /**
+ * Вес, дописанный в строке к названию продукта: «Рыба 150 г» → 150. Ищется только в дописанном хвосте —
+ * «Кола 0,5» в названии не 5 грамм. Не дописан — `null`.
+ */
+fun gramsTypedAfter(name: String, line: String): Int? =
+    TRAILING_GRAMS.find(line.removePrefix(name).trim())?.groupValues?.get(1)?.toIntOrNull()?.takeIf { it > 0 }
+
+private val TRAILING_GRAMS = Regex("""(\d{1,4})\s*(?:г|гр|грамм\w*|мл)?$""", RegexOption.IGNORE_CASE)
+
+/**
  * Клетчатка целыми граммами — как числа плиток.
  *
  * Если у части продуктов клетчатка неизвестна, известное — нижняя граница: «≥8».

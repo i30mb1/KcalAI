@@ -155,6 +155,7 @@ class RepositoryWebDiary(
                     grams = item.grams,
                     kcal = candidate.nutriments.forGrams(item.grams).kcal,
                     mascot = candidate.nutriments.owner(),
+                    guessed = item.gramsGuessed,
                 )
             },
             several = list != null,

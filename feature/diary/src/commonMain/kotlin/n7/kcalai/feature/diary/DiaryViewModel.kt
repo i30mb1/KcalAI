@@ -69,6 +69,7 @@ import n7.kcalai.model.FoodCandidate
 import n7.kcalai.model.Log
 import n7.kcalai.model.Mascot
 import n7.kcalai.model.MealType
+import n7.kcalai.model.gramsTypedAfter
 import n7.kcalai.model.NutrimentTotals
 import n7.kcalai.model.Nutriments
 import n7.kcalai.model.Sex
@@ -102,6 +103,7 @@ import n7.kcalai.repositories.DishRepository
 import n7.kcalai.repositories.FoodRepository
 import n7.kcalai.repositories.LabelReading
 import n7.kcalai.resolver.ResolvedItem
+import n7.kcalai.resolver.Units
 import n7.kcalai.resolver.TextFoodResolver
 import n7.kcalai.resolver.listParts
 
@@ -211,6 +213,9 @@ sealed interface ComposerRow {
 
     /** Товар, опознанный по штрих-коду. */
     data class Scanned(val item: ResolvedItem) : ComposerRow
+
+    /** Выбранное первым тапом без веса: стоит в строке, ждёт веса или второго тапа. */
+    data class Chosen(val item: ResolvedItem) : ComposerRow
 
     /** Просят адрес страницы дневника («адрес», «компьютер»): чипс Зёрнышка, тап — адрес. Поиск не запускался. */
     data object Page : ComposerRow
@@ -355,6 +360,9 @@ class DiaryViewModel(
     /** Строка, которую отправили раньше, чем на неё ответил поиск. */
     private var submitted: String? = null
     private val scanned = MutableStateFlow<ResolvedItem?>(null)
+
+    /** Выбранное первым тапом без веса — см. [onPick]. */
+    private val chosen = MutableStateFlow<Chosen?>(null)
     private val overlay = MutableStateFlow<Overlay>(Overlay.None)
     private val personalState = MutableStateFlow(PersonalState())
 
@@ -507,7 +515,9 @@ class DiaryViewModel(
     private val shownEntries: List<DiaryEntryEntity>
         get() = data.value?.takeIf { it.date == shownDate }?.day?.entries.orEmpty()
 
-    private val typing = combine(input, answer, scanned, overlay, assist, ::TypingState)
+    private val typing = combine(input, answer, combine(scanned, chosen, ::Pair), overlay, assist) { typed, found, (scan, pick), shown, ai ->
+        TypingState(typed, found, scan, pick?.item, shown, ai)
+    }
 
     /** Вложенный combine: у типизированного [combine] потолок в пять потоков, а их больше. */
     private val typingAndReplies = combine(typing, sessionReplies, outboxItem, pickedMeal) { typed, replies, pending, meal ->
@@ -760,6 +770,15 @@ class DiaryViewModel(
      * @param several это не варианты одного блюда, а перечень: записываются все
      * @param unknown что из перечня не нашлось — останется в строке
      */
+    /**
+     * Продукт, вписанный в строку первым тапом: к его названию дописывают вес.
+     *
+     * @param item что запишется; [ResolvedItem.sourceText] — название в строке
+     * @param query выдача, из которой выбрали, — урок ранжированию при записи
+     * @param prediction выбран из «обычно в это время», а не из выдачи поиска
+     */
+    private class Chosen(val item: ResolvedItem, val query: String, val shown: List<ResolvedItem>, val prediction: Boolean)
+
     private class Answer(
         val query: String,
         val items: List<ResolvedItem>,
@@ -833,6 +852,7 @@ class DiaryViewModel(
         val input: String,
         val answer: Answer?,
         val scanned: ResolvedItem?,
+        val chosen: ResolvedItem?,
         val overlay: Overlay,
         val assist: AssistState,
     ) {
@@ -851,11 +871,16 @@ class DiaryViewModel(
          */
         val notFound: Answer?
             get() = answer?.takeIf {
-                it.items.isEmpty() && input.isNotBlank() && weightGrams == null && scanned == null
+                it.items.isEmpty() && input.isNotBlank() && weightGrams == null && scanned == null && chosen == null
             }
     }
 
     init {
+        // Выбранное держится, пока в строке стоит его название. Строку пишет не только человек:
+        // её чистит запись и подменяет скан — поэтому следим за самой строкой, а не за набором.
+        viewModelScope.launch {
+            input.collect { text -> chosen.value?.let { if (!text.startsWith(it.item.sourceText)) chosen.value = null } }
+        }
         // Страница дневника поднялась — Зёрнышко предложит вести дневник с компьютера: вопросом, в свою
         // очередь, сначала раз в неделю, потом раз в месяц, пока ни одного браузера не пускали. Когда и как, решает мозг персонажей.
         viewModelScope.launch {
@@ -882,7 +907,7 @@ class DiaryViewModel(
                     // И по вопросу, когда на него есть кому ответить: «сколько я
                     // съел вчера?» — не блюдо, и «ничего не нашлось» было бы глупостью.
                     // И по просьбе об адресе страницы: «компьютер» — не еда.
-                    if (text.isBlank() || parseWeight(text) != null || text.continuesScan() ||
+                    if (text.isBlank() || parseWeight(text) != null || text.continuesScan() || text.continuesChosen() ||
                         text.none(Char::isLetter) || (assist.value.ready && isQuestion(text)) ||
                         (peers != null && asksForPage(text)) || asksForTreadmill(text) || asksForSteps(text)
                     ) {
@@ -1064,6 +1089,7 @@ class DiaryViewModel(
         // Скан идёт первым: пока в строке стоит опознанный товар, всё остальное
         // в этом ряду было бы предложением заменить точное совпадение догадкой.
         typed.scanned != null -> ComposerRow.Scanned(typed.scanned.withTypedGrams(typed.input))
+        typed.chosen != null -> ComposerRow.Chosen(typed.chosen.withChosenGrams(typed.input))
         typed.weightGrams != null -> ComposerRow.Weight(typed.weightGrams)
         peers != null && asksForPage(typed.input) -> ComposerRow.Page
         typed.suggestions.isNotEmpty() && typed.several -> ComposerRow.Several(typed.suggestions)
@@ -1108,6 +1134,10 @@ class DiaryViewModel(
     private fun String.continuesScan(): Boolean =
         scanned.value?.let { startsWith(it.sourceText) } == true
 
+    /** Строка продолжает выбранное первым тапом: к названию дописывают вес. */
+    private fun String.continuesChosen(): Boolean =
+        chosen.value?.let { startsWith(it.item.sourceText) } == true
+
     fun onInputChange(text: String) {
         input.value = text
         // Человек пишет сам — «как вчера» его уже не перебивает.
@@ -1133,13 +1163,62 @@ class DiaryViewModel(
     fun onPick(item: ResolvedItem, meal: MealType? = null) {
         val candidate = item.candidate ?: return
         if (item.grams <= 0) return
+        val picked = chosen.value
+        if (picked != null && picked.item.candidate?.ref == candidate.ref) return recordChosen(picked, input.value)
+
+        // Вес не назван — первый тап вписывает продукт в строку: «ры» → «Рыба », и можно дописать
+        // граммы. Угаданная порция запишется вторым тапом. Перечень и предложения нейросети — несколько
+        // блюд одной фразы, их строку не подменить одним названием: там тап записывает сразу.
+        val found = answer.value
+        if (meal == null && item.gramsGuessed && found != null && !found.several && item.source != EntrySource.LLM) {
+            choose(Chosen(item.copy(sourceText = candidate.displayName), found.query, found.items, prediction = false))
+            return
+        }
+        add(item, meal)
+    }
+
+    /** «Обычно в это время»: первый тап вписывает продукт в строку, второй записывает обычную порцию. */
+    fun onChoosePrediction(candidate: FoodCandidate) {
+        val grams = candidate.servingG?.takeIf { it > 0 } ?: return
+        val item = ResolvedItem(
+            sourceText = candidate.displayName,
+            candidate = candidate,
+            grams = grams,
+            confidence = 1f,
+            source = EntrySource.MANUAL,
+            gramsGuessed = true,
+        )
+        choose(Chosen(item, query = "", shown = emptyList(), prediction = true))
+    }
+
+    private fun choose(pick: Chosen) {
+        scanned.value = null
+        answer.value = null
+        // Строка — первой: её сторож снимает выбор, названия которого в строке нет.
+        input.value = "${pick.item.sourceText} "
+        chosen.value = pick
+    }
+
+    /** Второй тап или отправка: записать выбранное с дописанным весом, а нет его — с угаданным. */
+    private fun recordChosen(pick: Chosen, line: String) {
+        chosen.value = null
+        val item = pick.item.withChosenGrams(line)
+        val candidate = item.candidate ?: return
+        if (pick.prediction) {
+            input.value = ""
+            onPickPrediction(candidate, grams = item.grams)
+        } else {
+            add(item, meal = null, found = Answer(pick.query, pick.shown), query = pick.query)
+        }
+    }
+
+    private fun add(item: ResolvedItem, meal: MealType?, found: Answer? = answer.value, query: String = input.value) {
+        val candidate = item.candidate ?: return
         if (sendToPeerInstead(candidate, item.grams)) return
 
-        val found = answer.value
         val shown = found?.items.orEmpty()
         val several = found?.several == true
         val pickedIndex = shown.indexOfFirst { it.candidate?.ref == candidate.ref }
-        val query = input.value
         val proposed = item.source == EntrySource.LLM
 
         // Перечень (и предложения нейросети) — это несколько блюд одной фразы, а не
@@ -1184,9 +1263,8 @@ class DiaryViewModel(
      * поиска, и считать это исправлением ранжирования значило бы учить её на том,
      * чего она не показывала.
      */
-    fun onPickPrediction(candidate: FoodCandidate, meal: MealType? = null) {
-        val grams = candidate.servingG ?: return
-        if (grams <= 0) return
+    fun onPickPrediction(candidate: FoodCandidate, meal: MealType? = null, grams: Int? = candidate.servingG) {
+        if (grams == null || grams <= 0) return
         // В режиме отправки еда уходит соседу, а в свой дневник не попадает:
         // отправитель её не ел.
         if (sendToPeerInstead(candidate, grams)) return
@@ -1814,6 +1892,10 @@ class DiaryViewModel(
                 onPickScanned(scan.withTypedGrams(text))
                 true
             }
+            chosen.value != null -> {
+                recordChosen(chosen.value!!, text)
+                true
+            }
             parseWeight(text) != null -> {
                 onLogWeight()
                 true
@@ -1859,7 +1941,7 @@ class DiaryViewModel(
         val ready = found.items.filter { it.candidate != null && it.grams > 0 }
         val first = ready.firstOrNull() ?: return false
         // Соседу уходит по одному блюду за раз — как и тапом.
-        if (found.several && sendingTo.value == null) recordAll(found, ready) else onPick(first)
+        if (found.several && sendingTo.value == null) recordAll(found, ready) else add(first, meal = null, found = found, query = found.query)
         return true
     }
 
@@ -2540,18 +2622,19 @@ class DiaryViewModel(
  * число часть названия.
  */
 private fun ResolvedItem.withTypedGrams(input: String): ResolvedItem {
-    // Ищем только в дописанном хвосте: «Кола 0,5» в названии товара — не 5 грамм.
-    val typed = input.removePrefix(sourceText)
-    val grams = TRAILING_GRAMS.find(typed.trim())
-        ?.groupValues
-        ?.get(1)
-        ?.toIntOrNull()
-        ?.takeIf { it > 0 }
-        ?: return this
+    val grams = gramsTypedAfter(sourceText, input) ?: return this
     return copy(grams = grams, gramsGuessed = false)
 }
 
-private val TRAILING_GRAMS = Regex("""(\d{1,4})\s*(?:г|гр|грамм\w*|мл)?$""", RegexOption.IGNORE_CASE)
+/**
+ * Вес, дописанный к выбранному первым тапом. Названный человеком вес — наблюдение о его порции,
+ * и память порций его запомнит; не дописал — порция угадана, запоминать нечего.
+ */
+private fun ResolvedItem.withChosenGrams(input: String): ResolvedItem {
+    val typed = withTypedGrams(input)
+    return if (typed === this) this else typed.copy(portionUnit = Units.PORTION, portionCount = 1.0)
+}
+
 
 /**
  * «сколько я съел вчера?» — вопрос к дневнику, а не блюдо.

@@ -95,6 +95,7 @@ fun chipOwner(row: ComposerRow): Mascot? {
         is ComposerRow.Results -> row.items.firstOrNull()?.candidate?.nutriments
         is ComposerRow.Several -> row.items.firstOrNull()?.candidate?.nutriments
         is ComposerRow.Scanned -> row.item.candidate?.nutriments
+        is ComposerRow.Chosen -> row.item.candidate?.nutriments
         is ComposerRow.Predictions -> row.items.firstOrNull()?.nutriments
         is ComposerRow.Weight, ComposerRow.Page, ComposerRow.None -> null
     }

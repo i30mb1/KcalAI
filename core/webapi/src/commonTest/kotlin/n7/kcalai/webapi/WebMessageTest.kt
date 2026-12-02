@@ -85,7 +85,10 @@ class WebMessageTest {
             ToPage.Day(day.copy(browsers = listOf(WebBrowser(id = 4, label = "Chrome на Windows", here = true), WebBrowser(id = 5, label = "Safari на Mac", here = false)))),
             ToPage.Suggestions(
                 query = "гречка",
-                items = listOf(WebSuggestion(name = "Гречка отварная", grams = 200, kcal = 220, mascot = Mascot.GRAIN)),
+                items = listOf(
+                    WebSuggestion(name = "Гречка отварная", grams = 200, kcal = 220, mascot = Mascot.GRAIN),
+                    WebSuggestion(name = "Гречка ядрица", grams = 100, kcal = 330, mascot = Mascot.GRAIN, guessed = true),
+                ),
             ),
             ToPage.Suggestions("гречка, плюмбус", items = emptyList(), several = true, unknown = listOf("плюмбус")),
         )

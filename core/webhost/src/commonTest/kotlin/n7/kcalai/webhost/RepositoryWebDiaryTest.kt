@@ -87,7 +87,7 @@ class RepositoryWebDiaryTest {
             if ("греч" in query) {
                 listOf(
                     ResolvedItem(query, buckwheat, grams = 200, confidence = 1f, source = EntrySource.TEXT),
-                    ResolvedItem(query, kernel, grams = 60, confidence = 1f, source = EntrySource.TEXT),
+                    ResolvedItem(query, kernel, grams = 60, confidence = 1f, source = EntrySource.TEXT, gramsGuessed = true),
                     ResolvedItem(query, candidate = null, grams = 0, confidence = 0f, source = EntrySource.TEXT),
                 )
             } else {
@@ -123,7 +123,7 @@ class RepositoryWebDiaryTest {
         assertEquals(
             listOf(
                 WebSuggestion("Гречка отварная", 200, 220, Mascot.GRAIN),
-                WebSuggestion("Гречка ядрица", 60, 188, Mascot.GRAIN),
+                WebSuggestion("Гречка ядрица", 60, 188, Mascot.GRAIN, guessed = true),
             ),
             web.suggest("гречка").items,
         )

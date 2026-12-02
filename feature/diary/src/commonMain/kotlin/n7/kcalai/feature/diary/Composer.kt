@@ -435,6 +435,7 @@ private fun HintChips(
         is ComposerRow.Results -> "нашлось"
         is ComposerRow.Several -> "запишу всё"
         is ComposerRow.Scanned -> scannedCaption(row.item)
+        is ComposerRow.Chosen -> if (row.item.gramsGuessed) "допишите вес" else "запишу"
         is ComposerRow.Predictions -> row.meal?.let { "обычно ${mealNameTarget(it)}" } ?: "обычно в это время"
         ComposerRow.None -> ""
     }
@@ -494,6 +495,10 @@ private fun HintChips(
                 ) { index ->
                     val candidate = row.items[index]
                     Chip(first = index == 0) { PredictionChip(candidate) { onPickCandidate(candidate) } }
+                }
+
+                is ComposerRow.Chosen -> item(key = "chosen:${row.item.candidate?.ref}") {
+                    Chip(first = true) { ResolvedChip(row.item) { onPick(row.item) } }
                 }
 
                 ComposerRow.None -> Unit
@@ -587,10 +592,10 @@ private fun PageChip(onClick: () -> Unit) {
 }
 
 /**
- * Предложение поиска или найденное по коду.
+ * Предложение поиска, найденное по коду или вписанное в строку.
  *
- * Нажатие сразу кладёт позицию в дневник: выбор из списка и есть подтверждение,
- * а второй шаг «вы уверены?» на десятой записи за день становится издевательством.
+ * Выбирают по названию, поэтому калорий на чипсе нет: они видны у записи. Граммы — только угаданные:
+ * человек их не называл, и это единственное место, где видно, сколько запишется.
  */
 @Composable
 private fun ResolvedChip(item: ResolvedItem, onClick: () -> Unit) {
@@ -616,10 +621,7 @@ private fun ResolvedChip(item: ResolvedItem, onClick: () -> Unit) {
             // Лента подсказок прокручивается вбок, ширина у чипа не ограничена: длинное название — до своей ширины.
             modifier = Modifier.widthIn(max = NAME_MAX_DP.dp),
         )
-        ChipNumbers(
-            "· ${formatGrams(item.grams)} · ${kcalFor(candidate, item.grams)}",
-            colors.text3,
-        )
+        if (item.gramsGuessed) ChipNumbers("· ${formatGrams(item.grams)}", colors.text3)
     }
 }
 
@@ -644,12 +646,9 @@ private fun PredictionChip(candidate: FoodCandidate, onClick: () -> Unit) {
             // Лента подсказок прокручивается вбок, ширина у чипа не ограничена: длинное название — до своей ширины.
             modifier = Modifier.widthIn(max = NAME_MAX_DP.dp),
         )
-        ChipNumbers("· ${formatGrams(grams)} · ${kcalFor(candidate, grams)}", colors.text3)
+        ChipNumbers("· ${formatGrams(grams)}", colors.text3)
     }
 }
 
 /** Самое длинное название на чипе подсказки: дальше — многоточие, чтобы один чип не занимал всю ленту. */
 private const val NAME_MAX_DP = 220
-
-private fun kcalFor(candidate: FoodCandidate, grams: Int): Int =
-    ((candidate.nutriments.kcal100.toLong() * grams + 50) / 100).toInt()

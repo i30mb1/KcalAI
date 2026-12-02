@@ -300,8 +300,11 @@ fun List<WebEntry>.fiber(): FiberTotal = FiberTotal(cg = sumOf { it.fiberCg ?: 0
 /** Продукт своего блюда в записи: название, вес и зачёркнут ли — сегодня его не было. */
 data class WebPart(val name: String, val grams: Int, val removed: Boolean)
 
-/** @param mascot хозяин макроса продукта — цвет точки на подсказке */
-data class WebSuggestion(val name: String, val grams: Int, val kcal: Int, val mascot: Mascot)
+/**
+ * @param mascot хозяин макроса продукта — цвет точки на подсказке
+ * @param guessed вес не назван, порция угадана: тап вписывает продукт в строку, а не записывает
+ */
+data class WebSuggestion(val name: String, val grams: Int, val kcal: Int, val mascot: Mascot, val guessed: Boolean = false)
 
 /** Телефон рядом. Имя объявлено его владельцем и ничем не подтверждено. */
 data class WebPeer(val name: String, val url: String)
@@ -511,6 +514,7 @@ private fun WebSuggestion.toJson() = buildJsonObject {
     put("grams", grams)
     put("kcal", kcal)
     put("mascot", mascot.name)
+    if (guessed) put("guessed", true)
 }
 
 // --- Из текста -------------------------------------------------------------------------
@@ -689,6 +693,7 @@ private fun JsonObject.toSuggestion(): WebSuggestion? = WebSuggestion(
     grams = long("grams")?.toInt() ?: return null,
     kcal = long("kcal")?.toInt() ?: return null,
     mascot = text("mascot")?.let { name -> Mascot.entries.firstOrNull { it.name == name } } ?: return null,
+    guessed = (this["guessed"] as? JsonPrimitive)?.booleanOrNull == true,
 )
 
 /** Цель целиком или никак: полоса без одной из трёх целей врала бы. */

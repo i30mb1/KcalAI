@@ -39,4 +39,15 @@ class WeightsTest {
         assertNull(parseCentigrams("-1"))
         assertNull(parseCentigrams("шесть"))
     }
+
+    /** Вес, дописанный к названию в строке: «Рыба 150», «Рыба 150 г». Цифры в самом названии — не вес. */
+    @Test
+    fun `вес, дописанный к названию`() {
+        assertEquals(150, gramsTypedAfter("Рыба", "Рыба 150"))
+        assertEquals(150, gramsTypedAfter("Рыба", "Рыба 150 г"))
+        assertEquals(330, gramsTypedAfter("Кола 0,5", "Кола 0,5 330мл"))
+        assertEquals(null, gramsTypedAfter("Кола 0,5", "Кола 0,5 "))
+        assertEquals(null, gramsTypedAfter("Рыба", "Рыба "))
+        assertEquals(null, gramsTypedAfter("Рыба", "Рыба 0"))
+    }
 }
