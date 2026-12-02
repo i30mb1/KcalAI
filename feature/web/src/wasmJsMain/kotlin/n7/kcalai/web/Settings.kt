@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
@@ -51,6 +52,8 @@ import n7.kcalai.webapi.WEB_GOAL_MAX_G
 import n7.kcalai.webapi.WEB_NAME_MAX
 import n7.kcalai.webapi.WebDay
 import n7.kcalai.webapi.WebMacros
+import n7.kcalai.ui.filterInput
+import n7.kcalai.ui.rememberExternalTextField
 
 /**
  * Настройки страницы: имя, цель, пущенные браузеры. Сюда же встанет всё, что появится
@@ -168,9 +171,9 @@ private fun MacroField(macro: Macro, value: String, onValue: (String) -> Unit, m
         Text(macro.letter, style = KcalTheme.type.macro, color = palette.text)
         Spacer(Modifier.width(8.dp))
         BasicTextField(
-            value = value,
-            onValueChange = { onValue(it.filter(Char::isDigit).take(4)) },
-            singleLine = true,
+            state = rememberExternalTextField(value, onValue),
+            inputTransformation = filterInput { it.filter(Char::isDigit).take(4) },
+            lineLimits = TextFieldLineLimits.SingleLine,
             textStyle = KcalTheme.type.number.copy(color = KcalTheme.colors.text),
             cursorBrush = SolidColor(KcalTheme.colors.text),
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
@@ -248,9 +251,8 @@ private fun Field(value: String, onValue: (String) -> Unit, placeholder: String,
     ) {
         if (value.isEmpty()) Text(placeholder, style = KcalTheme.type.input, color = colors.text3)
         BasicTextField(
-            value = value,
-            onValueChange = onValue,
-            singleLine = true,
+            state = rememberExternalTextField(value, onValue),
+            lineLimits = TextFieldLineLimits.SingleLine,
             textStyle = KcalTheme.type.input.copy(color = colors.text),
             cursorBrush = SolidColor(colors.text),
             modifier = Modifier.fillMaxWidth().onPreviewKeyEvent { event ->

@@ -10,14 +10,14 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.input.TextFieldLineLimits
+import androidx.compose.foundation.text.input.TextFieldState
+import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -34,9 +34,7 @@ import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -50,6 +48,7 @@ import n7.kcalai.webapi.WEB_GRAMS_MAX
 import n7.kcalai.webapi.WEB_NAME_MAX
 import n7.kcalai.webapi.WebEntry
 import n7.kcalai.webapi.stepGrams
+import n7.kcalai.ui.filterInput
 
 /**
  * Правка продукта — панелью справа от ленты, а не в пузырьке: лента под ней не сдвигается. Заголовок — короткое
@@ -63,13 +62,14 @@ import n7.kcalai.webapi.stepGrams
 fun EditPanel(entry: WebEntry, width: Dp, onDone: (grams: Int?, name: String?) -> Unit, onDelete: () -> Unit, modifier: Modifier = Modifier) {
     val colors = KcalTheme.colors
     val type = KcalTheme.type
-    var typed by remember(entry.id) {
+    val typed = remember(entry.id) {
         val grams = entry.grams.toString()
-        mutableStateOf(TextFieldValue(grams, selection = TextRange(0, grams.length)))
+        TextFieldState(grams, initialSelection = TextRange(0, grams.length))
     }
-    val grams = typed.text.toIntOrNull()?.takeIf { it in 1..WEB_GRAMS_MAX }
+    val grams = typed.text.toString().toIntOrNull()?.takeIf { it in 1..WEB_GRAMS_MAX }
     val totals = entry.at(grams ?: 0)
-    var name by remember(entry.id) { mutableStateOf(entry.name) }
+    val nameField = remember(entry.id) { TextFieldState(entry.name) }
+    val name = nameField.text.toString()
     val fullName = entry.full ?: entry.name
     val done = { onDone(grams?.takeIf { it != entry.grams }, name.takeIf { it.trim() != entry.name }) }
     val keys = Modifier.onPreviewKeyEvent { event ->
@@ -89,8 +89,7 @@ fun EditPanel(entry: WebEntry, width: Dp, onDone: (grams: Int?, name: String?) -
     val focus = remember { FocusRequester() }
     LaunchedEffect(entry.id) { focus.requestFocus() }
     fun step(by: Int) {
-        val next = stepGrams(grams, by).toString()
-        typed = TextFieldValue(next, selection = TextRange(next.length))
+        typed.setTextAndPlaceCursorAtEnd(stepGrams(grams, by).toString())
     }
 
     Column(
@@ -106,10 +105,10 @@ fun EditPanel(entry: WebEntry, width: Dp, onDone: (grams: Int?, name: String?) -
         Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
             // Короткое имя — как в ленте; тонкая линия под ним говорит, что его можно поменять.
             BasicTextField(
-                value = name,
+                state = nameField,
                 // Две строки, а не одна: длинное название видно целиком, а не уезжает вбок. Enter — «Готово», не перенос.
-                onValueChange = { name = it.replace("\n", "").take(WEB_NAME_MAX) },
-                maxLines = 2,
+                inputTransformation = filterInput { it.replace("\n", "").take(WEB_NAME_MAX) },
+                lineLimits = TextFieldLineLimits.MultiLine(maxHeightInLines = 2),
                 textStyle = type.title.copy(color = colors.text),
                 cursorBrush = SolidColor(colors.text),
                 modifier = keys
@@ -129,9 +128,9 @@ fun EditPanel(entry: WebEntry, width: Dp, onDone: (grams: Int?, name: String?) -
             StepButton("−$GRAMS_STEP") { step(-GRAMS_STEP) }
             Row(verticalAlignment = Alignment.Bottom) {
                 BasicTextField(
-                    value = typed,
-                    onValueChange = { value -> typed = value.copy(text = value.text.filter(Char::isDigit).take(5)) },
-                    singleLine = true,
+                    state = typed,
+                    inputTransformation = filterInput { it.filter(Char::isDigit).take(5) },
+                    lineLimits = TextFieldLineLimits.SingleLine,
                     textStyle = type.hero.copy(fontSize = GRAMS_SP.sp, lineHeight = GRAMS_SP.sp, color = colors.text, textAlign = TextAlign.End),
                     cursorBrush = SolidColor(colors.text),
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),

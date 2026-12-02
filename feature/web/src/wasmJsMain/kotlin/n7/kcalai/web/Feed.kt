@@ -50,7 +50,8 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.input.TextFieldLineLimits
+import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -70,10 +71,7 @@ import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
-import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import kotlinx.browser.window
@@ -104,6 +102,7 @@ import n7.kcalai.webapi.fiber
 import n7.kcalai.webapi.line
 import n7.kcalai.webapi.peersLine
 import n7.kcalai.webapi.totals
+import n7.kcalai.ui.filterInput
 
 /** Ширина пузырька приёма: как в мессенджере, реплика не тянется от края до края. */
 private const val BUBBLE_WIDTH = 0.82f
@@ -521,7 +520,8 @@ private const val GRAMS_ALPHA = 0.62f
 private fun DishNamer(onDone: (String?) -> Unit) {
     val colors = KcalTheme.colors
     val type = KcalTheme.type
-    var typed by remember { mutableStateOf("") }
+    val field = rememberTextFieldState()
+    val typed = field.text.toString()
     val focus = remember { FocusRequester() }
     LaunchedEffect(Unit) { focus.requestFocus() }
     val ready = typed.isNotBlank()
@@ -537,9 +537,9 @@ private fun DishNamer(onDone: (String?) -> Unit) {
         Box(Modifier.width(DISH_NAME_DP.dp)) {
             if (typed.isEmpty()) Text("Как назвать?", style = type.body, color = colors.text3)
             BasicTextField(
-                value = typed,
-                onValueChange = { typed = it.take(WEB_NAME_MAX) },
-                singleLine = true,
+                state = field,
+                inputTransformation = filterInput { it.take(WEB_NAME_MAX) },
+                lineLimits = TextFieldLineLimits.SingleLine,
                 textStyle = type.body.copy(color = colors.text),
                 cursorBrush = SolidColor(colors.text),
                 modifier = Modifier

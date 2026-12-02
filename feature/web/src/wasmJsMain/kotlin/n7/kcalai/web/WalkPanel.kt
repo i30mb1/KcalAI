@@ -47,6 +47,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.focus.FocusRequester
@@ -73,6 +74,8 @@ import n7.kcalai.webapi.stepsPerSecond
 import n7.kcalai.webapi.stepsShown
 import n7.kcalai.model.stepsLabel
 import n7.kcalai.webapi.timerLabel
+import n7.kcalai.ui.filterInput
+import n7.kcalai.ui.rememberExternalTextField
 
 /**
  * Шагомер дня: шаги к цели, темп, путь и время прогулки, полоса суток — когда ходили, и прогулки
@@ -355,9 +358,9 @@ private fun PanelNumber(
     ) {
         if (value.isEmpty()) Text(placeholder, style = style, color = colors.text3)
         BasicTextField(
-            value = value,
-            onValueChange = { onValue(it.filter(Char::isDigit).take(digits)) },
-            singleLine = true,
+            state = rememberExternalTextField(value, onValue),
+            inputTransformation = filterInput { it.filter(Char::isDigit).take(digits) },
+            lineLimits = TextFieldLineLimits.SingleLine,
             textStyle = style.copy(color = colors.text),
             cursorBrush = SolidColor(colors.text),
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),

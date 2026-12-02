@@ -14,6 +14,10 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.input.TextFieldLineLimits
+import androidx.compose.foundation.text.input.clearText
+import androidx.compose.foundation.text.input.rememberTextFieldState
+import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -57,7 +61,8 @@ private const val SEARCH_DEBOUNCE_MS = 200L
 @Composable
 fun Composer(diary: PageState.Diary, link: PhoneLink) {
     val colors = KcalTheme.colors
-    var input by remember { mutableStateOf("") }
+    val field = rememberTextFieldState()
+    val input = field.text.toString()
     var focused by remember { mutableStateOf(false) }
     val found = diary.suggestionsFor(input)
     // Перечень («гречка 200, курица 150»): записываются все; тапнутое по одному из ряда уходит.
@@ -85,13 +90,13 @@ fun Composer(diary: PageState.Diary, link: PhoneLink) {
     fun add(index: Int) {
         if (found.getOrNull(index) == null) return
         send(index)
-        if (several != null && (taken + index).size < found.size) taken = taken + index else input = rest()
+        if (several != null && (taken + index).size < found.size) taken = taken + index else field.setTextAndPlaceCursorAtEnd(rest())
     }
 
     fun submit() {
         if (several == null) return add(selected)
         found.indices.filter { it !in taken }.forEach(::send)
-        input = rest()
+        field.setTextAndPlaceCursorAtEnd(rest())
     }
 
     Column(
@@ -134,9 +139,8 @@ fun Composer(diary: PageState.Diary, link: PhoneLink) {
                 Text("Написать, что съели…", style = KcalTheme.type.input, color = colors.text3)
             }
             BasicTextField(
-                value = input,
-                onValueChange = { input = it },
-                singleLine = true,
+                state = field,
+                lineLimits = TextFieldLineLimits.SingleLine,
                 textStyle = KcalTheme.type.input.copy(color = colors.text),
                 cursorBrush = SolidColor(colors.text),
                 modifier = Modifier
@@ -158,7 +162,7 @@ fun Composer(diary: PageState.Diary, link: PhoneLink) {
                                 found.isNotEmpty()
                             }
                             Key.Escape -> {
-                                input = ""
+                                field.clearText()
                                 true
                             }
                             else -> false
