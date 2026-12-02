@@ -54,6 +54,29 @@ fun feedName(displayName: String, shortName: String?, foodRef: String?): String 
     return shortNameOf(displayName) ?: displayName
 }
 
+/**
+ * Варианты названия для одной строки ленты — от полного к короткому. Экран берёт первый, что влез, — ширина
+ * у всех своя: узкий телефон, крупный шрифт, раскрытый складной. Сначала уходит упаковочный шум, потом хвост
+ * с предлога («со вкусом…»), потом последние слова — но не короче двух: дальше это уже другая еда, и лучше
+ * многоточие. Своё имя и свой продукт человек назвал сам — их не режем.
+ *
+ * @param shortName своё короткое имя продукта; пустое — его нет
+ * @param foodRef ссылка записи на продукт ([serialize])
+ */
+fun nameVariants(displayName: String, shortName: String?, foodRef: String?): List<String> {
+    shortName?.trim()?.takeIf { it.isNotEmpty() }?.let { return listOf(it) }
+    if (parseFoodRef(foodRef) is FoodRef.User) return listOf(displayName)
+    val full = displayName.trim().replace(SPACES, " ")
+    val variants = mutableListOf(full)
+    var name = (shortNameOf(full) ?: full).also(variants::add).let(::sentenceCase).also(variants::add)
+    TAIL.find(name)?.let { name = name.substring(0, it.range.first).tidy(); variants += name }
+    while (name.count { it == ' ' } >= 2) {
+        name = name.substringBeforeLast(' ').tidy()
+        variants += name
+    }
+    return variants.filter(String::isNotBlank).distinct()
+}
+
 /** Название длиннее строки ленты — при заведении продукта спрашивается короткое имя; у короткого поля нет. */
 fun needsShortName(name: String): Boolean = name.trim().length > SHORT_NAME_MAX
 

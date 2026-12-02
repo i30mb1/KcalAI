@@ -22,6 +22,7 @@ import n7.kcalai.model.parseFoodRef
 import n7.kcalai.model.FoodRef
 import n7.kcalai.ui.TightFlow
 import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.ui.text.rememberTextMeasurer
 import n7.kcalai.ui.rememberDust
 import n7.kcalai.ui.dust
 import androidx.compose.ui.platform.LocalDensity
@@ -87,6 +88,7 @@ import n7.kcalai.model.MealType
 import n7.kcalai.model.formatCentigrams
 import n7.kcalai.model.formatFiber
 import n7.kcalai.model.formatGrams
+import n7.kcalai.model.nameVariants
 import n7.kcalai.model.formatHour
 import n7.kcalai.model.genitive
 import n7.kcalai.model.title
@@ -434,13 +436,10 @@ private const val RESIZE_MS = DISH_RESIZE_MS
 private fun EntryChip(entry: DiaryEntryEntity, onClick: () -> Unit) {
     val colors = KcalTheme.colors
     KcalChip(onClick = onClick, background = colors.chipOnBubble) {
-        // Длинное название — в две строки, а граммы остаются справа целиком.
-        Text(
-            entry.feedName,
-            style = KcalTheme.type.chip,
+        // Название — одной строкой, а граммы остаются справа целиком.
+        OneLineName(
+            nameVariants(entry.displayName, entry.shortName, entry.foodRef),
             color = colors.onBubble,
-            maxLines = 2,
-            overflow = TextOverflow.Ellipsis,
             modifier = Modifier.weight(1f, fill = false),
         )
         ChipNumbers("· ${formatGrams(entry.grams)}", colors.onBubble2)
@@ -448,6 +447,23 @@ private fun EntryChip(entry: DiaryEntryEntity, onClick: () -> Unit) {
         if (entry.fiber().cg >= FIBER_RICH_PORTION_CG) {
             SproutIcon(colors.fiber.onBubble, Modifier.padding(start = 5.dp), size = 10.dp)
         }
+    }
+}
+
+/**
+ * Название одной строкой: первый из [variants], что влез в ширину, — ширина у всех своя (узкий телефон,
+ * крупный шрифт, раскрытый складной). Не влез и самый короткий — многоточие.
+ */
+@Composable
+private fun OneLineName(variants: List<String>, color: Color, modifier: Modifier = Modifier) {
+    val style = KcalTheme.type.chip
+    val measurer = rememberTextMeasurer()
+    BoxWithConstraints(modifier) {
+        val width = constraints.maxWidth
+        val name = remember(variants, width, style) {
+            variants.firstOrNull { measurer.measure(it, style, maxLines = 1, softWrap = false).size.width <= width } ?: variants.last()
+        }
+        Text(name, style = style, color = color, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
 
