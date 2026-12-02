@@ -65,6 +65,11 @@ internal class ScanField(initial: String = "", manual: Boolean = false) {
 
     val filled: Boolean get() = text.isNotEmpty()
 
+    /** Предложенное убрать — пока его не поправил человек. Отвергнутым оно от этого не становится. */
+    fun withdraw() {
+        if (!manual) text = ""
+    }
+
     /**
      * Что выделить при входе в поле. Значение камеры чаще всего правят целиком — оно
      * выделяется, и первая же цифра его заменяет. Своё дописывают — курсор в конец.
@@ -270,7 +275,49 @@ internal class ScanState(
 
     private fun firstMissingNumber(): ScanField? = numberFields.firstOrNull(::isMissing)
 
+    /**
+     * Макрос, посчитанный по калориям, и что в него вписано. `null` — такого нет.
+     * Текст держится рядом: камера или человек его переписали — посчитанным он быть перестал.
+     */
+    private var derived by mutableStateOf<Pair<ScanField, String>?>(null)
+
+    /** Значение в поле не прочитано и не вписано, а посчитано по калориям. */
+    fun isDerived(field: ScanField): Boolean = derived?.let { (f, text) -> f === field && f.text == text } == true
+
+    /**
+     * Недостающий макрос — из калорий: 4 ккал на грамм белка и углеводов, 9 на грамм жира.
+     *
+     * Строку углеводов на пачке часто не видно — под сгибом, в блике, — а калории
+     * и два других макроса уже есть, и уравнение решается без человека. Посчитанное —
+     * предложение, как у камеры: прочитанное и вписанное его перебивают, а за
+     * калориями оно идёт само. Невозможное (меньше нуля, больше ста грамм) не подставляется.
+     */
+    private fun deriveMissing() {
+        val held = derived?.first?.takeIf(::isDerived)
+        if (held == null) derived = null
+        val macros = listOf(prot to 4, fat to 9, carb to 4)
+        val open = macros.filter { (f, _) -> f === held || isMissing(f) }
+        val value = open.singleOrNull()?.let { (target, perGram) ->
+            val kcal = kcal.text.toIntOrNull() ?: return@let null
+            val known = macros.filter { it.first !== target }.sumOf { (f, k) -> f.text.toCentigrams()!! * k }
+            // В сотых грамма, округлено до десятой: так его и печатают на пачке.
+            val centigrams = ((kcal * 100 - known).toDouble() / perGram / 10).roundToInt() * 10
+            val others = macros.filter { it.first !== target }.sumOf { (f, _) -> f.text.toCentigrams()!! }
+            target to centigrams.takeIf { it >= 0 && it + others <= 100 * 100 }
+        }
+        if (held != null && (value == null || value.first !== held || value.second == null)) {
+            held.withdraw()
+            derived = null
+        }
+        val (target, centigrams) = value ?: return
+        val text = centigrams?.centigramsToField() ?: return
+        if (target === typing) return
+        target.offer(text)
+        if (target.text == text) derived = target to text
+    }
+
     private fun noteProgress() {
+        deriveMissing()
         val filled = filledFields
         if (filled != lastFilled) {
             lastFilled = filled
@@ -480,7 +527,7 @@ internal class ScanState(
 
     /** Сколько полей заполнила камера, а не человек, — для отклика ладони. */
     val cameraFilled: Int
-        get() = listOf(kcal, prot, fat, carb, name, barcode).count { it.filled && !it.manual }
+        get() = listOf(kcal, prot, fat, carb, name, barcode).count { it.filled && !it.manual && !isDerived(it) }
 
     /**
      * Чем кончилась съёмка — последняя и самая ценная строка диагностики.
@@ -520,6 +567,7 @@ internal class ScanState(
                     " (руками, камера читала «${field.rejected}»)"
                 field.rejected != null -> " (стёрто, камера читала «${field.rejected}»)"
                 field.manual -> " (руками)"
+                isDerived(field) -> " (по калориям)"
                 else -> " (камера)"
             }
         )

@@ -43,6 +43,7 @@ internal fun ScanState.mascotLines(): List<MascotLine> {
 
 private fun ScanState.macroLine(mascot: Mascot, field: ScanField, voice: Voice, complete: Boolean) = when {
     complete -> MascotLine(mascot, MascotMood.DONE, voice.done)
+    isDerived(field) -> MascotLine(mascot, MascotMood.WAITING, voice.derived(field.text))
     !isMissing(field) -> MascotLine(mascot, MascotMood.WAITING, voice.waiting(field.text.trimEnd(',')))
     manual -> MascotLine(mascot, MascotMood.TYPING, voice.typing)
     else -> MascotLine(mascot, MascotMood.ASKING, voice.asking)
@@ -73,6 +74,8 @@ private class Voice(
     val asking: String,
     val waiting: (String) -> String,
     val typing: String,
+    /** Своего числа не видно, но оно посчитано по калориям. */
+    val derived: (String) -> String,
     val done: String,
 )
 
@@ -80,6 +83,7 @@ private val EGG = Voice(
     asking = "Покажи, пожалуйста, белки",
     waiting = { grams -> "Белки $grams г. Зафиксировал, ждём" },
     typing = "Белков не вижу. Впиши, пожалуйста",
+    derived = { grams -> "Белки по калориям — $grams г. Сверь с пачкой" },
     done = "Всё на месте. Проверь и сохраняй",
 )
 
@@ -87,6 +91,7 @@ private val BUTTER = Voice(
     asking = "А я тихонько жду жиры",
     waiting = { grams -> "Жиры $grams г. Тепло. Жду" },
     typing = "Не разгляжу… Впишешь жиры?",
+    derived = { grams -> "По калориям жиров $grams г. Сойдётся?" },
     done = "Как хорошо всё сошлось",
 )
 
@@ -94,6 +99,7 @@ private val GRAIN = Voice(
     asking = "Углеводы, пожалуйста! Погнали!",
     waiting = { grams -> "Углеводы $grams г! Ждём!" },
     typing = "Не видно! Впиши углеводы, а?",
+    derived = { grams -> "Не видно — посчитал по калориям: $grams г!" },
     done = "Погнали сохранять!",
 )
 

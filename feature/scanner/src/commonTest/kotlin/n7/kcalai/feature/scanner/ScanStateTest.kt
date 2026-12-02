@@ -261,7 +261,7 @@ class ScanStateTest {
     @Test
     fun `просят вписать только недочитанное число`() {
         var now = 0L
-        val withoutCarbs = ScanState(GTIN) { now }.apply { onFrame(read(kcal = 121, prot = 1600, fat = 500)) }
+        val withoutCarbs = ScanState(GTIN) { now }.apply { onFrame(read(kcal = 121, prot = 1600)) }
         val allRead = ScanState(GTIN) { now }.apply { onFrame(read(kcal = 121, prot = 1600, fat = 500, carb = 300)) }
 
         now = 60_000
@@ -767,6 +767,98 @@ class ScanStateTest {
         state.onPicked(curdReference)
 
         assertTrue(state.outcome(saved = false).startsWith("взят похожий из справочника «Творог 5%»"))
+    }
+
+    // --- Недостающий макрос по калориям ----------------------------------------------------
+
+    /**
+     * Калории — 4 на грамм белка и углеводов, 9 на грамм жира. Есть калории и два макроса —
+     * третий не надо выпрашивать у человека: коктейль 83 ккал, белки 10, жиры 2,5 — углеводов 5,1.
+     */
+    @Test
+    fun `углеводы которых не видно считаются по калориям`() {
+        val state = ScanState(GTIN).apply { name.type("Коктейль") }
+        state.onFrame(read(kcal = 83, prot = 1000, fat = 250))
+
+        assertEquals("5,1", state.carb.text)
+        assertFalse(state.carb.manual)
+        assertTrue(state.missing.isEmpty())
+        assertNull(state.warning)
+        assertTrue(state.canSave)
+    }
+
+    @Test
+    fun `так же считаются белки и жиры`() {
+        val protless = ScanState(GTIN).apply { onFrame(read(kcal = 83, fat = 250, carb = 510)) }
+        assertEquals("10", protless.prot.text)
+
+        val fatless = ScanState(GTIN).apply { onFrame(read(kcal = 83, prot = 1000, carb = 510)) }
+        assertEquals("2,5", fatless.fat.text)
+    }
+
+    /** Персонаж не выдаёт посчитанное за прочитанное: человек сверит его с пачкой. */
+    @Test
+    fun `посчитанное по калориям персонаж так и называет`() {
+        val state = ScanState(GTIN).apply { onFrame(read(kcal = 83, prot = 1000, fat = 250)) }
+
+        val grain = state.line(Mascot.GRAIN).text
+        assertTrue("5,1" in grain)
+        assertTrue("калори" in grain)
+    }
+
+    /** Пока недостаёт двух макросов, считать нечего: одно уравнение, два неизвестных. */
+    @Test
+    fun `без двух макросов ничего не считается`() {
+        val state = ScanState(GTIN).apply { onFrame(read(kcal = 83, prot = 1000)) }
+
+        assertTrue(state.isMissing(state.fat))
+        assertTrue(state.isMissing(state.carb))
+    }
+
+    /** Отрицательных углеводов не бывает: такие числа — ошибка чтения, и подставлять нечего. */
+    @Test
+    fun `невозможный результат не подставляется`() {
+        val state = ScanState(GTIN).apply { onFrame(read(kcal = 40, prot = 1000, fat = 500)) }
+
+        assertTrue(state.isMissing(state.carb))
+    }
+
+    /** Калории поправили — посчитанное идёт за ними; стало невозможным — уходит. */
+    @Test
+    fun `посчитанное идёт за калориями`() {
+        val state = ScanState(null)
+        state.input(state.prot, "10")
+        state.input(state.fat, "2,5")
+        state.input(state.kcal, "83")
+        assertEquals("5,1", state.carb.text)
+
+        state.input(state.kcal, "123")
+        assertEquals("15,1", state.carb.text)
+
+        state.input(state.kcal, "12")
+        assertTrue(state.isMissing(state.carb))
+        assertNull(state.carb.rejected)
+    }
+
+    /** Вписанное человеком и прочитанное камерой важнее посчитанного. */
+    @Test
+    fun `вписанное руками и прочитанное камерой посчитанное не перебивает`() {
+        val typed = ScanState(GTIN).apply { onFrame(read(kcal = 83, prot = 1000, fat = 250)) }
+        typed.input(typed.carb, "6")
+        typed.input(typed.kcal, "90")
+        assertEquals("6", typed.carb.text)
+
+        val read = ScanState(GTIN).apply { onFrame(read(kcal = 83, prot = 1000, fat = 250)) }
+        read.onFrame(read(kcal = 83, prot = 1000, fat = 250, carb = 480))
+        assertEquals("4,8", read.carb.text)
+        assertTrue("калори" !in read.line(Mascot.GRAIN).text)
+    }
+
+    @Test
+    fun `посчитанное по калориям видно в итоге съёмки`() {
+        val state = ScanState(GTIN).apply { onFrame(read(kcal = 83, prot = 1000, fat = 250)) }
+
+        assertTrue("У: 5,1 (по калориям)" in state.outcome(saved = true))
     }
 
     private companion object {
