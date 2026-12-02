@@ -16,8 +16,11 @@ import n7.kcalai.KcalApp
  * Инструменты нейросети — AppFunctions приложения.
  *
  * Описания из KDoc уходят модели как есть: по ним она решает, что звать и с чем.
- * Все — только для своего агента (`ACCESS_LEVEL_SELF`): системные ассистенты
- * и чужие приложения дневник через них не читают.
+ * Поиск, предложение записи и сводка за дни — только для своего агента
+ * (`ACCESS_LEVEL_SELF`). Наружу открыто одно чтение дня, [day_entries]
+ * (`ACCESS_LEVEL_ANDROID_TRUSTED`): его зовут системные ассистенты с разрешением
+ * `EXECUTE_APP_FUNCTIONS` (Gemini на просьбу «что я сегодня ел в KcalAI?»).
+ * Чужие приложения такого разрешения не получают, а записать в дневник снаружи нельзя.
  *
  * Логика — в [DiaryTools], здесь только объявления: так её можно проверить
  * тестами без платформы, которой AppFunctions нужны.
@@ -74,6 +77,6 @@ abstract class KcalTools : AppFunctionService() {
      * @param daysAgo 0 for today, 1 for yesterday, up to 30
      */
     @AppFunctionDeclaration(isDescribedByKDoc = true)
-    @AppFunctionAccessLevel(level = AppFunctionMetadata.ACCESS_LEVEL_SELF, isCompatEnforcementEnabled = true)
+    @AppFunctionAccessLevel(level = AppFunctionMetadata.ACCESS_LEVEL_ANDROID_TRUSTED, isCompatEnforcementEnabled = true)
     suspend fun day_entries(daysAgo: Int): String = tools.dayEntries(daysAgo)
 }
