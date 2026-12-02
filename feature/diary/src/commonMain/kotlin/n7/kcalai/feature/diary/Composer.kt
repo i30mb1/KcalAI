@@ -5,7 +5,7 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.draw.alpha
-import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.CapturedAnimatedVisibility
 import androidx.compose.animation.core.SpringSpec
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
@@ -48,10 +48,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -252,12 +249,9 @@ private fun HintRow(
 ) {
     // Ряд разворачивается и сворачивается, а не выскакивает: иначе композер
     // меняет высоту скачком, и лента над ним дёргается на каждую подсказку.
-    // На время сворачивания держится последний непустой ряд — сворачиваться
-    // должны чипсы, а не пустое место.
-    var shown by remember { mutableStateOf(row) }
-    if (row !is ComposerRow.None) shown = row
-
-    AnimatedVisibility(
+    // Сворачиваться должны чипсы, а не пустое место: уходящий ряд показан
+    // последним кадром, хотя подсказок в состоянии уже нет.
+    CapturedAnimatedVisibility(
         visible = typing || row !is ComposerRow.None,
         enter = expandVertically(PopSpring.forInt()) + fadeIn(),
         exit = shrinkVertically() + fadeOut(),
@@ -265,8 +259,8 @@ private fun HintRow(
         Box {
             // Невидимый ряд держит высоту, пока показывать нечего: чипсы проявляются на готовом месте.
             HintPlaceholder()
-            androidx.compose.animation.AnimatedVisibility(visible = row !is ComposerRow.None, enter = fadeIn(), exit = fadeOut()) {
-                HintChips(shown, onPick, onPickScanned, onPickCandidate, onLogWeight, onPickPage)
+            CapturedAnimatedVisibility(visible = row !is ComposerRow.None, enter = fadeIn(), exit = fadeOut()) {
+                HintChips(row, onPick, onPickScanned, onPickCandidate, onLogWeight, onPickPage)
             }
         }
     }
