@@ -19,6 +19,7 @@ import n7.kcalai.model.FiberTotal
 import n7.kcalai.model.GoalMacros
 import n7.kcalai.model.Mascot
 import n7.kcalai.model.MealType
+import n7.kcalai.model.Nutriments
 import n7.kcalai.model.NutrimentTotals
 import n7.kcalai.model.DEFAULT_STEPS_GOAL
 import n7.kcalai.model.HEIGHT_CM_RANGE
@@ -47,6 +48,15 @@ const val WEB_GRAMS_MAX = 10_000
 
 /** Имя — подпись в чужой ленте и во вкладке, а не документ. */
 const val WEB_NAME_MAX = 40
+
+/** Предел полного названия продукта: длиннее этикеток не бывает. */
+const val WEB_PRODUCT_NAME_MAX = 120
+
+/** Калорий на 100 г больше, чем у чистого жира, не бывает. */
+const val WEB_KCAL100_MAX = 900
+
+/** Белков, жиров и углеводов на 100 г — не больше 100 г вместе, в сотых грамма. */
+const val WEB_MACROS100_MAX_CG = 10_000
 
 /** Больше килограмма белка, жира или углеводов в день цель не бывает, ноль — тоже не цель. */
 const val WEB_GOAL_MAX_G = 1_000
@@ -78,6 +88,12 @@ sealed interface ToPhone {
     data class Rename(val entryId: Long, val name: String) : ToPhone
 
     data class Delete(val entryId: Long) : ToPhone
+
+    /**
+     * Поправить сам продукт записи, как правкой продукта в приложении: полное название и цифры на 100 г —
+     * у всех его записей. Клетчатку страница не правит: телефон оставляет прежнюю.
+     */
+    data class Correct(val entryId: Long, val name: String, val per100: Nutriments) : ToPhone
 
     /** Пузырёк — своим блюдом: его записи [entryIds] станут одной записью блюда [name]. */
     data class SaveDish(val entryIds: List<Long>, val name: String) : ToPhone
@@ -251,6 +267,8 @@ data class WebEntry(
     val parts: List<WebPart>? = null,
     /** Полное название, когда в ленте [name] — короткое; `null` — оно и есть полное. */
     val full: String? = null,
+    /** Сам продукт — цифры на 100 г, чтобы его поправить; `null` у блюда: оно складывается из своих продуктов. */
+    val per100: Nutriments? = null,
 ) {
     val totals: NutrimentTotals get() = NutrimentTotals(kcal, protCg, fatCg, carbCg)
 
@@ -298,6 +316,7 @@ fun encode(message: ToPhone): String = envelope(
         is ToPhone.SetGrams -> "grams"
         is ToPhone.Rename -> "rename"
         is ToPhone.Delete -> "delete"
+        is ToPhone.Correct -> "correct"
         is ToPhone.SaveDish -> "dish"
         is ToPhone.TogglePart -> "part"
         is ToPhone.Open -> "open"
@@ -328,6 +347,11 @@ fun encode(message: ToPhone): String = envelope(
             put("name", message.name)
         }
         is ToPhone.Delete -> put("id", message.entryId)
+        is ToPhone.Correct -> {
+            put("id", message.entryId)
+            put("name", message.name)
+            put("per100", message.per100.toJson())
+        }
         is ToPhone.SaveDish -> {
             put("ids", buildJsonArray { message.entryIds.forEach { add(JsonPrimitive(it)) } })
             put("name", message.name)
@@ -433,6 +457,7 @@ private fun WebEntry.toJson() = buildJsonObject {
     put("fat", fatCg)
     put("carb", carbCg)
     fiberCg?.let { put("fiber", it) }
+    per100?.let { put("per100", it.toJson()) }
     put("time", time)
     parts?.let { list ->
         put("parts", buildJsonArray {
@@ -508,6 +533,11 @@ fun parseToPhone(text: String): ToPhone? {
             name = json.text("name")?.takeIf { it.length <= WEB_NAME_MAX } ?: return null,
         )
         "delete" -> ToPhone.Delete(entryId = json.long("id") ?: return null)
+        "correct" -> ToPhone.Correct(
+            entryId = json.long("id") ?: return null,
+            name = json.text("name")?.trim()?.takeIf { it.isNotEmpty() && it.length <= WEB_PRODUCT_NAME_MAX } ?: return null,
+            per100 = (json["per100"] as? JsonObject)?.toPer100()?.takeIf(Nutriments::possible) ?: return null,
+        )
         "part" -> ToPhone.TogglePart(
             entryId = json.long("id") ?: return null,
             index = json.long("index")?.toInt()?.takeIf { it >= 0 } ?: return null,
@@ -600,6 +630,7 @@ private fun JsonObject.toEntry(): WebEntry? = WebEntry(
     fatCg = long("fat")?.toInt() ?: return null,
     carbCg = long("carb")?.toInt() ?: return null,
     fiberCg = long("fiber")?.toInt(),
+    per100 = (this["per100"] as? JsonObject)?.toPer100(),
     time = text("time") ?: return null,
     parts = (this["parts"] as? JsonArray)?.mapNotNull { element ->
         val part = element as? JsonObject ?: return@mapNotNull null
@@ -666,6 +697,28 @@ private fun JsonObject.macros(): WebMacros? = WebMacros(
     fat = long("goalFat")?.toInt() ?: return null,
     carb = long("goalCarb")?.toInt() ?: return null,
 )
+
+/** Цифры на 100 г: КБЖУ, клетчатка — если известна. */
+private fun Nutriments.toJson() = buildJsonObject {
+    put("kcal", kcal100)
+    put("prot", prot100)
+    put("fat", fat100)
+    put("carb", carb100)
+    fiber100?.let { put("fiber", it) }
+}
+
+private fun JsonObject.toPer100(): Nutriments? = Nutriments(
+    kcal100 = long("kcal")?.toInt() ?: return null,
+    prot100 = long("prot")?.toInt() ?: return null,
+    fat100 = long("fat")?.toInt() ?: return null,
+    carb100 = long("carb")?.toInt() ?: return null,
+    fiber100 = long("fiber")?.toInt(),
+)
+
+/** Такой продукт бывает: калорий не больше, чем у жира, и белков, жиров, углеводов вместе — не больше 100 г. */
+internal fun Nutriments.possible(): Boolean =
+    kcal100 in 0..WEB_KCAL100_MAX && prot100 >= 0 && fat100 >= 0 && carb100 >= 0 &&
+        prot100 + fat100 + carb100 <= WEB_MACROS100_MAX_CG
 
 private fun JsonObject.grams(): Int? = long("grams")?.takeIf { it in 1..WEB_GRAMS_MAX }?.toInt()
 

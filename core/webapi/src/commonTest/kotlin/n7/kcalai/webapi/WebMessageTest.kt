@@ -2,6 +2,7 @@ package n7.kcalai.webapi
 
 import n7.kcalai.model.Mascot
 import n7.kcalai.model.MealType
+import n7.kcalai.model.Nutriments
 import n7.kcalai.model.NutrimentTotals
 import n7.kcalai.model.PageGrace
 import n7.kcalai.model.TreadmillSample
@@ -156,6 +157,37 @@ class WebMessageTest {
     }
 
     /** Блюдо — из двух продуктов и больше и с названием; иначе сохранять нечего. */
+    /** Продукт правят со страницы как в приложении: название и цифры на 100 г, клетчатку телефон не трогает. */
+    @Test
+    fun `правка продукта доходит до телефона как была`() {
+        val sent = ToPhone.Correct(entryId = 7, name = "Гречка ядрица отварная", per100 = Nutriments(kcal100 = 110, prot100 = 420, fat100 = 110, carb100 = 2_130))
+
+        assertEquals(sent, parseToPhone(encode(sent)))
+    }
+
+    @Test
+    fun `невозможный продукт не разбирается`() {
+        val buckwheat = Nutriments(kcal100 = 110, prot100 = 420, fat100 = 110, carb100 = 2_130)
+        assertNull(parseToPhone(encode(ToPhone.Correct(7, "  ", buckwheat))), "без названия")
+        assertNull(parseToPhone(encode(ToPhone.Correct(7, "Гречка", buckwheat.copy(kcal100 = 1_000)))), "калорий больше, чем у чистого жира")
+        assertNull(parseToPhone(encode(ToPhone.Correct(7, "Гречка", buckwheat.copy(prot100 = 10_001)))), "белка больше 100 г на 100 г")
+        assertNull(parseToPhone(encode(ToPhone.Correct(7, "Гречка", buckwheat.copy(fat100 = -1)))))
+        assertNull(parseToPhone(encode(ToPhone.Correct(7, "Гречка", Nutriments(500, 6_000, 3_000, 3_000)))), "вместе больше 100 г")
+    }
+
+    /** Чтобы править продукт, странице нужны его цифры на 100 г — порция их не восстановит без округления. */
+    @Test
+    fun `цифры на 100 г доходят до страницы, у блюда их нет`() {
+        val pear = WebEntry(
+            id = 13, name = "Груша", grams = 180, meal = MealType.SNACK, kcal = 85, protCg = 70, fatCg = 50, carbCg = 1_980,
+            per100 = Nutriments(kcal100 = 47, prot100 = 40, fat100 = 30, carb100 = 1_100),
+        )
+        val sent = ToPage.Day(day.copy(entries = listOf(pear)))
+
+        assertEquals(sent, parseToPage(encode(sent)))
+        assertNull(day.entries.first().per100)
+    }
+
     @Test
     fun `блюдо из одного продукта или без названия не разбирается`() {
         assertNull(parseToPhone(encode(ToPhone.SaveDish(entryIds = listOf(3), name = "Гречка"))))

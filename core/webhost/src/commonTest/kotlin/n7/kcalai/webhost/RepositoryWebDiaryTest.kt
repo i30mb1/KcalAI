@@ -310,6 +310,33 @@ class RepositoryWebDiaryTest {
         assertEquals("Кешью жареный солёный Global Village 150 г", shown.full)
     }
 
+    /** Продукт правят со страницы так же, как в приложении: название и цифры на 100 г, клетчатка остаётся прежней. */
+    @Test
+    fun `правка продукта со страницы — название и цифры на 100 г, клетчатка прежняя`() = runTest {
+        val id = diaryDao.insert(entry(day = today).copy(fiber100 = 280))
+
+        web.correct(id, "Гречка ядрица отварная", Nutriments(kcal100 = 120, prot100 = 450, fat100 = 120, carb100 = 2_200))
+
+        val shown = web.day(today).first().entries.single()
+        assertEquals("Гречка ядрица отварная", shown.name)
+        assertEquals(Nutriments(kcal100 = 120, prot100 = 450, fat100 = 120, carb100 = 2_200, fiber100 = 280), shown.per100)
+        assertEquals(240, shown.kcal, "порция — по новым цифрам")
+        assertEquals(560, shown.fiberCg, "клетчатку страница не правит")
+    }
+
+    /** У блюда своих цифр на 100 г нет — оно складывается из продуктов, и правка продукта к нему не относится. */
+    @Test
+    fun `у блюда нет цифр на 100 г, и правка продукта его не трогает`() = runTest {
+        val dish = diaryDao.insert(entry(day = today))
+        dishParts[dish] = listOf(DishPart("Гречка", 200, Nutriments(110, 420, 110, 2_130)))
+
+        web.correct(dish, "Каша", Nutriments(kcal100 = 50, prot100 = 100, fat100 = 100, carb100 = 1_000))
+
+        val shown = web.day(today).first().entries.single()
+        assertEquals(null, shown.per100)
+        assertEquals("Гречка отварная", shown.name)
+    }
+
     @Test
     fun `сегодняшний день — записи с числами на их вес и цель`() = runTest {
         diaryDao.insert(entry(day = today, grams = 200))
@@ -382,7 +409,12 @@ private class FakeDiaryDao : DiaryDao {
     override suspend fun shortNameOf(foodRef: String): String? =
         entries.value.filter { it.foodRef == foodRef && it.shortName != null }.maxByOrNull { it.id }?.shortName
 
-    override suspend fun updateProduct(id: Long, name: String, kcal: Int, prot: Int, fat: Int, carb: Int, fiber: Int?) = Unit
+    override suspend fun updateProduct(id: Long, name: String, kcal: Int, prot: Int, fat: Int, carb: Int, fiber: Int?) =
+        entries.update { list ->
+            list.map {
+                if (it.id == id) it.copy(displayName = name, kcal100 = kcal, prot100 = prot, fat100 = fat, carb100 = carb, fiber100 = fiber) else it
+            }
+        }
     override suspend fun updatePortion(id: Long, name: String, kcal: Int, prot: Int, fat: Int, carb: Int, fiber: Int?, grams: Int) = Unit
 }
 

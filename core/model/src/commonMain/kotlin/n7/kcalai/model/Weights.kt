@@ -1,5 +1,7 @@
 package n7.kcalai.model
 
+import kotlin.math.roundToInt
+
 /*
  * Граммы словами — одни на приложение и страницу дневника в браузере:
  * «4,6» в шапке телефона и во вкладке обязаны совпадать.
@@ -11,6 +13,10 @@ fun formatCentigrams(cg: Int): String {
     val tenths = (cg % 100) / 10
     return if (tenths == 0) whole.toString() else "$whole,$tenths"
 }
+
+/** Набранные граммы -> сотые: «6,5» и «6.5» одинаково; пустое, отрицательное и не число — `null`. */
+fun parseCentigrams(text: String): Int? =
+    text.trim().replace(',', '.').toDoubleOrNull()?.takeIf { it >= 0 }?.let { (it * 100).roundToInt() }
 
 /** «200 г» / «1,2 кг» — вес записи. */
 fun formatGrams(grams: Int): String =

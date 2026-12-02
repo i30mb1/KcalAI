@@ -1,9 +1,9 @@
 package n7.kcalai.feature.diary
 
-import kotlin.math.roundToInt
 import n7.kcalai.model.Mascot
 import n7.kcalai.model.Nutriments
 import n7.kcalai.model.needsShortName
+import n7.kcalai.model.parseCentigrams
 import n7.kcalai.model.shortNameShown
 import n7.kcalai.model.shortNameToSave
 import n7.kcalai.repositories.BarcodeValidator
@@ -31,12 +31,12 @@ data class NewProductForm(
         get() {
             val kcal100 = kcal.toIntOrNull()?.takeIf { it >= 0 } ?: return null
             // Клетчатку можно не знать: пустое поле — не ноль, а честное «неизвестно».
-            val fiber100 = if (fiber.isBlank()) null else centigramsOf(fiber) ?: return null
+            val fiber100 = if (fiber.isBlank()) null else parseCentigrams(fiber) ?: return null
             return Nutriments(
                 kcal100 = kcal100,
-                prot100 = centigramsOf(prot) ?: return null,
-                fat100 = centigramsOf(fat) ?: return null,
-                carb100 = centigramsOf(carb) ?: return null,
+                prot100 = parseCentigrams(prot) ?: return null,
+                fat100 = parseCentigrams(fat) ?: return null,
+                carb100 = parseCentigrams(carb) ?: return null,
                 fiber100 = fiber100,
             )
         }
@@ -72,6 +72,3 @@ internal fun newProductSpeech(form: NewProductForm): SheetLine = SheetLine(
     if (form.gtin != null) "С кодом его найдут и другие — предложу поделиться."
     else "Цифры с упаковки на 100 г. Есть штрих-код — сними, найдут и другие.",
 )
-
-private fun centigramsOf(text: String): Int? =
-    text.replace(',', '.').toDoubleOrNull()?.takeIf { it >= 0 }?.let { (it * 100).roundToInt() }

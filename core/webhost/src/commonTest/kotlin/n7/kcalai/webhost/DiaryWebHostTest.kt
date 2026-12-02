@@ -14,6 +14,7 @@ import io.ktor.websocket.readText
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.test.runTest
+import n7.kcalai.model.Nutriments
 import n7.kcalai.database.PeerOfferEntity
 import n7.kcalai.nearby.OfferInbox
 import n7.kcalai.nearby.OfferReceiver
@@ -61,6 +62,7 @@ class DiaryWebHostTest {
             override suspend fun add(query: String, index: Int, grams: Int, day: Long, meal: n7.kcalai.model.MealType?) = Unit
             override suspend fun setGrams(entryId: Long, grams: Int) = Unit
             override suspend fun rename(entryId: Long, name: String) = Unit
+            override suspend fun correct(entryId: Long, name: String, per100: Nutriments) = Unit
             override suspend fun delete(entryId: Long) = Unit
             override suspend fun setGoal(goal: n7.kcalai.webapi.WebMacros) = Unit
             override suspend fun setName(name: String) = Unit

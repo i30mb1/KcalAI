@@ -14,6 +14,7 @@ import n7.kcalai.model.Mascot
 import n7.kcalai.model.PageGrace
 import n7.kcalai.model.TreadmillSample
 import n7.kcalai.model.MealType
+import n7.kcalai.model.Nutriments
 import n7.kcalai.webapi.ToPage
 import n7.kcalai.webapi.ToPhone
 import n7.kcalai.webapi.WebEntry
@@ -177,10 +178,12 @@ class WebSessionTest {
 
         browser.say(ToPhone.SetGrams(entryId = 7, grams = 150))
         browser.say(ToPhone.Rename(entryId = 7, name = "Кешью к чаю"))
+        browser.say(ToPhone.Correct(entryId = 7, name = "Кешью жареный", per100 = Nutriments(600, 1_800, 4_800, 2_200)))
         browser.say(ToPhone.Delete(entryId = 7))
         runCurrent()
 
         assertEquals(listOf(7L to "Кешью к чаю"), diary.renamed)
+        assertEquals(listOf(Triple(7L, "Кешью жареный", Nutriments(600, 1_800, 4_800, 2_200))), diary.corrected)
         assertEquals(listOf(7L to 150), diary.regrammed)
         assertEquals(listOf(7L), diary.deleted)
     }
@@ -449,6 +452,11 @@ private class FakeWebDiary : WebDiary {
     }
 
     val renamed = mutableListOf<Pair<Long, String>>()
+    val corrected = mutableListOf<Triple<Long, String, Nutriments>>()
+
+    override suspend fun correct(entryId: Long, name: String, per100: Nutriments) {
+        corrected += Triple(entryId, name, per100)
+    }
 
     override suspend fun rename(entryId: Long, name: String) {
         renamed += entryId to name

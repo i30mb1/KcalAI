@@ -23,6 +23,7 @@ import n7.kcalai.database.WebClientEntity
 import n7.kcalai.database.admitted
 import n7.kcalai.model.DEFAULT_STEPS_GOAL
 import n7.kcalai.model.MealType
+import n7.kcalai.model.Nutriments
 import n7.kcalai.model.PageGrace
 import n7.kcalai.model.TreadmillSample
 import n7.kcalai.webapi.ToPage
@@ -92,6 +93,9 @@ interface WebDiary {
     suspend fun rename(entryId: Long, name: String)
 
     suspend fun delete(entryId: Long)
+
+    /** Поправить сам продукт записи — название и КБЖУ на 100 г, как правкой продукта в приложении. Блюдо не правится. */
+    suspend fun correct(entryId: Long, name: String, per100: Nutriments)
 
     /** Цель с сегодня; калории — из граммов. */
     suspend fun setGoal(goal: WebMacros)
@@ -198,6 +202,7 @@ class WebSession(
                 is ToPhone.SetGrams -> diary.setGrams(message.entryId, message.grams)
                 is ToPhone.Rename -> diary.rename(message.entryId, message.name)
                 is ToPhone.Delete -> diary.delete(message.entryId)
+                is ToPhone.Correct -> diary.correct(message.entryId, message.name, message.per100)
                 is ToPhone.SaveDish -> diary.saveDish(message.entryIds, message.name)
                 is ToPhone.TogglePart -> diary.togglePart(message.entryId, message.index)
                 // В будущее не заглядывают: записывать туда нечего.

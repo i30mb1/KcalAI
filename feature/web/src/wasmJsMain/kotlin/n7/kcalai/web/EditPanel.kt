@@ -49,17 +49,35 @@ import n7.kcalai.webapi.WEB_NAME_MAX
 import n7.kcalai.webapi.WebEntry
 import n7.kcalai.webapi.stepGrams
 import n7.kcalai.ui.filterInput
+import n7.kcalai.webapi.fullName
+import n7.kcalai.webapi.ToPhone
+import n7.kcalai.webapi.ProductEdit
+import n7.kcalai.webapi.WebProductForm
+import n7.kcalai.webapi.WEB_PRODUCT_NAME_MAX
+import n7.kcalai.model.forGrams
+import androidx.compose.ui.graphics.Color
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.getValue
 
 /**
  * Правка продукта — панелью справа от ленты, а не в пузырьке: лента под ней не сдвигается. Заголовок — короткое
  * имя продукта в ленте, его правят прямо здесь; полное название — под ним. Вес полем и шагами по десять, под ним —
  * сколько выйдет. Enter или «Готово» — записать, Esc или клик мимо — по фону, ленте, строке ввода — оставить как
- * было. Удаление — словом: крестик читался как «закрыть».
+ * было. Удаление — словом: крестик читался как «закрыть». Тап по «на 100 г» раскрывает сам продукт — полное
+ * название и КБЖУ на 100 г, как правка продукта в приложении; у блюда строка не нажимается — оно из своих продуктов.
  *
- * @param onDone новые граммы и новое короткое имя; `null` — это не меняли (или передумали всё)
+ * @param onDone новые граммы, новое короткое имя и правка продукта; `null` — это не меняли (или передумали всё)
  */
 @Composable
-fun EditPanel(entry: WebEntry, width: Dp, onDone: (grams: Int?, name: String?) -> Unit, onDelete: () -> Unit, modifier: Modifier = Modifier) {
+fun EditPanel(
+    entry: WebEntry,
+    width: Dp,
+    onDone: (grams: Int?, name: String?, product: ToPhone.Correct?) -> Unit,
+    onDelete: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
     val colors = KcalTheme.colors
     val type = KcalTheme.type
     val typed = remember(entry.id) {
@@ -68,20 +86,28 @@ fun EditPanel(entry: WebEntry, width: Dp, onDone: (grams: Int?, name: String?) -
         TextFieldState(grams, initialSelection = TextRange(grams.length))
     }
     val grams = typed.text.toString().toIntOrNull()?.takeIf { it in 1..WEB_GRAMS_MAX }
-    val totals = entry.at(grams ?: 0)
     val nameField = remember(entry.id) { TextFieldState(entry.name) }
     val name = nameField.text.toString()
-    val fullName = entry.full ?: entry.name
-    val done = { onDone(grams?.takeIf { it != entry.grams }, name.takeIf { it.trim() != entry.name }) }
+    val fullName = entry.fullName
+    // Сам продукт — полями, как их набирают; раскрыт он или нет, переживает смену размера окна.
+    val start = remember(entry.id) { WebProductForm.of(entry) }
+    var productOpen by rememberSaveable(entry.id) { mutableStateOf(false) }
+    val product = remember(entry.id) { start?.let { ProductFields(it) } }
+    val productEdit = if (productOpen && product != null) product.form().edit(entry) else ProductEdit.Same
+    val corrected = (productEdit as? ProductEdit.Changed)?.message
+    // Поправили цифры — порция сразу по новым, а не в пропорции к старой.
+    val totals = corrected?.per100?.forGrams(grams ?: 0) ?: entry.at(grams ?: 0)
+    val canSave = grams != null && productEdit != ProductEdit.Wrong
+    val done = { onDone(grams?.takeIf { it != entry.grams }, name.takeIf { it.trim() != entry.name }, corrected) }
     val keys = Modifier.onPreviewKeyEvent { event ->
         if (event.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
         when (event.key) {
             Key.Enter, Key.NumPadEnter -> {
-                if (grams != null) done()
+                if (canSave) done()
                 true
             }
             Key.Escape -> {
-                onDone(null, null)
+                onDone(null, null, null)
                 true
             }
             else -> false
@@ -95,7 +121,7 @@ fun EditPanel(entry: WebEntry, width: Dp, onDone: (grams: Int?, name: String?) -
 
     Column(
         modifier = modifier
-            .dismissOutside { onDone(null, null) }
+            .dismissOutside { onDone(null, null, null) }
             .width(width)
             .shadow(12.dp, RoundedCornerShape(PANEL_RADIUS.dp))
             .clip(RoundedCornerShape(PANEL_RADIUS.dp))
@@ -120,9 +146,20 @@ fun EditPanel(entry: WebEntry, width: Dp, onDone: (grams: Int?, name: String?) -
                     }
                     .padding(bottom = 5.dp),
             )
-            // Полное название — под ним: товар видно целиком.
-            if (name.trim() != fullName) Text(fullName, style = type.macro, color = colors.text2)
-            Text("на 100 г: ${entry.at(PER_100).kcal} ккал", style = type.macro, color = colors.text3)
+            // Полное название — под ним: товар видно целиком. Раскрыт продукт — название в его поле.
+            if (!productOpen && name.trim() != fullName) Text(fullName, style = type.macro, color = colors.text2)
+            // Тап по числу открывает его цель — сам продукт: поля встают под строкой, а она остаётся на месте.
+            // У блюда своих цифр нет — строка просто подсказка.
+            Text(
+                "на 100 г: ${start?.kcal ?: entry.at(PER_100).kcal} ккал",
+                style = type.macro,
+                color = colors.text3,
+                // Повторный тап сворачивает: правка продукта не уйдёт, вес и имя — как набраны.
+                modifier = if (product == null) Modifier else Modifier
+                    .press(RoundedCornerShape(KcalShapes.chip), colors.text.copy(alpha = HOVER_ALPHA)) { productOpen = !productOpen }
+                    .padding(vertical = 2.dp),
+            )
+            if (productOpen && product != null) ProductEditor(product, keys, Modifier.padding(top = 6.dp))
         }
         // Вес — посередине, шаги по бокам; поле одной ширины при любом числе — кнопки не съезжают.
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
@@ -160,9 +197,87 @@ fun EditPanel(entry: WebEntry, width: Dp, onDone: (grams: Int?, name: String?) -
                     .padding(horizontal = 6.dp, vertical = 8.dp),
             )
             Spacer(Modifier.weight(1f))
-            PageChip("Готово", primary = grams != null, onClick = { if (grams != null) done() })
+            PageChip("Готово", primary = canSave, onClick = { if (canSave) done() })
         }
     }
+}
+
+/** Поля продукта: полное название и КБЖУ на 100 г. */
+private class ProductFields(start: WebProductForm) {
+    val name = field(start.name)
+    val kcal = field(start.kcal)
+    val prot = field(start.prot)
+    val fat = field(start.fat)
+    val carb = field(start.carb)
+
+    fun form() = WebProductForm(name.text.toString(), kcal.text.toString(), prot.text.toString(), fat.text.toString(), carb.text.toString())
+
+    private fun field(text: String) = TextFieldState(text, initialSelection = TextRange(text.length))
+}
+
+/** Полное название и плитки «на 100 г» в цветах макросов; курсор — только по клику в поле, Enter — записать. */
+@Composable
+private fun ProductEditor(fields: ProductFields, keys: Modifier, modifier: Modifier) {
+    val colors = KcalTheme.colors
+    val type = KcalTheme.type
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        BasicTextField(
+            state = fields.name,
+            inputTransformation = ProductNameInput,
+            lineLimits = TextFieldLineLimits.MultiLine(maxHeightInLines = 3),
+            textStyle = type.macro.copy(color = colors.text2),
+            cursorBrush = SolidColor(colors.text),
+            modifier = keys
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(KcalShapes.tile))
+                .background(colors.chip)
+                .padding(horizontal = 12.dp, vertical = 8.dp),
+        )
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            Per100Tile(fields.kcal, "ККАЛ", colors.chip, colors.text3, digitsOnly = true, keys, Modifier.weight(1f))
+            Macro.entries.forEach { macro ->
+                val field = when (macro) {
+                    Macro.PROTEIN -> fields.prot
+                    Macro.FAT -> fields.fat
+                    Macro.CARB -> fields.carb
+                }
+                val palette = macro.colors()
+                Per100Tile(field, macro.tileLabel, palette.tile, palette.text, digitsOnly = false, keys, Modifier.weight(1f))
+            }
+        }
+    }
+}
+
+@Composable
+private fun Per100Tile(
+    field: TextFieldState,
+    label: String,
+    background: Color,
+    labelColor: Color,
+    digitsOnly: Boolean,
+    keys: Modifier,
+    modifier: Modifier,
+) {
+    val colors = KcalTheme.colors
+    // Вся плитка — поле: курсор ставится кликом в любом месте, а не только по цифрам.
+    BasicTextField(
+        state = field,
+        inputTransformation = if (digitsOnly) KcalInput else GramsInput,
+        lineLimits = TextFieldLineLimits.SingleLine,
+        textStyle = KcalTheme.type.number.copy(color = colors.text),
+        cursorBrush = SolidColor(colors.text),
+        keyboardOptions = KeyboardOptions(keyboardType = if (digitsOnly) KeyboardType.Number else KeyboardType.Decimal),
+        modifier = keys
+            .then(modifier)
+            .clip(RoundedCornerShape(KcalShapes.tile))
+            .background(background),
+        decorator = { input ->
+            Column(Modifier.padding(horizontal = 10.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                input()
+                Text(label, style = KcalTheme.type.capsTile, color = labelColor, maxLines = 1)
+            }
+        },
+    )
 }
 
 @Composable
@@ -193,6 +308,11 @@ private fun MacroTile(macro: Macro, centigrams: Int, modifier: Modifier) {
         Text(macro.tileLabel, style = KcalTheme.type.capsTile, color = palette.text, maxLines = 1)
     }
 }
+
+// Фильтры полей продукта.
+private val ProductNameInput = filterInput { it.replace("\n", "").take(WEB_PRODUCT_NAME_MAX) }
+private val KcalInput = filterInput { text -> text.filter(Char::isDigit).take(3) }
+private val GramsInput = filterInput { text -> text.filter { it.isDigit() || it == ',' || it == '.' }.take(6) }
 
 private const val PANEL_RADIUS = 18
 private const val PER_100 = 100

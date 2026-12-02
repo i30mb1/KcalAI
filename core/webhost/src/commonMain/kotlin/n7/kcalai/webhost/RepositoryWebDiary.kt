@@ -21,6 +21,7 @@ import n7.kcalai.database.fiber
 import n7.kcalai.database.totals
 import n7.kcalai.model.EntrySource
 import n7.kcalai.model.MealType
+import n7.kcalai.model.Nutriments
 import n7.kcalai.model.PageGrace
 import n7.kcalai.model.forGrams
 import n7.kcalai.model.formatTime
@@ -192,6 +193,14 @@ class RepositoryWebDiary(
 
     override suspend fun delete(entryId: Long) = diary.delete(entryId)
 
+    // Тот же путь, что у правки продукта в приложении: продукт с кодом встаёт в очередь — Яйцо предложит поделиться.
+    // Клетчатку страница не показывает и не правит — остаётся прежняя.
+    override suspend fun correct(entryId: Long, name: String, per100: Nutriments) {
+        val entry = diary.entry(entryId) ?: return
+        if (dishParts(entry) != null) return
+        diary.correctProduct(entry, name, per100.copy(fiber100 = entry.fiber100), clock.now().toEpochMilliseconds())
+    }
+
     override suspend fun setGoal(goal: WebMacros) {
         diary.setGoal(DailyGoalEntity(fromDateEpochDay = today, kcal = goal.kcal, prot = goal.prot, fat = goal.fat, carb = goal.carb))
     }
@@ -252,5 +261,7 @@ private fun DiaryEntryEntity.toWeb(zone: TimeZone, parts: List<DishPart>?): WebE
         fiberCg = fiber.cg.takeIf { fiber.complete },
         time = formatTime(createdAt, zone),
         parts = parts?.map { WebPart(it.name, it.grams, it.removed) },
+        // У блюда своих цифр нет — оно складывается из продуктов.
+        per100 = if (parts == null) Nutriments(kcal100, prot100, fat100, carb100, fiber100) else null,
     )
 }

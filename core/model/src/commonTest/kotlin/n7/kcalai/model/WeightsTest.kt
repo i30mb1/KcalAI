@@ -2,6 +2,7 @@ package n7.kcalai.model
 
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertNull
 
 class WeightsTest {
 
@@ -25,5 +26,17 @@ class WeightsTest {
         assertEquals("≥8", formatFiber(FiberTotal(cg = 810, unknown = 1)))
         assertEquals("0", formatFiber(FiberTotal(cg = 0, unknown = 0)))
         assertEquals(null, formatFiber(FiberTotal(cg = 0, unknown = 2)))
+    }
+
+    /** Граммы, как их набирают в форме: «6,5» и «6.5» одинаково; пустое и отрицательное — не число. */
+    @Test
+    fun `граммы из набранного — в сотые`() {
+        assertEquals(650, parseCentigrams("6,5"))
+        assertEquals(650, parseCentigrams("6.5"))
+        assertEquals(1_234, parseCentigrams(" 12,34 "))
+        assertEquals(0, parseCentigrams("0"))
+        assertNull(parseCentigrams(""))
+        assertNull(parseCentigrams("-1"))
+        assertNull(parseCentigrams("шесть"))
     }
 }
