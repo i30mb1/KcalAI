@@ -152,8 +152,9 @@ fun GoalSheet(
     var helperSex by remember { mutableStateOf<Sex?>(null) }
     var helperHeight by remember { mutableStateOf<Int?>(null) }
     var focused by remember { mutableStateOf<Macro?>(null) }
-    // Цели ещё нет — новичок своих граммов обычно не знает: помощник открыт сразу, поля граммов — для тех, кто знает.
-    var helperOpen by remember { mutableStateOf(goal == null) }
+    // Помощник закрыт и у новичка: раскрытый сразу, он заслонял поля граммов и решал за человека, что
+    // своих цифр тот не знает. Кто не знает — тапнет «Не знаете своих цифр?». Раскрытый переживает поворот.
+    var helperOpen by rememberSaveable { mutableStateOf(false) }
 
     // Своя сцена в шите: он — отдельное окно, и персонажи главного экрана над ним
     // не рисуются. Здесь они перебегают с места на место так же, как там.
