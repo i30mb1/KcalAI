@@ -100,8 +100,11 @@ fun DiaryRoute(viewModel: DiaryViewModel, labelDebug: Boolean = false) {
     )
 
     // Открыт шит — дневник за ним уходит в расфокус: внимание на шите, а не на ленте под затемнением.
+    // Гаснет, как только шит поехал вниз: закрытие он сообщает, лишь доехав.
+    var sheetLeaving by remember { mutableStateOf(false) }
+    val onSheetLeaving = remember { { leaving: Boolean -> sheetLeaving = leaving } }
     val behindSheet by animateDpAsState(
-        if (state.overlay != Overlay.None) SHEET_BLUR else 0.dp,
+        if (state.overlay != Overlay.None && !sheetLeaving) SHEET_BLUR else 0.dp,
         tween(SHEET_BLUR_MS, easing = FastOutSlowInEasing),
     )
 
@@ -171,100 +174,102 @@ fun DiaryRoute(viewModel: DiaryViewModel, labelDebug: Boolean = false) {
         onDispose { screen.keep(false) }
     }
 
-    when (val overlay = state.overlay) {
-        Overlay.None -> Unit
+    CompositionLocalProvider(LocalSheetLeaving provides onSheetLeaving) {
+        when (val overlay = state.overlay) {
+            Overlay.None -> Unit
 
-        // Цель правится всегда с сегодня, даже если открыт прошлый день:
-        // переписать задним числом прошлую цель нельзя по замыслу.
-        is Overlay.Goal -> GoalSheet(
-            goal = state.todayGoal,
-            tdee = state.tdee,
-            lastWeightGrams = state.lastWeightGrams,
-            onConfirm = viewModel::onSetGoal,
-            onDismiss = viewModel::onDismissOverlay,
-            onSex = viewModel::onSex,
-            heightCm = height,
-            onHeight = viewModel::onHeight,
-        )
-
-        is Overlay.EditEntry -> EntrySheet(
-            entry = overlay.entry,
-            pickMeal = overlay.pickMeal,
-            dish = overlay.dish,
-            onSaveDish = { name, grams -> viewModel.onSaveDishParts(overlay.entry, name, grams) },
-            onSave = { grams, meal, name -> viewModel.onSaveEntry(overlay.entry, grams, meal, name) },
-            onSaveProduct = { name, per100, shortName -> viewModel.onCorrectProduct(overlay.entry, name, per100, shortName) },
-            onDelete = { viewModel.onDeleteEntry(overlay.entry) },
-            onDismiss = viewModel::onDismissOverlay,
-        )
-
-        // Одно окно на все шаги — от кода до карточки: оно не закрывается между
-        // ними, и камера не перезапускается. Шаг меняет экранная модель.
-        is Overlay.Scan -> ScannerDialog(
-            step = overlay.step,
-            onScanned = viewModel::onScanned,
-            onNoBarcode = viewModel::onNoBarcode,
-            onSave = viewModel::onSaveNewProduct,
-            findByName = viewModel::matchLabelName,
-            onPickMatch = viewModel::onPickLabelMatch,
-            onDismiss = viewModel::onDismissOverlay,
-            // Счётчик кадров — инструмент разработчика, как и отладка разбора.
-            frameStats = labelDebug,
-        )
-
-        // Свой продукт из ненайденного слова. Камера — только ради штрих-кода и только
-        // по кнопке: пойманный код встаёт в форму, «Нет штрих-кода» возвращает к ней.
-        is Overlay.AddProduct -> if (overlay.scanning) {
-            ScannerDialog(
-                step = ScanStep.Barcode,
-                onScanned = viewModel::onProductCode,
-                onNoBarcode = viewModel::onCancelProductCode,
-                onSave = { _, _, _, _ -> },
-                findByName = { null },
-                onPickMatch = {},
-                onDismiss = viewModel::onCancelProductCode,
+            // Цель правится всегда с сегодня, даже если открыт прошлый день:
+            // переписать задним числом прошлую цель нельзя по замыслу.
+            is Overlay.Goal -> GoalSheet(
+                goal = state.todayGoal,
+                tdee = state.tdee,
+                lastWeightGrams = state.lastWeightGrams,
+                onConfirm = viewModel::onSetGoal,
+                onDismiss = viewModel::onDismissOverlay,
+                onSex = viewModel::onSex,
+                heightCm = height,
+                onHeight = viewModel::onHeight,
             )
-        } else {
-            NewProductSheet(
-                form = overlay.form,
-                onChange = viewModel::onProductForm,
-                onScanCode = viewModel::onScanProductCode,
-                onSave = viewModel::onSaveAddedProduct,
+
+            is Overlay.EditEntry -> EntrySheet(
+                entry = overlay.entry,
+                pickMeal = overlay.pickMeal,
+                dish = overlay.dish,
+                onSaveDish = { name, grams -> viewModel.onSaveDishParts(overlay.entry, name, grams) },
+                onSave = { grams, meal, name -> viewModel.onSaveEntry(overlay.entry, grams, meal, name) },
+                onSaveProduct = { name, per100, shortName -> viewModel.onCorrectProduct(overlay.entry, name, per100, shortName) },
+                onDelete = { viewModel.onDeleteEntry(overlay.entry) },
+                onDismiss = viewModel::onDismissOverlay,
+            )
+
+            // Одно окно на все шаги — от кода до карточки: оно не закрывается между
+            // ними, и камера не перезапускается. Шаг меняет экранная модель.
+            is Overlay.Scan -> ScannerDialog(
+                step = overlay.step,
+                onScanned = viewModel::onScanned,
+                onNoBarcode = viewModel::onNoBarcode,
+                onSave = viewModel::onSaveNewProduct,
+                findByName = viewModel::matchLabelName,
+                onPickMatch = viewModel::onPickLabelMatch,
+                onDismiss = viewModel::onDismissOverlay,
+                // Счётчик кадров — инструмент разработчика, как и отладка разбора.
+                frameStats = labelDebug,
+            )
+
+            // Свой продукт из ненайденного слова. Камера — только ради штрих-кода и только
+            // по кнопке: пойманный код встаёт в форму, «Нет штрих-кода» возвращает к ней.
+            is Overlay.AddProduct -> if (overlay.scanning) {
+                ScannerDialog(
+                    step = ScanStep.Barcode,
+                    onScanned = viewModel::onProductCode,
+                    onNoBarcode = viewModel::onCancelProductCode,
+                    onSave = { _, _, _, _ -> },
+                    findByName = { null },
+                    onPickMatch = {},
+                    onDismiss = viewModel::onCancelProductCode,
+                )
+            } else {
+                NewProductSheet(
+                    form = overlay.form,
+                    onChange = viewModel::onProductForm,
+                    onScanCode = viewModel::onScanProductCode,
+                    onSave = viewModel::onSaveAddedProduct,
+                    onDismiss = viewModel::onDismissOverlay,
+                )
+            }
+
+            Overlay.LabelDebug -> LabelDebugDialog(
+                onRead = viewModel::onLabelDebugRead,
+                onDismiss = viewModel::onDismissOverlay,
+            )
+
+            is Overlay.EditPart -> PartSheet(
+                entry = overlay.entry,
+                part = overlay.part,
+                removable = overlay.removable,
+                onSave = { grams -> viewModel.onSavePart(overlay.entry, overlay.index, grams) },
+                onDismiss = viewModel::onDismissOverlay,
+            )
+
+            is Overlay.NameDish -> NameDishSheet(
+                entries = overlay.entries,
+                onSave = { name -> viewModel.onSaveDish(overlay.entries, name) },
+                onDismiss = viewModel::onDismissOverlay,
+            )
+
+            Overlay.Name -> NameSheet(
+                onConfirm = viewModel::onAnswerName,
+                onDismiss = viewModel::onDismissOverlay,
+            )
+
+            is Overlay.Steps -> StepsSheet(
+                goal = overlay.goal,
+                heightCm = overlay.heightCm,
+                treadmill = overlay.treadmill,
+                onConfirm = viewModel::onSetSteps,
                 onDismiss = viewModel::onDismissOverlay,
             )
         }
-
-        Overlay.LabelDebug -> LabelDebugDialog(
-            onRead = viewModel::onLabelDebugRead,
-            onDismiss = viewModel::onDismissOverlay,
-        )
-
-        is Overlay.EditPart -> PartSheet(
-            entry = overlay.entry,
-            part = overlay.part,
-            removable = overlay.removable,
-            onSave = { grams -> viewModel.onSavePart(overlay.entry, overlay.index, grams) },
-            onDismiss = viewModel::onDismissOverlay,
-        )
-
-        is Overlay.NameDish -> NameDishSheet(
-            entries = overlay.entries,
-            onSave = { name -> viewModel.onSaveDish(overlay.entries, name) },
-            onDismiss = viewModel::onDismissOverlay,
-        )
-
-        Overlay.Name -> NameSheet(
-            onConfirm = viewModel::onAnswerName,
-            onDismiss = viewModel::onDismissOverlay,
-        )
-
-        is Overlay.Steps -> StepsSheet(
-            goal = overlay.goal,
-            heightCm = overlay.heightCm,
-            treadmill = overlay.treadmill,
-            onConfirm = viewModel::onSetSteps,
-            onDismiss = viewModel::onDismissOverlay,
-        )
     }
 }
 

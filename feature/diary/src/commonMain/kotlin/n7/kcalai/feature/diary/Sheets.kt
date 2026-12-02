@@ -11,6 +11,7 @@ import androidx.compose.foundation.shape.CircleShape
 import kotlinx.coroutines.launch
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.material3.SheetState
+import androidx.compose.material3.SheetValue
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.fadeIn
@@ -51,11 +52,15 @@ import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -1391,11 +1396,27 @@ private fun StepButton(label: String, onClick: () -> Unit) {
 internal fun Sheet(onDismiss: () -> Unit, content: @Composable () -> Unit) =
     SheetOn(onDismiss, rememberModalBottomSheetState(skipPartiallyExpanded = true), content)
 
+/**
+ * Шит начал уезжать вниз. Закрытие он сообщает только доехав, а экран за ним снимает
+ * размытие сразу — вместе с уходом шита, а не после.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+internal fun sheetLeaving(current: SheetValue, target: SheetValue): Boolean =
+    current != SheetValue.Hidden && target == SheetValue.Hidden
+
+/** Шит начал уходить (`true`) или снова раскрылся: экрану за ним — снять или вернуть размытие. */
+internal val LocalSheetLeaving = staticCompositionLocalOf<(Boolean) -> Unit> { {} }
+
 /** Тот же шит с состоянием снаружи — тому, кто сам уводит его вниз перед действием. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun SheetOn(onDismiss: () -> Unit, state: SheetState, content: @Composable () -> Unit) {
     val colors = KcalTheme.colors
+    val leaving = LocalSheetLeaving.current
+    LaunchedEffect(state) {
+        snapshotFlow { sheetLeaving(state.currentValue, state.targetValue) }.collect(leaving)
+    }
+    DisposableEffect(state) { onDispose { leaving(false) } }
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
