@@ -46,6 +46,41 @@ class SummaryTest {
         assertEquals(outline, summary.outline)
     }
 
+    /**
+     * «Обычно обед ~150 ккал» при цели 2 500 — это не обед, а записанный перекус: остальное человек
+     * просто не вносит. Пересказывать такую историю — говорить ерунду, поэтому приём меньше десятой
+     * части цели в ритм дня не попадает, а без приёмов реплики нет.
+     */
+    @Test
+    fun `крошечные «обычные» приёмы при большой цели — не ритм дня`() {
+        val outline = DayOutline(listOf(TypicalMeal(MealType.LUNCH, hour = 14, kcal = 150), TypicalMeal(MealType.DINNER, hour = 19, kcal = 140)))
+        assertNull(daySummary(goalKcal = 2500, week = week(116, 290, 0, goal = 2500), outline = outline, hour = 13))
+    }
+
+    @Test
+    fun `из ритма дня выпадает только крошечный приём`() {
+        val breakfast = TypicalMeal(MealType.BREAKFAST, hour = 8, kcal = 450)
+        val outline = DayOutline(listOf(breakfast, TypicalMeal(MealType.LUNCH, hour = 14, kcal = 150)))
+        val summary = daySummary(goalKcal = 2100, week = week(1800, 2000, 0, goal = 2100), outline = outline, hour = 9)
+
+        assertEquals(listOf(breakfast), summary?.outline?.meals)
+    }
+
+    /** Перекус и должен быть маленьким: он остаётся, если рядом есть настоящий приём. */
+    @Test
+    fun `маленький перекус в ритме дня остаётся`() {
+        val meals = listOf(TypicalMeal(MealType.BREAKFAST, hour = 8, kcal = 450), TypicalMeal(MealType.SNACK, hour = 11, kcal = 120))
+        val summary = daySummary(goalKcal = 2100, week = week(1800, 2000, 0, goal = 2100), outline = DayOutline(meals), hour = 9)
+
+        assertEquals(meals, summary?.outline?.meals)
+    }
+
+    @Test
+    fun `одни перекусы при большой цели — не ритм дня`() {
+        val outline = DayOutline(listOf(TypicalMeal(MealType.SNACK, hour = 14, kcal = 116)))
+        assertNull(daySummary(goalKcal = 2500, week = week(116, 290, 0, goal = 2500), outline = outline, hour = 13))
+    }
+
     /** Голое «Доброе утро!» — пустая реплика: сказать персонажу нечего, и он молчит. */
     @Test
     fun `с целью и без ритма дня — сводки нет`() {

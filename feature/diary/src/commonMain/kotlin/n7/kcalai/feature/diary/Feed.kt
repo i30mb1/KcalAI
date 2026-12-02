@@ -339,6 +339,7 @@ sealed interface FeedItem {
  */
 fun daySummary(goalKcal: Int?, week: List<DaySummary>, outline: DayOutline?, hour: Int): FeedItem.Summary? {
     val intro = week.all { it.kcal == 0 }
+    val outline = outline?.let { plausible(it, goalKcal) }
     val head = when {
         intro -> "Привет! Я Яйцо, слежу за белком"
         goalKcal == null -> "${greeting(hour)} Цель на сегодня не задана"
@@ -353,6 +354,23 @@ fun daySummary(goalKcal: Int?, week: List<DaySummary>, outline: DayOutline?, hou
         needsGoal = goalKcal == null,
     )
 }
+
+/**
+ * Ритм дня, в который можно поверить. «Обычно обед ~150 ккал» при цели 2 500 — это записанный перекус, а не
+ * обед: остальное человек не вносит, и пересказывать такую историю — говорить ерунду. Основной приём меньше
+ * [MEAL_MIN_SHARE] цели выпадает; перекус и должен быть маленьким — он остаётся, но только рядом с настоящим
+ * приёмом.
+ *
+ * @return `null` — верить нечему
+ */
+private fun plausible(outline: DayOutline, goalKcal: Int?): DayOutline? {
+    if (goalKcal == null) return outline
+    val meals = outline.meals.filter { it.meal == MealType.SNACK || it.kcal >= goalKcal * MEAL_MIN_SHARE }
+    return if (meals.any { it.meal != MealType.SNACK }) DayOutline(meals) else null
+}
+
+/** Меньше этой доли цели основной приём — не приём, а записанный кусочек. */
+private const val MEAL_MIN_SHARE = 0.1
 
 /** Что может нейросеть с фразой, которую не нашёл поиск. */
 enum class Assist {
