@@ -175,6 +175,15 @@ class VoicesTest {
         }
     }
 
+    /** Адрес — ответ на «рассказать, как?»: говорит, где его открыть, а не просто сообщает, что так можно. */
+    @Test
+    fun `адрес говорит, где его открыть`() {
+        Voices.of(Mascot.GRAIN).topics[Topic.WEB_ADDRESS].orEmpty().flatMap { it.slots }.flatMap { it.lines }.forEach { line ->
+            assertTrue("браузер" in line.text && "компьютер" in line.text.substringBefore("«"), "«${line.text}» — не сказано, где открыть")
+            assertFalse("тоже можно" in line.text, "«${line.text}» — спросили «как», а не «можно ли»")
+        }
+    }
+
     /** Что съедено последним, видно в ленте вместе со временем: «банан в 10:23» повторяет пузырёк над репликой. */
     @Test
     fun `последнюю еду называют без времени`() {

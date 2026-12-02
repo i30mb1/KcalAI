@@ -1085,7 +1085,8 @@ private fun ShareButton(onClick: () -> Unit) {
 @Composable
 fun AskBubble(item: FeedItem.Ask, onYes: () -> Unit, onNo: () -> Unit, onHide: (() -> Unit)? = null) {
     val (yes, no) = when (item.question) {
-        MascotQuestion.NAME -> "Сказать" to "Не скажу"
+        // Кнопки — слова человека в переписке: «Скажу», а не безличное «Сказать».
+        MascotQuestion.NAME -> "Скажу" to "Не скажу"
         MascotQuestion.WRITE -> "Пишите" to "Не надо"
         MascotQuestion.TREADMILL -> "Подключить" to "Не надо"
         MascotQuestion.STEPS -> "Считать" to "Не надо"
