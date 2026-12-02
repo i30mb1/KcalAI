@@ -1,5 +1,6 @@
 package n7.kcalai.web
 
+import n7.kcalai.model.MascotLine
 import androidx.compose.runtime.SideEffect
 import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.EnterTransition
@@ -87,7 +88,6 @@ import n7.kcalai.ui.mascot.MascotPose
 import n7.kcalai.ui.mascot.MascotPuppet
 import n7.kcalai.ui.mascot.mascot
 import n7.kcalai.ui.mascot.rememberMascotPuppet
-import n7.kcalai.webapi.PageLine
 import n7.kcalai.webapi.PageState
 import n7.kcalai.webapi.ToPhone
 import n7.kcalai.webapi.WebDay
@@ -406,7 +406,7 @@ private fun MacroTiles(
 ) {
     val scope = rememberCoroutineScope()
     // Кто сейчас говорит и сколько раз подряд тапали по каждой плитке: фразы идут по кругу.
-    var speaking by remember { mutableStateOf<Pair<WebTile, PageLine>?>(null) }
+    var speaking by remember { mutableStateOf<Pair<WebTile, MascotLine>?>(null) }
     val taps = remember { mutableMapOf<WebTile, Int>() }
     LaunchedEffect(speaking) {
         if (speaking == null) return@LaunchedEffect
@@ -470,7 +470,7 @@ private fun Tile(
     eatenCg: Int,
     goalGrams: Int?,
     lowerBound: Boolean,
-    speech: PageLine?,
+    speech: MascotLine?,
     onTap: () -> Unit,
     modifier: Modifier,
     home: @Composable () -> Unit,
@@ -520,7 +520,7 @@ private fun Tile(
  * ничего не сдвигает и не закрывает итог дня, на который смотрят.
  */
 @Composable
-private fun SpeechPopup(line: PageLine, palette: MacroColors) {
+private fun SpeechPopup(line: MascotLine, palette: MacroColors) {
     Popup(popupPositionProvider = AtTopOverAnchor) {
         Text(
             line.text,
@@ -565,7 +565,7 @@ private val WebTile.macro: Macro?
  * некуда, пока телефон не ответит, а страница подключится сама.
  */
 @Composable
-private fun OfflineOverlay(line: PageLine) {
+private fun OfflineOverlay(line: MascotLine) {
     val colors = KcalTheme.colors
     Box(
         Modifier

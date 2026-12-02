@@ -1,5 +1,6 @@
 package n7.kcalai.webapi
 
+import n7.kcalai.model.MascotLine
 import n7.kcalai.model.Mascot
 import kotlinx.datetime.LocalDate
 import n7.kcalai.model.MealType
@@ -48,9 +49,6 @@ sealed interface PageState {
     }
 }
 
-/** Реплика на странице — одна на состояние, голосом того, кому это подходит. */
-data class PageLine(val mascot: Mascot, val text: String)
-
 /** Состояние после слова телефона. */
 fun PageState.after(message: ToPage): PageState = when (message) {
     is ToPage.Pairing -> PageState.Pairing(message.code)
@@ -72,31 +70,31 @@ fun PageState.lost(): PageState = when (this) {
 }
 
 /** Что сказать поверх неживого дневника: связь пропала — утешает Масло и говорит, что сделать. */
-fun PageState.Diary.offlineLine(): PageLine = LOST_LINE
+fun PageState.Diary.offlineLine(): MascotLine = LOST_LINE
 
-private val LOST_LINE = PageLine(Mascot.BUTTER, "Телефон не отвечает. Открой на нём дневник — подключусь сам.")
+private val LOST_LINE = MascotLine(Mascot.BUTTER, "Телефон не отвечает. Открой на нём дневник — подключусь сам.")
 
 /**
  * Что сказать человеку. Пускает Яйцо — оно и спрашивает на телефоне; пропавшую
  * связь объясняет Масло: оно утешает, когда что-то не так.
  */
-fun PageState.line(): PageLine? = when (this) {
-    PageState.Connecting -> PageLine(Mascot.EGG, "Стучусь в телефон… Дневник на нём должен быть открыт.")
-    is PageState.Pairing -> PageLine(Mascot.EGG, "Код $code — такой же сейчас на телефоне. Нажми там «Пустить».")
-    PageState.Denied -> PageLine(Mascot.EGG, "На телефоне сказали «нет». Попросить ещё раз?")
-    PageState.Busy -> PageLine(Mascot.EGG, "В дневник просятся слишком многие. Ответь им на телефоне — и попробуем снова.")
+fun PageState.line(): MascotLine? = when (this) {
+    PageState.Connecting -> MascotLine(Mascot.EGG, "Стучусь в телефон… Дневник на нём должен быть открыт.")
+    is PageState.Pairing -> MascotLine(Mascot.EGG, "Код $code — такой же сейчас на телефоне. Нажми там «Пустить».")
+    PageState.Denied -> MascotLine(Mascot.EGG, "На телефоне сказали «нет». Попросить ещё раз?")
+    PageState.Busy -> MascotLine(Mascot.EGG, "В дневник просятся слишком многие. Ответь им на телефоне — и попробуем снова.")
     PageState.Lost -> LOST_LINE
-    PageState.Left -> PageLine(Mascot.EGG, "Вышли. Чтобы вернуться, обнови страницу — и пусти браузер на телефоне снова.")
-    is PageState.Diary -> if (day.entries.isEmpty()) PageLine(Mascot.EGG, "Пока пусто. Напиши, что было, — найду.") else null
+    PageState.Left -> MascotLine(Mascot.EGG, "Вышли. Чтобы вернуться, обнови страницу — и пусти браузер на телефоне снова.")
+    is PageState.Diary -> if (day.entries.isEmpty()) MascotLine(Mascot.EGG, "Пока пусто. Напиши, что было, — найду.") else null
 }
 
 /** Соседи со своими страницами — их показывает Зёрнышко: рядом кто-то свой, и это его забота. */
-fun PageState.Diary.peersLine(): PageLine? {
+fun PageState.Diary.peersLine(): MascotLine? {
     val names = day.peers.map { it.name }
     return when (names.size) {
         0 -> null
-        1 -> PageLine(Mascot.GRAIN, "Рядом ${names.single()} — дневник по ссылке.")
-        else -> PageLine(Mascot.GRAIN, "Рядом свои: ${names.joinToString(", ")}. Дневник каждого — по ссылке.")
+        1 -> MascotLine(Mascot.GRAIN, "Рядом ${names.single()} — дневник по ссылке.")
+        else -> MascotLine(Mascot.GRAIN, "Рядом свои: ${names.joinToString(", ")}. Дневник каждого — по ссылке.")
     }
 }
 

@@ -1,5 +1,6 @@
 package n7.kcalai.feature.diary
 
+import n7.kcalai.model.MascotLine
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -268,8 +269,8 @@ internal fun stepsSheetPlaces(): Map<Mascot, MascotPlace> =
         if (mascot == Mascot.GRAIN) MascotPlace.Reply(SHEET_SPEECH_ANCHOR) else MascotPlace.Offstage
     }
 
-private val STEPS_LINE = SheetLine(Mascot.GRAIN, "Сколько шагов в день берём? Выбери или впиши своё.")
-private val TREADMILL_LINE = SheetLine(Mascot.GRAIN, "Сколько шагов в день берём? По росту мерю шаг на дорожке.")
+private val STEPS_LINE = MascotLine(Mascot.GRAIN, "Сколько шагов в день берём? Выбери или впиши своё.")
+private val TREADMILL_LINE = MascotLine(Mascot.GRAIN, "Сколько шагов в день берём? По росту мерю шаг на дорожке.")
 private val STEP_PRESETS = listOf(6_000, 8_000, 10_000, 12_000)
 private const val HEIGHT_DIGITS = 3
 private const val STEPS_FIELD_WEIGHT = 1.4f

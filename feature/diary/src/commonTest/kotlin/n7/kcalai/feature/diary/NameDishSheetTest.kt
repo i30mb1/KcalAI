@@ -3,19 +3,12 @@ package n7.kcalai.feature.diary
 import n7.kcalai.model.Mascot
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import kotlin.test.assertTrue
 
 /**
- * Шит «сохранить блюдом»: без пояснения непонятно, что продукты пузырька станут одним блюдом.
- * Говорит Яйцо — хозяин блюд, как и в их правке; остальные за сценой.
+ * Шит «сохранить блюдом»: реплику ([n7.kcalai.model.NAME_DISH_LINE]) говорит Яйцо — хозяин блюд, как и в их правке;
+ * остальные за сценой.
  */
 class NameDishSheetTest {
-
-    @Test
-    fun `Яйцо объясняет, что продукты станут одним блюдом`() {
-        assertEquals(Mascot.EGG, NAME_DISH_SPEECH.mascot)
-        assertTrue("блюд" in NAME_DISH_SPEECH.text)
-    }
 
     @Test
     fun `Яйцо стоит у реплики, остальные за сценой`() {

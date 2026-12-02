@@ -1,5 +1,6 @@
 package n7.kcalai.feature.diary
 
+import n7.kcalai.model.MascotLine
 import n7.kcalai.model.Mascot
 import n7.kcalai.model.Nutriments
 import n7.kcalai.model.needsShortName
@@ -67,7 +68,7 @@ internal fun newProductFormFor(query: String): NewProductForm =
  * Реплика Яйца в форме — хозяина общей базы. Что вписывать, он не объясняет:
  * поля подписаны сами. Говорит, что будет с продуктом.
  */
-internal fun newProductSpeech(form: NewProductForm): SheetLine = SheetLine(
+internal fun newProductSpeech(form: NewProductForm): MascotLine = MascotLine(
     Mascot.EGG,
     if (form.gtin != null) "С кодом его найдут и другие — предложу поделиться."
     else "Цифры с упаковки на 100 г. Есть штрих-код — сними, найдут и другие.",

@@ -1,5 +1,6 @@
 package n7.kcalai.feature.diary
 
+import n7.kcalai.model.MascotLine
 import n7.kcalai.database.DiaryEntryEntity
 import n7.kcalai.database.feedName
 import n7.kcalai.model.FoodRef
@@ -23,5 +24,5 @@ internal fun portionTitle(entry: DiaryEntryEntity): String =
  * Реплика Яйца в шите порции, пока у длинного товара нет своего имени: заголовок можно поправить.
  * Сохранил порцию — имя запомнилось, и Яйцо об этом больше не говорит.
  */
-internal fun portionNameSpeech(entry: DiaryEntryEntity): SheetLine? =
-    if (entry.awaitsShortName()) SheetLine(Mascot.EGG, "Название длинное, в ленте зову короче. Поправь, если не так.") else null
+internal fun portionNameSpeech(entry: DiaryEntryEntity): MascotLine? =
+    if (entry.awaitsShortName()) MascotLine(Mascot.EGG, "Название длинное, в ленте зову короче. Поправь, если не так.") else null

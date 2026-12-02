@@ -1,5 +1,7 @@
 package n7.kcalai.web
 
+import n7.kcalai.model.MascotLine
+import n7.kcalai.model.NAME_DISH_LINE
 import n7.kcalai.ui.DishSpring
 import n7.kcalai.ui.DishPlaque
 import n7.kcalai.ui.DishCard
@@ -92,7 +94,6 @@ import n7.kcalai.ui.letter
 import n7.kcalai.ui.mascot.MascotFigure
 import n7.kcalai.ui.mascot.MascotPose
 import n7.kcalai.ui.mascot.macro
-import n7.kcalai.webapi.PageLine
 import n7.kcalai.webapi.WebSaid
 import n7.kcalai.webapi.PageState
 import n7.kcalai.webapi.ToPhone
@@ -123,7 +124,7 @@ private sealed interface FeedRow {
         override val key get() = "meal-${entries.first().id}"
     }
 
-    data class Said(val line: PageLine, val links: List<Pair<String, String>> = emptyList()) : FeedRow {
+    data class Said(val line: MascotLine, val links: List<Pair<String, String>> = emptyList()) : FeedRow {
         override val key get() = "said-${line.mascot}"
     }
 
@@ -245,7 +246,7 @@ fun Feed(
                     is FeedRow.Said -> IncomingLine(row.line, links = row.links)
                     // Корзинка рассыпает реплику на крошки, и только потом она уходит — здесь и на телефоне.
                     is FeedRow.Walked -> Crumbling(onHide = { link.send(ToPhone.Hide(row.said.id)) }) { hide ->
-                        IncomingLine(PageLine(row.said.mascot, row.said.text), onHide = hide)
+                        IncomingLine(MascotLine(row.said.mascot, row.said.text), onHide = hide)
                     }
                 }
             }
@@ -272,7 +273,11 @@ private fun MealBubble(
     dish: DishView,
 ) {
     Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        if (naming) DishNamer(onNamed)
+        if (naming) {
+            // Что происходит, говорит Яйцо — та же реплика, что в шите приложения.
+            IncomingLine(NAME_DISH_LINE)
+            DishNamer(onNamed)
+        }
         MealCard(meal, entries, editing, onEdit, onName, dish)
     }
 }
@@ -535,7 +540,7 @@ private fun DishNamer(onDone: (String?) -> Unit) {
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(Modifier.width(DISH_NAME_DP.dp)) {
-            if (typed.isEmpty()) Text("Как назвать?", style = type.body, color = colors.text3)
+            if (typed.isEmpty()) Text("Название", style = type.body, color = colors.text3)
             BasicTextField(
                 state = field,
                 inputTransformation = filterInput { it.take(WEB_NAME_MAX) },
@@ -582,7 +587,7 @@ private fun MacroValue(macro: Macro, centigrams: Int, onBubble: Boolean) {
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun IncomingLine(
-    line: PageLine?,
+    line: MascotLine?,
     action: Pair<String, () -> Unit>? = null,
     links: List<Pair<String, String>> = emptyList(),
     /** Корзинка: убрать реплику из переписки — на странице и на телефоне. */

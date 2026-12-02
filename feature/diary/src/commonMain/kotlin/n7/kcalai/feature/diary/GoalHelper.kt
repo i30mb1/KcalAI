@@ -1,5 +1,6 @@
 package n7.kcalai.feature.diary
 
+import n7.kcalai.model.MascotLine
 import kotlin.math.roundToInt
 import n7.kcalai.database.DailyGoalEntity
 import n7.kcalai.model.HEIGHT_CM_RANGE
@@ -120,9 +121,6 @@ fun goalMacros(goal: DailyGoalEntity?): GoalMacros? = when {
 fun carbsFor(kcal: Int, prot: Int, fat: Int): Int =
     ((kcal - prot * KCAL_PER_PROT - fat * KCAL_PER_FAT) / KCAL_PER_CARB.toDouble()).roundToInt().coerceAtLeast(0)
 
-/** Кто говорит в шите цели и что. */
-data class SheetLine(val mascot: Mascot, val text: String)
-
 /**
  * Реплика в шите цели.
  *
@@ -133,13 +131,13 @@ data class SheetLine(val mascot: Mascot, val text: String)
  * @param focus поле, в котором сейчас курсор
  * @param kcal сколько калорий уже складывают граммы в полях
  */
-fun goalSheetLine(focus: Macro?, helperOpen: Boolean, kcal: Int): SheetLine = when {
-    focus == Macro.PROTEIN -> SheetLine(Mascot.EGG, "Белок — 1,6–1,8 г на килограмм веса. Бережёт мышцы.")
-    focus == Macro.FAT -> SheetLine(Mascot.BUTTER, "Жиры — около трети калорий дня. Спокойно, без перегибов.")
-    focus == Macro.CARB -> SheetLine(Mascot.GRAIN, "Углеводы — всё остальное. Топливо на день!")
-    helperOpen -> SheetLine(Mascot.EGG, "Расскажи о себе — посчитаю по формуле, а ты поправишь.")
-    kcal == 0 -> SheetLine(Mascot.EGG, "Сколько белков, жиров и углеводов в день? Калории сложу сам.")
-    else -> SheetLine(Mascot.EGG, "Это твоя цель на день. Поправь граммы — калории пересчитаю.")
+fun goalSheetLine(focus: Macro?, helperOpen: Boolean, kcal: Int): MascotLine = when {
+    focus == Macro.PROTEIN -> MascotLine(Mascot.EGG, "Белок — 1,6–1,8 г на килограмм веса. Бережёт мышцы.")
+    focus == Macro.FAT -> MascotLine(Mascot.BUTTER, "Жиры — около трети калорий дня. Спокойно, без перегибов.")
+    focus == Macro.CARB -> MascotLine(Mascot.GRAIN, "Углеводы — всё остальное. Топливо на день!")
+    helperOpen -> MascotLine(Mascot.EGG, "Расскажи о себе — посчитаю по формуле, а ты поправишь.")
+    kcal == 0 -> MascotLine(Mascot.EGG, "Сколько белков, жиров и углеводов в день? Калории сложу сам.")
+    else -> MascotLine(Mascot.EGG, "Это твоя цель на день. Поправь граммы — калории пересчитаю.")
 }
 
 /** Место у реплики в шите цели — туда перебегает тот, кто говорит. */
@@ -151,7 +149,7 @@ const val SHEET_SPEECH_ANCHOR = "sheet-speech"
  * Та же расстановка, что на главном экране: персонаж один и перебегает с места
  * на место, а пустое место в поле подписано буквой.
  */
-fun goalSheetPlaces(line: SheetLine): Map<Mascot, MascotPlace> =
+fun goalSheetPlaces(line: MascotLine): Map<Mascot, MascotPlace> =
     Mascot.entries.associateWith { mascot ->
         if (mascot == line.mascot) MascotPlace.Reply(SHEET_SPEECH_ANCHOR) else MascotPlace.Home
     }

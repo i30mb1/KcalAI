@@ -1,5 +1,7 @@
 package n7.kcalai.feature.diary
 
+import n7.kcalai.model.MascotLine
+import n7.kcalai.model.NAME_DISH_LINE
 import n7.kcalai.model.DishPart
 import androidx.compose.runtime.mutableStateListOf
 import n7.kcalai.model.plus
@@ -322,7 +324,7 @@ private fun GoalHelper(
  * Сменилась реплика — сменяются и пузырёк, и тот, кто говорит.
  */
 @Composable
-internal fun SheetSpeech(line: SheetLine, modifier: Modifier = Modifier) {
+internal fun SheetSpeech(line: MascotLine, modifier: Modifier = Modifier) {
     val colors = KcalTheme.colors
     Row(modifier, verticalAlignment = Alignment.Bottom) {
         // Место говорящего: он сам перебегает сюда со сцены шита.
@@ -867,7 +869,7 @@ private fun DishEditor(dish: Dish, onSave: (name: String, grams: List<Int>) -> U
 }
 
 /** Реплика Яйца в правке блюда: что делает ноль и что будет с прошлыми днями. */
-private val DISH_SPEECH = SheetLine(Mascot.EGG, "Поправь граммы — ноль уберёт продукт. Прошлые дни останутся как были.")
+private val DISH_SPEECH = MascotLine(Mascot.EGG, "Поправь граммы — ноль уберёт продукт. Прошлые дни останутся как были.")
 private val DISH_GRAMS_WIDTH = 56.dp
 
 /**
@@ -890,7 +892,7 @@ fun NameDishSheet(entries: List<DiaryEntryEntity>, onSave: (name: String) -> Uni
     CompositionLocalProvider(LocalMascotAnchors provides anchors) {
     Box(Modifier.observeTouches(pointer)) {
     Column {
-        SheetSpeech(NAME_DISH_SPEECH, Modifier.padding(bottom = 14.dp))
+        SheetSpeech(NAME_DISH_LINE, Modifier.padding(bottom = 14.dp))
         NameField(name, onValueChange = { name = it }, placeholder = "Название")
         Column(Modifier.padding(top = 10.dp)) {
             entries.forEach { entry ->
@@ -944,9 +946,6 @@ fun NameDishSheet(entries: List<DiaryEntryEntity>, onSave: (name: String) -> Uni
     }
     }
 }
-
-/** Реплика Яйца в шите «сохранить блюдом»: что станет с продуктами пузырька. */
-internal val NAME_DISH_SPEECH = SheetLine(Mascot.EGG, "Сложу эти продукты в одно блюдо — потом запишешь его целиком. Как назовём?")
 
 /** Кто где стоит в шите «сохранить блюдом»: Яйцо у реплики, остальные за сценой. */
 internal fun nameDishSheetPlaces(): Map<Mascot, MascotPlace> =
@@ -1153,7 +1152,7 @@ private fun ShortNameField(value: String, onValueChange: (String) -> Unit, grams
 }
 
 /** Реплика Яйца в правке продукта: куда уйдут поправленные цифры. */
-internal fun productSpeech(hasBarcode: Boolean): SheetLine = SheetLine(
+internal fun productSpeech(hasBarcode: Boolean): MascotLine = MascotLine(
     Mascot.EGG,
     if (hasBarcode) "Сверь с упаковкой и поправь. Сохраню и отправлю в общую базу."
     else "Сверь с упаковкой и поправь. Пересчитаю запись в дневнике.",

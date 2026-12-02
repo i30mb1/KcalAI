@@ -1,5 +1,6 @@
 package n7.kcalai.webapi
 
+import n7.kcalai.model.MascotLine
 import n7.kcalai.model.FiberTotal
 import n7.kcalai.model.Mascot
 import n7.kcalai.model.fiberSpeech
@@ -25,7 +26,7 @@ const val TILE_LINES = 3
  * @param tap который это тап по плитке подряд, с нуля
  * @param past открыт прошлый день: «сегодня» было бы неправдой
  */
-fun tileSpeech(tile: WebTile, eatenCg: Int, goalGrams: Int?, fiber: FiberTotal, tap: Int, past: Boolean = false): PageLine {
+fun tileSpeech(tile: WebTile, eatenCg: Int, goalGrams: Int?, fiber: FiberTotal, tap: Int, past: Boolean = false): MascotLine {
     val amount = eatenCg / CG_PER_G
     val when_ = if (past) "В тот день" else "Сегодня"
     val today = "$when_ " + if (goalGrams != null) "$amount из $goalGrams г" else "$amount г"
@@ -51,7 +52,7 @@ fun tileSpeech(tile: WebTile, eatenCg: Int, goalGrams: Int?, fiber: FiberTotal, 
             "Овощи, ягоды, цельные крупы — и я расту!",
         )
     }
-    return PageLine(tile.mascot, lines[tap.mod(TILE_LINES)])
+    return MascotLine(tile.mascot, lines[tap.mod(TILE_LINES)])
 }
 
 private const val CG_PER_G = 100
