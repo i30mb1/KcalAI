@@ -6,6 +6,7 @@ import n7.kcalai.model.MealType
 import kotlin.math.roundToInt
 import kotlin.random.Random
 import kotlin.time.Clock
+import kotlin.time.Duration
 import kotlin.time.Duration.Companion.days
 import kotlin.time.Duration.Companion.hours
 import kotlin.time.Duration.Companion.seconds
@@ -405,13 +406,34 @@ class MascotBrain(
     /**
      * Дневник открывается и с компьютера — Зёрнышко предлагает это вопросом: что даёт и «рассказать?».
      * Функции предлагают, а не навязывают: адрес — только после «да», см. [answerWeb]. Пока страницей
-     * не пользуются ([used]), предложение повторяется раз в месяц, не чаще. Очередь та же, что у новостей.
+     * не пользуются ([used]), предложение повторяется: первые [WEB_WEEKLY_TIMES] раз — раз в неделю, чтобы
+     * не потерялось в переписке, дальше — раз в месяц. Очередь та же, что у новостей.
      *
      * @param used пользуются ли страницей — спрашивается и до очереди, и после: пока ждали, могли начать
      * @return заданный вопрос; `null` — пользуются или рано
      */
     suspend fun offerWeb(used: suspend () -> Boolean, clock: Clock = Clock.System): MascotMessageEntity? =
-        offerMonthly(MascotQuestion.WEB, used, clock)
+        offerMonthly(MascotQuestion.WEB, used, clock) { weeklyFirst(MascotQuestion.WEB) }
+
+    /**
+     * Обмен едой с соседом — Зёрнышко предлагает вопросом, пока домашняя сеть не разрешена ([used] — разрешена).
+     * Только с именем: соседу нужно видеть, кто пишет, а до имени соседи и так молчат. Частота — как у страницы:
+     * первые [WEB_WEEKLY_TIMES] раз — раз в неделю, дальше — раз в месяц.
+     *
+     * @return заданный вопрос; `null` — сеть есть, имени нет или рано
+     */
+    suspend fun offerNeighbors(used: suspend () -> Boolean, clock: Clock = Clock.System): MascotMessageEntity? {
+        if (dao.profile()?.name.isNullOrBlank()) return null
+        return offerMonthly(MascotQuestion.NEIGHBORS, used, clock) { weeklyFirst(MascotQuestion.NEIGHBORS) }
+    }
+
+    /** «Включить» или «Не сейчас» про соседей; ответ — один раз. Что дальше (окно разрешения), решает экран. */
+    suspend fun answerNeighbors(yes: Boolean): Boolean =
+        dao.answer(MascotQuestion.NEIGHBORS.topic, if (yes) Choice.YES else Choice.NO) != 0
+
+    /** Первые [WEB_WEEKLY_TIMES] предложений — раз в неделю, чтобы не потерялись в переписке; дальше — раз в месяц. */
+    private suspend fun weeklyFirst(question: MascotQuestion): Duration =
+        if (dao.history(question.topic, WEB_WEEKLY_TIMES).size < WEB_WEEKLY_TIMES) 7.days else OFFER_EVERY
 
     /**
      * Свои блюда — предложением Яйца: что даёт и «рассказать?». Только когда сегодня записано несколько продуктов —
@@ -437,12 +459,21 @@ class MascotBrain(
     /** Пузырёк сохранили блюдом [name] — Яйцо подтверждает и говорит, что дальше хватит названия. */
     suspend fun dishSaved(name: String, now: Instant): MascotMessageEntity? = answer(Topic.DISH_SAVED, Mascot.EGG, now, food = name)
 
-    /** Предложение функции вопросом: пока ею не пользуются — не чаще раза в месяц. */
-    private suspend fun offerMonthly(question: MascotQuestion, used: suspend () -> Boolean, clock: Clock): MascotMessageEntity? {
+    /**
+     * Предложение функции вопросом: пока ею не пользуются — не чаще раза в месяц.
+     *
+     * @param every через сколько спросить снова — по умолчанию месяц
+     */
+    private suspend fun offerMonthly(
+        question: MascotQuestion,
+        used: suspend () -> Boolean,
+        clock: Clock,
+        every: suspend () -> Duration = { OFFER_EVERY },
+    ): MascotMessageEntity? {
         suspend fun due(): Boolean {
             if (used()) return false
             val last = dao.lastSaid(question.topic) ?: return true
-            return clock.now().toEpochMilliseconds() - last >= OFFER_EVERY.inWholeMilliseconds
+            return clock.now().toEpochMilliseconds() - last >= every().inWholeMilliseconds
         }
         if (!due()) return null
         // Пока ждали очереди, могли и спросить, и начать пользоваться — сверяемся заново.
@@ -454,12 +485,15 @@ class MascotBrain(
      * «нет» — без адреса, и как к нему вернуться. Второй ответ не принимается.
      *
      * @param address адрес страницы; `null` — телефон не в Wi-Fi
+     * @param network есть ли разрешение на домашнюю сеть; нет — на «да» молчат: сперва окно разрешения,
+     *        адрес — после него ([answerWebAddress] или [answerNoLocalNetwork])
      * @return принят ли ответ
      */
-    suspend fun answerWeb(yes: Boolean, address: String?, now: Instant): Boolean {
+    suspend fun answerWeb(yes: Boolean, address: String?, now: Instant, network: Boolean = true): Boolean {
         if (dao.answer(MascotQuestion.WEB.topic, if (yes) Choice.YES else Choice.NO) == 0) return false
         when {
             !yes -> answer(Topic.WEB_LATER, Mascot.GRAIN, now)
+            !network && address != null -> Unit
             address != null -> answerWebAddress(address, now)
             else -> answerNoWifi(now)
         }
@@ -514,6 +548,9 @@ class MascotBrain(
 
     /** Адрес спросили, а его нет — телефон не в Wi-Fi: Зёрнышко говорит, что сделать. */
     suspend fun answerNoWifi(now: Instant): MascotMessageEntity? = answer(Topic.WEB_NO_WIFI, Mascot.GRAIN, now)
+
+    /** В домашней сети отказали — Зёрнышко говорит, что без неё не работает и где её включить. */
+    suspend fun answerNoLocalNetwork(now: Instant): MascotMessageEntity? = answer(Topic.LOCAL_NETWORK_DENIED, Mascot.GRAIN, now)
 
     private suspend fun appIsNewDue(now: Instant): Boolean {
         if (dao.lastSaid(Topic.APP_NEW.name) != null) return false
@@ -907,6 +944,9 @@ private val STREAK_MILESTONES = setOf(3, 7, 14, 21, 30, 50, 100)
 
 /** Функцией не пользуются — предложение повторяется не чаще этого. */
 private val OFFER_EVERY = 30.days
+
+/** Сколько раз страницу и обмен с соседом предлагают раз в неделю, прежде чем перейти на раз в месяц. */
+private const val WEB_WEEKLY_TIMES = 5
 
 /** Вчерашний приём, который просят повторить в день [day]. */
 data class RepeatMeal(val meal: MealType, val day: Long)

@@ -3,6 +3,7 @@ package n7.kcalai
 import n7.kcalai.shake.phoneTilt
 import n7.kcalai.feature.diary.LocalTilt
 import n7.kcalai.walk.RecordedSteps
+import n7.kcalai.nearby.LOCAL_NETWORK_PERMISSION
 import android.bluetooth.BluetoothManager
 import android.bluetooth.BluetoothAdapter
 import android.annotation.SuppressLint
@@ -89,6 +90,11 @@ class MainActivity : ComponentActivity() {
         diary.onStepsResult(granted)
     }
 
+    /** Домашняя сеть (Android 17): страница дневника и обмен едой с соседом. Ответ — в дневник. */
+    private val askLocalNetwork = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        diary.onLocalNetworkResult(granted)
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
@@ -106,6 +112,11 @@ class MainActivity : ComponentActivity() {
         lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.STARTED) {
                 diary.stepsRequests.collect { requestSteps() }
+            }
+        }
+        lifecycleScope.launch {
+            repeatOnLifecycle(Lifecycle.State.STARTED) {
+                diary.localNetworkRequests.collect { askLocalNetwork.launch(LOCAL_NETWORK_PERMISSION) }
             }
         }
         lifecycleScope.launch {

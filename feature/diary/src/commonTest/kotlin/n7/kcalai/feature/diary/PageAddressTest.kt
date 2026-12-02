@@ -38,6 +38,8 @@ class PageAddressTest {
 
     private class Discovery(private val local: String?) : NearbyDiscovery {
         val advertised = mutableListOf<String>()
+        var allowed = true
+        override fun localNetworkAllowed(): Boolean = allowed
 
         override suspend fun advertise(name: String, port: Int) {
             advertised += name
@@ -116,6 +118,30 @@ class PageAddressTest {
 
         assertTrue(address.startsWith("http://192.168.1.5:"), address)
         assertTrue(discovery.advertised.isEmpty(), "без имени соседям объявлять нечего")
+    }
+
+    /**
+     * Android 17 без разрешения на домашнюю сеть подменяет поиск соседей системным окном выбора устройства —
+     * оно вставало бы на каждом запуске. Поэтому до разрешения ни объявления, ни поиска; сервер страницы — есть.
+     */
+    @Test
+    fun `без разрешения на домашнюю сеть соседей не ищут, после разрешения — ищут`() = runTest {
+        val discovery = Discovery("192.168.1.5").apply { allowed = false }
+        val lan = NearbyPeersOverLan(discovery, OfferReceiver(NoOffers), myName = MutableStateFlow("Женя"), scope = lanScope)
+
+        withContext(Dispatchers.Default) {
+            val running = launch { lan.nearby().collect {} }
+            lan.address().filterNotNull().first()
+            delay(200)
+            assertTrue(discovery.advertised.isEmpty(), "без разрешения — ни объявления, ни поиска")
+
+            discovery.allowed = true
+            assertTrue(lan.networkAllowed())
+            withTimeout(5_000) { while (discovery.advertised.isEmpty()) delay(20) }
+            running.cancelAndJoin()
+        }
+
+        assertEquals(listOf("Женя"), discovery.advertised)
     }
 
     /**

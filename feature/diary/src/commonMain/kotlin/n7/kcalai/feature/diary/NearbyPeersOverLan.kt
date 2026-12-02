@@ -4,6 +4,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.emitAll
@@ -71,6 +72,15 @@ class NearbyPeersOverLan(
 
     override fun address(): Flow<String?> = page
 
+    /**
+     * Разрешена ли домашняя сеть. Android 17 без неё подменяет поиск соседей системным окном выбора
+     * устройства — на каждом запуске, — поэтому до разрешения ни объявления, ни поиска. Кто спросил и узнал,
+     * что разрешили, — тот и будит поиск: проверка запоминается.
+     */
+    private val allowed = MutableStateFlow(discovery.localNetworkAllowed())
+
+    override fun networkAllowed(): Boolean = discovery.localNetworkAllowed().also { allowed.value = it }
+
     /** Сервер и соседи — одни на всех, кто смотрит: экран и запас после него. */
     private val running: SharedFlow<List<Peer>> = flow {
         // Сервер — на всё время экрана, а не на имя: смена имени (в том числе со страницы)
@@ -83,6 +93,8 @@ class NearbyPeersOverLan(
                 myName
                     // Профиль повторяет себя на каждое изменение базы — объявляемся заново только на новое имя.
                     .map { it?.takeIf(String::isNotBlank) }
+                    // Без домашней сети объявляться незачем: соседи не дозовутся, а поиск встал бы окном.
+                    .combine(allowed) { name, network -> name.takeIf { network } }
                     .distinctUntilChanged()
                     .flatMapLatest { name -> announced(name, port) },
             )

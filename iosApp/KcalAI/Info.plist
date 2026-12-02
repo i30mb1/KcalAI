@@ -46,7 +46,7 @@
 		с ошибкой -72008, а поиск молча не находит никого.
 	-->
 	<key>NSLocalNetworkUsageDescription</key>
-	<string>Чтобы найти телефон рядом и предложить ему запись в дневник</string>
+	<string>Чтобы найти телефон рядом и предложить ему запись в дневник, а дневник открывался с компьютера в той же сети</string>
 	<key>NSBonjourServices</key>
 	<array>
 		<string>_kcalai._tcp</string>

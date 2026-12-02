@@ -1,6 +1,8 @@
 package n7.kcalai.nearby
 
 import android.content.Context
+import android.content.pm.PackageManager
+import android.os.Build
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
 import android.net.nsd.NsdManager
@@ -120,6 +122,11 @@ class NsdDiscovery(context: Context) : NearbyDiscovery {
             ?.hostAddress
     }
 
+    // До Android 17 разрешения нет вовсе — сеть открыта; проверка его вернула бы «нет».
+    override fun localNetworkAllowed(): Boolean =
+        Build.VERSION.SDK_INT < LOCAL_NETWORK_SDK ||
+            appContext.checkSelfPermission(LOCAL_NETWORK_PERMISSION) == PackageManager.PERMISSION_GRANTED
+
     override fun stop() {
         stopAdvertising()
     }
@@ -152,3 +159,9 @@ class NsdDiscovery(context: Context) : NearbyDiscovery {
         const val TAG = "NsdDiscovery"
     }
 }
+
+/** Разрешение на домашнюю сеть: с Android 17 без него ответы приложения в локальную сеть не уходят. */
+const val LOCAL_NETWORK_PERMISSION = "android.permission.ACCESS_LOCAL_NETWORK"
+
+/** Android 17: с него домашняя сеть — по разрешению. */
+const val LOCAL_NETWORK_SDK = 37

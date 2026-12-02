@@ -93,6 +93,9 @@ enum class Topic(val kind: TopicKind) {
     /** Адрес страницы спросили, а его нет: телефон не в Wi-Fi. */
     WEB_NO_WIFI(TopicKind.ANSWER),
 
+    /** Окно разрешения на домашнюю сеть закрыли отказом: без неё ни страницы, ни соседей — где разрешить. */
+    LOCAL_NETWORK_DENIED(TopicKind.ANSWER),
+
     /** Прогулка по дорожке кончилась: сколько прошли и сколько ещё до цели шагов. */
     WALK_DONE(TopicKind.ANSWER),
 

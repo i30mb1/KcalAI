@@ -171,6 +171,25 @@ class BrowserTest {
         assertEquals("", vm.state.value.input)
     }
 
+    /** Набрал «адрес» — над строкой чипс Зёрнышка: видно, что сейчас будет, и тап называет адрес. */
+    @Test
+    fun `на «адрес» в строке — чипс страницы, тап по нему называет адрес`() = runTest(dispatcher) {
+        harness.addEntry("Гречка отварная", grams = 200, meal = MealType.BREAKFAST, daysAgo = 1)
+        val vm = screen()
+
+        vm.onInputChange("адрес")
+        advanceUntilIdle()
+        assertEquals(ComposerRow.Page, vm.state.value.composer)
+        assertEquals(Mascot.GRAIN, chipOwner(vm.state.value.composer), "адрес называет Зёрнышко — оно и у чипса")
+
+        vm.onPickPage()
+        advanceUntilIdle()
+
+        assertTrue(vm.state.value.feed.filterIsInstance<FeedItem.Said>().any { PAGE in it.text })
+        assertEquals("", vm.state.value.input)
+        assertEquals(ComposerRow.None, vm.state.value.composer)
+    }
+
     /** Функцию предлагают, а не навязывают: сначала вопрос «рассказать?», адреса без «да» нет. */
     @Test
     fun `о странице Зёрнышко само только предлагает — вопросом, один раз`() = runTest(dispatcher) {

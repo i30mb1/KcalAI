@@ -54,6 +54,7 @@ class VoicesTest {
         put(Topic.APP_NEW, setOf(BUTTER))
         put(Topic.WEB_ADDRESS, setOf(GRAIN))
         put(Topic.WEB_NO_WIFI, setOf(GRAIN))
+        put(Topic.LOCAL_NETWORK_DENIED, setOf(GRAIN))
         put(Topic.WALK_DONE, setOf(GRAIN))
         put(Topic.WALK_GOAL, setOf(GRAIN))
         put(Topic.TREADMILL_YES, setOf(GRAIN))

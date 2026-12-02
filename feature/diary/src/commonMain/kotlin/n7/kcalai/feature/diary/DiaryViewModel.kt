@@ -210,6 +210,9 @@ sealed interface ComposerRow {
 
     /** Товар, опознанный по штрих-коду. */
     data class Scanned(val item: ResolvedItem) : ComposerRow
+
+    /** Просят адрес страницы дневника («адрес», «компьютер»): чипс Зёрнышка, тап — адрес. Поиск не запускался. */
+    data object Page : ComposerRow
 }
 
 /** Всё, что посчитали модели персонализации для этого дня. */
@@ -652,6 +655,8 @@ class DiaryViewModel(
         val now = clock.todayIn(zone)
         if (now != date.value) date.value = now
         refreshOutbox()
+        // Домашнюю сеть могли разрешить в настройках, пока экран лежал в фоне.
+        refreshNetwork()
         // Человек снова здесь: всё написанное персонажами он видит в ленте, а планировщик
         // знает, что мешать сейчас не надо.
         // Не было три часа и больше — встречают.
@@ -849,11 +854,13 @@ class DiaryViewModel(
 
     init {
         // Страница дневника поднялась — Зёрнышко предложит вести дневник с компьютера: вопросом, в свою
-        // очередь и раз в месяц, пока ни одного браузера не пускали. Когда и как, решает мозг персонажей.
+        // очередь, сначала раз в неделю, потом раз в месяц, пока ни одного браузера не пускали. Когда и как, решает мозг персонажей.
         viewModelScope.launch {
             pageAddress.filterNotNull().first()
             brain.offerWeb(used = ::webUsed, clock = clock)
         }
+        // Без домашней сети (Android 17) соседей не видно вовсе — обмен Зёрнышко предлагает само, вопросом.
+        if (peers != null) viewModelScope.launch { brain.offerNeighbors(used = ::refreshNetwork, clock = clock) }
         // Предложения пересобираются на паузу в наборе, а не на каждый символ:
         // поиск ходит в базу, и дёргать её на «г», «гр», «гре» незачем.
         viewModelScope.launch {
@@ -1055,6 +1062,7 @@ class DiaryViewModel(
         // в этом ряду было бы предложением заменить точное совпадение догадкой.
         typed.scanned != null -> ComposerRow.Scanned(typed.scanned.withTypedGrams(typed.input))
         typed.weightGrams != null -> ComposerRow.Weight(typed.weightGrams)
+        peers != null && asksForPage(typed.input) -> ComposerRow.Page
         typed.suggestions.isNotEmpty() && typed.several -> ComposerRow.Several(typed.suggestions)
         typed.suggestions.isNotEmpty() -> ComposerRow.Results(typed.suggestions)
         typed.input.isBlank() && models.predictions.isNotEmpty() ->
@@ -2108,11 +2116,67 @@ class DiaryViewModel(
      * Человек спросил адрес страницы — Зёрнышко называет его в ленте. Адреса нет —
      * телефон не в Wi-Fi, и Зёрнышко говорит, что сделать, а не «не нашлось».
      */
+    /** Тап по чипсу страницы — то же, что «адрес» и ✓: Зёрнышко называет адрес. */
+    fun onPickPage() {
+        if (peers != null) tellPageAddress(pageAddress.value)
+    }
+
     private fun tellPageAddress(address: String?) {
         input.value = ""
         answer.value = null
+        // Без домашней сети адрес бесполезен — страница не откроется: сперва окно разрешения, адрес — после.
+        if (address != null && !refreshNetwork()) {
+            askNetwork(NetworkFor.PAGE)
+            return
+        }
         viewModelScope.launch {
             if (address != null) brain.answerWebAddress(address, clock.now()) else brain.answerNoWifi(clock.now())
+        }
+    }
+
+    /** Зачем просили домашнюю сеть: после окна разрешения продолжается это. */
+    private enum class NetworkFor { PAGE, PEERS }
+
+    private var networkFor: NetworkFor? = null
+
+    /**
+     * Просьбы показать окно разрешения на домашнюю сеть: на адрес страницы, «да» на её предложение
+     * и «Включить» обмен с соседом. Окно — дело платформы, поэтому событием; ответ — [onLocalNetworkResult].
+     */
+    private val localNetworkAsks = Channel<Unit>(Channel.BUFFERED)
+    val localNetworkRequests: Flow<Unit> = localNetworkAsks.receiveAsFlow()
+
+    private fun askNetwork(purpose: NetworkFor) {
+        networkFor = purpose
+        localNetworkAsks.trySend(Unit)
+    }
+
+    /** Перечитать, можно ли в домашнюю сеть. Разрешили — соседей начинают искать (см. [NearbyPeers.networkAllowed]). */
+    private fun refreshNetwork(): Boolean = peers?.networkAllowed() ?: true
+
+    /** «Включить» или «Не сейчас» обмен с соседом: на «да» — окно разрешения на домашнюю сеть. */
+    fun onAnswerNeighbors(yes: Boolean) {
+        viewModelScope.launch {
+            if (brain.answerNeighbors(yes) && yes && !refreshNetwork()) askNetwork(NetworkFor.PEERS)
+        }
+    }
+
+    /**
+     * Окно разрешения на домашнюю сеть закрыто. Разрешили — продолжается то, ради чего спрашивали
+     * (адрес страницы называет Зёрнышко); отказали — Зёрнышко говорит, где включить. Android второй раз
+     * окна не показывает, поэтому путь в настройки — в каждой реплике.
+     */
+    fun onLocalNetworkResult(granted: Boolean) {
+        val purpose = networkFor ?: return
+        networkFor = null
+        val allowed = refreshNetwork() || granted
+        viewModelScope.launch {
+            when {
+                !allowed -> brain.answerNoLocalNetwork(clock.now())
+                purpose == NetworkFor.PAGE -> pageAddress.value?.let { brain.answerWebAddress(it, clock.now()) }
+                    ?: brain.answerNoWifi(clock.now())
+                else -> Unit
+            }
         }
     }
 
@@ -2124,6 +2188,10 @@ class DiaryViewModel(
      */
     fun onSendToPeer(id: String) {
         val source = peers ?: return
+        if (!refreshNetwork()) {
+            askNetwork(NetworkFor.PEERS)
+            return
+        }
         viewModelScope.launch {
             sendingTo.value = source.nearby().first().find { it.id == id }
         }
@@ -2230,7 +2298,6 @@ class DiaryViewModel(
     private val stepsAsks = Channel<Unit>(Channel.BUFFERED)
     val stepsRequests: Flow<Unit> = stepsAsks.receiveAsFlow()
 
-    /** «Считать» или «Не надо» про шаги телефона; повторный тап ничего не запускает. */
     /** Пользуются ли страницей: браузер пущен — или сегодня уже просился. */
     private suspend fun webUsed(): Boolean {
         val requests = browsers?.requests ?: return false
@@ -2239,7 +2306,12 @@ class DiaryViewModel(
 
     /** «Да» на предложение дневника с компьютера — инструкция с адресом; второй тап ничего не запускает. */
     fun onAnswerWeb(yes: Boolean) {
-        viewModelScope.launch { brain.answerWeb(yes, pageAddress.value, clock.now()) }
+        val address = pageAddress.value
+        val network = refreshNetwork()
+        viewModelScope.launch {
+            // Без домашней сети — сперва окно разрешения, адрес назовут после него.
+            if (brain.answerWeb(yes, address, clock.now(), network) && yes && address != null && !network) askNetwork(NetworkFor.PAGE)
+        }
     }
 
     fun onAnswerRepeat(yes: Boolean) {
@@ -2252,6 +2324,7 @@ class DiaryViewModel(
         }
     }
 
+    /** «Считать» или «Не надо» про шаги телефона; повторный тап ничего не запускает. */
     fun onAnswerSteps(yes: Boolean) {
         viewModelScope.launch {
             if (brain.answerSteps(yes, clock.now()) && yes) stepsAsks.send(Unit)

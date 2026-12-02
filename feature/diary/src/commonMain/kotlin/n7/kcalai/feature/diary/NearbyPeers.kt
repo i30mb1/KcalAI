@@ -3,6 +3,7 @@ package n7.kcalai.feature.diary
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flowOf
 import n7.kcalai.model.Nutriments
+import n7.kcalai.nearby.NearbyDiscovery
 
 /**
  * Человек рядом глазами экрана.
@@ -31,6 +32,9 @@ interface NearbyPeers {
      */
     fun address(): Flow<String?> = flowOf(null)
 
+    /** Можно ли слать в домашнюю сеть — без этого ни страница, ни сосед не получат ответа. См. [NearbyDiscovery.localNetworkAllowed]. */
+    fun networkAllowed(): Boolean = true
+
     /** @return приняли ли. `false` — не ушло: сосед молчит или отказал. */
     suspend fun send(id: String, food: String, grams: Int, nutriments: Nutriments): Boolean
 }
@@ -48,3 +52,4 @@ fun nearbyOffer(names: List<String>): String = when (names.size) {
     1 -> "Рядом ${names.single()}. Отправить еду?"
     else -> "Рядом свои: ${names.joinToString(", ")}. Кому отправить?"
 }
+
