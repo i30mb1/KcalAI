@@ -64,7 +64,8 @@ fun EditPanel(entry: WebEntry, width: Dp, onDone: (grams: Int?, name: String?) -
     val type = KcalTheme.type
     val typed = remember(entry.id) {
         val grams = entry.grams.toString()
-        TextFieldState(grams, initialSelection = TextRange(0, grams.length))
+        // Курсор в конце, без выделения: число видно спокойно, а не подсвеченным, будто его сейчас сотрут.
+        TextFieldState(grams, initialSelection = TextRange(grams.length))
     }
     val grams = typed.text.toString().toIntOrNull()?.takeIf { it in 1..WEB_GRAMS_MAX }
     val totals = entry.at(grams ?: 0)
