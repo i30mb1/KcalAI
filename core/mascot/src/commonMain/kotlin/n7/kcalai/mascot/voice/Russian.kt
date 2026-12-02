@@ -145,8 +145,15 @@ private fun String.tidyTail(): String {
         }
     }
     if (text.count { it == '"' } % 2 == 1) text = text.substring(0, text.lastIndexOf('"'))
-    return text.trimEnd { it.isWhitespace() || it in TRAILING }
+    text = text.trimEnd { it.isWhitespace() || it in TRAILING }
+    // «батончик неглазированный со» — предлог без своего слова читается как оборванная фраза.
+    while (' ' in text && text.substringAfterLast(' ').lowercase() in DANGLING) {
+        text = text.substringBeforeLast(' ').trimEnd { it.isWhitespace() || it in TRAILING }
+    }
+    return text
 }
+
+private val DANGLING = setOf("с", "со", "и", "в", "во", "на", "для", "без", "из", "от", "по", "к", "или", "а")
 
 private val PAIRS = listOf('«' to '»', '(' to ')')
 private const val TRAILING = ",;:—-–"
