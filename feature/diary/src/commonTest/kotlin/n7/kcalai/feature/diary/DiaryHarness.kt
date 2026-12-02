@@ -41,6 +41,7 @@ import n7.kcalai.model.MealType
 import n7.kcalai.model.Nutriments
 import n7.kcalai.personal.PersonalRepository
 import n7.kcalai.repositories.DaySteps
+import n7.kcalai.repositories.TreadmillPairing
 import n7.kcalai.repositories.DiaryRepository
 import n7.kcalai.repositories.DishRepository
 import n7.kcalai.repositories.FoodDbSource
@@ -97,6 +98,7 @@ internal class DiaryHarness(now: String = "2026-10-31T09:00:00Z") {
         daySteps: ((Long) -> Flow<DaySteps>)? = null,
         weekSteps: ((Long) -> Flow<List<Pair<Long, Int>>>)? = null,
         treadmillSeen: Flow<Boolean> = MutableStateFlow(false),
+        treadmill: TreadmillPairing? = null,
     ): DiaryViewModel {
         val personal = PersonalRepository(diaryDao, FakePersonalDao(), bodyMetricDao, goalDao, zone)
         val food = FoodRepository(
@@ -129,6 +131,7 @@ internal class DiaryHarness(now: String = "2026-10-31T09:00:00Z") {
             daySteps = daySteps,
             weekSteps = weekSteps,
             treadmillSeen = treadmillSeen,
+            treadmill = treadmill,
             clock = clock,
             zone = zone,
         )

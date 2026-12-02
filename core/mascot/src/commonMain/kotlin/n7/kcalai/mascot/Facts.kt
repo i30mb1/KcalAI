@@ -74,6 +74,8 @@ data class Facts(
     val foodDaysInRow: Int = 0,
     /** Адрес страницы дневника на телефоне — для браузера в той же сети. */
     val address: String? = null,
+    /** Имя беговой дорожки, о которой речь: выбранной, забытой или подключившейся. */
+    val treadmill: String? = null,
     /** Только что кончившаяся прогулка по дорожке. */
     val walk: WalkFacts? = null,
     /** Прошлая неделя — для её итога. */
@@ -126,6 +128,8 @@ internal fun Facts.value(key: String): String? = when (key) {
     // Цифры в вариантах запрещены, а в адресе они есть — поэтому плейсхолдером.
     "mail" -> FEEDBACK_EMAIL
     "address" -> address
+    // В имени дорожки бывают цифры, а в вариантах их нет — поэтому плейсхолдером.
+    "treadmill" -> treadmill
     "walkSteps" -> walk?.steps?.let(::stepsPhrase)
     "walkKm" -> walk?.distanceM?.let(::distancePhrase)
     "walkTime" -> walk?.elapsedS?.let(::walkTimePhrase)
@@ -143,7 +147,7 @@ internal fun Facts.value(key: String): String? = when (key) {
 internal val KNOWN_KEYS = setOf(
     "name", "gap", "last", "lastTime", "meal", "mealGen", "usualTime", "usual", "usualGrams",
     "protLeft", "protIdea", "streak", "away", "absent", "fav", "food", "foodRun", "today", "mail",
-    "address", "walkSteps", "walkKm", "walkTime", "daySteps", "stepsLeft", "weekDays", "weekGoal", "weekFood",
+    "address", "treadmill", "walkSteps", "walkKm", "walkTime", "daySteps", "stepsLeft", "weekDays", "weekGoal", "weekFood",
     "weekSteps", "weekWalked",
 )
 

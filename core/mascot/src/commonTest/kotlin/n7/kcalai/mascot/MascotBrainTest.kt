@@ -1066,8 +1066,59 @@ class MascotBrainTest {
         brain.answerTreadmill(yes = false, now)
         assertEquals(Topic.TREADMILL_NO.name, mascots.messages.value.last().topic)
 
-        assertEquals(Topic.TREADMILL_YES.name, brain.treadmillResult(connected = true, now)?.topic)
-        assertEquals(Topic.TREADMILL_FAILED.name, brain.treadmillResult(connected = false, now)?.topic)
+        assertEquals(Topic.TREADMILL_YES.name, brain.treadmillResult(chosen = "Umay-TM-F2AF", now = now)?.topic)
+        assertEquals(Topic.TREADMILL_FAILED.name, brain.treadmillResult(chosen = null, now = now)?.topic)
+    }
+
+    /** Выбранную дорожку называют по имени: подключили не ту, из зала, — видно сразу. */
+    @Test
+    fun `выбранную дорожку Зёрнышко называет по имени`() = runTest {
+        val said = brain().treadmillResult(chosen = "Umay-TM-F2AF", now = now)
+        assertTrue("Umay-TM-F2AF" in said!!.text, said.text)
+    }
+
+    @Test
+    fun `дорожку сменили — Зёрнышко называет новую и говорит, что прежнюю забыл`() = runTest {
+        val said = brain().treadmillResult(chosen = "WalkingPad-C2", now = now, before = "Umay-TM-F2AF")
+        assertEquals(Topic.TREADMILL_CHANGED.name, said?.topic)
+        assertTrue("WalkingPad-C2" in said!!.text, said.text)
+    }
+
+    @Test
+    fun `ту же дорожку выбрали снова — это не смена`() = runTest {
+        assertEquals(Topic.TREADMILL_YES.name, brain().treadmillResult(chosen = "WalkingPad-C2", now = now, before = "WalkingPad-C2")?.topic)
+    }
+
+    @Test
+    fun `дорожку забыли — Зёрнышко называет её`() = runTest {
+        val said = brain().answerTreadmillForgot("Umay-TM-F2AF", now)
+        assertEquals(Topic.TREADMILL_FORGOT.name, said?.topic)
+        assertTrue("Umay-TM-F2AF" in said!!.text, said.text)
+    }
+
+    /** «Вижу дорожку» — по имени и один раз после выбора: каждая прогулка и так кончается итогом. */
+    @Test
+    fun `подключилась дорожка — Зёрнышко называет её один раз после выбора`() = runTest {
+        started()
+        val brain = brain()
+        brain.treadmillResult(chosen = "Umay-TM-F2AF", now = now)
+
+        val seen = brain.tellTreadmillSeen("Umay-TM-F2AF", at(now + 1.hours))
+        assertEquals(Topic.TREADMILL_SEEN.name, seen?.topic)
+        assertTrue("Umay-TM-F2AF" in seen!!.text, seen.text)
+        assertNull(brain.tellTreadmillSeen("Umay-TM-F2AF", at(now + 3.hours)))
+
+        brain.treadmillResult(chosen = "WalkingPad-C2", now = now + 4.hours, before = "Umay-TM-F2AF")
+        assertTrue("WalkingPad-C2" in brain.tellTreadmillSeen("WalkingPad-C2", at(now + 5.hours))!!.text)
+    }
+
+    /** Дорожку выбрали ещё до этой реплики: о ней скажут при первом подключении — и больше не будут. */
+    @Test
+    fun `дорожку выбрали давно — назовут при первом подключении`() = runTest {
+        started()
+        val brain = brain()
+        assertEquals(Topic.TREADMILL_SEEN.name, brain.tellTreadmillSeen("Umay-TM-F2AF", at(now))?.topic)
+        assertNull(brain.tellTreadmillSeen("Umay-TM-F2AF", at(now + 1.hours)))
     }
 
     /** Повторный тап по «Пишите» не должен второй раз спрашивать телефон. */

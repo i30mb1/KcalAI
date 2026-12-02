@@ -1,6 +1,10 @@
 package n7.kcalai.ios
 
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import n7.kcalai.repositories.PhoneSteps
+import n7.kcalai.repositories.TreadmillPairing
 import n7.kcalai.assistant.AppleAssistant
 import n7.kcalai.assistant.AppleModelBridge
 import n7.kcalai.assistant.FoodAssistant
@@ -28,6 +32,10 @@ class AppContainer : AppGraph() {
     /** Шагомер iPhone — Core Motion; без разрешения «Движение и фитнес» шагов телефона нет. */
     val iosSteps by lazy { IosPhoneSteps() }
     override fun phoneSteps(): PhoneSteps = iosSteps
+
+    /** Беговая дорожка у iPhone — CoreBluetooth; прогулки из её пакетов складывает общий код. */
+    val treadmill by lazy { IosTreadmill(treadmillFeed, CoroutineScope(SupervisorJob() + Dispatchers.Default)) }
+    override fun treadmillPairing(): TreadmillPairing = treadmill
     override fun seedPath(): String = installSeed().toString()
 
     /** Адрес сервера — из Info.plist, как на Android из BuildConfig: в исходниках его нет. */

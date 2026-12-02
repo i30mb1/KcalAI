@@ -157,9 +157,9 @@ class MascotBrain(
 
     // --- Отвечает в ленте -----------------------------------------------------------------
 
-    /** Ответ на действие человека — в ленту дня. [food] — о какой еде речь. */
-    suspend fun answer(topic: Topic, mascot: Mascot, now: Instant, food: String? = null): MascotMessageEntity? {
-        val facts = lightFacts(now).copy(food = food)
+    /** Ответ на действие человека — в ленту дня. [food] — о какой еде речь, [treadmill] — о какой дорожке. */
+    suspend fun answer(topic: Topic, mascot: Mascot, now: Instant, food: String? = null, treadmill: String? = null): MascotMessageEntity? {
+        val facts = lightFacts(now).copy(food = food, treadmill = treadmill)
         val said = Voices.of(mascot).compose(topic, facts, dao.recent(MEMORY).memory(), random) ?: return null
         return save(mascot, topic, said, Delivery.FEED, facts.now.date.toEpochDays(), now)
     }
@@ -326,9 +326,42 @@ class MascotBrain(
         return true
     }
 
-    /** Телефон выбрал дорожку и получил Bluetooth — или нет. */
-    suspend fun treadmillResult(connected: Boolean, now: Instant): MascotMessageEntity? =
-        answer(if (connected) Topic.TREADMILL_YES else Topic.TREADMILL_FAILED, Mascot.GRAIN, now)
+    /**
+     * Телефон выбрал дорожку — или нет. Выбранную называют по имени: подключили не ту, из зала, — видно сразу.
+     *
+     * @param chosen имя выбранной дорожки; `null` — не выбрали или нет Bluetooth
+     * @param before какая дорожка была выбрана до этого: другая — значит, дорожку сменили
+     */
+    suspend fun treadmillResult(chosen: String?, now: Instant, before: String? = null): MascotMessageEntity? {
+        if (chosen == null) return answer(Topic.TREADMILL_FAILED, Mascot.GRAIN, now)
+        val topic = if (before != null && before != chosen) Topic.TREADMILL_CHANGED else Topic.TREADMILL_YES
+        return answer(topic, Mascot.GRAIN, now, treadmill = chosen)
+    }
+
+    /** Дорожку забыли — Зёрнышко называет её. */
+    suspend fun answerTreadmillForgot(name: String, now: Instant): MascotMessageEntity? =
+        answer(Topic.TREADMILL_FORGOT, Mascot.GRAIN, now, treadmill = name)
+
+    /**
+     * Выбранная дорожка подключилась — Зёрнышко называет её, но один раз после выбора: каждая прогулка и так
+     * кончается итогом, а имя нужно, чтобы чужая дорожка, из зала, не считала молча. Очередь та же, что у новостей.
+     *
+     * @return сказанное; `null` — об этой дорожке уже говорили
+     */
+    suspend fun tellTreadmillSeen(name: String, clock: Clock = Clock.System): MascotMessageEntity? {
+        if (!treadmillSeenDue()) return null
+        return inTurn(clock) {
+            // Пока ждали очереди, могли уже сказать.
+            if (treadmillSeenDue()) answer(Topic.TREADMILL_SEEN, Mascot.GRAIN, clock.now(), treadmill = name) else null
+        }
+    }
+
+    /** Выбор дорожки позже последнего «вижу» (или «вижу» не звучало вовсе). */
+    private suspend fun treadmillSeenDue(): Boolean {
+        val chosenAt = maxOf(dao.lastSaid(Topic.TREADMILL_YES.name) ?: 0, dao.lastSaid(Topic.TREADMILL_CHANGED.name) ?: 0)
+        val seenAt = dao.lastSaid(Topic.TREADMILL_SEEN.name) ?: return true
+        return seenAt < chosenAt
+    }
 
     /**
      * Считать шаги телефона — предложением, пока телефон их не отдаёт ([used]): раз в месяц, не чаще, в свою

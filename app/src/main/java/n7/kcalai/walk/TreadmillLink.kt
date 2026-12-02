@@ -47,6 +47,13 @@ class TreadmillLink(
         connection = opened
     }
 
+    /** Дорожку забыли: связь закрыть, чтобы она не ждала забытую дорожку. */
+    @Synchronized
+    fun forget() {
+        connection?.let(::drop)
+        onGone()
+    }
+
     @Synchronized
     private fun dropped(which: TreadmillConnection?) {
         onGone()

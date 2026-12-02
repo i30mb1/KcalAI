@@ -115,6 +115,15 @@ enum class Topic(val kind: TopicKind) {
     /** Дорожку не выбрали или телефон не дал Bluetooth. */
     TREADMILL_FAILED(TopicKind.ANSWER),
 
+    /** Выбрали другую дорожку: новую — по имени, прежнюю забыли. */
+    TREADMILL_CHANGED(TopicKind.ANSWER),
+
+    /** Дорожку забыли — по имени: она больше не подключается. */
+    TREADMILL_FORGOT(TopicKind.ANSWER),
+
+    /** Выбранная дорожка впервые подключилась — по имени: подключилась чужая, из зала, — видно сразу. */
+    TREADMILL_SEEN(TopicKind.ANSWER),
+
     /** Шагомер телефона разрешили читать — его шаги идут в дневник вместе с дорожкой. */
     STEPS_YES(TopicKind.ANSWER),
 

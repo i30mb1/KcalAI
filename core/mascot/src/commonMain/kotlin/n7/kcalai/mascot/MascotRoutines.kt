@@ -4,7 +4,11 @@ import kotlin.coroutines.cancellation.CancellationException
 import kotlin.time.Clock
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.first
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toLocalDateTime
@@ -16,6 +20,7 @@ import n7.kcalai.model.EntrySource
 import n7.kcalai.model.Log
 import n7.kcalai.model.Mascot
 import n7.kcalai.model.ModelDelivery
+import n7.kcalai.model.TreadmillSample
 import n7.kcalai.model.WALK_OVER_MS
 import n7.kcalai.model.totals
 import n7.kcalai.personal.PersonalRepository
@@ -112,6 +117,20 @@ class MascotRoutines(
                 // Рассказали или решили молчать — к этой прогулке больше не возвращаются.
                 walks.markTold(last, clock.now().toEpochMilliseconds())
             }
+        }
+    }
+
+    /**
+     * Выбранная дорожка подключилась — Зёрнышко называет её, чтобы чужая, из зала, не считала молча.
+     * Говорит один раз после выбора, см. [MascotBrain.tellTreadmillSeen]; обрывы связи посреди прогулки молчат.
+     *
+     * @param live последний пакет дорожки; `null` — её нет на связи
+     * @param chosen имя выбранной дорожки; `null` — не выбрана
+     */
+    suspend fun announceTreadmill(live: Flow<TreadmillSample?>, chosen: StateFlow<String?>) {
+        live.map { it != null }.distinctUntilChanged().filter { it }.collect {
+            val name = chosen.value ?: return@collect
+            guarded("не удалось сказать о дорожке") { brain.tellTreadmillSeen(name, clock) }
         }
     }
 

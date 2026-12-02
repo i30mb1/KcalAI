@@ -8,7 +8,6 @@ import android.bluetooth.BluetoothManager
 import android.bluetooth.BluetoothAdapter
 import android.annotation.SuppressLint
 import n7.kcalai.walk.TreadmillGatt
-import n7.kcalai.walk.TreadmillCompanion
 import androidx.activity.result.IntentSenderRequest
 import android.Manifest
 import android.content.Intent
@@ -67,13 +66,13 @@ class MainActivity : ComponentActivity() {
         diary.onNotificationsResult(granted)
     }
 
-    private val treadmill by lazy { TreadmillCompanion(this) }
+    private val treadmill get() = container.treadmillCompanion
 
     /** Выбор дорожки идёт — ответ Зёрнышку даётся один раз, даже если система сообщит о нём дважды. */
     private var choosingTreadmill = false
 
     private val treadmillChooser = registerForActivityResult(ActivityResultContracts.StartIntentSenderForResult()) { result ->
-        treadmill.chosen(result.resultCode == RESULT_OK, result.data)?.let(::treadmillChosen)
+        treadmill.onChooserResult(result.resultCode == RESULT_OK, result.data)?.let(::treadmillChosen)
     }
 
     private val askBluetooth = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->

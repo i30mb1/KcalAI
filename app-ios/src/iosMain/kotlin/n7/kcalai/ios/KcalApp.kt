@@ -56,12 +56,13 @@ object KcalApp {
         // Итоги прогулок по дорожке — так же, как на Android.
         scope.launch { container.mascotRoutines.tellWalks() }
         scope.launch { container.mascotRoutines.askTreadmill(container.webUsed) }
+        scope.launch { container.mascotRoutines.announceTreadmill(container.treadmillFeed.live, treadmill.chosen) }
         // Знакомая беговая дорожка — iOS подключится к ней сама, когда её включат.
         treadmill.resume()
     }
 
-    /** Беговая дорожка у iPhone — CoreBluetooth; прогулки из её пакетов складывает общий код. */
-    private val treadmill by lazy { IosTreadmill(container.treadmillFeed, scope) }
+    /** Беговая дорожка у iPhone — одна на процесс, в графе: её имя видит общий код. */
+    private val treadmill get() = container.treadmill
 
     /** Человек открыл приложение: написанное теперь стоит в ленте, шторку пора освободить. */
     fun onForeground() {

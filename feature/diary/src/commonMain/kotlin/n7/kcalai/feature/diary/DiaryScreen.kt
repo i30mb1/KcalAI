@@ -81,6 +81,8 @@ fun DiaryRoute(viewModel: DiaryViewModel, labelDebug: Boolean = false) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     // Рост из профиля: помощник цели подставляет его сам.
     val height by viewModel.heightCm.collectAsStateWithLifecycle()
+    // Выбранная беговая дорожка — по имени в шите шагов.
+    val treadmillChosen by viewModel.treadmillChosen.collectAsStateWithLifecycle()
     // Блюда — плашками под плёнкой; с раскрываемого плёнка снимается на глазах.
     val dishes by viewModel.dishIds.collectAsStateWithLifecycle()
     val opened by viewModel.opened.collectAsStateWithLifecycle()
@@ -268,6 +270,16 @@ fun DiaryRoute(viewModel: DiaryViewModel, labelDebug: Boolean = false) {
                 treadmill = overlay.treadmill,
                 onConfirm = viewModel::onSetSteps,
                 onDismiss = viewModel::onDismissOverlay,
+                pairing = if (viewModel.treadmillAvailable) {
+                    TreadmillActions(
+                        chosen = treadmillChosen,
+                        onAdd = viewModel::onAddTreadmill,
+                        onChange = viewModel::onChangeTreadmill,
+                        onForget = viewModel::onForgetTreadmill,
+                    )
+                } else {
+                    null
+                },
             )
         }
     }

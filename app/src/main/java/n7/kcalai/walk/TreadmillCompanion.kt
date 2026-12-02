@@ -14,14 +14,22 @@ import android.os.Build
 import android.os.ParcelUuid
 import androidx.core.content.edit
 import androidx.core.content.IntentCompat
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import n7.kcalai.repositories.TreadmillPairing
 
 /**
  * Беговая дорожка — спутник телефона (CompanionDeviceManager). Её выбирают один раз системным окном,
  * и дальше система сама будит приложение, когда дорожка включилась рядом (см. [TreadmillCompanionService]),
  * даже если приложение закрыто. Без своего сервиса переднего плана и без поиска в фоне: держит
  * подключение система, пока дорожка рядом.
+ *
+ * Одна на процесс: выбранную дорожку по имени видит общий код ([TreadmillPairing]).
+ *
+ * @param onForget дорожку забыли — закрыть связь с ней
  */
-class TreadmillCompanion(context: Context) {
+class TreadmillCompanion(context: Context, private val onForget: () -> Unit = {}) : TreadmillPairing {
 
     private val app = context.applicationContext
     private val manager = app.getSystemService(CompanionDeviceManager::class.java)
@@ -29,6 +37,38 @@ class TreadmillCompanion(context: Context) {
 
     /** Адрес выбранной дорожки; `null` — ещё не выбирали. */
     val address: String? get() = prefs.getString(KEY_ADDRESS, null)
+
+    private val name = MutableStateFlow(address?.let { prefs.getString(KEY_NAME, null) ?: knownName() ?: it })
+
+    override val chosen: StateFlow<String?> = name.asStateFlow()
+
+    /** Имя дорожки, выбранной до того, как имя стали запоминать: его помнит система. */
+    private fun knownName(): String? {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return null
+        val id = prefs.getInt(KEY_ID, NO_ID)
+        return runCatching { manager?.myAssociations?.firstOrNull { it.id == id }?.displayName?.toString() }.getOrNull()
+    }
+
+    /** Забыть дорожку и в системе: она больше не будит приложение и не подключается. */
+    override fun forget() {
+        val mac = address ?: return
+        disassociate(prefs.getInt(KEY_ID, NO_ID), mac)
+        prefs.edit { clear() }
+        name.value = null
+        onForget()
+    }
+
+    private fun disassociate(id: Int, mac: String) {
+        val cdm = manager ?: return
+        runCatching {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && id != NO_ID) {
+                cdm.disassociate(id)
+            } else {
+                @Suppress("DEPRECATION")
+                cdm.disassociate(mac)
+            }
+        }
+    }
 
     /** Телефон умеет спутников — без них остаётся подключение, пока жив процесс. */
     val supported: Boolean get() = manager != null
@@ -53,7 +93,7 @@ class TreadmillCompanion(context: Context) {
 
             override fun onAssociationCreated(associationInfo: AssociationInfo) {
                 val mac = associationInfo.deviceMacAddress?.toString()?.uppercase()
-                if (mac != null) remember(mac, associationInfo.id)
+                if (mac != null) remember(mac, associationInfo.id, associationInfo.displayName?.toString())
                 onChosen(mac != null)
             }
 
@@ -73,12 +113,12 @@ class TreadmillCompanion(context: Context) {
      *
      * @return выбрана ли дорожка; `null` — ждать сообщения о выборе в [choose]
      */
-    fun chosen(ok: Boolean, data: Intent?): Boolean? {
+    fun onChooserResult(ok: Boolean, data: Intent?): Boolean? {
         if (!ok) return false
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) return null
         val result = data?.let { IntentCompat.getParcelableExtra(it, CompanionDeviceManager.EXTRA_DEVICE, ScanResult::class.java) }
         val mac = result?.device?.address ?: return false
-        remember(mac, NO_ID)
+        remember(mac, NO_ID, result.scanRecord?.deviceName)
         return true
     }
 
@@ -97,15 +137,30 @@ class TreadmillCompanion(context: Context) {
         }
     }
 
-    private fun remember(mac: String, id: Int) = prefs.edit {
-        putString(KEY_ADDRESS, mac)
-        putInt(KEY_ID, id)
+    /** Новая дорожка — прежняя забывается и в системе, чтобы та, из зала, не будила приложение. */
+    private fun remember(mac: String, id: Int, displayName: String?) {
+        val oldMac = address
+        val oldId = prefs.getInt(KEY_ID, NO_ID)
+        // Ту же дорожку выбрали снова: по адресу её не забывать — забылась бы и новая запись.
+        val replaced = oldMac != mac || (oldId != id && oldId != NO_ID && id != NO_ID)
+        if (oldMac != null && replaced) {
+            disassociate(oldId, oldMac)
+            // Связь с прежней дорожкой закрыть: подключаться теперь к новой.
+            onForget()
+        }
+        prefs.edit {
+            putString(KEY_ADDRESS, mac)
+            putInt(KEY_ID, id)
+            putString(KEY_NAME, displayName)
+        }
+        name.value = displayName ?: mac
     }
 
     private companion object {
         const val PREFS = "treadmill"
         const val KEY_ADDRESS = "address"
         const val KEY_ID = "association"
+        const val KEY_NAME = "name"
         const val NO_ID = -1
     }
 }

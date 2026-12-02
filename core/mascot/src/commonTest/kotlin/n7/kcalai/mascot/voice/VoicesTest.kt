@@ -60,6 +60,9 @@ class VoicesTest {
         put(Topic.TREADMILL_YES, setOf(GRAIN))
         put(Topic.TREADMILL_NO, setOf(GRAIN))
         put(Topic.TREADMILL_FAILED, setOf(GRAIN))
+        put(Topic.TREADMILL_CHANGED, setOf(GRAIN))
+        put(Topic.TREADMILL_FORGOT, setOf(GRAIN))
+        put(Topic.TREADMILL_SEEN, setOf(GRAIN))
         put(Topic.STEPS_YES, setOf(GRAIN))
         put(Topic.STEPS_NO, setOf(GRAIN))
         put(Topic.STEPS_FAILED, setOf(GRAIN))
@@ -100,6 +103,7 @@ class VoicesTest {
         food = food,
         foodDaysInRow = 3,
         address = "http://192.168.100.200:47800/",
+        treadmill = "Umay-TM-F2AF",
         walk = WalkFacts(steps = 13_480, distanceM = 10_350, elapsedS = 7_100, daySteps = 21_480, stepsLeft = 7_480),
         week = WeekFacts(days = 5, goalDays = 3, food = food, steps = 48_300, stepGoalDays = 3),
     )

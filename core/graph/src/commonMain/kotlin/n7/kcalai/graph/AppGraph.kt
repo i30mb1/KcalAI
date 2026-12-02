@@ -63,6 +63,7 @@ import n7.kcalai.repositories.QueryEmbedder
 import n7.kcalai.repositories.RemoteProductSource
 import n7.kcalai.repositories.NoPhoneSteps
 import n7.kcalai.repositories.PhoneSteps
+import n7.kcalai.repositories.TreadmillPairing
 import n7.kcalai.repositories.StepsRepository
 import n7.kcalai.repositories.TreadmillFeed
 import n7.kcalai.repositories.WalkRepository
@@ -207,6 +208,9 @@ abstract class AppGraph {
 
     /** Шагомер самого телефона: Recording API / Core Motion. Без доступа — шагов телефона нет. */
     open fun phoneSteps(): PhoneSteps = NoPhoneSteps
+
+    /** Выбранная беговая дорожка — у платформы, которая умеет дорожки; `null` — не умеет. */
+    open fun treadmillPairing(): TreadmillPairing? = null
 
     /** Шаги дня вместе — телефона и дорожки, без двойного счёта. */
     val stepsRepository: StepsRepository by lazy { StepsRepository(walkRepository, phoneSteps(), TimeZone.currentSystemDefault()) }
@@ -400,6 +404,8 @@ abstract class AppGraph {
         weekSteps = stepsRepository::observeWeek,
         // Сигнал дорожки ловили — с неё есть хоть одна прогулка.
         treadmillSeen = walkRepository.observeLast().map { it != null },
+        // Выбранная дорожка — по имени в шите шагов: сменить или забыть.
+        treadmill = treadmillPairing(),
     )
 }
 

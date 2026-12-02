@@ -26,6 +26,7 @@ import n7.kcalai.semantic.LiteRtQueryEmbedder
 import n7.kcalai.work.PrefsOutboxMemory
 import n7.kcalai.work.ScanUploads
 import n7.kcalai.repositories.PhoneSteps
+import n7.kcalai.repositories.TreadmillPairing
 import n7.kcalai.walk.RecordedSteps
 import n7.kcalai.walk.TreadmillCompanion
 import n7.kcalai.walk.TreadmillGatt
@@ -92,15 +93,21 @@ class AppContainer(context: Context) : AppGraph() {
         appScope.launch { mascotRoutines.onLaunch() }
         appScope.launch { mascotRoutines.tellWalks() }
         appScope.launch { mascotRoutines.askTreadmill(webUsed) }
+        appScope.launch { mascotRoutines.announceTreadmill(treadmillFeed.live, treadmillCompanion.chosen) }
         // Запись шагов включается сама, если «Физическую активность» уже разрешили.
         appScope.launch { recordedSteps.start() }
         startTreadmill()
     }
 
+    /** Выбранная беговая дорожка — одна на процесс: её имя видит общий код. */
+    val treadmillCompanion: TreadmillCompanion by lazy { TreadmillCompanion(appContext, onForget = { treadmillLink.forget() }) }
+
+    override fun treadmillPairing(): TreadmillPairing = treadmillCompanion
+
     /** Связь с беговой дорожкой — одна на процесс, см. [TreadmillLink]. */
     val treadmillLink: TreadmillLink by lazy {
         TreadmillLink(
-            address = { TreadmillCompanion(appContext).address },
+            address = { treadmillCompanion.address },
             open = { address, down ->
                 TreadmillGatt.open(appContext, address, onPacket = { bytes -> appScope.launch { treadmillFeed.packet(bytes) } }, onDown = down)
             },
@@ -114,7 +121,7 @@ class AppContainer(context: Context) : AppGraph() {
      * Дорожка могла включиться раньше приложения: о замеченной система второй раз не скажет.
      */
     fun startTreadmill() {
-        TreadmillCompanion(appContext).observe()
+        treadmillCompanion.observe()
         treadmillLink.appeared()
     }
 }

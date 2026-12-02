@@ -8,7 +8,11 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import n7.kcalai.repositories.TreadmillFeed
+import n7.kcalai.repositories.TreadmillPairing
 import platform.CoreBluetooth.CBCentralManager
 import platform.CoreBluetooth.CBCentralManagerDelegateProtocol
 import platform.CoreBluetooth.CBCentralManagerOptionRestoreIdentifierKey
@@ -36,9 +40,24 @@ import platform.posix.memcpy
  * Bluetooth спрашивается, только когда дорожку выбирают или она уже выбрана: остальным — ни слова.
  */
 @OptIn(ExperimentalForeignApi::class)
-class IosTreadmill(private val feed: TreadmillFeed, private val scope: CoroutineScope) {
+class IosTreadmill(private val feed: TreadmillFeed, private val scope: CoroutineScope) : TreadmillPairing {
 
     private val defaults = NSUserDefaults.standardUserDefaults
+
+    private val name = MutableStateFlow(defaults.stringForKey(KEY_ID)?.let { defaults.stringForKey(KEY_NAME) ?: UNNAMED })
+
+    /** Имя выбранной дорожки — общий код называет её в шите шагов и репликой Зёрнышка. */
+    override val chosen: StateFlow<String?> = name.asStateFlow()
+
+    /** Забыть дорожку: отключиться и больше не ждать её. */
+    override fun forget() {
+        peripheral?.let { central?.cancelPeripheralConnection(it) }
+        peripheral = null
+        defaults.removeObjectForKey(KEY_ID)
+        defaults.removeObjectForKey(KEY_NAME)
+        name.value = null
+        feed.gone()
+    }
     private val delegate = Delegate()
     private var central: CBCentralManager? = null
     private var peripheral: CBPeripheral? = null
@@ -103,7 +122,12 @@ class IosTreadmill(private val feed: TreadmillFeed, private val scope: Coroutine
             RSSI: NSNumber,
         ) {
             central.stopScan()
+            // Новая дорожка вместо прежней: прежнюю (из зала) больше не ждать.
+            peripheral?.takeIf { it.identifier != didDiscoverPeripheral.identifier }?.let { central.cancelPeripheralConnection(it) }
             defaults.setObject(didDiscoverPeripheral.identifier.UUIDString, KEY_ID)
+            val found = didDiscoverPeripheral.name ?: UNNAMED
+            defaults.setObject(found, KEY_NAME)
+            name.value = found
             attach(didDiscoverPeripheral)
             central.connectPeripheral(didDiscoverPeripheral, null)
             choosing?.complete(true)
@@ -116,8 +140,8 @@ class IosTreadmill(private val feed: TreadmillFeed, private val scope: Coroutine
         @ObjCSignatureOverride
         override fun centralManager(central: CBCentralManager, didDisconnectPeripheral: CBPeripheral, error: NSError?) {
             feed.gone()
-            // Дорожку выключили — ждём, когда включат снова.
-            central.connectPeripheral(didDisconnectPeripheral, null)
+            // Дорожку выключили — ждём, когда включат снова; забытую — не ждём.
+            if (didDisconnectPeripheral == peripheral) central.connectPeripheral(didDisconnectPeripheral, null)
         }
 
         @ObjCSignatureOverride
@@ -146,6 +170,8 @@ class IosTreadmill(private val feed: TreadmillFeed, private val scope: Coroutine
         const val FTMS = "1826"
         const val DATA = "2ACD"
         const val KEY_ID = "treadmill.peripheral"
+        const val KEY_NAME = "treadmill.name"
+        const val UNNAMED = "FTMS"
         const val RESTORE_ID = "n7.kcalai.treadmill"
         const val CHOOSE_MS = 30_000L
     }

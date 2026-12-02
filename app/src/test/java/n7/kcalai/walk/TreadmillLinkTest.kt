@@ -93,4 +93,17 @@ class TreadmillLinkTest {
         link.appeared()
         assertEquals(1, opened.size)
     }
+
+    // Дорожку забыли: связь закрыть — она не должна ждать забытую дорожку и подключаться к ней.
+    @Test
+    fun `забыть — связь закрыта, дорожки нет на связи`() {
+        link.appeared()
+        val first = opened.single()
+        link.forget()
+        assertTrue(first.closed)
+        assertEquals(1, gone)
+        address = null
+        link.appeared()
+        assertEquals(1, opened.size)
+    }
 }

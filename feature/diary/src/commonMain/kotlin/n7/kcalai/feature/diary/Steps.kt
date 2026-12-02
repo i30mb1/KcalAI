@@ -10,6 +10,20 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.size
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.DirectionsWalk
+import androidx.compose.material.icons.outlined.Add
+import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material.icons.outlined.MoreHoriz
+import androidx.compose.material.icons.outlined.SwapHoriz
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.Icon
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -68,12 +82,32 @@ fun StepsPill(item: FeedItem.Steps, onOpen: () -> Unit) {
 }
 
 /**
+ * Беговая дорожка в шите шагов: выбранная — по имени, тап по ней или «⋯» — «Сменить дорожку» и «Забыть»
+ * (выбрали не ту — ту, что в зале). Не выбрана — «+ дорожка». Ответ — репликой Зёрнышка в ленте.
+ */
+class TreadmillActions(
+    val chosen: String?,
+    val onAdd: () -> Unit,
+    val onChange: () -> Unit,
+    val onForget: () -> Unit,
+)
+
+/**
  * Цель шагов и рост — шит по тапу на плашку шагов. Говорит Зёрнышко: прогулки — его тема.
  * Подписей у полей нет — их называют единицы, «шагов» и «см». Рост меряет шаг дорожки, поэтому
  * он здесь, только если её сигнал ловили ([treadmill]); не знают — поле пустое, и шаг по среднему.
+ *
+ * @param pairing строка дорожки; `null` — телефон дорожек не умеет
  */
 @Composable
-fun StepsSheet(goal: Int, heightCm: Int?, treadmill: Boolean, onConfirm: (goal: Int, heightCm: Int?) -> Unit, onDismiss: () -> Unit) {
+fun StepsSheet(
+    goal: Int,
+    heightCm: Int?,
+    treadmill: Boolean,
+    onConfirm: (goal: Int, heightCm: Int?) -> Unit,
+    onDismiss: () -> Unit,
+    pairing: TreadmillActions? = null,
+) {
     var steps by remember { mutableStateOf(goal.toString()) }
     var height by remember { mutableStateOf(heightCm?.toString().orEmpty()) }
     val picked = stepsGoalInput(steps)
@@ -111,6 +145,7 @@ fun StepsSheet(goal: Int, heightCm: Int?, treadmill: Boolean, onConfirm: (goal: 
                 )
             }
             Choices(STEP_PRESETS, picked, ::stepsLabel) { steps = it.toString() }
+            if (pairing != null) TreadmillRow(pairing)
             WideButton(
                 text = "Сохранить",
                 enabled = ready,
@@ -131,6 +166,66 @@ fun StepsSheet(goal: Int, heightCm: Int?, treadmill: Boolean, onConfirm: (goal: 
         )
     }
     }
+    }
+}
+
+/** Строка дорожки: имя и «⋯» с «Сменить» и «Забыть» — или «+ дорожка». Высота одна, интерфейс не прыгает. */
+@Composable
+private fun TreadmillRow(pairing: TreadmillActions) {
+    val colors = KcalTheme.colors
+    val shape = RoundedCornerShape(percent = 50)
+    val name = pairing.chosen
+    if (name == null) {
+        Row(
+            modifier = Modifier
+                .height(TREADMILL_ROW_HEIGHT)
+                .clip(shape)
+                .border(1.5.dp, colors.text3, shape)
+                .clickable(onClick = pairing.onAdd)
+                .padding(horizontal = 16.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            Icon(Icons.Outlined.Add, contentDescription = null, tint = colors.text2, modifier = Modifier.size(16.dp))
+            Icon(Icons.AutoMirrored.Outlined.DirectionsWalk, contentDescription = null, tint = colors.text2, modifier = Modifier.size(18.dp))
+            Text("дорожка", style = KcalTheme.type.chip, color = colors.text)
+        }
+        return
+    }
+    var menu by rememberSaveable { mutableStateOf(false) }
+    Box {
+        Row(
+            modifier = Modifier
+                .height(TREADMILL_ROW_HEIGHT)
+                .clip(shape)
+                .background(colors.chip)
+                .clickable(onClickLabel = "сменить или забыть дорожку") { menu = true }
+                .padding(start = 16.dp, end = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Icon(Icons.AutoMirrored.Outlined.DirectionsWalk, contentDescription = null, tint = colors.text2, modifier = Modifier.size(18.dp))
+            Text(name, style = KcalTheme.type.chip, color = colors.text, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+            Icon(Icons.Outlined.MoreHoriz, contentDescription = null, tint = colors.text3, modifier = Modifier.size(20.dp))
+        }
+        DropdownMenu(expanded = menu, onDismissRequest = { menu = false }, containerColor = colors.surface) {
+            DropdownMenuItem(
+                text = { Text("Сменить дорожку", style = KcalTheme.type.chip, color = colors.text) },
+                leadingIcon = { Icon(Icons.Outlined.SwapHoriz, contentDescription = null, tint = colors.text2) },
+                onClick = {
+                    menu = false
+                    pairing.onChange()
+                },
+            )
+            DropdownMenuItem(
+                text = { Text("Забыть", style = KcalTheme.type.chip, color = colors.error) },
+                leadingIcon = { Icon(Icons.Outlined.Close, contentDescription = null, tint = colors.error) },
+                onClick = {
+                    menu = false
+                    pairing.onForget()
+                },
+            )
+        }
     }
 }
 
@@ -179,4 +274,5 @@ private val STEP_PRESETS = listOf(6_000, 8_000, 10_000, 12_000)
 private const val HEIGHT_DIGITS = 3
 private const val STEPS_FIELD_WEIGHT = 1.4f
 private const val PILL_ALPHA = 0.12f
+private val TREADMILL_ROW_HEIGHT = 44.dp
 private val PILL_BAR_WIDTH = 44.dp

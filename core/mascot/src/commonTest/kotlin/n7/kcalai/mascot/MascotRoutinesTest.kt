@@ -12,6 +12,7 @@ import kotlin.time.Duration.Companion.hours
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.Instant
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runCurrent
@@ -174,6 +175,41 @@ class MascotRoutinesTest {
         assertEquals(Topic.WALK_DONE.name, said.topic)
         assertEquals(Mascot.GRAIN, said.mascot)
         assertNotNull(walkDao.last()?.toldAt)
+    }
+
+    /** Выбранная дорожка подключилась — Зёрнышко называет её; обрыв и новое подключение той же — без повторов. */
+    @Test
+    fun `подключилась дорожка — Зёрнышко называет её по имени, один раз`() = runTest {
+        eat(now - 1.days)
+        val live = MutableStateFlow<TreadmillSample?>(null)
+        val chosen = MutableStateFlow<String?>("Umay-TM-F2AF")
+
+        backgroundScope.launch { routines().announceTreadmill(live, chosen) }
+        runCurrent()
+        assertTrue(mascots.messages.value.isEmpty())
+
+        live.value = TreadmillSample(speedKmh = 3.2, distanceM = 10, kcal = 1, elapsedS = 12)
+        runCurrent()
+        live.value = null
+        runCurrent()
+        live.value = TreadmillSample(speedKmh = 3.2, distanceM = 40, kcal = 2, elapsedS = 50)
+        runCurrent()
+
+        val said = mascots.messages.value.single()
+        assertEquals(Topic.TREADMILL_SEEN.name, said.topic)
+        assertTrue("Umay-TM-F2AF" in said.text, said.text)
+    }
+
+    @Test
+    fun `дорожка забыта — о подключении молчат`() = runTest {
+        eat(now - 1.days)
+        val live = MutableStateFlow<TreadmillSample?>(null)
+
+        backgroundScope.launch { routines().announceTreadmill(live, MutableStateFlow(null)) }
+        live.value = TreadmillSample(speedKmh = 3.2, distanceM = 10, kcal = 1, elapsedS = 12)
+        runCurrent()
+
+        assertTrue(mascots.messages.value.isEmpty())
     }
 
     /** «До цели» — по цели шагов из профиля, а не по восьми тысячам для всех. */

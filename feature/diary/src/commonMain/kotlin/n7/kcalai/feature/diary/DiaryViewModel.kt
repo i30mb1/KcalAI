@@ -9,6 +9,7 @@ import kotlinx.coroutines.flow.StateFlow
 import n7.kcalai.database.stepsGoalOrDefault
 import n7.kcalai.database.feedName
 import n7.kcalai.repositories.DaySteps
+import n7.kcalai.repositories.TreadmillPairing
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import kotlin.math.roundToInt
@@ -336,6 +337,8 @@ class DiaryViewModel(
     private val weekSteps: ((Long) -> Flow<List<Pair<Long, Int>>>)? = null,
     /** Ловили ли сигнал беговой дорожки: без неё о ней не говорят, и рост не нужен. */
     private val treadmillSeen: Flow<Boolean> = flowOf(false),
+    /** Выбранная беговая дорожка. `null` — телефон дорожек не умеет, и строки дорожки в шите шагов нет. */
+    private val treadmill: TreadmillPairing? = null,
     private val clock: Clock = Clock.System,
     /** Зона, в которой считаются день и час: `createdAt` хранится в UTC. */
     private val zone: TimeZone = TimeZone.currentSystemDefault(),
@@ -1822,7 +1825,7 @@ class DiaryViewModel(
             asksForTreadmill(text) -> {
                 input.value = ""
                 answer.value = null
-                treadmillAsks.trySend(Unit)
+                askTreadmill()
                 true
             }
             asksForSteps(text) -> {
@@ -2287,11 +2290,50 @@ class DiaryViewModel(
     private val treadmillAsks = Channel<Unit>(Channel.BUFFERED)
     val treadmillRequests: Flow<Unit> = treadmillAsks.receiveAsFlow()
 
+    /** Какая дорожка была выбрана, когда попросили выбрать: другая после выбора — значит, дорожку сменили. */
+    private var treadmillBefore: String? = null
+
+    /** Строка дорожки в шите шагов: телефон умеет дорожки. */
+    val treadmillAvailable: Boolean get() = treadmill != null
+
+    /** Имя выбранной дорожки; `null` — не выбрана. */
+    val treadmillChosen: StateFlow<String?> = treadmill?.chosen ?: MutableStateFlow(null)
+
+    /** Выбрать дорожку системным окном; прежнюю платформа забудет, когда выберут новую. */
+    private fun askTreadmill() {
+        treadmillBefore = treadmill?.chosen?.value
+        treadmillAsks.trySend(Unit)
+    }
+
     /** «Подключить» или «Не надо» про дорожку; повторный тап ничего не запускает. */
     fun onAnswerTreadmill(yes: Boolean) {
         viewModelScope.launch {
-            if (brain.answerTreadmill(yes, clock.now()) && yes) treadmillAsks.send(Unit)
+            if (brain.answerTreadmill(yes, clock.now()) && yes) askTreadmill()
         }
+    }
+
+    /** «+ дорожка» в шите шагов. */
+    fun onAddTreadmill() {
+        if (treadmill == null) return
+        // Шит закрывается: дальше системное окно, а ответ Зёрнышка — в ленте.
+        overlay.value = Overlay.None
+        askTreadmill()
+    }
+
+    /** «Сменить дорожку»: та, что выбрана, — чужая, из зала. Прежняя забывается, когда выберут новую. */
+    fun onChangeTreadmill() {
+        if (treadmill == null) return
+        overlay.value = Overlay.None
+        askTreadmill()
+    }
+
+    /** «Забыть»: дорожка больше не подключается, Зёрнышко называет её. Уже забытую второй раз не забывают. */
+    fun onForgetTreadmill() {
+        val pairing = treadmill ?: return
+        val name = pairing.chosen.value ?: return
+        overlay.value = Overlay.None
+        pairing.forget()
+        viewModelScope.launch { brain.answerTreadmillForgot(name, clock.now()) }
     }
 
     /** Просьбы дать читать шагомер телефона: на «Считать» Зёрнышку и на слово «шаги». Ответ — [onStepsResult]. */
@@ -2343,9 +2385,12 @@ class DiaryViewModel(
         viewModelScope.launch { brain.hide(id, clock.now()) }
     }
 
-    /** Телефон выбрал дорожку и получил Bluetooth — или нет. */
+    /** Телефон выбрал дорожку и получил Bluetooth — или нет. Выбранную Зёрнышко называет по имени. */
     fun onTreadmillResult(connected: Boolean) {
-        viewModelScope.launch { brain.treadmillResult(connected, clock.now()) }
+        val chosen = if (connected) treadmill?.chosen?.value ?: TREADMILL_UNNAMED else null
+        val before = treadmillBefore
+        treadmillBefore = null
+        viewModelScope.launch { brain.treadmillResult(chosen, clock.now(), before) }
     }
 
     /** Пол из помощника цели: с ним персонажи говорят «ты ел» и «ты ела» правильно. */
@@ -2548,3 +2593,6 @@ private const val MAX_WEIGHT_G = 400_000
 
 /** Сколько дней листается и видно на графике. */
 private const val WEEK_DAYS = 7
+
+/** Имя выбранной дорожки, если платформа его не знает: оно встаёт в реплику Зёрнышка. */
+private const val TREADMILL_UNNAMED = "дорожку"
