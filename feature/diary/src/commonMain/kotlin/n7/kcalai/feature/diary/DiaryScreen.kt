@@ -1,6 +1,7 @@
 package n7.kcalai.feature.diary
 
 import kotlinx.coroutines.flow.distinctUntilChanged
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.foundation.gestures.animateScrollBy
@@ -44,6 +45,7 @@ import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.draw.blur
 import androidx.compose.ui.unit.dp
 import androidx.navigationevent.NavigationEventInfo
 import androidx.navigationevent.compose.NavigationBackHandler
@@ -97,9 +99,15 @@ fun DiaryRoute(viewModel: DiaryViewModel, labelDebug: Boolean = false) {
         onBackCompleted = { viewModel.onSelectDay(state.today.toEpochDays()) },
     )
 
+    // Открыт шит — дневник за ним уходит в расфокус: внимание на шите, а не на ленте под затемнением.
+    val behindSheet by animateDpAsState(
+        if (state.overlay != Overlay.None) SHEET_BLUR else 0.dp,
+        tween(SHEET_BLUR_MS, easing = FastOutSlowInEasing),
+    )
+
     // Раскрытый складной или планшет: переписка не растягивается на всю ширину,
     // а стоит колонкой по центру — строки остаются читаемой длины.
-    Box(Modifier.fillMaxSize().background(KcalTheme.colors.bg), contentAlignment = Alignment.TopCenter) {
+    Box(Modifier.fillMaxSize().blur(behindSheet).background(KcalTheme.colors.bg), contentAlignment = Alignment.TopCenter) {
     Box(Modifier.widthIn(max = DIARY_MAX_WIDTH).fillMaxHeight()) {
         DiaryScreen(
             state = state,
@@ -865,3 +873,6 @@ private fun Feed(
 
 /** Шире колонка дневника не бывает: на раскрытом складном и планшете по бокам поля. */
 internal val DIARY_MAX_WIDTH = 720.dp
+
+private val SHEET_BLUR = 12.dp
+private const val SHEET_BLUR_MS = 280
