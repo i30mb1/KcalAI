@@ -236,6 +236,20 @@ class BrowserTest {
         assertTrue(said.filterNot { PAGE in it.text }.all { it.share == null }, "делиться — только адресом страницы")
     }
 
+    /** Адрес потом ищут: удалишь — и забудешь, как открыть дневник с компьютера. Корзинки у него нет. */
+    @Test
+    fun `адрес страницы не удаляется — ни корзинкой, ни в логике`() = runTest(dispatcher) {
+        harness.addEntry("Гречка отварная", grams = 200, meal = MealType.BREAKFAST, daysAgo = 1)
+        val vm = agreed()
+        val address = vm.state.value.feed.filterIsInstance<FeedItem.Said>().single { PAGE in it.text }
+
+        assertFalse(address.hidable)
+        vm.onHideMessage(address.id)
+        advanceUntilIdle()
+
+        assertTrue(vm.state.value.feed.filterIsInstance<FeedItem.Said>().any { it.id == address.id })
+    }
+
     /** Знакомство учит, как вернуть адрес: иначе его не найти, когда он понадобится. */
     @Test
     fun `знакомство со страницей говорит, как спросить адрес снова`() = runTest(dispatcher) {

@@ -857,7 +857,7 @@ private fun Feed(
                     is FeedItem.Deleted -> DeletedBubble(item, onUndo = { onUndoDelete(item) }, onHide = { onHideDeleted(item) })
                     is FeedItem.Outbox -> OutboxBubble(item, onSendOutbox, onDeclineOutbox)
                     // Корзинка рассыпает сообщение на крошки, и только потом оно уходит из переписки.
-                    is FeedItem.Said -> Crumbling(onHide = { onHideMessage(item.id) }) { hide -> SaidBubble(item, onHide = hide) }
+                    is FeedItem.Said -> Crumbling(onHide = { onHideMessage(item.id) }) { hide -> SaidBubble(item, onHide = hide.takeIf { item.hidable }) }
                     // Отвеченный вопрос — уже просто переписка: его можно убрать; ждущий ответа — нет.
                     is FeedItem.Ask -> Crumbling(onHide = { onHideMessage(item.id) }.takeIf { item.choice != null }) { hide ->
                         AskBubble(

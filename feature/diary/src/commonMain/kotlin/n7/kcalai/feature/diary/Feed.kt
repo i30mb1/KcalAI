@@ -254,6 +254,8 @@ sealed interface FeedItem {
         override val at: Long = Long.MAX_VALUE,
         /** Ссылка, которой можно поделиться, — адрес страницы дневника; `null` — делиться нечем. */
         val share: String? = null,
+        /** Корзинка есть. У адреса страницы нет: его потом ищут, см. [n7.kcalai.mascot.MascotBrain.hide]. */
+        val hidable: Boolean = true,
     ) : Message {
         override val key get() = "said-$id"
     }

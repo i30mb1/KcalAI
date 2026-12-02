@@ -623,7 +623,8 @@ fun IncomingBubble(
             }
         }
         if (trailing != null) {
-            Spacer(Modifier.width(6.dp))
+            // Вплотную к пузырю, как в мессенджере: кнопка — про это сообщение, а не отдельно стоящая.
+            Spacer(Modifier.width(4.dp))
             trailing()
         } else if (onHide == null && !hideLater) {
             // Без корзинки пузырёк всё равно не доходит до края: со стороны собеседника — воздух.

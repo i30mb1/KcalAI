@@ -2372,6 +2372,7 @@ class DiaryViewModel(
                 minute,
                 at = createdAt,
                 share = address?.takeIf { topic == Topic.WEB_ADDRESS.name },
+                hidable = topic != Topic.WEB_ADDRESS.name,
             )
         }
     }
