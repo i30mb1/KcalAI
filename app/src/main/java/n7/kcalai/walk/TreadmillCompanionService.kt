@@ -21,31 +21,18 @@ class TreadmillCompanionService : CompanionDeviceService() {
     }
 
     /*
-     * Подключённая дорожка не показывается в эфире, и система через десяток секунд зовёт её «потерянной»
-     * по эфиру — хотя связь жива. Поэтому «пропала из эфира» при живой связи ничего не значит: связь
-     * забывается, только когда она и правда оборвалась.
+     * Об уходе дорожки сервис не судит: подключённая дорожка не показывается в эфире, и система через десяток
+     * секунд зовёт её «потерянной», хотя связь жива. Оборванная связь ждёт дорожку сама, см. [TreadmillLink].
      */
     override fun onDevicePresenceEvent(event: DevicePresenceEvent) {
         when (event.event) {
             DevicePresenceEvent.EVENT_BLE_APPEARED, DevicePresenceEvent.EVENT_BT_CONNECTED -> link.appeared()
-            DevicePresenceEvent.EVENT_BLE_DISAPPEARED -> if (!link.connected) link.lost()
-            DevicePresenceEvent.EVENT_BT_DISCONNECTED -> link.lost()
         }
     }
 
     @Deprecated("Android 13–15; с Android 16 — onDevicePresenceEvent")
     override fun onDeviceAppeared(associationInfo: AssociationInfo) = link.appeared()
 
-    @Deprecated("Android 13–15; с Android 16 — onDevicePresenceEvent")
-    override fun onDeviceDisappeared(associationInfo: AssociationInfo) {
-        if (!link.connected) link.lost()
-    }
-
     @Deprecated("Android 12")
     override fun onDeviceAppeared(address: String) = link.appeared()
-
-    @Deprecated("Android 12")
-    override fun onDeviceDisappeared(address: String) {
-        if (!link.connected) link.lost()
-    }
 }

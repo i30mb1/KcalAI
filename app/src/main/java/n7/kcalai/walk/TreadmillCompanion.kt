@@ -97,9 +97,6 @@ class TreadmillCompanion(context: Context) {
         }
     }
 
-    /** Будит ли система приложение сама; ниже Android 12 — нет, подключение держит процесс. */
-    val wakes: Boolean get() = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
-
     private fun remember(mac: String, id: Int) = prefs.edit {
         putString(KEY_ADDRESS, mac)
         putInt(KEY_ID, id)

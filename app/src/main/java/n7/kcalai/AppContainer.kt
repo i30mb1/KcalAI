@@ -28,6 +28,7 @@ import n7.kcalai.work.ScanUploads
 import n7.kcalai.repositories.PhoneSteps
 import n7.kcalai.walk.RecordedSteps
 import n7.kcalai.walk.TreadmillCompanion
+import n7.kcalai.walk.TreadmillGatt
 import n7.kcalai.walk.TreadmillLink
 
 /**
@@ -97,21 +98,23 @@ class AppContainer(context: Context) : AppGraph() {
     }
 
     /** Связь с беговой дорожкой — одна на процесс, см. [TreadmillLink]. */
-    val treadmillLink: TreadmillLink by lazy { TreadmillLink(appContext, treadmillFeed, appScope) }
+    val treadmillLink: TreadmillLink by lazy {
+        TreadmillLink(
+            address = { TreadmillCompanion(appContext).address },
+            open = { address, down ->
+                TreadmillGatt.open(appContext, address, onPacket = { bytes -> appScope.launch { treadmillFeed.packet(bytes) } }, onDown = down)
+            },
+            onGone = treadmillFeed::gone,
+        )
+    }
 
     /**
      * Беговая дорожка, выбранная в ленте: с Android 12 система будит приложение, когда она рядом
      * ([n7.kcalai.walk.TreadmillCompanionService]); ниже — связь ждёт её, пока жив процесс.
+     * Дорожка могла включиться раньше приложения: о замеченной система второй раз не скажет.
      */
     fun startTreadmill() {
-        val companion = TreadmillCompanion(appContext)
-        if (companion.address == null) return
-        if (companion.wakes) {
-            companion.observe()
-            // Дорожка могла включиться раньше приложения: о замеченной система второй раз не скажет.
-            treadmillLink.appeared()
-        } else {
-            treadmillLink.appeared(waiting = true)
-        }
+        TreadmillCompanion(appContext).observe()
+        treadmillLink.appeared()
     }
 }

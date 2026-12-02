@@ -20,40 +20,43 @@ import n7.kcalai.model.TREADMILL_DATA
 /**
  * Подключение к беговой дорожке по Bluetooth: подписка на «данные дорожки» FTMS — и только.
  * Пакеты отдаются как есть: что в них, разбирает общий код (`TreadmillFeed`).
+ * Когда переподключаться, решает [TreadmillLink].
  */
-class TreadmillGatt(
+class TreadmillGatt private constructor(
     private val context: Context,
-    private val address: String,
     private val onPacket: (ByteArray) -> Unit,
-    private val onGone: () -> Unit,
-) {
+    private val onDown: () -> Unit,
+) : TreadmillConnection {
     private var gatt: BluetoothGatt? = null
 
-    /** Подключена ли дорожка сейчас. Подключённая не показывается в эфире — система зовёт её «потерянной». */
+    /** Подключённая дорожка не показывается в эфире — система зовёт её «потерянной». */
     @Volatile
-    var connected: Boolean = false
+    override var connected: Boolean = false
         private set
 
-    /**
-     * @param autoConnect ждать, пока дорожка появится: так Android держит подключение сам, пока жив
-     *        процесс, — там, где система не будит приложение по дорожке (ниже Android 12)
-     * @return начато ли подключение; нет — Bluetooth выключен или не разрешён
-     */
     @SuppressLint("MissingPermission")
-    fun connect(autoConnect: Boolean): Boolean {
-        if (!allowed(context)) return false
-        val adapter = context.getSystemService(BluetoothManager::class.java)?.adapter ?: return false
-        if (!adapter.isEnabled) return false
+    private fun connect(address: String): Boolean {
+        val adapter = adapter() ?: return false
         val device = runCatching { adapter.getRemoteDevice(address) }.getOrNull() ?: return false
-        gatt = device.connectGatt(context, autoConnect, callback, BluetoothDevice.TRANSPORT_LE)
+        gatt = device.connectGatt(context, false, callback, BluetoothDevice.TRANSPORT_LE)
         return gatt != null
     }
 
+    /** Та же связь ждёт дорожку: Android подключится сам, когда она появится в эфире (без срока, пока жив процесс). */
     @SuppressLint("MissingPermission")
-    fun close() {
+    override fun reconnect(): Boolean {
+        if (adapter() == null) return false
+        return gatt?.connect() == true
+    }
+
+    @SuppressLint("MissingPermission")
+    override fun close() {
         if (allowed(context)) gatt?.close()
         gatt = null
     }
+
+    private fun adapter() =
+        if (allowed(context)) context.getSystemService(BluetoothManager::class.java)?.adapter?.takeIf { it.isEnabled } else null
 
     private val callback = object : BluetoothGattCallback() {
         @SuppressLint("MissingPermission")
@@ -65,7 +68,7 @@ class TreadmillGatt(
                 }
                 BluetoothProfile.STATE_DISCONNECTED -> {
                     connected = false
-                    onGone()
+                    onDown()
                 }
             }
         }
@@ -97,6 +100,10 @@ class TreadmillGatt(
     }
 
     companion object {
+        /** Начать подключение; `null` — Bluetooth выключен или не разрешён. */
+        fun open(context: Context, address: String, onPacket: (ByteArray) -> Unit, onDown: () -> Unit): TreadmillConnection? =
+            TreadmillGatt(context, onPacket, onDown).takeIf { it.connect(address) }
+
         val FTMS: UUID = bluetoothUuid(FTMS_SERVICE)
         private val DATA: UUID = bluetoothUuid(TREADMILL_DATA)
         private val CCCD: UUID = bluetoothUuid(0x2902)
