@@ -8,10 +8,12 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.runtime.Composable
@@ -95,56 +97,62 @@ fun DiaryRoute(viewModel: DiaryViewModel, labelDebug: Boolean = false) {
         onBackCompleted = { viewModel.onSelectDay(state.today.toEpochDays()) },
     )
 
-    DiaryScreen(
-        state = state,
-        onSelectDay = viewModel::onSelectDay,
-        onPickMeal = viewModel::onPickMeal,
-        onInputChange = viewModel::onInputChange,
-        onPick = { item -> viewModel.onPick(item) },
-        onPickScanned = viewModel::onPickScanned,
-        onPickCandidate = { candidate -> viewModel.onPickPrediction(candidate) },
-        onPickGap = viewModel::onPickGap,
-        onPickPlan = { option -> option.items.forEach { viewModel.onPickPrediction(it) } },
-        onDismissGap = viewModel::onDismissMealGap,
-        onSendOutbox = viewModel::onSendOutbox,
-        onDeclineOutbox = viewModel::onDeclineOutbox,
-        onAskAssistant = viewModel::onAskAssistant,
-        onAddProduct = viewModel::onAddProduct,
-        onEditEntry = viewModel::onEditEntry,
-        onNameDish = viewModel::onNameDish,
-        dishes = dishes,
-        opened = opened,
-        onDishTap = viewModel::onDishTap,
-        onEditPart = viewModel::onEditPart,
-        onTogglePart = viewModel::onTogglePart,
-        onUndoDelete = viewModel::onUndoDelete,
-        onHideDeleted = viewModel::onHideDeleted,
-        onLogWeight = viewModel::onLogWeight,
-        onSubmit = viewModel::onSubmit,
-        onOpenGoal = viewModel::onOpenGoal,
-        onOpenSteps = viewModel::onOpenSteps,
-        onFiberTap = viewModel::onFiberTapped,
-        onOpenScan = viewModel::onOpenScan,
-        onOpenLabelDebug = if (labelDebug) viewModel::onOpenLabelDebug else null,
-        onMascotEvent = viewModel::onMascotEvent,
-        onAnswerAsk = { question, yes ->
-            when (question) {
-                MascotQuestion.NAME -> if (yes) viewModel.onAskName() else viewModel.onAnswerName(null)
-                MascotQuestion.WRITE -> viewModel.onAnswerWrite(yes)
-                MascotQuestion.TREADMILL -> viewModel.onAnswerTreadmill(yes)
-                MascotQuestion.STEPS -> viewModel.onAnswerSteps(yes)
-                MascotQuestion.REPEAT -> viewModel.onAnswerRepeat(yes)
-                MascotQuestion.WEB -> viewModel.onAnswerWeb(yes)
-                MascotQuestion.DISH -> viewModel.onAnswerDish(yes)
-            }
-        },
-        onAnswerOffer = viewModel::onAnswerOffer,
-        onAnswerBrowser = viewModel::onAnswerBrowser,
-        onSendToPeer = viewModel::onSendToPeer,
-        onHideMessage = viewModel::onHideMessage,
-        onHideOffer = viewModel::onHideOffer,
-        onHideBrowser = viewModel::onHideBrowser,
-    )
+    // Раскрытый складной или планшет: переписка не растягивается на всю ширину,
+    // а стоит колонкой по центру — строки остаются читаемой длины.
+    Box(Modifier.fillMaxSize().background(KcalTheme.colors.bg), contentAlignment = Alignment.TopCenter) {
+    Box(Modifier.widthIn(max = DIARY_MAX_WIDTH).fillMaxHeight()) {
+        DiaryScreen(
+            state = state,
+            onSelectDay = viewModel::onSelectDay,
+            onPickMeal = viewModel::onPickMeal,
+            onInputChange = viewModel::onInputChange,
+            onPick = { item -> viewModel.onPick(item) },
+            onPickScanned = viewModel::onPickScanned,
+            onPickCandidate = { candidate -> viewModel.onPickPrediction(candidate) },
+            onPickGap = viewModel::onPickGap,
+            onPickPlan = { option -> option.items.forEach { viewModel.onPickPrediction(it) } },
+            onDismissGap = viewModel::onDismissMealGap,
+            onSendOutbox = viewModel::onSendOutbox,
+            onDeclineOutbox = viewModel::onDeclineOutbox,
+            onAskAssistant = viewModel::onAskAssistant,
+            onAddProduct = viewModel::onAddProduct,
+            onEditEntry = viewModel::onEditEntry,
+            onNameDish = viewModel::onNameDish,
+            dishes = dishes,
+            opened = opened,
+            onDishTap = viewModel::onDishTap,
+            onEditPart = viewModel::onEditPart,
+            onTogglePart = viewModel::onTogglePart,
+            onUndoDelete = viewModel::onUndoDelete,
+            onHideDeleted = viewModel::onHideDeleted,
+            onLogWeight = viewModel::onLogWeight,
+            onSubmit = viewModel::onSubmit,
+            onOpenGoal = viewModel::onOpenGoal,
+            onOpenSteps = viewModel::onOpenSteps,
+            onFiberTap = viewModel::onFiberTapped,
+            onOpenScan = viewModel::onOpenScan,
+            onOpenLabelDebug = if (labelDebug) viewModel::onOpenLabelDebug else null,
+            onMascotEvent = viewModel::onMascotEvent,
+            onAnswerAsk = { question, yes ->
+                when (question) {
+                    MascotQuestion.NAME -> if (yes) viewModel.onAskName() else viewModel.onAnswerName(null)
+                    MascotQuestion.WRITE -> viewModel.onAnswerWrite(yes)
+                    MascotQuestion.TREADMILL -> viewModel.onAnswerTreadmill(yes)
+                    MascotQuestion.STEPS -> viewModel.onAnswerSteps(yes)
+                    MascotQuestion.REPEAT -> viewModel.onAnswerRepeat(yes)
+                    MascotQuestion.WEB -> viewModel.onAnswerWeb(yes)
+                    MascotQuestion.DISH -> viewModel.onAnswerDish(yes)
+                }
+            },
+            onAnswerOffer = viewModel::onAnswerOffer,
+            onAnswerBrowser = viewModel::onAnswerBrowser,
+            onSendToPeer = viewModel::onSendToPeer,
+            onHideMessage = viewModel::onHideMessage,
+            onHideOffer = viewModel::onHideOffer,
+            onHideBrowser = viewModel::onHideBrowser,
+        )
+    }
+    }
 
     // Пущенный браузер на связи — экрану гаснуть нельзя: страница живёт, пока открыт дневник.
     val screen = LocalScreenAwake.current
@@ -849,3 +857,6 @@ private fun Feed(
         }
     }
 }
+
+/** Шире колонка дневника не бывает: на раскрытом складном и планшете по бокам поля. */
+internal val DIARY_MAX_WIDTH = 720.dp

@@ -25,7 +25,7 @@ android {
     defaultConfig {
         applicationId = "n7.kcalai"
         minSdk = 26
-        targetSdk = 36
+        targetSdk = 37
         versionCode = 10
         versionName = "1.6"
 
