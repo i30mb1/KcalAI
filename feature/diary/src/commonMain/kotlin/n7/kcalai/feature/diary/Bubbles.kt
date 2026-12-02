@@ -15,10 +15,9 @@ import androidx.compose.animation.expandIn
 import androidx.compose.animation.core.MutableTransitionState
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.animation.scaleIn
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.fadeIn
-import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.CapturedAnimatedVisibility
 import n7.kcalai.model.parseFoodRef
 import n7.kcalai.model.FoodRef
 import n7.kcalai.ui.TightFlow
@@ -488,9 +487,8 @@ private fun DishChip(
 @Composable
 private fun PenSlot(onPen: (() -> Unit)?) {
     val colors = KcalTheme.colors
-    var last by remember { mutableStateOf<(() -> Unit)?>(null) }
-    if (onPen != null) last = onPen
-    AnimatedVisibility(
+    // Уходящий карандаш — последним кадром: держать прежний обработчик ради сборки незачем.
+    CapturedAnimatedVisibility(
         visible = onPen != null,
         // Место под карандашом растёт и сжимается вместе с пузырьком, той же долей: он выше подписи времени,
         // и появлявшийся или пропадавший разом, он дёргал низ пузырька — в начале раскрытия и в конце сборки.
@@ -504,7 +502,7 @@ private fun PenSlot(onPen: (() -> Unit)?) {
                 .size(PEN_SIZE)
                 .clip(CircleShape)
                 .background(colors.chipOnBubble)
-                .clickable(onClickLabel = "Правка всего блюда") { last?.invoke() },
+                .clickable(onClickLabel = "Правка всего блюда") { onPen?.invoke() },
             contentAlignment = Alignment.Center,
         ) {
             Icon(Icons.Outlined.Edit, contentDescription = "Правка всего блюда", tint = colors.onBubble, modifier = Modifier.size(15.dp))
