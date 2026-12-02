@@ -48,10 +48,12 @@ artifacts {
  * Прогулка идёт под страницей (index.html), поэтому холст Compose прозрачен везде, где страница
  * ничего не рисует. Skiko же в начале каждого кадра заливает его белым (CanvasRenderer:
  * `canvas.clear(Color.WHITE)`) — эту заливку подменяем прозрачной. Наш UI `clear()` не зовёт,
- * так что меняется только она. Не нашлась строка — новый Skiko: сборка падает, а не белеет молча.
+ * так что меняется только она. Не нашлась строка или задача — новый Skiko или Compose: сборка падает, а не белеет молча.
  */
-tasks.matching { it.name == "processSkikoRuntimeForKWasm" }.configureEach {
-    val skiko = layout.buildDirectory.file("compose/skiko-runtime-processed-wasmjs/skiko.mjs")
+// Задача — по имени, а не поиском: в Compose 1.13 прежняя (processSkikoRuntimeForKWasm) исчезла, поиск молча
+// не нашёл ничего — и страница побелела поверх мира. Пропала эта — сборка упадёт здесь.
+tasks.named("unpackSkikoRuntimeForWasmJs") {
+    val skiko = layout.buildDirectory.file("compose/skiko-wasmJs-runtime/skiko.mjs")
     doLast {
         val file = skiko.get().asFile
         val clear = "org_jetbrains_skia_Canvas__1nClear"
