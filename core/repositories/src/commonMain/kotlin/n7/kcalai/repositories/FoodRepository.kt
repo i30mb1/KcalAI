@@ -161,6 +161,9 @@ class FoodRepository(
         return BarcodeLookup.Found(fetched.toCandidate(onDb { it.withFiber(fetched.name, nutriments) }))
     }
 
+    /** Клетчатка из справочника для пустого поля в правке продукта — по названию целиком ([FoodDb.fiberHint]). */
+    suspend fun fiberHint(name: String): Int? = onDb { it.fiberHint(name) }
+
     /**
      * Продукт, заведённый человеком после промаха скана.
      *

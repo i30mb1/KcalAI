@@ -202,6 +202,7 @@ fun DiaryRoute(viewModel: DiaryViewModel, labelDebug: Boolean = false) {
                 onSaveProduct = { name, per100, shortName -> viewModel.onCorrectProduct(overlay.entry, name, per100, shortName) },
                 onDelete = { viewModel.onDeleteEntry(overlay.entry) },
                 onDismiss = viewModel::onDismissOverlay,
+                fiberHint = viewModel::fiberHint,
             )
 
             // Одно окно на все шаги — от кода до карточки: оно не закрывается между
@@ -237,6 +238,7 @@ fun DiaryRoute(viewModel: DiaryViewModel, labelDebug: Boolean = false) {
                     onScanCode = viewModel::onScanProductCode,
                     onSave = viewModel::onSaveAddedProduct,
                     onDismiss = viewModel::onDismissOverlay,
+                    fiberHint = viewModel::fiberHint,
                 )
             }
 

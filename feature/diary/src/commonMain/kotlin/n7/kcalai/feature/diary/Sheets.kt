@@ -10,6 +10,7 @@ import n7.kcalai.model.formatGrams
 import n7.kcalai.model.Dish
 import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.shape.CircleShape
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.material3.SheetState
@@ -60,6 +61,7 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -504,6 +506,8 @@ fun EntrySheet(
     onSaveDish: (name: String, grams: List<Int>) -> Unit,
     onDelete: () -> Unit,
     onDismiss: () -> Unit,
+    /** Справочная клетчатка продукта по названию — для пустого поля в его правке. */
+    fiberHint: suspend (name: String) -> Int? = { null },
 ) {
     // Порция переживает переход к продукту и обратно: набранный вес не сбрасывается. Поправленное блюдо
     // меняет вес записи само — тогда и поле с ним.
@@ -540,6 +544,7 @@ fun EntrySheet(
         } else if (productMode) {
             ProductEditor(
                 entry = entry,
+                fiberHint = fiberHint,
                 onSave = { name, per100, shortName ->
                     onSaveProduct(name, per100, shortName)
                     productMode = false
@@ -974,6 +979,7 @@ private fun PortionTile(macro: Macro, centigrams: Int, modifier: Modifier) {
 @Composable
 private fun ProductEditor(
     entry: DiaryEntryEntity,
+    fiberHint: suspend (name: String) -> Int?,
     onSave: (name: String, per100: Nutriments, shortName: String?) -> Unit,
     onBack: () -> Unit,
 ) {
@@ -988,6 +994,7 @@ private fun ProductEditor(
     var carb by remember(entry) { mutableStateOf(entry.carb100.gramsField()) }
     var fiber by remember(entry) { mutableStateOf(entry.fiber100?.gramsField() ?: "") }
     val per100 = per100Nutriments(entry, kcal, prot, fat, carb, fiber)
+    val hint = rememberFiberHint(name, fiberHint)
 
     Column {
         SheetSpeech(
@@ -1016,8 +1023,9 @@ private fun ProductEditor(
                 onValueChange = { fiber = it },
                 modifier = Modifier.weight(1f),
                 icon = { SproutIcon(colors.fiber.fill, size = 12.dp) },
-                // Пусто — неизвестна, и подсказка не выдаёт это за ноль.
-                placeholder = "–",
+                // Пусто — неизвестна, и подсказка не выдаёт это за ноль; справочная — серым под тильдой.
+                placeholder = fiberPlaceholder(hint),
+                onTap = { fiberOnTap(fiber, hint)?.let { fiber = it } },
             )
         }
         Row(
@@ -1179,9 +1187,10 @@ fun NewProductSheet(
     onScanCode: () -> Unit,
     onSave: () -> Unit,
     onDismiss: () -> Unit,
+    fiberHint: suspend (name: String) -> Int? = { null },
 ) {
     Sheet(onDismiss) {
-        NewProductPanel(form, onChange, onScanCode, onSave)
+        NewProductPanel(form, onChange, onScanCode, onSave, fiberHint)
     }
 }
 
@@ -1192,8 +1201,10 @@ fun NewProductPanel(
     onChange: (NewProductForm) -> Unit,
     onScanCode: () -> Unit,
     onSave: () -> Unit,
+    fiberHint: suspend (name: String) -> Int? = { null },
 ) {
     val colors = KcalTheme.colors
+    val hint = rememberFiberHint(form.name, fiberHint)
     val anchors = remember { MascotAnchors() }
     val pointer = remember { StagePointer() }
 
@@ -1223,7 +1234,8 @@ fun NewProductPanel(
                     onValueChange = { onChange(form.copy(fiber = it)) },
                     modifier = Modifier.weight(1f),
                     icon = { SproutIcon(colors.fiber.fill, size = 12.dp) },
-                    placeholder = "–",
+                    placeholder = fiberPlaceholder(hint),
+                    onTap = { fiberOnTap(form.fiber, hint)?.let { onChange(form.copy(fiber = it)) } },
                 )
             }
             Row(
@@ -1342,6 +1354,8 @@ private fun NutrientField(
     icon: (@Composable () -> Unit)? = null,
     decimal: Boolean = true,
     placeholder: String = "0",
+    /** Тап в поле — вместе с клавиатурой: пустое поле клетчатки берёт подсказку. */
+    onTap: (() -> Unit)? = null,
 ) {
     val colors = KcalTheme.colors
     Row(
@@ -1356,7 +1370,7 @@ private fun NutrientField(
             onValueChange = onValueChange,
             style = KcalTheme.type.macro,
             placeholder = placeholder,
-            modifier = Modifier.weight(1f),
+            modifier = Modifier.weight(1f).onFocusChanged { if (it.hasFocus) onTap?.invoke() },
             decimal = decimal,
         )
         if (icon != null) {
@@ -1400,6 +1414,28 @@ private fun centigrams(text: String, original: Int?): Int? =
 private fun Int.gramsField(): String =
     if (this % 100 == 0) (this / 100).toString()
     else "${this / 100},${(this % 100).toString().padStart(2, '0').trimEnd('0')}"
+
+/**
+ * Справочная клетчатка продукта с таким названием — ищется, когда набор затих.
+ * Название сменилось — старая подсказка гаснет сразу.
+ */
+@Composable
+private fun rememberFiberHint(name: String, fiberHint: suspend (String) -> Int?): Int? {
+    val hint by produceState<Int?>(null, name) {
+        value = null
+        delay(FIBER_HINT_PAUSE_MS)
+        value = fiberHint(name)
+    }
+    return hint
+}
+
+private const val FIBER_HINT_PAUSE_MS = 300L
+
+/** Пустое поле клетчатки: справочное «~7,5» серым; не знаем — прочерк, а не ноль. */
+internal fun fiberPlaceholder(hint: Int?): String = hint?.let { "~${it.gramsField()}" } ?: "–"
+
+/** Что впишет тап по полю клетчатки: подсказку — только в пустое; `null` — ничего. */
+internal fun fiberOnTap(value: String, hint: Int?): String? = hint?.takeIf { value.isEmpty() }?.gramsField()
 
 /** Шаг веса: два тапа быстрее, чем вызвать клавиатуру и напечатать «210». */
 @Composable

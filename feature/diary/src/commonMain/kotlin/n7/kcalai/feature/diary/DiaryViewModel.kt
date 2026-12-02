@@ -1523,6 +1523,17 @@ class DiaryViewModel(
             null
         }
 
+    /** Справочная клетчатка продукта с таким названием — подсказка пустому полю правки; не ответил — без неё. */
+    suspend fun fiberHint(name: String): Int? =
+        try {
+            food.fiberHint(name)
+        } catch (cancellation: CancellationException) {
+            throw cancellation
+        } catch (error: Exception) {
+            Log.e(TAG, "справочник не подсказал клетчатку «$name»", error)
+            null
+        }
+
     /**
      * Человек взял похожий из справочника вместо того, чтобы заводить продукт.
      *

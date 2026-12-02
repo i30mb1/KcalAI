@@ -87,4 +87,25 @@ class FiberEstimateTest {
             asked,
         )
     }
+
+    private fun hint(name: String): Int? = fiberByName(name) { phrases -> directory.filterKeys { it in phrases } }
+
+    @Test
+    fun `подсказка клетчатки по названию — когда оно целиком совпало с продуктом справочника`() {
+        assertEquals(710, hint("  Чернослив "))
+    }
+
+    @Test
+    fun `по началу названия не подсказываем — «чернослив в шоколаде» уже другой продукт`() {
+        assertEquals(null, hint("Чернослив в шоколаде"))
+    }
+
+    @Test
+    fun `пустое название справочник не спрашивает`() {
+        var asked = false
+
+        fiberByName(" ") { asked = true; directory }
+
+        assertEquals(false, asked)
+    }
 }

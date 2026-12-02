@@ -102,12 +102,15 @@ class FoodDb internal constructor(
     }
 
     /** Цифры товара с клетчаткой того же продукта справочника, если своей у товара нет — см. [estimateFiber]. */
-    fun withFiber(name: String, nutriments: Nutriments): Nutriments =
-        estimateFiber(name, nutriments) { phrases ->
-            connection.prepare(FoodDbQueries.genericsByAliases(phrases.size)).use { stmt ->
-                phrases.forEachIndexed { i, phrase -> stmt.bindText(i + 1, phrase) }
-                buildMap { while (stmt.step()) put(stmt.getText(ALIAS_COLUMN), stmt.readGeneric(exactMatch = true)) }
-            }
+    fun withFiber(name: String, nutriments: Nutriments): Nutriments = estimateFiber(name, nutriments, ::byAliases)
+
+    /** Клетчатка продукта, названного ровно так, — подсказка для пустого поля, см. [fiberByName]. */
+    fun fiberHint(name: String): Int? = fiberByName(name, ::byAliases)
+
+    private fun byAliases(phrases: List<String>): Map<String, GenericRow> =
+        connection.prepare(FoodDbQueries.genericsByAliases(phrases.size)).use { stmt ->
+            phrases.forEachIndexed { i, phrase -> stmt.bindText(i + 1, phrase) }
+            buildMap { while (stmt.step()) put(stmt.getText(ALIAS_COLUMN), stmt.readGeneric(exactMatch = true)) }
         }
 
     override fun close() {

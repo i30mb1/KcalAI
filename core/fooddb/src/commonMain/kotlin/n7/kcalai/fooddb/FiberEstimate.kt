@@ -29,10 +29,10 @@ internal fun estimateFiber(
     if (stated != null && stated != 0) return nutriments
 
     val words = tokenize(name)
-    val whole = listOf(normalizeForSearch(name), words.joinToString(" "))
+    val whole = wholeName(name)
     val starts = (minOf(words.size, MAX_ALIAS_WORDS) downTo 1).map { words.take(it).joinToString(" ") }
     // Целиком, потом начало от длинного к короткому: «батон нарезной» точнее, чем «батон».
-    val phrases = (if (stated == null) whole + starts else whole).filter(String::isNotEmpty).distinct()
+    val phrases = (if (stated == null) whole + starts.filter(String::isNotEmpty) else whole).distinct()
     if (phrases.isEmpty()) return nutriments
 
     val lookalikes = lookup(phrases)
@@ -43,6 +43,28 @@ internal fun estimateFiber(
     val fiber = same.fiber100 ?: return nutriments
     return if (stated == null || fiber >= DOUBTED_ZERO_MIN_CG) nutriments.copy(fiber100 = fiber) else nutriments
 }
+
+/**
+ * Клетчатка продукта справочника, названного так же, как продукт, который правят руками, —
+ * подсказка для пустого поля, а не запись.
+ *
+ * Цифры тут не сверяются: человек сам решает, брать ли догадку, а переписанное
+ * с пачки «на порцию» сверку бы и не прошло. Поэтому название — только целиком:
+ * «Чернослив в шоколаде» начинается с «чернослива», но клетчатка у него другая.
+ *
+ * @param lookup как у [estimateFiber]
+ * @return сотые грамма на 100 г; `null` — такого продукта нет или клетчатка у него неизвестна
+ */
+internal fun fiberByName(name: String, lookup: (phrases: List<String>) -> Map<String, GenericRow>): Int? {
+    val phrases = wholeName(name)
+    if (phrases.isEmpty()) return null
+    val found = lookup(phrases)
+    return phrases.firstNotNullOfOrNull { found[it]?.nutriments?.fiber100 }
+}
+
+/** Название целиком — как есть и словами, без знаков. */
+private fun wholeName(name: String): List<String> =
+    listOf(normalizeForSearch(name), tokenize(name).joinToString(" ")).filter(String::isNotEmpty).distinct()
 
 /**
  * Калории и каждый из макросов рядом. Допуск по углеводам широк не случайно:

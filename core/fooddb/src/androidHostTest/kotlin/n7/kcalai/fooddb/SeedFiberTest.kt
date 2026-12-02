@@ -40,6 +40,14 @@ class SeedFiberTest {
         assertEquals(null, db.withFiber("Творог 9% с черносливом", curd).fiber100)
     }
 
+    /** Орехи с пачки: клетчатки на ней нет, а на порцию переписанные цифры сверку не пройдут — подсказка по названию. */
+    @Test
+    fun `в правку продукта справочник подсказывает клетчатку орехов по названию целиком`() {
+        assertEquals(750, db.fiberHint("Бразильский орех"))
+        assertEquals(970, db.fiberHint("Фундук"))
+        assertEquals(null, db.fiberHint("Фундук в шоколаде"))
+    }
+
     private companion object {
         const val BUCKWHEAT_DRY = 2L
         const val CHICKEN_BREAST = 101L

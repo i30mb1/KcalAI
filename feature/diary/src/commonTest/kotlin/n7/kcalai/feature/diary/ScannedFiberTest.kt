@@ -61,6 +61,12 @@ class ScannedFiberTest {
         assertEquals(null, cache.findByGtin(GTIN)!!.fiber100)
     }
 
+    @Test
+    fun `в правке продукта справочник подсказывает клетчатку по названию`() = runTest(dispatcher) {
+        assertEquals(710, food.fiberHint("Чернослив"))
+        assertEquals(null, food.fiberHint("Чернослив в шоколаде"))
+    }
+
     private companion object {
         const val GTIN = "4607012345678"
     }
