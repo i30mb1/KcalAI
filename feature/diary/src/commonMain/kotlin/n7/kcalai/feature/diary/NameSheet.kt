@@ -6,15 +6,13 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.input.TextFieldLineLimits
+import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
@@ -26,6 +24,7 @@ import androidx.compose.ui.unit.dp
 import n7.kcalai.ui.KcalShapes
 import n7.kcalai.ui.KcalTheme
 import n7.kcalai.ui.WideButton
+import n7.kcalai.ui.filterInput
 
 /**
  * Имя, которое человек назвал персонажам: без лишних пробелов, хоть с одной буквой.
@@ -52,7 +51,8 @@ private const val MAX_NAME = 20
 @Composable
 fun NameSheet(onConfirm: (String) -> Unit, onDismiss: () -> Unit) {
     val colors = KcalTheme.colors
-    var text by remember { mutableStateOf("") }
+    val field = rememberTextFieldState()
+    val text = field.text.toString()
     val name = cleanName(text)
     val requester = remember { FocusRequester() }
     LaunchedEffect(Unit) { requester.requestFocus() }
@@ -69,17 +69,17 @@ fun NameSheet(onConfirm: (String) -> Unit, onDismiss: () -> Unit) {
                 .padding(horizontal = 16.dp, vertical = 14.dp)
         ) {
             BasicTextField(
-                value = text,
+                state = field,
                 // С запасом над пределом: длинное имя видно целиком, а кнопка просто не нажмётся.
-                onValueChange = { text = it.take(MAX_NAME * 2) },
+                inputTransformation = filterInput { it.take(MAX_NAME * 2) },
                 textStyle = KcalTheme.type.input.copy(color = colors.text),
                 cursorBrush = SolidColor(colors.text),
-                singleLine = true,
+                lineLimits = TextFieldLineLimits.SingleLine,
                 keyboardOptions = KeyboardOptions(
                     capitalization = KeyboardCapitalization.Words,
                     imeAction = ImeAction.Done,
                 ),
-                keyboardActions = KeyboardActions(onDone = { name?.let(onConfirm) }),
+                onKeyboardAction = { name?.let(onConfirm) },
                 modifier = Modifier.fillMaxWidth().focusRequester(requester),
             )
             if (text.isEmpty()) {

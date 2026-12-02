@@ -38,6 +38,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -97,6 +98,8 @@ import n7.kcalai.ui.KcalTheme
 import n7.kcalai.ui.Macro
 import n7.kcalai.ui.SproutIcon
 import n7.kcalai.ui.WideButton
+import n7.kcalai.ui.filterInput
+import n7.kcalai.ui.rememberExternalTextField
 import n7.kcalai.ui.colors
 import n7.kcalai.ui.letter
 import n7.kcalai.ui.mascot.mascot
@@ -393,15 +396,13 @@ private fun HelperField(
         Row(verticalAlignment = Alignment.Bottom) {
             Box(Modifier.weight(1f)) {
                 BasicTextField(
-                    value = value,
-                    onValueChange = { text ->
-                        onValueChange(
-                            text.filter { it.isDigit() || (decimal && (it == ',' || it == '.')) }.take(maxLength)
-                        )
+                    state = rememberExternalTextField(value, onValueChange),
+                    inputTransformation = filterInput { text ->
+                        text.filter { it.isDigit() || (decimal && (it == ',' || it == '.')) }.take(maxLength)
                     },
                     textStyle = KcalTheme.type.number.copy(color = colors.text),
                     cursorBrush = SolidColor(colors.text),
-                    singleLine = true,
+                    lineLimits = TextFieldLineLimits.SingleLine,
                     keyboardOptions = KeyboardOptions(
                         keyboardType = if (decimal) KeyboardType.Decimal else KeyboardType.Number,
                         imeAction = ImeAction.Next,
@@ -1030,16 +1031,15 @@ private fun ProductEditor(
 private fun NameField(value: String, onValueChange: (String) -> Unit, placeholder: String = "") {
     val colors = KcalTheme.colors
     BasicTextField(
-        value = value,
-        onValueChange = onValueChange,
+        state = rememberExternalTextField(value, onValueChange),
         textStyle = KcalTheme.type.title.copy(color = colors.text),
         cursorBrush = SolidColor(colors.text),
-        maxLines = 2,
+        lineLimits = TextFieldLineLimits.MultiLine(maxHeightInLines = 2),
         keyboardOptions = KeyboardOptions(
             capitalization = KeyboardCapitalization.Sentences,
             imeAction = ImeAction.Done,
         ),
-        decorationBox = { field ->
+        decorator = { field ->
             Box {
                 if (value.isEmpty()) Text(placeholder, style = KcalTheme.type.title, color = colors.text3)
                 field()
@@ -1061,11 +1061,11 @@ private fun NameField(value: String, onValueChange: (String) -> Unit, placeholde
 private fun TitleField(value: String, onValueChange: (String) -> Unit) {
     val colors = KcalTheme.colors
     BasicTextField(
-        value = value,
-        onValueChange = { onValueChange(it.take(SHORT_NAME_INPUT)) },
+        state = rememberExternalTextField(value, onValueChange),
+        inputTransformation = filterInput { it.take(SHORT_NAME_INPUT) },
         textStyle = KcalTheme.type.title.copy(color = colors.text),
         cursorBrush = SolidColor(colors.text),
-        maxLines = 2,
+        lineLimits = TextFieldLineLimits.MultiLine(maxHeightInLines = 2),
         keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = ImeAction.Done),
         modifier = Modifier
             .fillMaxWidth()
@@ -1096,13 +1096,13 @@ private fun ShortNameField(value: String, onValueChange: (String) -> Unit, grams
     ) {
         KcalChip(onClick = null, background = colors.chipOnBubble) {
             BasicTextField(
-                value = value,
-                onValueChange = { onValueChange(it.take(SHORT_NAME_INPUT)) },
+                state = rememberExternalTextField(value, onValueChange),
+                inputTransformation = filterInput { it.take(SHORT_NAME_INPUT) },
                 textStyle = KcalTheme.type.chip.copy(color = colors.onBubble),
                 cursorBrush = SolidColor(colors.onBubble),
-                singleLine = true,
+                lineLimits = TextFieldLineLimits.SingleLine,
                 keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = ImeAction.Done),
-                decorationBox = { field ->
+                decorator = { field ->
                     Box {
                         if (value.isEmpty()) Text("Коротко — для ленты", style = KcalTheme.type.chip, color = colors.onBubble2)
                         field()
@@ -1268,11 +1268,11 @@ private fun BarcodeField(
             contentAlignment = Alignment.CenterStart,
         ) {
             BasicTextField(
-                value = value,
-                onValueChange = { text -> onValueChange(text.filter(Char::isDigit).take(BARCODE_DIGITS)) },
+                state = rememberExternalTextField(value, onValueChange),
+                inputTransformation = filterInput { it.filter(Char::isDigit).take(BARCODE_DIGITS) },
                 textStyle = style,
                 cursorBrush = SolidColor(colors.text),
-                singleLine = true,
+                lineLimits = TextFieldLineLimits.SingleLine,
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Done),
                 modifier = Modifier.fillMaxWidth().semantics { contentDescription = "штрих-код" },
             )
@@ -1444,13 +1444,13 @@ internal fun NumberInput(
     // Курсора наготове нет: клавиатура появляется, только когда по полю тапнули.
     Box(modifier) {
         BasicTextField(
-            value = value,
-            onValueChange = { text ->
-                onValueChange(if (decimal) decimalInput(text) else text.filter(Char::isDigit).take(MAX_DIGITS))
+            state = rememberExternalTextField(value, onValueChange),
+            inputTransformation = filterInput { text ->
+                if (decimal) decimalInput(text) else text.filter(Char::isDigit).take(MAX_DIGITS)
             },
             textStyle = style.copy(color = colors.text),
             cursorBrush = SolidColor(colors.text),
-            singleLine = true,
+            lineLimits = TextFieldLineLimits.SingleLine,
             keyboardOptions = KeyboardOptions(
                 keyboardType = if (decimal) KeyboardType.Decimal else KeyboardType.Number,
                 imeAction = imeAction,

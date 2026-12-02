@@ -36,7 +36,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
@@ -64,9 +64,7 @@ import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.ImeAction
-import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
@@ -90,6 +88,7 @@ import n7.kcalai.ui.MorphShape
 import n7.kcalai.ui.PopSpring
 import n7.kcalai.ui.colors
 import n7.kcalai.ui.popIn
+import n7.kcalai.ui.rememberExternalTextField
 
 /**
  * Композер: строка ввода и ряд подсказок над ней.
@@ -166,44 +165,21 @@ fun Composer(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Box(Modifier.weight(1f)) {
-                // Поле держит собственное значение с курсором, а не отражает
-                // строку состояния напрямую. Причин две, и обе обязательные.
-                //
-                // Курсор: подставленное после скана название приходит извне,
-                // и без явной позиции он остаётся в нуле — вес дописывался бы
-                // перед названием.
-                //
-                // Рассинхрон: состояние едет через combine и возвращается на кадр
-                // позже набранного. Сверяйся поле с ним напрямую — оно на этот кадр
-                // откатывало бы последнюю букву. Поэтому сверка идёт с тем, что
-                // поле само отправило наружу: расходится только подстановка извне.
-                var field by remember { mutableStateOf(TextFieldValue(input)) }
-                var sent by remember { mutableStateOf(input) }
-                if (input != sent) {
-                    field = TextFieldValue(input, TextRange(input.length))
-                    sent = input
-                }
-
+                // Состояние едет через combine и возвращается на кадр позже набранного,
+                // а название после скана приходит извне — поле сверяется с тем, что
+                // само отправило (см. ExternalTextField): эхо не откатывает последнюю
+                // букву, подстановка встаёт с курсором в конце, и вес дописывается после названия.
                 BasicTextField(
-                    value = field,
-                    onValueChange = { value ->
-                        field = value
-                        if (value.text != sent) {
-                            sent = value.text
-                            onInputChange(value.text)
-                        }
-                    },
+                    state = rememberExternalTextField(input, onInputChange),
                     textStyle = KcalTheme.type.input.copy(color = colors.text),
                     cursorBrush = SolidColor(colors.text),
-                    singleLine = true,
+                    lineLimits = TextFieldLineLimits.SingleLine,
                     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
                     // ✓ записывает вес и отсканированный товар — там чипс один,
                     // и тянуться к нему мимо клавиатуры незачем. Клавиатура
                     // при этом остаётся: следующее блюдо набирают сразу, как
                     // после тапа по чипсу. Нечего записать — ✓ просто её прячет.
-                    keyboardActions = KeyboardActions(
-                        onDone = { if (!onSubmit()) defaultKeyboardAction(ImeAction.Done) },
-                    ),
+                    onKeyboardAction = { hideKeyboard -> if (!onSubmit()) hideKeyboard() },
                     modifier = Modifier
                         .fillMaxWidth()
                         .focusRequester(requester)

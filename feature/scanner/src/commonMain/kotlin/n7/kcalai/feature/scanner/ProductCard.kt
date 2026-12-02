@@ -28,7 +28,7 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
@@ -53,7 +53,6 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -68,6 +67,8 @@ import n7.kcalai.ui.Macro
 import n7.kcalai.ui.MiniBar
 import n7.kcalai.ui.WideButton
 import n7.kcalai.ui.colors
+import n7.kcalai.ui.filterInput
+import n7.kcalai.ui.rememberExternalTextField
 
 /**
  * Карточка нового продукта под камерой.
@@ -171,39 +172,36 @@ private fun FieldInput(
 ) {
     val requester = remember { FocusRequester() }
     val typing = state.typing === field
-    var edit by remember(field) { mutableStateOf(TextFieldValue(field.text)) }
+    // Текст меняет не только клавиатура: пишет камера, нейросеть, чипс с названием.
+    val text = rememberExternalTextField(field.text, { state.input(field, it) }, key = field)
     // Позже тапа, поставившего курсор: иначе он перебил бы выделение.
     LaunchedEffect(typing) {
         if (typing) {
             requester.requestFocus()
-            edit = TextFieldValue(field.text, field.focusSelection)
+            text.edit {
+                val selection = field.focusSelection
+                this.selection = TextRange(selection.start.coerceIn(0, length), selection.end.coerceIn(0, length))
+            }
         }
     }
 
     BasicTextField(
-        // Текст меняет не только клавиатура: пишет камера, нейросеть, чипс с названием.
-        value = if (edit.text == field.text) edit else TextFieldValue(field.text, TextRange(field.text.length)),
-        onValueChange = { next ->
-            state.input(field, next.text)
-            // Лишний знак отброшен — курсор остаётся в конце, а не посреди числа.
-            edit = if (field.text == next.text) next else TextFieldValue(field.text, TextRange(field.text.length))
-        },
+        state = text,
+        // Лишний знак отбрасывается ещё в поле — курсор не прыгает посреди числа.
+        inputTransformation = state.numberKind(field)?.let { kind -> filterInput { kind.clean(it) } },
         textStyle = style,
         cursorBrush = SolidColor(cursor),
-        singleLine = true,
+        lineLimits = TextFieldLineLimits.SingleLine,
         keyboardOptions = KeyboardOptions(
             capitalization = capitalization,
             keyboardType = state.numberKind(field)?.keyboard ?: KeyboardType.Text,
             imeAction = imeAction,
         ),
-        keyboardActions = KeyboardActions(
-            onNext = { state.typeNext() },
-            onDone = { state.stopTyping() },
-        ),
+        onKeyboardAction = { if (imeAction == ImeAction.Next) state.typeNext() else state.stopTyping() },
         modifier = modifier
             .focusRequester(requester)
             .onFocusChanged { if (it.isFocused) state.startTyping(field) },
-        decorationBox = { inner ->
+        decorator = { inner ->
             Box {
                 if (field.text.isEmpty()) Text(placeholder, style = placeholderStyle, maxLines = 1)
                 inner()
@@ -256,13 +254,13 @@ private fun ShortNameLine(state: ScanState) {
     val colors = KcalTheme.colors
     val value = state.shortNameShown
     BasicTextField(
-        value = value,
-        onValueChange = { state.shortName = it.take(SHORT_NAME_INPUT) },
+        state = rememberExternalTextField(value, { state.shortName = it }),
+        inputTransformation = filterInput { it.take(SHORT_NAME_INPUT) },
         textStyle = KcalTheme.type.chip.copy(color = colors.text),
         cursorBrush = SolidColor(colors.text),
-        singleLine = true,
+        lineLimits = TextFieldLineLimits.SingleLine,
         keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = ImeAction.Done),
-        decorationBox = { field ->
+        decorator = { field ->
             Box {
                 if (value.isEmpty()) Text("Коротко — для ленты", style = KcalTheme.type.chip, color = colors.text3)
                 field()
