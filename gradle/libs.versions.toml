@@ -59,7 +59,7 @@ mlkitGenaiPrompt = "1.0.0-beta5"
 # Процессор @Generable: схема ответа модели генерируется на сборке, а не отражением.
 mlkitGenaiSchema = "1.0.0-alpha2"
 # Инструменты агента — AppFunctions платформы (Android 16+), схема из KDoc на сборке.
-appfunctions = "1.0.0-beta01"
+appfunctions = "1.0.0"
 # Поиск по смыслу: отпечаток запроса считает EmbeddingGemma через LiteRT-LM (до 1.0,
 # API меняется). Та же версия litertlm-jvm в tools/embeddb — отпечатки справочника
 # и запроса обязаны считаться одним движком.
