@@ -39,6 +39,7 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.DirectionsWalk
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Computer
 import androidx.compose.material.icons.filled.MonitorWeight
@@ -51,6 +52,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
@@ -112,7 +114,7 @@ fun Composer(
     onPickScanned: (ResolvedItem) -> Unit,
     onPickCandidate: (FoodCandidate) -> Unit,
     onLogWeight: () -> Unit,
-    onPickPage: () -> Unit,
+    onCommand: (ComposerRow) -> Unit,
     onSubmit: () -> Boolean,
     onOpenScan: () -> Unit,
     onOpenLabelDebug: (() -> Unit)?,
@@ -148,7 +150,7 @@ fun Composer(
         HorizontalDivider(color = colors.line)
         Spacer(Modifier.height(10.dp))
         // Пока открыта клавиатура, место под чипсы занято заранее: набор не двигает ни строку, ни ленту.
-        HintRow(row, WindowInsets.ime.getBottom(LocalDensity.current) > 0, onPick, onPickScanned, onPickCandidate, onLogWeight, onPickPage)
+        HintRow(row, WindowInsets.ime.getBottom(LocalDensity.current) > 0, onPick, onPickScanned, onPickCandidate, onLogWeight, onCommand)
 
         if (pastMeal != null) {
             MealPicker(pastMeal, onPickMeal)
@@ -245,7 +247,7 @@ private fun HintRow(
     onPickScanned: (ResolvedItem) -> Unit,
     onPickCandidate: (FoodCandidate) -> Unit,
     onLogWeight: () -> Unit,
-    onPickPage: () -> Unit,
+    onCommand: (ComposerRow) -> Unit,
 ) {
     // Ряд разворачивается и сворачивается, а не выскакивает: иначе композер
     // меняет высоту скачком, и лента над ним дёргается на каждую подсказку.
@@ -260,7 +262,7 @@ private fun HintRow(
             // Невидимый ряд держит высоту, пока показывать нечего: чипсы проявляются на готовом месте.
             HintPlaceholder()
             CapturedAnimatedVisibility(visible = row !is ComposerRow.None, enter = fadeIn(), exit = fadeOut()) {
-                HintChips(row, onPick, onPickScanned, onPickCandidate, onLogWeight, onPickPage)
+                HintChips(row, onPick, onPickScanned, onPickCandidate, onLogWeight, onCommand)
             }
         }
     }
@@ -427,11 +429,12 @@ private fun HintChips(
     onPickScanned: (ResolvedItem) -> Unit,
     onPickCandidate: (FoodCandidate) -> Unit,
     onLogWeight: () -> Unit,
-    onPickPage: () -> Unit,
+    onCommand: (ComposerRow) -> Unit,
 ) {
     val caption = when (row) {
         is ComposerRow.Weight -> "похоже на вес"
         ComposerRow.Page -> ""
+        ComposerRow.Steps, is ComposerRow.Treadmill -> ""
         is ComposerRow.Results -> "нашлось"
         is ComposerRow.Several -> "запишу всё"
         is ComposerRow.Scanned -> scannedCaption(row.item)
@@ -466,7 +469,16 @@ private fun HintChips(
                 }
 
                 ComposerRow.Page -> item(key = "page") {
-                    Chip(first = true) { PageChip(onPickPage) }
+                    Chip(first = true) { CommandChip(Icons.Default.Computer, "Дневник на компьютере") { onCommand(row) } }
+                }
+
+                ComposerRow.Steps -> item(key = "steps") {
+                    Chip(first = true) { CommandChip(Icons.AutoMirrored.Filled.DirectionsWalk, "Считать шаги") { onCommand(row) } }
+                }
+
+                is ComposerRow.Treadmill -> item(key = "treadmill") {
+                    val text = if (row.change) "Сменить дорожку" else "Подключить дорожку"
+                    Chip(first = true) { CommandChip(Icons.AutoMirrored.Filled.DirectionsWalk, text) { onCommand(row) } }
                 }
 
                 is ComposerRow.Results -> items(
@@ -570,20 +582,20 @@ private fun WeightChip(grams: Int, onClick: () -> Unit) {
     }
 }
 
-/** Просят адрес страницы дневника: тап — Зёрнышко называет адрес, как на ✓. */
+/** Слово-команда в строке — «компьютер», «шаги», «дорожка»: чипс Зёрнышка, тап — то же, что ✓. */
 @Composable
-private fun PageChip(onClick: () -> Unit) {
+private fun CommandChip(icon: ImageVector, text: String, onClick: () -> Unit) {
     val colors = KcalTheme.colors
 
     KcalChip(onClick = onClick, background = colors.bubble) {
         Icon(
-            Icons.Default.Computer,
+            icon,
             contentDescription = null,
             tint = colors.onBubble,
             modifier = Modifier.size(14.dp),
         )
         Text(
-            "Дневник на компьютере",
+            text,
             style = KcalTheme.type.chip,
             color = colors.onBubble,
             modifier = Modifier.padding(start = 7.dp),

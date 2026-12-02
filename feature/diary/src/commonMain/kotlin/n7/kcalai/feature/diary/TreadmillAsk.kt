@@ -23,6 +23,6 @@ fun asksForSteps(text: String): Boolean {
     return words.isNotEmpty() && words.size <= 2 && words.last() in STEPS_WORDS && words.dropLast(1).all { it in STEPS_LEADS }
 }
 
-private val STEPS_WORDS = setOf("шаги", "шагов", "шагомер", "шагомера")
+private val STEPS_WORDS = setOf("шаги", "шагов", "шагомер", "шагомера", "ходьба", "ходьбу", "ходьбы")
 
-private val STEPS_LEADS = setOf("считай", "считать", "мои", "подключи")
+private val STEPS_LEADS = setOf("считай", "считать", "мои", "подключи", "записывай", "записывать")

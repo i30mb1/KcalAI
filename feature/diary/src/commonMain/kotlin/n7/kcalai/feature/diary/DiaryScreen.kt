@@ -139,7 +139,7 @@ fun DiaryRoute(viewModel: DiaryViewModel, labelDebug: Boolean = false) {
             onUndoDelete = viewModel::onUndoDelete,
             onHideDeleted = viewModel::onHideDeleted,
             onLogWeight = viewModel::onLogWeight,
-            onPickPage = viewModel::onPickPage,
+            onCommand = viewModel::onCommand,
             onSubmit = viewModel::onSubmit,
             onOpenGoal = viewModel::onOpenGoal,
             onOpenSteps = viewModel::onOpenSteps,
@@ -332,7 +332,7 @@ fun DiaryScreen(
     onHideDeleted: (FeedItem.Deleted) -> Unit,
     onLogWeight: () -> Unit,
     /** Тап по чипсу «адрес»: страницу дневника называет Зёрнышко. */
-    onPickPage: () -> Unit,
+    onCommand: (ComposerRow) -> Unit,
     onSubmit: () -> Boolean,
     onOpenGoal: () -> Unit,
     /** Тап по плашке шагов в ленте: цель шагов и рост. */
@@ -577,7 +577,7 @@ fun DiaryScreen(
             onPickScanned = onPickScanned,
             onPickCandidate = onPickCandidate,
             onLogWeight = onLogWeight,
-            onPickPage = onPickPage,
+            onCommand = onCommand,
             onSubmit = onSubmit,
             onOpenScan = onOpenScan,
             onOpenLabelDebug = onOpenLabelDebug,

@@ -219,6 +219,12 @@ sealed interface ComposerRow {
 
     /** Просят адрес страницы дневника («адрес», «компьютер»): чипс Зёрнышка, тап — адрес. Поиск не запускался. */
     data object Page : ComposerRow
+
+    /** «шаги», «ходьба»: чипс Зёрнышка, тап — считать шаги телефона. */
+    data object Steps : ComposerRow
+
+    /** «дорожка»: чипс Зёрнышка, тап — выбор дорожки. @param change дорожка уже выбрана — сменить */
+    data class Treadmill(val change: Boolean) : ComposerRow
 }
 
 /** Всё, что посчитали модели персонализации для этого дня. */
@@ -1092,6 +1098,8 @@ class DiaryViewModel(
         typed.chosen != null -> ComposerRow.Chosen(typed.chosen.withChosenGrams(typed.input))
         typed.weightGrams != null -> ComposerRow.Weight(typed.weightGrams)
         peers != null && asksForPage(typed.input) -> ComposerRow.Page
+        treadmill != null && asksForTreadmill(typed.input) -> ComposerRow.Treadmill(change = treadmill.chosen.value != null)
+        asksForSteps(typed.input) -> ComposerRow.Steps
         typed.suggestions.isNotEmpty() && typed.several -> ComposerRow.Several(typed.suggestions)
         typed.suggestions.isNotEmpty() -> ComposerRow.Results(typed.suggestions)
         typed.input.isBlank() && models.predictions.isNotEmpty() ->
@@ -1916,15 +1924,11 @@ class DiaryViewModel(
                 true
             }
             asksForTreadmill(text) -> {
-                input.value = ""
-                answer.value = null
-                askTreadmill()
+                requestTreadmill()
                 true
             }
             asksForSteps(text) -> {
-                input.value = ""
-                answer.value = null
-                stepsAsks.trySend(Unit)
+                onPickSteps()
                 true
             }
             assist.value.ready && isQuestion(text) -> {
@@ -2212,6 +2216,35 @@ class DiaryViewModel(
      * Человек спросил адрес страницы — Зёрнышко называет его в ленте. Адреса нет —
      * телефон не в Wi-Fi, и Зёрнышко говорит, что сделать, а не «не нашлось».
      */
+    /** Тап по чипсу-команде над строкой: адрес страницы, шаги, дорожка. */
+    fun onCommand(row: ComposerRow) {
+        when (row) {
+            ComposerRow.Page -> onPickPage()
+            ComposerRow.Steps -> onPickSteps()
+            is ComposerRow.Treadmill -> onPickTreadmill()
+            else -> Unit
+        }
+    }
+
+    /** Тап по чипсу «шаги» — то же, что слово и ✓: телефон спросит разрешение на шагомер. */
+    fun onPickSteps() {
+        input.value = ""
+        answer.value = null
+        stepsAsks.trySend(Unit)
+    }
+
+    /** Тап по чипсу «дорожка» — то же, что слово и ✓: системный выбор дорожки. */
+    fun onPickTreadmill() {
+        if (treadmill == null) return
+        requestTreadmill()
+    }
+
+    private fun requestTreadmill() {
+        input.value = ""
+        answer.value = null
+        askTreadmill()
+    }
+
     /** Тап по чипсу страницы — то же, что «адрес» и ✓: Зёрнышко называет адрес. */
     fun onPickPage() {
         if (peers != null) tellPageAddress(pageAddress.value)
