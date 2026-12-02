@@ -17,10 +17,10 @@ coroutines = "1.11.0"
 ktor = "3.6.1"
 # JsonElement API без компиляторного плагина. Не ниже той, что тянет Ktor.
 serializationJson = "1.13.0"
-# Compose Multiplatform 1.12: MeshGradientPainter в общем коде. Material3 у JetBrains
+# Compose Multiplatform 1.13: MeshGradientPainter в общем коде. Material3 у JetBrains
 # стабилен только в 1.9.0, lifecycle — 2.9.x. На Android артефакты JetBrains ведут
 # на androidx, и BOM приложения поднимает их до своих версий.
-cmp = "1.12.2"
+cmp = "1.13.0"
 cmpMaterial3 = "1.9.0"
 # Иконки после 1.7.3 не выпускаются: набор заморожен и живёт как есть.
 cmpIcons = "1.7.3"
@@ -32,8 +32,8 @@ datetime = "0.8.0"
 io = "0.9.3"
 # Окно браузера, WebSocket и localStorage для страницы дневника на Kotlin/Wasm. Та же, что тянет Compose.
 kotlinxBrowser = "0.5.0"
-# Compose 1.12 — пара к CMP 1.12. Требует compileSdk 37.
-composeBom = "2026.09.00"
+# Compose 1.13 — пара к CMP 1.13. Требует compileSdk 37.
+composeBom = "2026.11.01"
 activityCompose = "1.13.0"
 # Не ниже той, что требует CMP 1.12 (androidx lifecycle-viewmodel-compose 2.11.0).
 lifecycle = "2.11.0"

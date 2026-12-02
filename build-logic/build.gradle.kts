@@ -10,6 +10,6 @@ dependencies {
     // Номер обязан совпадать с kotlin в libs.versions.toml.
     implementation("org.jetbrains.kotlin:kotlin-gradle-plugin:2.4.21")
     implementation("org.jetbrains.kotlin:compose-compiler-gradle-plugin:2.4.21")
-    // Compose Multiplatform 1.12: MeshGradientPainter в общем коде.
-    implementation("org.jetbrains.compose:compose-gradle-plugin:1.12.2")
+    // Compose Multiplatform 1.13: MeshGradientPainter в общем коде.
+    implementation("org.jetbrains.compose:compose-gradle-plugin:1.13.0")
 }
