@@ -16,7 +16,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.IntOffset
@@ -26,13 +25,14 @@ import androidx.compose.ui.graphics.layer.drawLayer
 import androidx.compose.ui.graphics.rememberGraphicsLayer
 import kotlin.math.max
 import kotlin.math.min
+import kotlin.math.sin
 import kotlin.random.Random
 
 /**
- * Удалённое сообщение рассыпается на крошки, как песок: снимок пузырька режется на клетки, и они
- * волной слева направо улетают вверх-вправо, мельчая и угасая. Куда волна ещё не дошла, там остаётся
- * сам снимок, а не мозаика: текст цел до последнего мгновения. Эффект знаком по мессенджерам,
- * реализация — своя.
+ * Удалённое сообщение рассыпается песком: снимок пузырька режется на клетки, и рваный, как у тлеющей
+ * бумаги, край идёт слева направо. Оторвавшись, крошка-точка миг висит облачком у своего места, потом её
+ * сдувает вверх-вправо, и она мельчает и гаснет. Куда край ещё не дошёл, там остаётся сам снимок, а не
+ * мозаика: текст цел до последнего мгновения. Эффект знаком по мессенджерам, реализация — своя.
  *
  * Использование: `val dust = rememberDust()`, на пузырёк — `Modifier.dust(dust)`, на «удалить» —
  * `dust.scatter()`, а убрать сообщение — когда она вернётся: к тому времени от него остался прах.
@@ -44,7 +44,7 @@ class Dust internal constructor(internal val layer: GraphicsLayer) {
     /** Снимок пузырька — им рисуется нетронутое волной. */
     internal var image: ImageBitmap? = null
         private set
-    /** Крошки по строкам, слева направо: нетронутый хвост строки рисуется снимком. */
+    /** Крошки по строкам, слева направо: нетронутые куски строки рисуются снимком. */
     internal var rows: List<List<Crumb>> = emptyList()
         private set
     internal var cell = 1f
@@ -110,22 +110,25 @@ fun Modifier.dust(dust: Dust): Modifier = drawWithContent {
     val image = dust.image
     val side = dust.cell.toInt()
     if (image != null) {
-        // нетронутый хвост каждой строки — снимком, одним куском на строку
+        // нетронутое в каждой строке — снимком, по куску на промежуток между оторвавшимися крошками
         for (row in dust.rows) {
-            val front = restFront(row, t, image.width)
-            if (front >= image.width) continue
             val y = row.first().y.toInt()
-            val size = IntSize(image.width - front, min(side, image.height - y))
-            drawImage(image, srcOffset = IntOffset(front, y), srcSize = size, dstOffset = IntOffset(front, y), dstSize = size)
+            val height = min(side, image.height - y)
+            for (run in intactRuns(row, t, side, image.width)) {
+                val size = IntSize(run.last + 1 - run.first, height)
+                val at = IntOffset(run.first, y)
+                drawImage(image, srcOffset = at, srcSize = size, dstOffset = at, dstSize = size)
+            }
         }
     }
     for (crumb in crumbs) {
         if (t < crumb.delay) continue // ещё на месте — нарисована снимком
         val pose = crumb.at(t)
         if (pose.alpha <= 0f) continue
-        val size = dust.cell * pose.scale
+        val half = dust.cell / 2
         val color = Color(crumb.color)
-        drawRect(color.copy(alpha = color.alpha * pose.alpha), Offset(pose.x, pose.y), Size(size, size))
+        // точка, а не квадратик: песок, а не мозаика
+        drawCircle(color.copy(alpha = color.alpha * pose.alpha), half * pose.scale, Offset(pose.x + half, pose.y + half))
     }
 }
 
@@ -138,10 +141,12 @@ data class CrumbPose(val x: Float, val y: Float, val alpha: Float, val scale: Fl
 /** Поза крошки в момент [t] — доля всей анимации, 0…1. */
 fun Crumb.at(t: Float): CrumbPose {
     val p = ((t - delay) / FLIGHT).coerceIn(0f, 1f)
-    // разгон: сначала крошка отрывается нехотя, потом уносится
-    val e = p * p * (FLY_EASE - (FLY_EASE - 1f) * p)
+    // сначала висит облачком, чуть отплывая, потом её сдувает с разгона
+    val hang = min(p / HANG, 1f).let { 1f - (1f - it) * (1f - it) } * HANG_DRIFT
+    val blow = ((p - HANG) / (1f - HANG)).coerceIn(0f, 1f).let { it * it }
+    val e = hang + (1f - HANG_DRIFT) * blow
     return CrumbPose(
-        x = x + flyX * e + wobble * p * (1f - p),
+        x = x + flyX * e + wobble * blow * (1f - blow),
         y = y + flyY * e,
         alpha = if (p >= 1f) 0f else 1f - p * p,
         scale = 1f - SHRINK * p,
@@ -150,23 +155,22 @@ fun Crumb.at(t: Float): CrumbPose {
 
 /**
  * Снимок → крошки: по одной на клетку [cell] x [cell], цвет — средний по клетке; прозрачное не рассыпается.
- * Задержка растёт слева направо (волна); разброс — у строки целиком, поэтому внутри строки крошки трогаются
- * строго по порядку и нетронутое — её хвост. Полёт — вверх и вправо, у каждой свой.
+ * Задержка растёт слева направо (волна), но край рваный: его гнёт гладкое поле [ragged], а клетки на самом
+ * краю отрываются вразнобой. Полёт — вверх и вправо, у каждой свой.
  */
 fun crumbsOf(pixels: IntArray, width: Int, height: Int, cell: Int, random: Random): List<Crumb> {
     val out = ArrayList<Crumb>()
     val step = max(1, cell)
     for (cy in 0 until height step step) {
-        val rowJitter = random.nextFloat() * JITTER
         for (cx in 0 until width step step) {
             val color = average(pixels, width, cx, cy, min(step, width - cx), min(step, height - cy))
             if ((color ushr ALPHA_SHIFT) < MIN_ALPHA) continue
-            val wave = if (width > 1) cx.toFloat() / width else 0f
+            val wave = ragged(if (width > 1) cx.toFloat() / width else 0f, if (height > 1) cy.toFloat() / height else 0f)
             out += Crumb(
                 x = cx.toFloat(),
                 y = cy.toFloat(),
                 color = color,
-                delay = (wave * WAVE + rowJitter).coerceAtMost(1f - FLIGHT),
+                delay = (wave * WAVE + random.nextFloat() * JITTER).coerceAtMost(1f - FLIGHT),
                 flyX = width * (FLY_X_MIN + random.nextFloat() * FLY_X_SPREAD) + FLY_PX * random.nextFloat(),
                 flyY = -height * (FLY_Y_MIN + random.nextFloat() * FLY_Y_SPREAD) - FLY_PX * random.nextFloat(),
                 wobble = (random.nextFloat() - 0.5f) * height * WOBBLE,
@@ -177,17 +181,36 @@ fun crumbsOf(pixels: IntArray, width: Int, height: Int, cell: Int, random: Rando
 }
 
 /**
- * С какого пикселя строка ещё нетронута волной в момент [t]: первая крошка, что не тронулась; все тронулись — [width].
- * Крошки строки — слева направо, и трогаются они по порядку (см. [crumbsOf]).
+ * Куда волна дошла в точке ([x], [y] — доли ширины и высоты): 0…~1, растёт слева направо, а гладкая рябь
+ * гнёт край, как у тлеющей бумаги, — не ровный столбец и не лесенка строк.
  */
-fun restFront(row: List<Crumb>, t: Float, width: Int): Int {
-    var lo = 0
-    var hi = row.size
-    while (lo < hi) {
-        val mid = (lo + hi) / 2
-        if (row[mid].delay > t) hi = mid else lo = mid + 1
+private fun ragged(x: Float, y: Float): Float {
+    val ripple = sin(x * 17f + y * 6f) * 0.5f + sin(x * 7f - y * 13f + 1.7f) * 0.35f + sin(y * 21f + x * 3f + 0.6f) * 0.25f
+    return x * 0.82f + (ripple * 0.5f + 0.5f) * 0.22f
+}
+
+/**
+ * Нетронутые в момент [t] куски строки, в пикселях: подряд идущие крошки, что ещё не тронулись, — одним
+ * промежутком. [row] — крошки строки слева направо, каждая шириной [cell], строка — [width].
+ */
+fun intactRuns(row: List<Crumb>, t: Float, cell: Int, width: Int): List<IntRange> {
+    val runs = ArrayList<IntRange>()
+    var from = -1
+    var to = -1
+    for (crumb in row) {
+        if (crumb.delay <= t) continue
+        val x = crumb.x.toInt()
+        val end = min(x + cell, width) - 1
+        if (from >= 0 && x == to + 1) {
+            to = end
+        } else {
+            if (from >= 0) runs += from..to
+            from = x
+            to = end
+        }
     }
-    return row.getOrNull(lo)?.x?.toInt() ?: width
+    if (from >= 0) runs += from..to
+    return runs
 }
 
 /** Средний цвет клетки (ARGB, с учётом прозрачности): крошка из одной точки ломает тонкие буквы в кашу. */
@@ -220,7 +243,7 @@ const val VANISH_MS = DUST_MS + DUST_CLOSE_MS
 private const val DEFAULT_CELL_PX = 6
 private const val FLIGHT = 0.55f
 private const val WAVE = 0.38f
-private const val JITTER = 0.07f
+private const val JITTER = 0.05f
 private const val FLY_X_MIN = 0.12f
 private const val FLY_X_SPREAD = 0.22f
 private const val FLY_Y_MIN = 0.35f
@@ -228,6 +251,8 @@ private const val FLY_Y_SPREAD = 0.6f
 private const val FLY_PX = 40f
 private const val WOBBLE = 0.5f
 private const val SHRINK = 0.6f
-private const val FLY_EASE = 1.8f
+/** Доля полёта, что крошка висит облачком, и какую долю пути она за это время проплывает. */
+private const val HANG = 0.3f
+private const val HANG_DRIFT = 0.04f
 private const val ALPHA_SHIFT = 24
 private const val MIN_ALPHA = 40
