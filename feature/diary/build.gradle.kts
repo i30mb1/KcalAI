@@ -28,7 +28,7 @@ kotlin {
 
             implementation(libs.cmp.material3)
             implementation(libs.cmp.material.icons.extended)
-            implementation(libs.cmp.lifecycle.viewmodel.compose)
+            api(libs.cmp.lifecycle.viewmodel.compose)
             implementation(libs.cmp.lifecycle.runtime.compose)
             implementation(libs.cmp.navigationevent.compose)
         }

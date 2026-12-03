@@ -6,7 +6,7 @@ agp = "9.5.1"
 # и Kotlin/Native 2.2 их не читает.
 # Подменяется в build-logic, номер обязан совпадать с тамошним. Сам
 # org.jetbrains.kotlin.android применять нельзя — он сломает сборку.
-kotlin = "2.4.21"
+kotlin = "2.5.0"
 # AGP 9.3.2 тянет 2.2.10-2.0.2, но та падает на KMP-цели android
 # (ClassCastException KotlinMultiplatformAndroidCompilationImpl). С 2.3 версия KSP
 # не привязана к версии Kotlin, и явная 2.3.x перекрывает транзитивную.

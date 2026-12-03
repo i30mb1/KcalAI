@@ -159,7 +159,7 @@ private fun Card(
     val pickedHeight = heightInput(heightText)
     val canSave = pickedGoal != null && (pickedHeight != null || heightText.isEmpty())
     val save = {
-        if (canSave && pickedGoal != null) {
+        if (canSave) {
             onSetSteps(pickedGoal, pickedHeight)
             editing = false
         }
