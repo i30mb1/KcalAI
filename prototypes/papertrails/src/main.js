@@ -131,6 +131,8 @@ async function boot() {
   }
 
   const loop = createLoop({ update, render });
+  // KcalAI: ?cam=low — низкая камера у героя (проба вида «гигантский огород», art-src/ogorod/target/target-2.jpg)
+  if (params.get('cam') === 'low') follow.setPose({ pitchDeg: 24, distance: 4.2 });
   window.__pt = { traveller, controls, world, wfc, follow, daynight, life, state, bus, CONFIG }; // KcalAI: доступ для страницы дневника
 
   // ---- resize -----------------------------------------------------------------------------------

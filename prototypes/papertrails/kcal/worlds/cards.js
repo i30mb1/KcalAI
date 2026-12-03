@@ -10,6 +10,8 @@ import * as THREE from 'three';
 const T = 0.016;        // толщина карточки (как в tiles.glb)
 const FIBRE = 2.6;      // волокно бумаги: координаты uv на единицу мира
 const LAYER_STEP = 0.004;
+/** Карточки-«подушки» (puffGeometry) вместо плоских; ?puff=0 — плоские, для сравнения. */
+const PUFF = typeof location === 'undefined' || !/[?&]puff=0/.test(location.search);
 
 /** Многоугольник [[x, y]...] без повторов подряд и с обходом против часовой. */
 function ccw(pts) {
@@ -82,6 +84,68 @@ export function cardGeometry(sprite, at, h, map, poly) {
   return { geometry: g, width: w };
 }
 
+/** Расстояние со знаком от точки до контура (внутри > 0). */
+function signedDist(px, py, xy) {
+  let inside = false, best = Infinity;
+  for (let i = 0, j = xy.length - 1; i < xy.length; j = i++) {
+    const [ax, ay] = xy[j], [bx, by] = xy[i];
+    if ((by > py) !== (ay > py) && px < ((ax - bx) * (py - by)) / (ay - by) + bx) inside = !inside;
+    const dx = bx - ax, dy = by - ay, L = dx * dx + dy * dy || 1;
+    const t = Math.max(0, Math.min(1, ((px - ax) * dx + (py - ay) * dy) / L));
+    best = Math.min(best, Math.hypot(px - ax - dx * t, py - ay - dy * t));
+  }
+  return inside ? best : -best;
+}
+
+/**
+ * Войлочная «подушка»: карточка, надутая по контуру рисунка — толще в середине, к краю сходит на нет, как набитая
+ * ватой игрушка. Сетка по прямоугольнику места; силуэт режет прозрачность печати (шейдер), сетка лишь накрывает его.
+ * @param depth толщина в середине с каждой стороны (доля ширины)
+ */
+export function puffGeometry(sprite, at, h, depth = 0.12) {
+  const [rx, ry, rw, rh] = sprite.rect;
+  const w = h * rw / rh;
+  const xy = ccw(sprite.outline).map(([u, v]) => [(u - 0.5) * w, v * h]);
+  const N = 30;
+  const nx = Math.max(6, Math.round(N * Math.min(1, w / h))), ny = Math.max(6, Math.round(N * Math.min(1, h / w)));
+  const cw = w / nx, ch = h / ny;
+  const D = depth * Math.min(w, h * 1.2), R = Math.min(w, h) * 0.32;
+  const sd = new Float32Array((nx + 1) * (ny + 1));
+  for (let j = 0; j <= ny; j++) for (let i = 0; i <= nx; i++) sd[j * (nx + 1) + i] = signedDist(-w / 2 + i * cw, j * ch, xy);
+  const pos = [], uv = [], uv1 = [], col = [], idx = [];
+  const ox = (rx * 0.37) % 7, oy = (ry * 0.53) % 7;
+  const vid = new Int32Array((nx + 1) * (ny + 1) * 2).fill(-1);
+  const vert = (i, j, side) => {
+    const k = (j * (nx + 1) + i) * 2 + (side > 0 ? 0 : 1);
+    if (vid[k] >= 0) return vid[k];
+    const x = -w / 2 + i * cw, y = j * ch, d = sd[j * (nx + 1) + i];
+    const t = Math.max(0, Math.min(1, d / R));
+    const z = side * (T / 2 + D * Math.sqrt(1 - (1 - t) * (1 - t)));
+    const u = i / nx, v = j / ny;
+    pos.push(x, y, z); uv.push(ox + (x + z) * FIBRE, oy + y * FIBRE);
+    uv1.push(2 + (at.x + rx + u * rw) / at.W, (at.y + ry + (1 - v) * rh) / at.H); col.push(1, 1, 1, 1);
+    return (vid[k] = pos.length / 3 - 1);
+  };
+  const reach = -Math.max(cw, ch) * 1.5;
+  for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) {
+    const s = [sd[j * (nx + 1) + i], sd[j * (nx + 1) + i + 1], sd[(j + 1) * (nx + 1) + i], sd[(j + 1) * (nx + 1) + i + 1]];
+    if (Math.max(...s) < reach) continue; // клетка целиком снаружи силуэта
+    for (const side of [1, -1]) {
+      const a = vert(i, j, side), b = vert(i + 1, j, side), c = vert(i, j + 1, side), d = vert(i + 1, j + 1, side);
+      side > 0 ? idx.push(a, b, d, a, d, c) : idx.push(a, d, b, a, c, d);
+    }
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+  g.setAttribute('uv1', new THREE.Float32BufferAttribute(uv1, 2));
+  g.setAttribute('color', new THREE.Float32BufferAttribute(col, 4));
+  g.setIndex(idx);
+  g.computeVertexNormals();
+  g.computeBoundingBox(); g.computeBoundingSphere();
+  return { geometry: g, width: w };
+}
+
 const _m = new THREE.Matrix4();
 /** Половинка крестовины: местная x — вверх, y — от середины карточки вбок, z — толщина (так её складывает fold.js). */
 function halfQuaternion(sign) {
@@ -102,11 +166,11 @@ function flap(piece, world, at, material) {
   hinge.userData = { hinge: true, foldAngle: lay * (Math.PI / 2 - 0.012), delay: piece.delay, layer: piece.layer };
   hinge.position.set(piece.x, LAYER_STEP * (piece.layer + 1), piece.z);
   hinge.rotation.y = THREE.MathUtils.degToRad(piece.ry || 0);
-  const { geometry, width } = cardGeometry(sprite, at, piece.h);
+  const { geometry, width } = PUFF && piece.puff !== 0 ? puffGeometry(sprite, at, piece.h, piece.puff) : cardGeometry(sprite, at, piece.h);
   const card = new THREE.Mesh(geometry, material);
   card.name = piece.name + '_card';
   hinge.add(card);
-  if (piece.cross) {
+  if (piece.cross && !PUFF) {
     for (const [sign, keep, suffix] of [[1, 1, '_xf'], [-1, -1, '_xb']]) {
       const half = new THREE.Object3D();
       half.name = piece.name + suffix;
