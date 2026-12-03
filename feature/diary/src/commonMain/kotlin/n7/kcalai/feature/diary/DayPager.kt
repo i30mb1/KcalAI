@@ -27,7 +27,7 @@ import kotlinx.coroutines.flow.drop
 
 /**
  * Дни — страницами: соседняя переписка тянется следом за пальцем и сама защёлкивается на место.
- * Страница перевалила пальцем за середину — щелчок вибрацией, и неделя наверху сразу переключается,
+ * Страница перевалила пальцем за середину — лёгкий щелчок, едва заметный, и неделя наверху сразу переключается,
  * не дожидаясь защёлкивания. День, выбранный тапом по неделе или
  * «назад», страницы доезжают сами. Дни — те же семь, что на графике недели; вертикальная прокрутка
  * ленты листанию не мешает.
@@ -60,7 +60,7 @@ internal fun DayPager(
         snapshotFlow { pager.currentPage }.drop(1).collect { index ->
             val day = first + index
             if (turn.crossed(day, shown)) {
-                haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
+                haptics.performHapticFeedback(HapticFeedbackType.SegmentFrequentTick)
                 select(day)
             }
         }
