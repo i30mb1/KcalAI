@@ -62,6 +62,7 @@ import n7.kcalai.mascot.awaitsAnswer
 import n7.kcalai.mascot.isNight
 import n7.kcalai.mascot.question
 import n7.kcalai.mascot.voice.Topic
+import n7.kcalai.model.lineIsName
 import n7.kcalai.model.DEFAULT_STEPS_GOAL
 import n7.kcalai.model.EntrySource
 import n7.kcalai.model.FiberTotal
@@ -1177,8 +1178,11 @@ class DiaryViewModel(
         // Вес не назван — первый тап вписывает продукт в строку: «ры» → «Рыба », и можно дописать
         // граммы. Угаданная порция запишется вторым тапом. Перечень и предложения нейросети — несколько
         // блюд одной фразы, их строку не подменить одним названием: там тап записывает сразу.
+        // Название уже стоит в строке целиком — вписывать нечего, тап записывает.
         val found = answer.value
-        if (meal == null && item.gramsGuessed && found != null && !found.several && item.source != EntrySource.LLM) {
+        if (meal == null && item.gramsGuessed && found != null && !found.several && item.source != EntrySource.LLM &&
+            !item.namedBy(input.value)
+        ) {
             choose(Chosen(item.copy(sourceText = candidate.displayName), found.query, found.items, prediction = false))
             return
         }
@@ -2724,3 +2728,7 @@ private const val WEEK_DAYS = 7
 
 /** Имя выбранной дорожки, если платформа его не знает: оно встаёт в реплику Зёрнышка. */
 private const val TREADMILL_UNNAMED = "дорожку"
+
+/** В строке стоит ровно название подсказки: такую не вписывают в строку, а записывают — и её граммы видны на чипсе. */
+internal fun ResolvedItem.namedBy(line: String): Boolean =
+    candidate?.displayName?.let { lineIsName(it, line) } == true

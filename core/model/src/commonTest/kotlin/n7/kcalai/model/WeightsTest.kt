@@ -2,9 +2,20 @@ package n7.kcalai.model
 
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 class WeightsTest {
+
+    @Test
+    fun `в строке ровно название — без оглядки на регистр и пробелы по краям`() {
+        assertTrue(lineIsName("Рыба", "рыба "))
+        assertTrue(lineIsName("Рыба", "Рыба"))
+        assertFalse(lineIsName("Рыба", "ры"))
+        assertFalse(lineIsName("Рыба", "рыба 150"))
+        assertFalse(lineIsName("Рыба копчёная", "рыба"))
+    }
 
     @Test
     fun `сотые грамма показываются с одной десятой`() {

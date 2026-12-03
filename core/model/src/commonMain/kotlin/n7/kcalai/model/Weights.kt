@@ -29,6 +29,9 @@ fun formatGrams(grams: Int): String =
 fun gramsTypedAfter(name: String, line: String): Int? =
     TRAILING_GRAMS.find(line.removePrefix(name).trim())?.groupValues?.get(1)?.toIntOrNull()?.takeIf { it > 0 }
 
+/** В строке ровно название продукта, без веса: «рыба » — это «Рыба». */
+fun lineIsName(name: String, line: String): Boolean = name.equals(line.trim(), ignoreCase = true)
+
 private val TRAILING_GRAMS = Regex("""(\d{1,4})\s*(?:г|гр|грамм\w*|мл)?$""", RegexOption.IGNORE_CASE)
 
 /**

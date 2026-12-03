@@ -150,7 +150,7 @@ fun Composer(
         HorizontalDivider(color = colors.line)
         Spacer(Modifier.height(10.dp))
         // Пока открыта клавиатура, место под чипсы занято заранее: набор не двигает ни строку, ни ленту.
-        HintRow(row, WindowInsets.ime.getBottom(LocalDensity.current) > 0, onPick, onPickScanned, onPickCandidate, onLogWeight, onCommand)
+        HintRow(row, input, WindowInsets.ime.getBottom(LocalDensity.current) > 0, onPick, onPickScanned, onPickCandidate, onLogWeight, onCommand)
 
         if (pastMeal != null) {
             MealPicker(pastMeal, onPickMeal)
@@ -242,6 +242,7 @@ fun visibleRow(row: ComposerRow, inputFocused: Boolean): ComposerRow =
 @Composable
 private fun HintRow(
     row: ComposerRow,
+    input: String,
     typing: Boolean,
     onPick: (ResolvedItem) -> Unit,
     onPickScanned: (ResolvedItem) -> Unit,
@@ -262,7 +263,7 @@ private fun HintRow(
             // Невидимый ряд держит высоту, пока показывать нечего: чипсы проявляются на готовом месте.
             HintPlaceholder()
             CapturedAnimatedVisibility(visible = row !is ComposerRow.None, enter = fadeIn(), exit = fadeOut()) {
-                HintChips(row, onPick, onPickScanned, onPickCandidate, onLogWeight, onCommand)
+                HintChips(row, input, onPick, onPickScanned, onPickCandidate, onLogWeight, onCommand)
             }
         }
     }
@@ -425,6 +426,7 @@ private fun SpringSpec<Float>.forInt(): SpringSpec<IntSize> =
 @Composable
 private fun HintChips(
     row: ComposerRow,
+    input: String,
     onPick: (ResolvedItem) -> Unit,
     onPickScanned: (ResolvedItem) -> Unit,
     onPickCandidate: (FoodCandidate) -> Unit,
@@ -486,7 +488,7 @@ private fun HintChips(
                     key = { index -> "$index:${row.items[index].candidate?.ref ?: row.items[index].sourceText}" },
                 ) { index ->
                     val resolved = row.items[index]
-                    Chip(first = index == 0) { ResolvedChip(resolved) { onPick(resolved) } }
+                    Chip(first = index == 0) { ResolvedChip(resolved, withGrams = resolved.namedBy(input)) { onPick(resolved) } }
                 }
 
                 is ComposerRow.Several -> items(
@@ -606,8 +608,8 @@ private fun CommandChip(icon: ImageVector, text: String, onClick: () -> Unit) {
 /**
  * Предложение поиска, найденное по коду или вписанное в строку.
  *
- * Подсказки выбирают по названию — на них только оно. Граммы [withGrams] — у того, что следующий тап
- * запишет в дневник: вписанного в строку или найденного по коду. Калории видны у записи.
+ * Подсказки выбирают по названию — на них только оно. Граммы [withGrams] — у того, что тап запишет
+ * в дневник: чьё название уже стоит в строке или что найдено по коду. Калории видны у записи.
  */
 @Composable
 private fun ResolvedChip(item: ResolvedItem, withGrams: Boolean = false, onClick: () -> Unit) {

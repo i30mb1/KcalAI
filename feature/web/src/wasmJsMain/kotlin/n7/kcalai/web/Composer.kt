@@ -41,6 +41,7 @@ import kotlinx.coroutines.delay
 import n7.kcalai.model.MealType
 import n7.kcalai.model.formatGrams
 import n7.kcalai.model.gramsTypedAfter
+import n7.kcalai.model.lineIsName
 import n7.kcalai.model.title
 import n7.kcalai.ui.KcalShapes
 import n7.kcalai.ui.KcalTheme
@@ -103,8 +104,9 @@ fun Composer(diary: PageState.Diary, link: PhoneLink) {
     fun add(index: Int) {
         val item = found.getOrNull(index) ?: return
         // Вес не назван — первый тап вписывает продукт в строку: можно дописать граммы. Угаданная порция —
-        // вторым тапом. Перечень — несколько блюд одной строки, его не подменить одним названием.
-        if (item.guessed && several == null) {
+        // вторым тапом. Перечень — несколько блюд одной строки, его не подменить одним названием. Название
+        // уже стоит в строке целиком — вписывать нечего, тап записывает.
+        if (item.guessed && several == null && !lineIsName(item.name, input)) {
             chosen = Chosen(input.trim(), index, item)
             field.setTextAndPlaceCursorAtEnd("${item.name} ")
             return
@@ -151,7 +153,14 @@ fun Composer(diary: PageState.Diary, link: PhoneLink) {
             ) {
                 found.forEachIndexed { index, item ->
                     // У перечня выбраны все: Enter запишет каждое.
-                    if (index !in taken) SuggestionChip(item, chosen = several != null || index == selected, onClick = { add(index) })
+                    if (index !in taken) {
+                        SuggestionChip(
+                            item,
+                            chosen = several != null || index == selected,
+                            grams = item.grams.takeIf { lineIsName(item.name, input) },
+                            onClick = { add(index) },
+                        )
+                    }
                 }
                 if (diary.nothingFor(input)) {
                     Text("Не нашлось", style = KcalTheme.type.chip, color = colors.text3, modifier = Modifier.padding(vertical = 9.dp))
@@ -213,8 +222,8 @@ fun Composer(diary: PageState.Diary, link: PhoneLink) {
 private class Chosen(val query: String, val index: Int, val item: WebSuggestion)
 
 /**
- * Подсказка — одно название: выбирают по нему. Граммы [grams] — у вписанной в строку: Enter запишет
- * её в дневник. Калории видны у записи. Выбранная — тёмная, с ↵.
+ * Подсказка — одно название: выбирают по нему. Граммы [grams] — у той, что тап или Enter запишет
+ * в дневник: вписанной в строку или чьё название набрано целиком. Калории видны у записи. Выбранная — тёмная, с ↵.
  */
 @Composable
 private fun SuggestionChip(item: WebSuggestion, chosen: Boolean, grams: Int? = null, onClick: () -> Unit) {

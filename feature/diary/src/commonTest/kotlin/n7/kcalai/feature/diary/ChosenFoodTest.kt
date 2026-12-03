@@ -13,6 +13,7 @@ import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertIs
 import kotlin.test.assertTrue
 
@@ -116,6 +117,29 @@ class ChosenFoodTest {
         advanceUntilIdle()
 
         assertEquals(200, added().single().grams)
+    }
+
+    /** Вписывать в строку то, что в ней уже стоит, незачем: чипс с граммами, тап пишет в дневник. */
+    @Test
+    fun `название в строке совпадает с подсказкой — тап записывает сразу`() = runTest(dispatcher) {
+        own("Рыба", 120)
+        val vm = screen()
+
+        val fish = typed(vm, "рыба ").named("Рыба")
+        assertTrue(fish.namedBy(vm.state.value.input))
+        vm.onPick(fish)
+        advanceUntilIdle()
+
+        assertEquals(100, added().single().grams)
+    }
+
+    @Test
+    fun `подсказка с другим названием — не совпадает со строкой`() = runTest(dispatcher) {
+        own("Рыба", 120)
+        val vm = screen()
+
+        assertFalse(typed(vm, "ры").named("Рыба").namedBy("ры"))
+        assertFalse(typed(vm, "рыба").named("Рыба копчёная 0").namedBy("рыба"))
     }
 
     /** ✓ — «принять первый чипс» как есть: человек нажал отправку, а не выбирал. */
