@@ -30,6 +30,7 @@ import kotlinx.coroutines.IO
         WalkEntity::class,
         DishPartEntity::class,
         EntryPartEntity::class,
+        DishLookEntity::class,
     ],
     version = KCAL_DB_VERSION,
     exportSchema = true,
@@ -68,6 +69,8 @@ import kotlinx.coroutines.IO
         AutoMigration(from = 19, to = 20),
         // Короткое имя у своих продуктов, кэша сети и вкладов — новые столбцы, у прежних его нет.
         AutoMigration(from = 20, to = 21),
+        // Фольга своих блюд — новая таблица; у прежних блюд строки нет, они полосой, как были.
+        AutoMigration(from = 21, to = 22),
     ],
 )
 @ConstructedBy(KcalDatabaseConstructor::class)
@@ -88,7 +91,7 @@ abstract class KcalDatabase : RoomDatabase() {
 }
 
 /** Версия схемы базы. Константой — её читают тесты обновления и выгрузки схемы. */
-const val KCAL_DB_VERSION = 21
+const val KCAL_DB_VERSION = 22
 
 /** Реализацию для каждой платформы генерирует Room. */
 @Suppress("KotlinNoActualForExpect")

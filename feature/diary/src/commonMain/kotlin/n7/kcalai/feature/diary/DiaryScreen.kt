@@ -60,6 +60,7 @@ import n7.kcalai.mascot.MascotQuestion
 import n7.kcalai.feature.scanner.LabelDebugDialog
 import n7.kcalai.feature.scanner.ScanStep
 import n7.kcalai.feature.scanner.ScannerDialog
+import n7.kcalai.model.Foil
 import n7.kcalai.model.FoodCandidate
 import n7.kcalai.model.MealType
 import n7.kcalai.personal.PlanOption
@@ -84,7 +85,7 @@ fun DiaryRoute(viewModel: DiaryViewModel, labelDebug: Boolean = false) {
     // Выбранная беговая дорожка — по имени в шите шагов.
     val treadmillChosen by viewModel.treadmillChosen.collectAsStateWithLifecycle()
     // Блюда — плашками под плёнкой; с раскрываемого плёнка снимается на глазах.
-    val dishes by viewModel.dishIds.collectAsStateWithLifecycle()
+    val dishes by viewModel.dishFoils.collectAsStateWithLifecycle()
     val opened by viewModel.opened.collectAsStateWithLifecycle()
 
     // Экран мог пролежать в фоне через полночь — дата пересматривается на каждом возврате.
@@ -197,7 +198,7 @@ fun DiaryRoute(viewModel: DiaryViewModel, labelDebug: Boolean = false) {
                 entry = overlay.entry,
                 pickMeal = overlay.pickMeal,
                 dish = overlay.dish,
-                onSaveDish = { name, grams -> viewModel.onSaveDishParts(overlay.entry, name, grams) },
+                onSaveDish = { name, grams, foil -> viewModel.onSaveDishParts(overlay.entry, name, grams, foil) },
                 onSave = { grams, meal, name -> viewModel.onSaveEntry(overlay.entry, grams, meal, name) },
                 onSaveProduct = { name, per100, shortName -> viewModel.onCorrectProduct(overlay.entry, name, per100, shortName) },
                 onDelete = { viewModel.onDeleteEntry(overlay.entry) },
@@ -318,7 +319,7 @@ fun DiaryScreen(
     /** Тап по цифрам пузырька: назвать его своим блюдом. */
     onNameDish: (List<DiaryEntryEntity>) -> Unit,
     /** Свои продукты, которые блюда: их плашки под плёнкой. */
-    dishes: Set<Long>,
+    dishes: Map<Long, Foil>,
     /** Блюдо, раскрытое прямо в пузырьке. */
     opened: OpenDish?,
     /** Тап по плашке блюда: раскрыть его в пузырьке или собрать обратно. */
@@ -657,7 +658,7 @@ private fun Feed(
     /** Тап по цифрам пузырька: назвать его своим блюдом. */
     onNameDish: (List<DiaryEntryEntity>) -> Unit,
     /** Свои продукты, которые блюда: их плашки под плёнкой. */
-    dishes: Set<Long>,
+    dishes: Map<Long, Foil>,
     /** Блюдо, раскрытое прямо в пузырьке. */
     opened: OpenDish?,
     /** Тап по плашке блюда: раскрыть его в пузырьке или собрать обратно. */

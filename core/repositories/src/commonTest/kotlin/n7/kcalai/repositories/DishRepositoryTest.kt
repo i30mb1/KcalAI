@@ -1,8 +1,11 @@
 package n7.kcalai.repositories
 
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import n7.kcalai.database.DiaryEntryEntity
 import n7.kcalai.database.DishDao
+import n7.kcalai.database.DishLook
+import n7.kcalai.database.DishLookEntity
 import n7.kcalai.database.DishPartEntity
 import n7.kcalai.database.EntryPartEntity
 import n7.kcalai.database.UserFoodDao
@@ -10,6 +13,7 @@ import n7.kcalai.database.UserFoodEntity
 import n7.kcalai.database.totals
 import n7.kcalai.model.EntrySource
 import n7.kcalai.model.FoodRef
+import n7.kcalai.model.Foil
 import n7.kcalai.model.MealType
 import n7.kcalai.model.parseFoodRef
 import kotlin.test.Test
@@ -119,6 +123,25 @@ class DishRepositoryTest {
         assertEquals(300, food.servingG)
         assertEquals(listOf(200, 100), dishDao.parts(food.id).map { it.grams })
         assertEquals(yesterday, diaryDao.findById(yesterday.id), "вчерашняя запись осталась как была")
+    }
+
+    /** Фольга — у каждого блюда своя: новое под полосой, выбранную видят лента и правка. */
+    @Test
+    fun `фольга блюда выбирается в правке и видна ленте`() = runBlocking {
+        val id = dishes.save(
+            "Гречка с курицей",
+            listOf(entry("Гречка", 200, 110, createdAt = 1000), entry("Куриная грудка", 150, 165, createdAt = 2000)),
+            now = 9000,
+        )!!
+        val entry = diaryDao.findById(id)!!
+        val dishId = userFoods.rows.single().id
+        assertEquals(mapOf(dishId to Foil.BAND), dishes.observe().first())
+
+        val edited = assertNotNull(dishes.update(entry, "Гречка с курицей", grams = listOf(200, 150), foil = Foil.PEARL))
+
+        assertEquals(Foil.PEARL, dishes.dishOf(edited)?.foil)
+        assertEquals(mapOf(dishId to Foil.PEARL), dishes.observe().first())
+        assertEquals(Foil.PEARL, dishes.foilOf(edited))
     }
 
     @Test
@@ -296,8 +319,16 @@ private class FakeDishDao : DishDao {
 
     override suspend fun any(): Boolean = rows.isNotEmpty()
 
-    override fun observeIds(): kotlinx.coroutines.flow.Flow<List<Long>> =
-        kotlinx.coroutines.flow.flowOf(rows.map { it.dishId }.distinct())
+    private val looks = mutableMapOf<Long, String>()
+
+    override suspend fun setLook(look: DishLookEntity) {
+        looks[look.dishId] = look.foil
+    }
+
+    override suspend fun foil(dishId: Long): String? = looks[dishId]
+
+    override fun observeLooks(): kotlinx.coroutines.flow.Flow<List<DishLook>> =
+        kotlinx.coroutines.flow.flowOf(rows.map { it.dishId }.distinct().map { DishLook(it, looks[it]) })
 
     private val entryRows = mutableListOf<EntryPartEntity>()
 

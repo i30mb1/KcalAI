@@ -18,6 +18,7 @@ import androidx.compose.animation.scaleIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.CapturedAnimatedVisibility
+import n7.kcalai.model.Foil
 import n7.kcalai.model.parseFoodRef
 import n7.kcalai.model.FoodRef
 import n7.kcalai.ui.TightFlow
@@ -142,8 +143,8 @@ fun MealBubble(
     /** Тап по цифрам пузырька — назвать его своим блюдом; у одного продукта не нажимаются. */
     onName: (List<DiaryEntryEntity>) -> Unit,
     vanishing: Long? = null,
-    /** Свои продукты, которые блюда: их плашки под плёнкой. */
-    dishes: Set<Long> = emptySet(),
+    /** Свои продукты, которые блюда, и их фольга: плашки под плёнкой. */
+    dishes: Map<Long, Foil> = emptyMap(),
     /** Блюдо, раскрытое прямо в пузырьке. */
     opened: OpenDish? = null,
     /** Тап по плашке блюда: раскрыть или собрать. */
@@ -159,7 +160,7 @@ fun MealBubble(
     // а не подменяют друг друга разом. Пока хоть одно раскрывается или собирается, размер карточки ведут
     // они, а не плавный размер карточки; раскрыто и стоит — плавный размер снова работает, и правка внутри
     // (убрали продукт — у плашки другой вес) меняет размер плавно.
-    val dishIds = item.entries.filter { (parseFoodRef(it.foodRef) as? FoodRef.User)?.id in dishes }.map { it.id }
+    val dishIds = item.entries.filter { (parseFoodRef(it.foodRef) as? FoodRef.User)?.id in dishes.keys }.map { it.id }
     val trees = remember { HashMap<Long, MutableTransitionState<Boolean>>() }
     dishIds.forEach { id ->
         val state = trees.getOrPut(id) { MutableTransitionState(false) }
@@ -172,11 +173,12 @@ fun MealBubble(
     val follow = item.entries.any { it.id == vanishing }
     val chip: @Composable (DiaryEntryEntity) -> Unit = { entry ->
         key(entry.id) {
-            val dish = (parseFoodRef(entry.foodRef) as? FoodRef.User)?.id in dishes
+            val foil = (parseFoodRef(entry.foodRef) as? FoodRef.User)?.id?.let(dishes::get)
             Vanishing(entry.id == vanishing && !whole, narrow = true) {
-                if (dish) {
+                if (foil != null) {
                     DishChip(
                         entry = entry,
+                        foil = foil,
                         open = opened?.takeIf { it.entryId == entry.id },
                         tree = trees[entry.id],
                         onTap = { onDishTap(entry) },
@@ -479,6 +481,7 @@ private fun OneLineName(variants: List<String>, color: Color, modifier: Modifier
 @Composable
 private fun DishChip(
     entry: DiaryEntryEntity,
+    foil: Foil,
     open: OpenDish?,
     tree: MutableTransitionState<Boolean>?,
     onTap: () -> Unit,
@@ -490,6 +493,7 @@ private fun DishChip(
     DishPlaque(
         name = entry.feedName,
         grams = entry.grams,
+        foil = foil,
         open = open?.parts?.map { DishCard(it.name, it.grams, it.removed) },
         closing = open?.closing == true,
         warnMs = WARN_MS.toInt(),

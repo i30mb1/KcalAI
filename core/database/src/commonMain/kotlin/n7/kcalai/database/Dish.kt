@@ -7,6 +7,7 @@ import androidx.room.Index
 import androidx.room.Insert
 import androidx.room.PrimaryKey
 import androidx.room.Query
+import androidx.room.Upsert
 import kotlinx.coroutines.flow.Flow
 
 /**
@@ -56,6 +57,17 @@ data class EntryPartEntity(
     @ColumnInfo(defaultValue = "0") val removed: Boolean = false,
 )
 
+/** Как выглядит своё блюдо в ленте. Строки нет — как у нового: полосой. */
+@Entity(tableName = "dish_look")
+data class DishLookEntity(
+    @PrimaryKey val dishId: Long,
+    /** Имя фольги — [n7.kcalai.model.Foil]. */
+    val foil: String,
+)
+
+/** Блюдо и его фольга; `null` — не выбирали. */
+data class DishLook(val dishId: Long, val foil: String?)
+
 @Dao
 interface DishDao {
 
@@ -72,9 +84,15 @@ interface DishDao {
     @Query("SELECT EXISTS(SELECT 1 FROM dish_part)")
     suspend fun any(): Boolean
 
-    /** Какие свои продукты — блюда: их плашки в ленте под плёнкой. */
-    @Query("SELECT DISTINCT dishId FROM dish_part")
-    fun observeIds(): Flow<List<Long>>
+    /** Какие свои продукты — блюда, и какой фольгой блестят их плашки в ленте. */
+    @Query("SELECT DISTINCT p.dishId AS dishId, l.foil AS foil FROM dish_part p LEFT JOIN dish_look l ON l.dishId = p.dishId")
+    fun observeLooks(): Flow<List<DishLook>>
+
+    @Upsert
+    suspend fun setLook(look: DishLookEntity)
+
+    @Query("SELECT foil FROM dish_look WHERE dishId = :dishId")
+    suspend fun foil(dishId: Long): String?
 
     @Insert
     suspend fun insertEntryParts(parts: List<EntryPartEntity>)

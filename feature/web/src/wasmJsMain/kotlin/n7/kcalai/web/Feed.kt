@@ -326,6 +326,7 @@ private fun MealCard(
                     DishPlaque(
                         name = entry.name,
                         grams = entry.grams,
+                        foil = entry.foil,
                         open = parts.takeIf { dish.open == entry.id }?.map { DishCard(it.name, it.grams, it.removed) },
                         closing = dish.closing && dish.open == entry.id,
                         warnMs = DISH_WARN_MS.toInt(),

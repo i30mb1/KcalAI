@@ -6,6 +6,7 @@ import kotlinx.coroutines.flow.map
 import n7.kcalai.database.DiaryDao
 import n7.kcalai.database.DiaryEntryEntity
 import n7.kcalai.database.DishDao
+import n7.kcalai.database.DishLookEntity
 import n7.kcalai.database.DishPartEntity
 import n7.kcalai.database.EntryPartEntity
 import n7.kcalai.database.UserFoodDao
@@ -15,6 +16,7 @@ import n7.kcalai.model.Dish
 import n7.kcalai.model.DishPart
 import n7.kcalai.model.EntrySource
 import n7.kcalai.model.FoodRef
+import n7.kcalai.model.Foil
 import n7.kcalai.model.mix
 import n7.kcalai.model.Nutriments
 import n7.kcalai.model.parseFoodRef
@@ -84,11 +86,17 @@ class DishRepository(
         val id = (parseFoodRef(entry.foodRef) as? FoodRef.User)?.id ?: return null
         val parts = dishDao.parts(id).takeIf { it.isNotEmpty() } ?: return null
         val food = userFoodDao.findById(id) ?: return null
-        return Dish(id = id, name = food.name, parts = parts.map { DishPart(it.name, it.grams, it.nutriments()) })
+        return Dish(id = id, name = food.name, parts = parts.map { DishPart(it.name, it.grams, it.nutriments()) }, foil = Foil.of(dishDao.foil(id)))
+    }
+
+    /** Фольга блюда записи; у записи не блюда — полоса, но плашки у неё и нет. */
+    suspend fun foilOf(entry: DiaryEntryEntity): Foil {
+        val id = (parseFoodRef(entry.foodRef) as? FoodRef.User)?.id ?: return Foil.BAND
+        return Foil.of(dishDao.foil(id))
     }
 
     /**
-     * Поправили блюдо из записи: название и вес составляющих ([grams] — по порядку состава, ноль убирает).
+     * Поправили блюдо из записи: название, вес составляющих ([grams] — по порядку состава, ноль убирает) и фольгу.
      * Меняется само блюдо — следующие записи будут уже такими — и эта запись. Прошлые записи остаются
      * как были: дневник хранит снимки.
      *
@@ -96,7 +104,7 @@ class DishRepository(
      *
      * @return запись после правки; `null` — не блюдо или в составе ничего не осталось
      */
-    suspend fun update(entry: DiaryEntryEntity, name: String, grams: List<Int>): DiaryEntryEntity? {
+    suspend fun update(entry: DiaryEntryEntity, name: String, grams: List<Int>, foil: Foil? = null): DiaryEntryEntity? {
         val dish = dishOf(entry) ?: return null
         val parts = dish.parts.zip(grams) { part, g -> part.copy(grams = g) }.filter { it.grams > 0 }
         if (parts.isEmpty()) return null
@@ -120,6 +128,7 @@ class DishRepository(
         )
         dishDao.deleteParts(dish.id)
         dishDao.insert(parts.toRows(dish.id))
+        if (foil != null && foil != dish.foil) dishDao.setLook(DishLookEntity(dish.id, foil.name))
         // Эта запись — уже по новому рецепту: свой прежний состав ей больше не нужен.
         dishDao.deleteEntryParts(entry.id)
 
@@ -131,10 +140,10 @@ class DishRepository(
     /** Есть ли хоть одно своё блюдо. */
     suspend fun any(): Boolean = dishDao.any()
 
-    /** Свои продукты, которые блюда, — потоком: их плашки в ленте под плёнкой. */
-    fun observeIds(): Flow<Set<Long>> = dishDao.observeIds().map { it.toSet() }
+    /** Свои продукты, которые блюда, и их фольга — потоком: плашки в ленте под плёнкой. */
+    fun observe(): Flow<Map<Long, Foil>> = dishDao.observeLooks().map { looks -> looks.associate { it.dishId to Foil.of(it.foil) } }
 
-    suspend fun ids(): Set<Long> = observeIds().first()
+    suspend fun ids(): Set<Long> = observe().first().keys
 
     /**
      * Состав записи блюда на её вес: свой, если его поправляли для этой записи, иначе — состав самого блюда.

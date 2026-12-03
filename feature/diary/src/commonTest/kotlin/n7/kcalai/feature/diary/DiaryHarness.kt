@@ -396,7 +396,16 @@ internal class FakeDishDao : DishDao {
 
     override suspend fun any(): Boolean = rows.value.isNotEmpty()
 
-    override fun observeIds(): Flow<List<Long>> = rows.map { all -> all.map { it.dishId }.distinct() }
+    private val looks = MutableStateFlow<Map<Long, String>>(emptyMap())
+
+    override fun observeLooks(): Flow<List<n7.kcalai.database.DishLook>> =
+        combine(rows, looks) { all, foils -> all.map { it.dishId }.distinct().map { n7.kcalai.database.DishLook(it, foils[it]) } }
+
+    override suspend fun setLook(look: n7.kcalai.database.DishLookEntity) {
+        looks.value += look.dishId to look.foil
+    }
+
+    override suspend fun foil(dishId: Long): String? = looks.value[dishId]
 
     private val entryRows = mutableListOf<EntryPartEntity>()
 

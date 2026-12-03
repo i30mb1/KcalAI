@@ -15,6 +15,19 @@ import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import kotlin.math.cos
+import n7.kcalai.model.Foil
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.relocation.BringIntoViewRequester
@@ -90,6 +103,7 @@ val DishSpring = CubicBezierEasing(0.2f, 0.9f, 0.25f, 1.12f)
  * плашки к ним дорисовываются линии. Растёт плавно и в высоту, и в ширину: цифры слева спокойно отъезжают, а не прыгают. Тот же тап
  * собирает: карточки уезжают обратно под плашку. Перед сборкой сам по себе ([closing]) по плёнке пробегает блик.
  *
+ * @param foil какой фольгой блестит плашка
  * @param open продукты раскрытого; `null` — собрано
  * @param state раскрытие этого блюда — им пузырёк знает, когда его размер ведёт блюдо; `null` — собрано
  * @param tilt наклон для блика
@@ -101,6 +115,7 @@ val DishSpring = CubicBezierEasing(0.2f, 0.9f, 0.25f, 1.12f)
 fun DishPlaque(
     name: String,
     grams: Int,
+    foil: Foil,
     open: List<DishCard>?,
     closing: Boolean,
     warnMs: Int,
@@ -158,7 +173,7 @@ fun DishPlaque(
             .bringIntoViewRequester(reveal)
             .drawBehind { if (unfolded) drawRails(geometry, rails, railColor) },
         content = {
-            SealedDish(name, grams, opened, tilt, shine, glint = { glint }, onTap)
+            SealedDish(name, grams, foil, opened, tilt, shine, glint = { glint }, onTap)
             if (unfolded) {
                 parts.forEachIndexed { index, part ->
                     key(index) {
@@ -274,7 +289,7 @@ private fun lerp(from: Int, to: Int, fraction: Float): Int = (from + (to - from)
 
 /** Плашка блюда и стопка под ней. Раскрыли — карточки стопки гаснут: вместо них выезжают сами продукты. */
 @Composable
-private fun SealedDish(name: String, grams: Int, opened: Boolean, tilt: State<Tilt>, shine: Float, glint: () -> Float, onTap: () -> Unit) {
+private fun SealedDish(name: String, grams: Int, foil: Foil, opened: Boolean, tilt: State<Tilt>, shine: Float, glint: () -> Float, onTap: () -> Unit) {
     val colors = KcalTheme.colors
     val shape = RoundedCornerShape(KcalShapes.chip)
     val darkBubble = colors.bubble.luminance() < 0.5f
@@ -282,7 +297,19 @@ private fun SealedDish(name: String, grams: Int, opened: Boolean, tilt: State<Ti
     // Верхняя плашка непрозрачная, иначе нижние просвечивали бы сквозь неё.
     val layer = { share: Float -> colors.chipOnBubble.copy(alpha = colors.chipOnBubble.alpha * share).compositeOver(colors.bubble) }
 
-    Box(Modifier.padding(end = STACK_STEP * 2, bottom = STACK_DROP * 2)) {
+    Box(
+        Modifier
+            .padding(end = STACK_STEP * 2, bottom = STACK_DROP * 2)
+            // Объём: плашка со стопкой сама наклоняется за телефоном.
+            .graphicsLayer {
+                if (foil == Foil.TILT) {
+                    val t = tilt.value
+                    rotationX = -t.y * TILT_DEG_X
+                    rotationY = t.x * TILT_DEG_Y
+                    cameraDistance = TILT_CAMERA * density
+                }
+            }
+    ) {
         listOf(2 to 0.35f, 1 to 0.62f).forEach { (step, share) ->
             Box(
                 Modifier
@@ -300,6 +327,7 @@ private fun SealedDish(name: String, grams: Int, opened: Boolean, tilt: State<Ti
             onClick = onTap,
             background = layer(1f),
             modifier = Modifier.dishFilm(
+                foil = foil,
                 tilt = tilt,
                 shape = shape,
                 rim = colors.onBubble.copy(alpha = RIM_ALPHA),
@@ -314,7 +342,7 @@ private fun SealedDish(name: String, grams: Int, opened: Boolean, tilt: State<Ti
                 color = colors.onBubble,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.weight(1f, fill = false),
+                modifier = Modifier.weight(1f, fill = false).stamped(foil, tilt, colors.onBubble, glint),
             )
             ChipNumbers("· ${formatGrams(grams)}", colors.onBubble2)
         }
@@ -370,14 +398,14 @@ private fun PartCard(part: DishCard, progress: () -> Float, background: Color, l
 }
 
 /**
- * Плёнка блюда — голограмма: тонкая радужная полоса едет по плашке за наклоном, по краю светлый кант. Плашка
- * обрезается по своей форме, поэтому блик не выходит за скруглённые углы. Наклон читается только при рисовании:
- * повернули — плашка перерисовывается, а не пересобирается.
+ * Плёнка блюда — фольга [foil] поверх плашки, её блик едет за наклоном. Плашка обрезается по своей форме,
+ * поэтому блик не выходит за скруглённые углы. Наклон читается только при рисовании: повернули — плашка
+ * перерисовывается, а не пересобирается.
  *
- * @param blend как полоса ложится на плашку: на тёмной — светлит, на светлой — красит
- * @param glint от 0 до 1 — по плёнке пробегает блик: полоса проезжает и ярче, а в конце — там же, где была
+ * @param blend как фольга ложится на плашку: на тёмной — светлит, на светлой — красит
+ * @param glint от 0 до 1 — по плёнке пробегает блик: фольга проезжает и ярче, а в конце — там же, где была
  */
-private fun Modifier.dishFilm(tilt: State<Tilt>, shape: Shape, rim: Color, blend: BlendMode, strength: Float, glint: () -> Float): Modifier =
+private fun Modifier.dishFilm(foil: Foil, tilt: State<Tilt>, shape: Shape, rim: Color, blend: BlendMode, strength: Float, glint: () -> Float): Modifier =
     this
         .clip(shape)
         // Своим слоем: смешение — с плашкой, а не со всем, что под ней.
@@ -385,23 +413,232 @@ private fun Modifier.dishFilm(tilt: State<Tilt>, shape: Shape, rim: Color, blend
         .drawWithContent {
             drawContent()
             val t = tilt.value
-            val g = sin(glint() * PI.toFloat())
-            val span = hypot(size.width, size.height) * SPAN
-            val along = (t.x * 0.8f + t.y * 0.4f) * span * 0.3f - g * span * 0.35f
-            val center = Offset(size.width / 2, size.height / 2) + BAND * along
-            val brush = Brush.linearGradient(
-                0.30f to Color.Transparent,
-                0.40f to Color(0xFFF877B8),
-                0.46f to Color(0xFFFBD76A),
-                0.52f to Color(0xFF67E4A6),
-                0.58f to Color(0xFF6EBEF7),
-                0.68f to Color.Transparent,
-                start = center - BAND * (span / 2),
-                end = center + BAND * (span / 2),
-            )
-            drawRect(brush, alpha = (FILM_ALPHA * strength * (1f + 0.7f * g)).coerceAtMost(1f), blendMode = blend)
-            drawOutline(shape.createOutline(size, layoutDirection, this), rim, style = Stroke(RIM.toPx()))
+            val sweep = glint()
+            val g = sin(sweep * PI.toFloat())
+            when (foil) {
+                Foil.BAND -> drawBand(t, g, FILM_ALPHA * strength, blend)
+                Foil.SPARKLE -> {
+                    drawBand(t, g, SPARKLE_BAND_ALPHA * strength, blend)
+                    drawSparkles(t, g, strength, blend)
+                }
+                Foil.PEARL -> drawPearl(t, g, strength, blend)
+                Foil.ETCHED -> {
+                    drawBand(t, g, ETCHED_BAND_ALPHA * strength, blend)
+                    drawHatch(t, g, strength, blend)
+                }
+                // Блестят буквы — это рисует сама надпись, см. [stamped].
+                Foil.STAMP -> Unit
+                Foil.TILT -> {
+                    drawBand(t, g, TILT_BAND_ALPHA * strength, blend)
+                    drawGlare(t, sweep, strength)
+                }
+            }
+            drawOutline(shape.createOutline(size, layoutDirection, this), if (foil == Foil.STAMP) GOLD_RIM else rim, style = Stroke(RIM.toPx()))
         }
+
+/** Насколько полоса сдвинута наклоном и бликом — в долях её длины. */
+private fun bandAlong(t: Tilt, g: Float): Float = (t.x * 0.8f + t.y * 0.4f) * 0.3f - g * 0.35f
+
+/** Радужная полоса по диагонали; [mirror] — едет навстречу: вторая сетка штрихов гравировки. */
+private fun DrawScope.bandBrush(t: Tilt, g: Float, mirror: Boolean = false): Brush {
+    val span = hypot(size.width, size.height) * SPAN
+    val along = bandAlong(t, g) * span * (if (mirror) -1f else 1f)
+    val center = Offset(size.width / 2, size.height / 2) + BAND * along
+    return Brush.linearGradient(
+        0.30f to Color.Transparent,
+        0.40f to FILM_COLORS[0],
+        0.46f to FILM_COLORS[1],
+        0.52f to FILM_COLORS[2],
+        0.58f to FILM_COLORS[3],
+        0.68f to Color.Transparent,
+        start = center - BAND * (span / 2),
+        end = center + BAND * (span / 2),
+    )
+}
+
+private fun DrawScope.drawBand(t: Tilt, g: Float, alpha: Float, blend: BlendMode) {
+    drawRect(bandBrush(t, g), alpha = (alpha * (1f + 0.7f * g)).coerceAtMost(1f), blendMode = blend)
+}
+
+/**
+ * Искры: блёстки по сетке со сдвигом, у каждой своя фаза — на повороте одни вспыхивают, другие гаснут.
+ * Цвет — радуга поперёк плашки, чуть сдвинутая наклоном.
+ */
+private fun DrawScope.drawSparkles(t: Tilt, g: Float, strength: Float, blend: BlendMode) {
+    val step = SPARK_STEP.toPx()
+    val radius = SPARK_RADIUS.toPx()
+    val cols = (size.width / step).toInt() + 1
+    val rows = (size.height / step).toInt() + 1
+    for (i in 0..cols) {
+        for (j in 0..rows) {
+            val x = (i + 0.5f + (noise(i, j, 1) - 0.5f) * 0.9f) * step
+            val y = (j + 0.5f + (noise(i, j, 2) - 0.5f) * 0.9f) * step
+            val wave = sin(noise(i, j, 3) * 2f * PI.toFloat() + t.x * 4f + t.y * 3f + g * 6f).coerceAtLeast(0f)
+            val spark = wave * wave * wave
+            if (spark < 0.04f) continue
+            val color = rainbow(x / size.width + t.x * 0.3f + noise(i, j, 4) * 0.3f)
+            drawCircle(color, radius * (0.6f + 0.7f * spark), Offset(x, y), alpha = (spark * strength * (1f + 0.5f * g)).coerceAtMost(1f), blendMode = blend)
+        }
+    }
+}
+
+/** Перламутр: мягкие пятна пяти оттенков ходят по кругу за наклоном — перелив по всей плашке, без полосы. */
+private fun DrawScope.drawPearl(t: Tilt, g: Float, strength: Float, blend: BlendMode) {
+    val radius = maxOf(size.width, size.height) * PEARL_RADIUS
+    val alpha = (PEARL_ALPHA * strength * (1f + 0.6f * g)).coerceAtMost(1f)
+    PEARL_COLORS.forEachIndexed { k, color ->
+        val angle = k * 2f * PI.toFloat() / PEARL_COLORS.size + t.x * 1.2f + t.y * 0.7f + g * 3f
+        val center = Offset(size.width * (0.5f + cos(angle) * 0.35f), size.height * (0.5f + sin(angle) * 0.8f))
+        drawCircle(Brush.radialGradient(listOf(color, color.copy(alpha = 0f)), center, radius), radius, center, alpha = alpha, blendMode = blend)
+    }
+}
+
+/** Гравировка: полоса проступает тонкими штрихами двух наклонов, сетки едут навстречу — на сгибе муар. */
+private fun DrawScope.drawHatch(t: Tilt, g: Float, strength: Float, blend: BlendMode) {
+    val spacing = HATCH_STEP.toPx()
+    val width = HATCH_WIDTH.toPx()
+    val reach = hypot(size.width, size.height)
+    val lines = (reach / spacing).toInt() + 1
+    val alpha = (HATCH_ALPHA * strength * (1f + 0.7f * g)).coerceAtMost(1f)
+    val center = Offset(size.width / 2, size.height / 2)
+    listOf(-HATCH_ANGLE to false, HATCH_ANGLE to true).forEach { (degrees, mirror) ->
+        val a = degrees * PI.toFloat() / 180f
+        val along = Offset(cos(a), sin(a))
+        val across = Offset(-along.y, along.x)
+        val brush = bandBrush(t, g, mirror)
+        for (k in -lines..lines) {
+            val c = center + across * (k * spacing)
+            drawLine(brush, c - along * reach, c + along * reach, width, alpha = alpha, blendMode = blend)
+        }
+    }
+}
+
+/** Блик объёма: светлое пятно за наклоном; пробегающий блик ведёт его через всю плашку. */
+private fun DrawScope.drawGlare(t: Tilt, sweep: Float, strength: Float) {
+    val center = if (sweep > 0f) {
+        Offset(size.width * (-0.3f + sweep * 1.6f), size.height / 2)
+    } else {
+        Offset(size.width * (0.5f + t.x * 0.55f), size.height * (0.5f + t.y * 0.7f))
+    }
+    val radius = maxOf(size.width, size.height) * GLARE_RADIUS
+    val alpha = ((if (sweep > 0f) 0.95f else GLARE_ALPHA) * strength).coerceAtMost(1f)
+    drawCircle(Brush.radialGradient(listOf(Color.White.copy(alpha = alpha), Color.White.copy(alpha = 0f)), center, radius), radius, center)
+}
+
+/**
+ * Тиснение: буквы фольгой — цвет надписи [base], по ней за наклоном проходит золотой отлив. У прочей фольги
+ * надпись обычная.
+ */
+private fun Modifier.stamped(foil: Foil, tilt: State<Tilt>, base: Color, glint: () -> Float): Modifier {
+    if (foil != Foil.STAMP) return this
+    return this
+        .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
+        .drawWithContent {
+            drawContent()
+            val t = tilt.value
+            val g = sin(glint() * PI.toFloat())
+            val span = size.width * 2f
+            val cx = size.width * (0.5f - (t.x * 0.8f + t.y * 0.4f) * 0.6f + (g * 1.2f))
+            val brush = Brush.linearGradient(
+                0.30f to base,
+                0.42f to GOLD_DARK,
+                0.50f to GOLD_LIGHT,
+                0.58f to GOLD_DARK,
+                0.70f to base,
+                start = Offset(cx - span / 2, 0f),
+                end = Offset(cx + span / 2, size.height * 0.3f),
+            )
+            // Только по буквам: золото ложится туда, где уже нарисована надпись.
+            drawRect(brush, blendMode = BlendMode.SrcIn)
+        }
+}
+
+/**
+ * Выбор фольги в правке блюда: ряд живых образцов — каждый блестит за наклоном, как плашка в ленте. Тап
+ * выбирает; выбранный обведён и пробегает бликом.
+ */
+@Composable
+fun FoilPicker(selected: Foil, tilt: State<Tilt>, onPick: (Foil) -> Unit, modifier: Modifier = Modifier) {
+    val colors = KcalTheme.colors
+    val shape = RoundedCornerShape(KcalShapes.chip)
+    val darkBubble = colors.bubble.luminance() < 0.5f
+    val plaque = colors.chipOnBubble.compositeOver(colors.bubble)
+    Row(modifier.fillMaxWidth().selectableGroup(), horizontalArrangement = Arrangement.spacedBy(SWATCH_GAP)) {
+        Foil.entries.forEach { foil ->
+            val chosen = foil == selected
+            val glint = remember { Animatable(0f) }
+            LaunchedEffect(chosen) {
+                if (!chosen) return@LaunchedEffect
+                glint.snapTo(0f)
+                glint.animateTo(1f, tween(DISH_WARN_MS.toInt(), easing = LinearEasing))
+                glint.snapTo(0f)
+            }
+            Box(
+                modifier = Modifier
+                    .weight(1f)
+                    .height(SWATCH_HEIGHT)
+                    .graphicsLayer {
+                        if (foil == Foil.TILT) {
+                            val t = tilt.value
+                            rotationX = -t.y * TILT_DEG_X
+                            rotationY = t.x * TILT_DEG_Y
+                            cameraDistance = TILT_CAMERA * density
+                        }
+                    }
+                    .then(if (chosen) Modifier.border(SWATCH_RING, colors.text, shape) else Modifier)
+                    .padding(if (chosen) SWATCH_RING + 1.dp else 0.dp)
+                    .clip(shape)
+                    .background(plaque)
+                    .dishFilm(
+                        foil = foil,
+                        tilt = tilt,
+                        shape = shape,
+                        rim = colors.onBubble.copy(alpha = RIM_ALPHA),
+                        blend = if (darkBubble) BlendMode.Screen else BlendMode.Multiply,
+                        strength = 1f,
+                        glint = { glint.value },
+                    )
+                    .selectable(selected = chosen, role = Role.RadioButton, onClick = { onPick(foil) })
+                    .semantics { contentDescription = foil.title },
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    "Аа",
+                    style = KcalTheme.type.chip,
+                    color = colors.onBubble,
+                    maxLines = 1,
+                    modifier = Modifier.stamped(foil, tilt, colors.onBubble, glint = { glint.value }),
+                )
+            }
+        }
+    }
+}
+
+/** Имя фольги для чтения с экрана: образцы без подписей, их видно. */
+private val Foil.title: String
+    get() = when (this) {
+        Foil.BAND -> "Полоса"
+        Foil.SPARKLE -> "Искры"
+        Foil.PEARL -> "Перламутр"
+        Foil.ETCHED -> "Гравировка"
+        Foil.STAMP -> "Тиснение"
+        Foil.TILT -> "Объём"
+    }
+
+/** Цвет радуги плёнки в доле [p] — по кругу. */
+private fun rainbow(p: Float): Color {
+    val n = FILM_COLORS.size
+    val x = ((p % 1f) + 1f) % 1f * n
+    val i = x.toInt() % n
+    return androidx.compose.ui.graphics.lerp(FILM_COLORS[i], FILM_COLORS[(i + 1) % n], x - x.toInt())
+}
+
+/** Псевдослучайное от 0 до 1 по клетке — у каждой блёстки своё место и фаза, одинаковые на каждом кадре. */
+private fun noise(i: Int, j: Int, k: Int): Float {
+    var n = i * 374_761_393 + j * 668_265_263 + k * 1_274_126_177
+    n = (n xor (n ushr 13)) * 1_274_126_177
+    return ((n xor (n ushr 16)) and 0xFFFF) / 65_535f
+}
 
 /** Как лягут карточки раскрытого блюда: [inRow] — рядом, иначе столбиком; [widths] — ширина каждой. */
 internal data class DishCards(val inRow: Boolean, val widths: List<Int>)
@@ -456,3 +693,34 @@ private val BAND = Offset(0.883f, 0.469f)
 private const val SPAN = 2.6f
 private const val FILM_ALPHA = 0.55f
 private val RIM = 1.dp
+
+private val FILM_COLORS = listOf(Color(0xFFF877B8), Color(0xFFFBD76A), Color(0xFF67E4A6), Color(0xFF6EBEF7), Color(0xFFB98CF5))
+
+private const val SPARKLE_BAND_ALPHA = 0.22f
+private val SPARK_STEP = 6.dp
+private val SPARK_RADIUS = 1.2.dp
+
+private val PEARL_COLORS = listOf(Color(0xFFF7B8D8), Color(0xFFFCE7A8), Color(0xFFB8F0D4), Color(0xFFB9DDFB), Color(0xFFDCC8F8))
+private const val PEARL_RADIUS = 0.6f
+private const val PEARL_ALPHA = 0.75f
+
+private const val ETCHED_BAND_ALPHA = 0.18f
+private const val HATCH_ALPHA = 0.9f
+private const val HATCH_ANGLE = 30f
+private val HATCH_STEP = 3.5.dp
+private val HATCH_WIDTH = 1.dp
+
+private const val TILT_BAND_ALPHA = 0.3f
+private const val TILT_DEG_X = 9f
+private const val TILT_DEG_Y = 12f
+private const val TILT_CAMERA = 12f
+private const val GLARE_RADIUS = 0.55f
+private const val GLARE_ALPHA = 0.6f
+
+private val GOLD_DARK = Color(0xFFA67C2A)
+private val GOLD_LIGHT = Color(0xFFF6E3A0)
+private val GOLD_RIM = Color(0x73A67C2A)
+
+private val SWATCH_HEIGHT = 44.dp
+private val SWATCH_GAP = 6.dp
+private val SWATCH_RING = 2.dp

@@ -1,6 +1,7 @@
 package n7.kcalai.webhost
 
 import n7.kcalai.webapi.WebPart
+import n7.kcalai.model.Foil
 import n7.kcalai.model.DishPart
 import n7.kcalai.model.StepsSettings
 import kotlinx.coroutines.flow.flowOf
@@ -87,6 +88,8 @@ class RepositoryWebDiary(
     private val keepDish: suspend (entries: List<DiaryEntryEntity>, name: String) -> Unit = { _, _ -> },
     /** Состав записи, если она — своё блюдо; `null` — обычный продукт. */
     private val dishParts: suspend (DiaryEntryEntity) -> List<DishPart>? = { null },
+    /** Фольга блюда записи — плашка на странице такая же, как в приложении. */
+    private val dishFoil: suspend (DiaryEntryEntity) -> Foil = { Foil.BAND },
     /** Тап по продукту раскрытого блюда: зачеркнуть или вернуть — то же, что в приложении. */
     private val togglePart: suspend (DiaryEntryEntity, Int) -> Unit = { _, _ -> },
     private val suggestList: suspend (String) -> FoodList? = { null },
@@ -111,7 +114,10 @@ class RepositoryWebDiary(
                 heightCm = target.heightCm,
                 treadmillSeen = seen,
                 said = said,
-                entries = totals.entries.map { it.toWeb(zone, dishParts(it)) },
+                entries = totals.entries.map { entry ->
+                    val parts = dishParts(entry)
+                    entry.toWeb(zone, parts, if (parts != null) dishFoil(entry) else Foil.BAND)
+                },
                 goalKcal = goal?.kcal?.takeIf { it > 0 },
                 goalMacros = goal?.takeIf { it.prot > 0 && it.fat > 0 && it.carb > 0 }?.let { WebMacros(it.prot, it.fat, it.carb) },
                 // Та же цель клетчатки, что в шапке приложения: своя — или по калориям цели.
@@ -245,7 +251,7 @@ class RepositoryWebDiary(
     }
 }
 
-private fun DiaryEntryEntity.toWeb(zone: TimeZone, parts: List<DishPart>?): WebEntry {
+private fun DiaryEntryEntity.toWeb(zone: TimeZone, parts: List<DishPart>?, foil: Foil): WebEntry {
     val totals = totals()
     val fiber = fiber()
     val name = feedName
@@ -264,5 +270,6 @@ private fun DiaryEntryEntity.toWeb(zone: TimeZone, parts: List<DishPart>?): WebE
         parts = parts?.map { WebPart(it.name, it.grams, it.removed) },
         // У блюда своих цифр нет — оно складывается из продуктов.
         per100 = if (parts == null) Nutriments(kcal100, prot100, fat100, carb100, fiber100) else null,
+        foil = foil,
     )
 }

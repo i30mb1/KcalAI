@@ -1,6 +1,7 @@
 package n7.kcalai.webapi
 
 import n7.kcalai.model.Mascot
+import n7.kcalai.model.Foil
 import n7.kcalai.model.MealType
 import n7.kcalai.model.Nutriments
 import n7.kcalai.model.NutrimentTotals
@@ -143,6 +144,18 @@ class WebMessageTest {
         val dish = WebEntry(
             id = 11, name = "Гречка с курицей", grams = 200, meal = MealType.DINNER, kcal = 220, protCg = 840, fatCg = 220, carbCg = 4_260,
             time = "19:10", parts = listOf(WebPart("Гречка", 200, removed = false), WebPart("Огурец", 100, removed = true)),
+        )
+        val sent = ToPage.Day(day.copy(entries = listOf(dish)))
+
+        assertEquals(sent, parseToPage(encode(sent)))
+    }
+
+    /** Фольга блюда доходит до страницы: плашка там такая же, как в приложении. */
+    @Test
+    fun `фольга блюда доходит до страницы`() {
+        val dish = WebEntry(
+            id = 11, name = "Гречка с курицей", grams = 200, meal = MealType.DINNER, kcal = 220, protCg = 840, fatCg = 220, carbCg = 4_260,
+            time = "19:10", parts = listOf(WebPart("Гречка", 200, removed = false)), foil = Foil.SPARKLE,
         )
         val sent = ToPage.Day(day.copy(entries = listOf(dish)))
 

@@ -13,7 +13,7 @@ data class DishPart(val name: String, val grams: Int, val nutriments: Nutriments
  * Для дневника это обычный свой продукт: КБЖУ на 100 г из состава, порция — общий вес.
  * Состав хранится, чтобы его было видно и можно было поправить.
  */
-data class Dish(val id: Long, val name: String, val parts: List<DishPart>) {
+data class Dish(val id: Long, val name: String, val parts: List<DishPart>, val foil: Foil = Foil.BAND) {
 
     /** Вес всего блюда — его порция. */
     val grams: Int get() = parts.filterNot { it.removed }.sumOf { it.grams }
