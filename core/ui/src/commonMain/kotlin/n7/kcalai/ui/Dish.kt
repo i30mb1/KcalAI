@@ -86,8 +86,8 @@ val DishSpring = CubicBezierEasing(0.2f, 0.9f, 0.25f, 1.12f)
  * стопка: это и есть продукты, лежат друг на друге со смещением в конце.
  *
  * Тап раскрывает его прямо здесь. Плашка остаётся на месте и светится — палец на том, что нажал, и видно, что
- * это одно блюдо, — а карточки из-под неё выезжают в ряд прямо под ней, и от плашки к ним дорисовываются
- * линии. Растёт плавно и в высоту, и в ширину: цифры слева спокойно отъезжают, а не прыгают. Тот же тап
+ * это одно блюдо, — а карточки из-под неё выезжают прямо под ней (в ряд или столбиком, см. [dishCards]), и от
+ * плашки к ним дорисовываются линии. Растёт плавно и в высоту, и в ширину: цифры слева спокойно отъезжают, а не прыгают. Тот же тап
  * собирает: карточки уезжают обратно под плашку. Перед сборкой сам по себе ([closing]) по плёнке пробегает блик.
  *
  * @param open продукты раскрытого; `null` — собрано
@@ -182,40 +182,43 @@ fun DishPlaque(
         val plaqueBottom = sealed.height - stepY * 2
         val gap = CARD_GAP.roundToPx()
         val cardMeasurables = measurables.drop(1)
-        val rows = cardRows(
+        val indent = (RAIL_STUB + RAIL_BRANCH).roundToPx()
+        val plan = dishCards(
             natural = cardMeasurables.map { it.maxIntrinsicWidth(Constraints.Infinity) },
             room = constraints.maxWidth,
             gap = gap,
-            min = CARD_MIN.roundToPx(),
+            indent = indent,
         )
         val placed = ArrayList<Placeable>(cardMeasurables.size)
         val slots = ArrayList<IntOffset>(cardMeasurables.size)
-        var y = plaqueBottom + RAIL_GAP.roundToPx()
+        val cardTop = plaqueBottom + RAIL_GAP.roundToPx()
+        var x = if (plan.inRow) 0 else indent
+        var y = cardTop
         var openWidth = sealed.width
-        var index = 0
-        for (row in rows) {
-            var x = 0
-            var rowHeight = 0
-            for (width in row) {
-                val card = cardMeasurables[index++].measure(Constraints.fixedWidth(width))
-                placed += card
-                slots += IntOffset(x, y)
-                x += width + gap
-                rowHeight = maxOf(rowHeight, card.height)
-            }
-            openWidth = maxOf(openWidth, x - gap)
-            y += rowHeight + gap
+        var openHeight = sealed.height
+        plan.widths.forEachIndexed { i, width ->
+            val card = cardMeasurables[i].measure(Constraints.fixedWidth(width))
+            placed += card
+            slots += IntOffset(x, y)
+            openWidth = maxOf(openWidth, x + width)
+            openHeight = maxOf(openHeight, y + card.height)
+            if (plan.inRow) x += width + gap else y += card.height + gap
         }
-        val openHeight = if (placed.isEmpty()) sealed.height else y - gap
         val width = lerp(sealed.width, openWidth, grow)
         val height = lerp(sealed.height, openHeight, grow)
 
-        // Линии — к карточкам первого ряда: от плашки вниз, вдоль ряда и к каждой.
+        // Линии: в ряд — от плашки вниз, вдоль ряда и к каждой; столбиком — ствол вниз и отвод к каждой.
+        geometry.inRow = plan.inRow
         geometry.stubX = RAIL_STUB.toPx()
         geometry.top = plaqueBottom.toFloat()
         geometry.railY = plaqueBottom + RAIL_GAP.toPx() / 2
-        geometry.cardTop = (plaqueBottom + RAIL_GAP.roundToPx()).toFloat()
-        geometry.centers = placed.indices.filter { slots[it].y == slots.firstOrNull()?.y }.map { slots[it].x + placed[it].width / 2f }
+        geometry.cardTop = cardTop.toFloat()
+        geometry.cardLeft = indent.toFloat()
+        geometry.centers = if (plan.inRow) {
+            placed.indices.map { slots[it].x + placed[it].width / 2f }
+        } else {
+            placed.indices.map { slots[it].y + placed[it].height / 2f }
+        }
 
         layout(width, height) {
             // Карточки — под плашкой: из-под неё они и выезжают, со своего места в стопке.
@@ -231,21 +234,33 @@ fun DishPlaque(
 
 /** Где идут линии от плашки к карточкам — замеряется при раскладке, рисуется под ней. */
 private class RailGeometry {
+    /** Карточки в ряд; `false` — столбиком, и [centers] — их середины по высоте. */
+    var inRow = true
     var stubX = 0f
     var top = 0f
     var railY = 0f
     var cardTop = 0f
+    var cardLeft = 0f
     var centers: List<Float> = emptyList()
 }
 
 /**
- * Линии от плашки к карточкам: ствол вниз, перекладина вдоль ряда и короткие отводы к каждой. Перекладина
- * дорисовывается от ствола в обе стороны по [progress].
+ * Линии от плашки к карточкам. В ряд — ствол вниз, перекладина вдоль ряда и короткие отводы к каждой;
+ * перекладина дорисовывается от ствола в обе стороны по [progress]. Столбиком — ствол до последней карточки и
+ * отвод к каждой, дорисовываются сверху вниз.
  */
 private fun DrawScope.drawRails(geometry: RailGeometry, progress: Float, color: Color) {
     if (progress <= 0f || geometry.centers.isEmpty()) return
     val width = LINE_WIDTH.toPx()
     val x0 = geometry.stubX
+    if (!geometry.inRow) {
+        val bottom = geometry.centers.max()
+        clipRect(top = geometry.top - width, bottom = geometry.top + (bottom - geometry.top) * progress + width) {
+            drawLine(color, Offset(x0, geometry.top), Offset(x0, bottom), width, cap = StrokeCap.Round)
+            geometry.centers.forEach { y -> drawLine(color, Offset(x0, y), Offset(geometry.cardLeft, y), width, cap = StrokeCap.Round) }
+        }
+        return
+    }
     val left = minOf(x0, geometry.centers.min())
     val right = maxOf(x0, geometry.centers.max())
     clipRect(left = x0 - (x0 - left) * progress - width, right = x0 + (right - x0) * progress + width) {
@@ -388,51 +403,22 @@ private fun Modifier.dishFilm(tilt: State<Tilt>, shape: Shape, rim: Color, blend
             drawOutline(shape.createOutline(size, layoutDirection, this), rim, style = Stroke(RIM.toPx()))
         }
 
+/** Как лягут карточки раскрытого блюда: [inRow] — рядом, иначе столбиком; [widths] — ширина каждой. */
+internal data class DishCards(val inRow: Boolean, val widths: List<Int>)
+
 /**
- * Раскладка карточек раскрытого блюда — в один ряд под плашкой.
+ * Раскладка карточек раскрытого блюда под плашкой.
  *
- * Влезают — каждая своей ширины. Не влезают — ужимаются длинные (их название обрезается многоточием), а
- * короткие остаются целыми. Даже узкими, не уже [min], в ряд не помещаются — карточки идут в несколько
- * рядов поровну: нечитаемая полоска хуже второго ряда. Короткая карточка уже порога и так — на неё уходит её
- * ширина, а не порог.
+ * Влезают целиком — в ряд, каждая своей ширины. Нет — столбиком, веточкой от плашки: каждой достаётся вся
+ * ширина за отступом [indent], и название читается, а не режется до пары букв, как в ужатом ряду. Шире места
+ * — по месту, с многоточием.
  *
  * @param natural ширина каждой карточки целиком
- * @param room ширина ряда
- * @return ряды ширин карточек по порядку
+ * @param room ширина под плашкой
  */
-internal fun cardRows(natural: List<Int>, room: Int, gap: Int, min: Int): List<List<Int>> {
-    if (natural.isEmpty()) return emptyList()
-    fun fits(row: List<Int>) = row.sumOf { minOf(it, min) } + gap * (row.size - 1) <= room
-    var rows = 1
-    while (rows < natural.size) {
-        val inRow = (natural.size + rows - 1) / rows
-        if (natural.chunked(inRow).all(::fits)) break
-        rows++
-    }
-    val inRow = (natural.size + rows - 1) / rows
-    return natural.chunked(inRow).map { fit(it, room, gap) }
-}
-
-/** Ряд в ширину [room]: короткие целиком, остальным — поровну то, что осталось. */
-private fun fit(row: List<Int>, room: Int, gap: Int): List<Int> {
-    var budget = room - gap * (row.size - 1)
-    if (row.sum() <= budget) return row
-    val widths = IntArray(row.size)
-    var left = row.indices.sortedBy { row[it] }
-    while (left.isNotEmpty()) {
-        val share = budget / left.size
-        val small = left.takeWhile { row[it] <= share }
-        if (small.isEmpty()) {
-            left.forEach { widths[it] = share }
-            break
-        }
-        small.forEach {
-            widths[it] = row[it]
-            budget -= row[it]
-        }
-        left = left.drop(small.size)
-    }
-    return widths.toList()
+internal fun dishCards(natural: List<Int>, room: Int, gap: Int, indent: Int): DishCards {
+    if (natural.sum() + gap * (natural.size - 1).coerceAtLeast(0) <= room) return DishCards(inRow = true, widths = natural)
+    return DishCards(inRow = false, widths = natural.map { minOf(it, (room - indent).coerceAtLeast(0)) })
 }
 
 private const val STACK_MS = 250
@@ -452,8 +438,8 @@ private val RAIL_GAP = 14.dp
 /** Ствол линий — под началом названия на плашке. */
 private val RAIL_STUB = 16.dp
 private val CARD_GAP = 6.dp
-/** Уже карточку не ужимают: дальше — второй ряд. */
-private val CARD_MIN = 64.dp
+/** Столбиком — отвод от ствола до карточки. */
+private val RAIL_BRANCH = 12.dp
 private val CARD_PADDING_H = 10.dp
 private val CARD_PADDING_V = 6.dp
 private val LINE_WIDTH = 1.5.dp
