@@ -1,6 +1,8 @@
 package n7.kcalai.webapi
 
 import kotlin.math.roundToInt
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.minutes
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
@@ -42,6 +44,15 @@ const val WEB_VERSION = 1
 
 /** Путь сокета на телефоне. */
 const val WEB_SOCKET_PATH = "/ws"
+
+/**
+ * Сколько страница может молчать, пока телефон её держит. Забытая на ночь вкладка
+ * держала бы экран телефона до утра — и он садился бы к утру.
+ */
+val WEB_IDLE: Duration = 30.minutes
+
+/** Как часто страница напоминает, что человек у неё: реже не выйдет, чаще — лишний шум в сети. */
+val WEB_HERE_EVERY: Duration = 1.minutes
 
 /** Больше десяти килограммов за раз человек не ест, а ноль записывать нечего. */
 const val WEB_GRAMS_MAX = 10_000
@@ -124,6 +135,9 @@ sealed interface ToPhone {
     /** Корзинка у реплики персонажа: убрать её из переписки — и на телефоне тоже. */
     data class Hide(val messageId: Long) : ToPhone
 
+    /** Человек у страницы — водит мышью, жмёт клавиши: держать её дальше. Не чаще [WEB_HERE_EVERY]. */
+    data object Here : ToPhone
+
 }
 
 /** Что телефон говорит странице. */
@@ -142,6 +156,9 @@ sealed interface ToPage {
 
     /** Пустить просятся слишком многие сразу — новых не спрашиваем. */
     data object Busy : ToPage
+
+    /** У страницы давно никого ([WEB_IDLE]) — телефон её отпустил и больше не держит экран. */
+    data object Asleep : ToPage
 
     /** Открытый день; приходит заново на каждое его изменение. */
     data class Day(val day: WebDay) : ToPage
@@ -330,6 +347,7 @@ fun encode(message: ToPhone): String = envelope(
         is ToPhone.SetSteps -> "steps"
         ToPhone.Leave -> "leave"
         is ToPhone.Hide -> "hide"
+        ToPhone.Here -> "here"
     },
 ) {
     when (message) {
@@ -376,7 +394,7 @@ fun encode(message: ToPhone): String = envelope(
             put("goal", message.goal)
             message.heightCm?.let { put("height", it) }
         }
-        ToPhone.Leave -> Unit
+        ToPhone.Leave, ToPhone.Here -> Unit
         is ToPhone.Hide -> put("id", message.messageId)
     }
 }
@@ -386,6 +404,7 @@ fun encode(message: ToPage): String = envelope(
         is ToPage.Pairing -> "pairing"
         ToPage.Denied -> "denied"
         ToPage.Busy -> "busy"
+        ToPage.Asleep -> "asleep"
         is ToPage.Day -> "day"
         is ToPage.Suggestions -> "suggestions"
     },
@@ -395,7 +414,7 @@ fun encode(message: ToPage): String = envelope(
             put("token", message.token)
             put("code", message.code)
         }
-        ToPage.Denied, ToPage.Busy -> Unit
+        ToPage.Denied, ToPage.Busy, ToPage.Asleep -> Unit
         is ToPage.Day -> {
             val day = message.day
             put("owner", day.owner)
@@ -565,6 +584,7 @@ fun parseToPhone(text: String): ToPhone? {
             heightCm = json.long("height")?.toInt()?.let { it.takeIf { cm -> cm in HEIGHT_CM_RANGE } ?: return null },
         )
         "leave" -> ToPhone.Leave
+        "here" -> ToPhone.Here
         "hide" -> ToPhone.Hide(messageId = json.long("id") ?: return null)
         else -> null
     }
@@ -577,6 +597,7 @@ fun parseToPage(text: String): ToPage? {
         "pairing" -> ToPage.Pairing(token = json.text("token") ?: return null, code = json.text("code") ?: return null)
         "denied" -> ToPage.Denied
         "busy" -> ToPage.Busy
+        "asleep" -> ToPage.Asleep
         "day" -> ToPage.Day(
             WebDay(
                 owner = json.text("owner") ?: return null,

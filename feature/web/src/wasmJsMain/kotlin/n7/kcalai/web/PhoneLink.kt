@@ -13,12 +13,16 @@ import n7.kcalai.webapi.PageState
 import n7.kcalai.webapi.ToPage
 import n7.kcalai.webapi.ToPhone
 import n7.kcalai.webapi.WEB_SOCKET_PATH
+import n7.kcalai.webapi.WEB_HERE_EVERY
+import n7.kcalai.webapi.WEB_IDLE
 import n7.kcalai.webapi.after
+import n7.kcalai.webapi.awake
 import n7.kcalai.webapi.lost
 import n7.kcalai.webapi.encode
 import n7.kcalai.webapi.parseToPage
 import org.w3c.dom.MessageEvent
 import org.w3c.dom.WebSocket
+import kotlin.time.TimeSource
 
 /**
  * Связь страницы с телефоном, который её отдал.
@@ -29,6 +33,11 @@ import org.w3c.dom.WebSocket
  *
  * Чем браузер назвался, хранится в `localStorage`: пущенного раз браузера телефон
  * узнаёт и больше не спрашивает.
+ *
+ * Пока человек у страницы — водит мышью, жмёт клавиши, касается, — она раз в [WEB_HERE_EVERY]
+ * говорит телефону, что он тут. Нет его [WEB_IDLE] — телефон отпускает страницу, и она
+ * не стучится сама, а ждёт первого движения человека: иначе забытая вкладка будила бы
+ * телефон до утра.
  */
 class PhoneLink(private val scope: CoroutineScope) {
 
@@ -40,7 +49,26 @@ class PhoneLink(private val scope: CoroutineScope) {
 
     private var left = false
 
-    fun start() = connect()
+    /** Телефон отпустил страницу: стучимся снова только на движение человека. */
+    private var asleep = false
+
+    private var saidHere = TimeSource.Monotonic.markNow()
+
+    fun start() {
+        ACTIVITY.forEach { type -> window.addEventListener(type, { here() }) }
+        connect()
+    }
+
+    private fun here() {
+        if (asleep) {
+            asleep = false
+            current.update { it.awake() }
+            connect()
+        } else if (saidHere.elapsedNow() >= WEB_HERE_EVERY) {
+            saidHere = TimeSource.Monotonic.markNow()
+            send(ToPhone.Here)
+        }
+    }
 
     fun send(message: ToPhone) {
         socket?.takeIf { it.readyState == WebSocket.OPEN }?.send(encode(message))
@@ -71,7 +99,7 @@ class PhoneLink(private val scope: CoroutineScope) {
             event.data?.toString()?.let(::parseToPage)?.let(::heard)
         }
         opened.onclose = {
-            if (socket === opened && !left) {
+            if (socket === opened && !left && !asleep) {
                 socket = null
                 // Что было на экране, остаётся: дневник — неживым, отказ — отказом.
                 current.update { it.lost() }
@@ -85,6 +113,7 @@ class PhoneLink(private val scope: CoroutineScope) {
 
     private fun heard(message: ToPage) {
         if (message is ToPage.Pairing) localStorage.setItem(TOKEN_KEY, message.token)
+        if (message == ToPage.Asleep) asleep = true
         current.update { it.after(message) }
     }
 
@@ -93,5 +122,8 @@ class PhoneLink(private val scope: CoroutineScope) {
 
         /** Телефон вернётся, как только на нём откроют дневник: стучимся часто, но не каждый кадр. */
         const val RETRY_MS = 3_000L
+
+        /** Что значит «человек у страницы». */
+        val ACTIVITY = listOf("pointermove", "pointerdown", "keydown", "wheel", "touchstart")
     }
 }

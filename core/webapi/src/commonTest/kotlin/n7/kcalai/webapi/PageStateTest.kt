@@ -82,6 +82,36 @@ class PageStateTest {
         assertEquals(found.items, back.suggestionsFor("гречка"))
     }
 
+    /**
+     * У страницы давно никого — телефон её отпустил. Дневник остаётся неживым, а Масло говорит,
+     * как вернуться: не «открой дневник на телефоне», а пошевелиться у этой страницы.
+     */
+    @Test
+    fun `телефон отпустил страницу — Масло говорит, как разбудить`() {
+        val asleep = assertIs<PageState.Diary>(PageState.Diary(day).after(ToPage.Asleep))
+        assertTrue(asleep.offline)
+        assertEquals(day, asleep.day)
+        assertEquals(Mascot.BUTTER, asleep.offlineLine().mascot)
+        assertTrue("мыш" in asleep.offlineLine().text, asleep.offlineLine().text)
+
+        val woken = assertIs<PageState.Diary>(asleep.awake())
+        assertTrue(woken.offline, "живым дневник станет на слово телефона, а не на движение мыши")
+        assertEquals(PageState.Diary(day, offline = true).offlineLine(), woken.offlineLine())
+
+        val back = assertIs<PageState.Diary>(woken.lost().after(ToPage.Day(day)))
+        assertFalse(back.offline)
+    }
+
+    /** Отпустил до дневника — пока ждали «Пустить»: та же реплика, а разбудили — снова стучимся. */
+    @Test
+    fun `отпущенная до дневника страница стучится заново, когда разбудят`() {
+        val asleep = PageState.Pairing("4821").after(ToPage.Asleep)
+        assertEquals(Mascot.BUTTER, asleep.line()?.mascot)
+        assertTrue("мыш" in asleep.line()!!.text)
+        assertEquals(PageState.Connecting, asleep.awake())
+        assertEquals(PageState.Denied, PageState.Denied.after(ToPage.Asleep), "отказ — ответ, его сон не стирает")
+    }
+
     /** Отказ и очередь — ответы, а не обрыв: при закрытом сокете они остаются на экране. */
     @Test
     fun `отказ остаётся отказом и после обрыва`() {

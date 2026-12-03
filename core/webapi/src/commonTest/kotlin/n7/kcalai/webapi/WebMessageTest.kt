@@ -69,6 +69,7 @@ class WebMessageTest {
             ToPhone.SetSteps(goal = 10_000, heightCm = 182),
             ToPhone.SetSteps(goal = 6_000, heightCm = null),
             ToPhone.Leave,
+            ToPhone.Here,
         )
 
         sent.forEach { message -> assertEquals(message, parseToPhone(encode(message))) }
@@ -80,6 +81,7 @@ class WebMessageTest {
             ToPage.Pairing(token = "a1b2", code = "4821"),
             ToPage.Denied,
             ToPage.Busy,
+            ToPage.Asleep,
             ToPage.Day(day),
             ToPage.Day(day.copy(goalKcal = null, goalMacros = null, peers = emptyList(), entries = emptyList(), week = emptyList(), walks = emptyList(), said = emptyList(), live = null, phoneSteps = null)),
             ToPage.Day(day.copy(browsers = listOf(WebBrowser(id = 4, label = "Chrome на Windows", here = true), WebBrowser(id = 5, label = "Safari на Mac", here = false)))),

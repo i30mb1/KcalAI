@@ -6,6 +6,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.consumeAsFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.datetime.TimeZone
@@ -32,13 +33,16 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlin.time.Clock
 import kotlin.time.Instant
+import kotlin.time.Duration.Companion.minutes
+import kotlin.time.Duration.Companion.seconds
+import n7.kcalai.webapi.WEB_IDLE
 
 /**
  * Браузер на странице телефона: пока человек не пустил его тапом, он не видит и не пишет ничего.
  *
  * Сессия проверяется без сокета: на вход — сообщения страницы, на выход — что ей сказано.
  * Сокет и разбор текста проверены отдельно. Сессии живут в `backgroundScope`, а его
- * `advanceUntilIdle` не гоняет, поэтому шаг — `runCurrent`: задержек здесь нет.
+ * `advanceUntilIdle` не гоняет, поэтому шаг — `runCurrent`, а время — `advanceTimeBy`.
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 class WebSessionTest {
@@ -378,6 +382,55 @@ class WebSessionTest {
         browser.incoming.close()
         runCurrent()
         assertEquals(0, presence.admitted.value, "ушёл со страницы — больше не держит экран")
+    }
+
+    /**
+     * Вкладку забыли открытой на ночь: у страницы давно никого — телефон её отпускает
+     * и больше не держит экран, а страница слышит, почему.
+     */
+    @Test
+    fun `у страницы давно никого — телефон её отпускает`() = runTest {
+        val browser = admitted()
+        assertEquals(1, presence.admitted.value)
+
+        advanceTimeBy(WEB_IDLE - 1.seconds)
+        assertNull(browser.last<ToPage.Asleep>(), "ещё не давно")
+        advanceTimeBy(2.seconds)
+
+        assertIs<ToPage.Asleep>(browser.heard.last())
+        assertEquals(0, presence.admitted.value, "отпущенная страница не держит экран")
+    }
+
+    /** Человек у страницы — водит мышью, листает: связь держится сколько угодно. */
+    @Test
+    fun `человек у страницы — связь держится`() = runTest {
+        val browser = admitted()
+
+        repeat(4) {
+            advanceTimeBy(WEB_IDLE - 1.minutes)
+            browser.say(ToPhone.Here)
+            runCurrent()
+        }
+
+        assertNull(browser.last<ToPage.Asleep>())
+        assertEquals(1, presence.admitted.value)
+    }
+
+    /** Идёт по дорожке и смотрит на мир прогулки, ничего не трогая, — это тоже «у страницы». */
+    @Test
+    fun `пока идёт дорожка — связь держится, сошёл — отсчёт заново`() = runTest {
+        val browser = admitted()
+        diary.live.value = TreadmillSample(speedKmh = 4.0, distanceM = 120, kcal = 6, elapsedS = 110)
+        runCurrent()
+
+        advanceTimeBy(WEB_IDLE * 3)
+        assertNull(browser.last<ToPage.Asleep>())
+
+        diary.live.value = null
+        advanceTimeBy(WEB_IDLE - 1.seconds)
+        assertNull(browser.last<ToPage.Asleep>())
+        advanceTimeBy(2.seconds)
+        assertIs<ToPage.Asleep>(browser.heard.last())
     }
 
     private suspend fun TestScope.admitted(): Browser {

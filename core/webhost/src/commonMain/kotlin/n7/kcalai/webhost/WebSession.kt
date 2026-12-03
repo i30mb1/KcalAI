@@ -2,6 +2,7 @@ package n7.kcalai.webhost
 
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -27,6 +28,7 @@ import n7.kcalai.model.Nutriments
 import n7.kcalai.model.PageGrace
 import n7.kcalai.model.TreadmillSample
 import n7.kcalai.webapi.ToPage
+import n7.kcalai.webapi.WEB_IDLE
 import n7.kcalai.webapi.ToPhone
 import n7.kcalai.webapi.WebBrowser
 import n7.kcalai.webapi.WebDay
@@ -192,34 +194,63 @@ class WebSession(
             }
         }
 
-        for (message in messages) {
-            // Спрашиваем базу на каждое сообщение: пустить могли только что, а отозвать — с другой вкладки.
-            if (client.value?.admitted != true) continue
-            when (message) {
-                is ToPhone.Hello -> Unit
-                is ToPhone.Search -> send(diary.suggest(message.query))
-                is ToPhone.Add -> diary.add(message.query, message.index, message.grams, shown.value, message.meal)
-                is ToPhone.SetGrams -> diary.setGrams(message.entryId, message.grams)
-                is ToPhone.Rename -> diary.rename(message.entryId, message.name)
-                is ToPhone.Delete -> diary.delete(message.entryId)
-                is ToPhone.Correct -> diary.correct(message.entryId, message.name, message.per100)
-                is ToPhone.SaveDish -> diary.saveDish(message.entryIds, message.name)
-                is ToPhone.TogglePart -> diary.togglePart(message.entryId, message.index)
-                // В будущее не заглядывают: записывать туда нечего.
-                is ToPhone.Open -> shown.value = message.day.coerceAtMost(diary.today)
-                is ToPhone.SetGoal -> diary.setGoal(WebMacros(message.prot, message.fat, message.carb))
-                is ToPhone.SetName -> diary.setName(message.name)
-                is ToPhone.Revoke -> clients.revoke(message.browserId, clock.now().toEpochMilliseconds())
-                is ToPhone.SetGrace -> diary.setGrace(message.grace)
-                is ToPhone.SetSteps -> diary.setSteps(message.goal, message.heightCm)
-                is ToPhone.Hide -> diary.hideSaid(message.messageId)
-                ToPhone.Leave -> {
-                    clients.leave(token, clock.now().toEpochMilliseconds())
-                    break
-                }
+        // Любое слово страницы — знак, что человек у неё: отсчёт до отпуска заново.
+        val heard = MutableStateFlow(0)
+        val talk = launch {
+            for (message in messages) {
+                heard.update { it + 1 }
+                // Спрашиваем базу на каждое сообщение: пустить могли только что, а отозвать — с другой вкладки.
+                if (client.value?.admitted != true) continue
+                if (!answer(message, token, send)) break
             }
         }
+        val idle = launch {
+            // Идёт дорожка — человек смотрит на мир прогулки, ничего не трогая: это тоже «у страницы».
+            combine(heard, diary.live.map { it != null }.distinctUntilChanged()) { _, walking -> walking }
+                .collectLatest { walking ->
+                    if (walking) return@collectLatest
+                    delay(WEB_IDLE)
+                    // Забытая вкладка держала бы экран до утра: отпускаем и говорим странице, почему.
+                    send(ToPage.Asleep)
+                    talk.cancel()
+                }
+        }
+        talk.join()
+        idle.cancel()
         watcher.cancel()
+        messages.cancel()
+    }
+
+    /**
+     * Ответить на слово страницы.
+     *
+     * @return говорить ли дальше; `false` — браузер вышел
+     */
+    private suspend fun answer(message: ToPhone, token: String, send: suspend (ToPage) -> Unit): Boolean {
+        when (message) {
+            is ToPhone.Hello, ToPhone.Here -> Unit
+            is ToPhone.Search -> send(diary.suggest(message.query))
+            is ToPhone.Add -> diary.add(message.query, message.index, message.grams, shown.value, message.meal)
+            is ToPhone.SetGrams -> diary.setGrams(message.entryId, message.grams)
+            is ToPhone.Rename -> diary.rename(message.entryId, message.name)
+            is ToPhone.Delete -> diary.delete(message.entryId)
+            is ToPhone.Correct -> diary.correct(message.entryId, message.name, message.per100)
+            is ToPhone.SaveDish -> diary.saveDish(message.entryIds, message.name)
+            is ToPhone.TogglePart -> diary.togglePart(message.entryId, message.index)
+            // В будущее не заглядывают: записывать туда нечего.
+            is ToPhone.Open -> shown.value = message.day.coerceAtMost(diary.today)
+            is ToPhone.SetGoal -> diary.setGoal(WebMacros(message.prot, message.fat, message.carb))
+            is ToPhone.SetName -> diary.setName(message.name)
+            is ToPhone.Revoke -> clients.revoke(message.browserId, clock.now().toEpochMilliseconds())
+            is ToPhone.SetGrace -> diary.setGrace(message.grace)
+            is ToPhone.SetSteps -> diary.setSteps(message.goal, message.heightCm)
+            is ToPhone.Hide -> diary.hideSaid(message.messageId)
+            ToPhone.Leave -> {
+                clients.leave(token, clock.now().toEpochMilliseconds())
+                return false
+            }
+        }
+        return true
     }
 
     /**

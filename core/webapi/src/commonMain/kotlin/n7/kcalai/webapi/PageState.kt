@@ -29,14 +29,19 @@ sealed interface PageState {
     /** Браузер вышел сам: телефон его забыл, и страница больше не стучится. */
     data object Left : PageState
 
+    /** Телефон отпустил страницу — у неё давно никого. Стучится снова, когда человек вернётся. */
+    data object Asleep : PageState
+
     /**
      * @param suggestions последний ответ поиска — к какому запросу он, проверяет [suggestionsFor]
      * @param offline связь с телефоном пропала: дневник остаётся как был, но неживой — см. [offlineLine]
+     * @param asleep пропала не сама — телефон отпустил страницу, у которой давно никого
      */
     data class Diary(
         val day: WebDay,
         val suggestions: ToPage.Suggestions? = null,
         val offline: Boolean = false,
+        val asleep: Boolean = false,
     ) : PageState {
 
         /** Подсказки к тому, что сейчас в строке; ответ на старый запрос сюда не годится. */
@@ -54,6 +59,12 @@ fun PageState.after(message: ToPage): PageState = when (message) {
     is ToPage.Pairing -> PageState.Pairing(message.code)
     ToPage.Denied -> PageState.Denied
     ToPage.Busy -> PageState.Busy
+    // Отказ и очередь — ответы: сон их не стирает.
+    ToPage.Asleep -> when (this) {
+        is PageState.Diary -> copy(offline = true, asleep = true)
+        PageState.Denied, PageState.Busy, PageState.Left -> this
+        else -> PageState.Asleep
+    }
     is ToPage.Day -> PageState.Diary(message.day, (this as? PageState.Diary)?.suggestions, offline = false)
     is ToPage.Suggestions -> (this as? PageState.Diary)?.copy(suggestions = message) ?: this
 }
@@ -69,10 +80,22 @@ fun PageState.lost(): PageState = when (this) {
     else -> PageState.Lost
 }
 
+/**
+ * Человек вернулся к отпущенной странице — стучимся снова. Дневник остаётся неживым,
+ * пока не ответит телефон: может, он уже и сам заснул.
+ */
+fun PageState.awake(): PageState = when (this) {
+    is PageState.Diary -> copy(asleep = false)
+    PageState.Asleep -> PageState.Connecting
+    else -> this
+}
+
 /** Что сказать поверх неживого дневника: связь пропала — утешает Масло и говорит, что сделать. */
-fun PageState.Diary.offlineLine(): MascotLine = LOST_LINE
+fun PageState.Diary.offlineLine(): MascotLine = if (asleep) ASLEEP_LINE else LOST_LINE
 
 private val LOST_LINE = MascotLine(Mascot.BUTTER, "Телефон не отвечает. Открой на нём дневник — подключусь сам.")
+
+private val ASLEEP_LINE = MascotLine(Mascot.BUTTER, "Тебя давно не было — я отпустил телефон спать. Тронь мышку или экран — и я снова тут.")
 
 /**
  * Что сказать человеку. Пускает Яйцо — оно и спрашивает на телефоне; пропавшую
@@ -84,6 +107,7 @@ fun PageState.line(): MascotLine? = when (this) {
     PageState.Denied -> MascotLine(Mascot.EGG, "На телефоне сказали «нет». Попросить ещё раз?")
     PageState.Busy -> MascotLine(Mascot.EGG, "В дневник просятся слишком многие. Ответь им на телефоне — и попробуем снова.")
     PageState.Lost -> LOST_LINE
+    PageState.Asleep -> ASLEEP_LINE
     PageState.Left -> MascotLine(Mascot.EGG, "Вышли. Чтобы вернуться, обнови страницу — и пусти браузер на телефоне снова.")
     is PageState.Diary -> if (day.entries.isEmpty()) MascotLine(Mascot.EGG, "Пока пусто. Напиши, что было, — найду.") else null
 }
