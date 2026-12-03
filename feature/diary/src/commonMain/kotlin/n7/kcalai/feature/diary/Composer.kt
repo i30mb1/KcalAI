@@ -498,7 +498,7 @@ private fun HintChips(
                 }
 
                 is ComposerRow.Scanned -> item(key = "scanned:${row.item.candidate?.ref}") {
-                    Chip(first = true) { ResolvedChip(row.item) { onPickScanned(row.item) } }
+                    Chip(first = true) { ResolvedChip(row.item, withGrams = true) { onPickScanned(row.item) } }
                 }
 
                 is ComposerRow.Predictions -> items(
@@ -510,7 +510,7 @@ private fun HintChips(
                 }
 
                 is ComposerRow.Chosen -> item(key = "chosen:${row.item.candidate?.ref}") {
-                    Chip(first = true) { ResolvedChip(row.item) { onPick(row.item) } }
+                    Chip(first = true) { ResolvedChip(row.item, withGrams = true) { onPick(row.item) } }
                 }
 
                 ComposerRow.None -> Unit
@@ -606,11 +606,11 @@ private fun CommandChip(icon: ImageVector, text: String, onClick: () -> Unit) {
 /**
  * Предложение поиска, найденное по коду или вписанное в строку.
  *
- * Выбирают по названию, поэтому калорий на чипсе нет: они видны у записи. Граммы — только угаданные:
- * человек их не называл, и это единственное место, где видно, сколько запишется.
+ * Подсказки выбирают по названию — на них только оно. Граммы [withGrams] — у того, что следующий тап
+ * запишет в дневник: вписанного в строку или найденного по коду. Калории видны у записи.
  */
 @Composable
-private fun ResolvedChip(item: ResolvedItem, onClick: () -> Unit) {
+private fun ResolvedChip(item: ResolvedItem, withGrams: Boolean = false, onClick: () -> Unit) {
     val colors = KcalTheme.colors
     val candidate = item.candidate
 
@@ -633,7 +633,7 @@ private fun ResolvedChip(item: ResolvedItem, onClick: () -> Unit) {
             // Лента подсказок прокручивается вбок, ширина у чипа не ограничена: длинное название — до своей ширины.
             modifier = Modifier.widthIn(max = NAME_MAX_DP.dp),
         )
-        if (item.gramsGuessed) ChipNumbers("· ${formatGrams(item.grams)}", colors.text3)
+        if (withGrams) ChipNumbers("· ${formatGrams(item.grams)}", colors.text3)
     }
 }
 
@@ -646,8 +646,6 @@ private fun ResolvedChip(item: ResolvedItem, onClick: () -> Unit) {
 @Composable
 private fun PredictionChip(candidate: FoodCandidate, onClick: () -> Unit) {
     val colors = KcalTheme.colors
-    val grams = candidate.servingG ?: 0
-
     KcalChip(onClick = onClick, background = colors.surface) {
         Text(
             candidate.displayName,
@@ -658,7 +656,6 @@ private fun PredictionChip(candidate: FoodCandidate, onClick: () -> Unit) {
             // Лента подсказок прокручивается вбок, ширина у чипа не ограничена: длинное название — до своей ширины.
             modifier = Modifier.widthIn(max = NAME_MAX_DP.dp),
         )
-        ChipNumbers("· ${formatGrams(grams)}", colors.text3)
     }
 }
 

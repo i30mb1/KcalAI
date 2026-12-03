@@ -139,9 +139,9 @@ fun Composer(diary: PageState.Diary, link: PhoneLink) {
         }
         // Подсказки встают над полем, когда есть что подсказать, — и лента над ними уступает место.
         if (pick != null) {
-            val grams = gramsTypedAfter(pick.item.name, input)
             Row {
-                SuggestionChip(pick.item.copy(grams = grams ?: pick.item.grams, guessed = grams == null), chosen = true, onClick = { record(pick) })
+                val grams = gramsTypedAfter(pick.item.name, input) ?: pick.item.grams
+                SuggestionChip(pick.item, chosen = true, grams = grams, onClick = { record(pick) })
             }
         } else if (found.isNotEmpty() || diary.nothingFor(input)) {
             FlowRow(
@@ -213,11 +213,11 @@ fun Composer(diary: PageState.Diary, link: PhoneLink) {
 private class Chosen(val query: String, val index: Int, val item: WebSuggestion)
 
 /**
- * Подсказка: название, а порция — только угаданная. Выбирают по названию, калории видны у записи.
- * Выбранная — тёмная, с ↵.
+ * Подсказка — одно название: выбирают по нему. Граммы [grams] — у вписанной в строку: Enter запишет
+ * её в дневник. Калории видны у записи. Выбранная — тёмная, с ↵.
  */
 @Composable
-private fun SuggestionChip(item: WebSuggestion, chosen: Boolean, onClick: () -> Unit) {
+private fun SuggestionChip(item: WebSuggestion, chosen: Boolean, grams: Int? = null, onClick: () -> Unit) {
     val colors = KcalTheme.colors
     val ink = if (chosen) colors.onBubble else colors.text
     Row(
@@ -235,9 +235,9 @@ private fun SuggestionChip(item: WebSuggestion, chosen: Boolean, onClick: () -> 
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.widthIn(max = 280.dp),
         )
-        if (item.guessed) {
+        if (grams != null) {
             Text(
-                "· ${formatGrams(item.grams)}",
+                "· ${formatGrams(grams)}",
                 style = KcalTheme.type.time,
                 color = if (chosen) colors.onBubble2 else colors.text3,
                 maxLines = 1,
