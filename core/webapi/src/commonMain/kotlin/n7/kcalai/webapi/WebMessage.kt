@@ -17,7 +17,6 @@ import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.doubleOrNull
 import kotlinx.serialization.json.longOrNull
 import kotlinx.serialization.json.put
-import n7.kcalai.model.Foil
 import n7.kcalai.model.FiberTotal
 import n7.kcalai.model.GoalMacros
 import n7.kcalai.model.Mascot
@@ -287,8 +286,6 @@ data class WebEntry(
     val full: String? = null,
     /** Сам продукт — цифры на 100 г, чтобы его поправить; `null` у блюда: оно складывается из своих продуктов. */
     val per100: Nutriments? = null,
-    /** Фольга плашки, если запись — своё блюдо. */
-    val foil: Foil = Foil.BAND,
 ) {
     val totals: NutrimentTotals get() = NutrimentTotals(kcal, protCg, fatCg, carbCg)
 
@@ -495,7 +492,6 @@ private fun WebEntry.toJson() = buildJsonObject {
             }
         })
     }
-    if (foil != Foil.BAND) put("foil", foil.name)
 }
 
 private fun WebDaySummary.toJson() = buildJsonObject {
@@ -669,7 +665,6 @@ private fun JsonObject.toEntry(): WebEntry? = WebEntry(
             removed = (part["removed"] as? JsonPrimitive)?.booleanOrNull == true,
         )
     },
-    foil = Foil.of(text("foil")),
 )
 
 private fun JsonObject.toSummary(): WebDaySummary? = WebDaySummary(

@@ -103,7 +103,7 @@ class DishTest {
         vm.onEditEntry(dish)
         advanceUntilIdle()
 
-        vm.onSaveDishParts(dish, "Гречка с курицей", grams = listOf(200, 100), foil = n7.kcalai.model.Foil.BAND)
+        vm.onSaveDishParts(dish, "Гречка с курицей", grams = listOf(200, 100))
         advanceUntilIdle()
 
         val sheet = assertIs<Overlay.EditEntry>(vm.state.value.overlay)
@@ -117,26 +117,13 @@ class DishTest {
         val buckwheat = harness.addEntry("Гречка", grams = 200, meal = MealType.LUNCH, minutesAgo = 20)
         val chicken = harness.addEntry("Куриная грудка", grams = 150, meal = MealType.LUNCH, minutesAgo = 19, kcal100 = 165)
         val vm = screen()
-        backgroundScope.launch { vm.dishFoils.collect {} }
-        assertEquals(emptyMap(), vm.dishFoils.value)
+        backgroundScope.launch { vm.dishIds.collect {} }
+        assertEquals(emptySet(), vm.dishIds.value)
 
         vm.onSaveDish(listOf(buckwheat, chicken), "Гречка с курицей")
         advanceUntilIdle()
 
-        assertEquals(listOf(n7.kcalai.model.Foil.BAND), vm.dishFoils.value.values.toList())
-    }
-
-    /** Фольгу выбирают в правке блюда — плашка в ленте сразу ею. */
-    @Test
-    fun `фольга из правки блюда — у его плашки в ленте`() = runTest(dispatcher) {
-        val vm = screen()
-        backgroundScope.launch { vm.dishFoils.collect {} }
-        val dish = savedDish(vm)
-
-        vm.onSaveDishParts(dish, "Гречка с курицей", listOf(200, 150), n7.kcalai.model.Foil.STAMP)
-        advanceUntilIdle()
-
-        assertEquals(listOf(n7.kcalai.model.Foil.STAMP), vm.dishFoils.value.values.toList())
+        assertEquals(1, vm.dishIds.value.size)
     }
 
     private suspend fun TestScope.savedDish(vm: DiaryViewModel): n7.kcalai.database.DiaryEntryEntity {

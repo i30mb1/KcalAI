@@ -329,7 +329,6 @@ abstract class AppGraph {
                 stepsGoal = mascotBrain.profile.map { StepsSettings(it.stepsGoalOrDefault, it.heightCm) },
                 saveSteps = mascotBrain::setSteps,
                 dishParts = dishRepository::partsOf,
-                dishFoil = dishRepository::foilOf,
                 togglePart = { entry, index -> dishRepository.togglePart(entry, index) },
                 keepDish = { entries, name ->
                     val now = Clock.System.now()

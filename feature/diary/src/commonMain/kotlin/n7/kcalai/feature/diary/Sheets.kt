@@ -1,6 +1,5 @@
 package n7.kcalai.feature.diary
 
-import n7.kcalai.model.Foil
 import n7.kcalai.model.MascotLine
 import n7.kcalai.model.NAME_DISH_LINE
 import n7.kcalai.model.DishPart
@@ -100,7 +99,6 @@ import n7.kcalai.model.formatCentigrams
 import n7.kcalai.model.parseFoodRef
 import n7.kcalai.model.title
 import n7.kcalai.personal.TdeeEstimate
-import n7.kcalai.ui.FoilPicker
 import n7.kcalai.ui.CapsLabel
 import n7.kcalai.ui.KcalChip
 import androidx.compose.foundation.layout.widthIn
@@ -506,7 +504,7 @@ fun EntrySheet(
     onSave: (grams: Int, meal: MealType, name: String) -> Unit,
     /** Поправить продукт; [shortName] — короткое имя из его правки, `null` — поля не было. */
     onSaveProduct: (name: String, per100: Nutriments, shortName: String?) -> Unit,
-    onSaveDish: (name: String, grams: List<Int>, foil: Foil) -> Unit,
+    onSaveDish: (name: String, grams: List<Int>) -> Unit,
     onDelete: () -> Unit,
     onDismiss: () -> Unit,
     /** Справочная клетчатка продукта по названию — для пустого поля в его правке. */
@@ -538,8 +536,8 @@ fun EntrySheet(
         if (productMode && dish != null) {
             DishEditor(
                 dish = dish,
-                onSave = { name, parts, foil ->
-                    onSaveDish(name, parts, foil)
+                onSave = { name, parts ->
+                    onSaveDish(name, parts)
                     productMode = false
                 },
                 onBack = { productMode = false },
@@ -808,15 +806,13 @@ private fun PortionChip(text: String, selected: Boolean, onClick: () -> Unit) {
 internal fun dishLine(dish: Dish): String = dish.parts.joinToString("  ·  ") { "${it.name} ${it.grams}" }
 
 /**
- * Правка блюда: название, фольга плашки и граммы составляющих. Ноль убирает продукт. Яйцо говорит, что
- * прошлые дни останутся как были: дневник хранит снимки. Фольга — рядом живых образцов, тап выбирает.
+ * Правка блюда: название и граммы составляющих. Ноль убирает продукт. Яйцо говорит, что прошлые дни
+ * останутся как были: дневник хранит снимки.
  */
 @Composable
-private fun DishEditor(dish: Dish, onSave: (name: String, grams: List<Int>, foil: Foil) -> Unit, onBack: () -> Unit) {
+private fun DishEditor(dish: Dish, onSave: (name: String, grams: List<Int>) -> Unit, onBack: () -> Unit) {
     val colors = KcalTheme.colors
-    var name by rememberSaveable(dish) { mutableStateOf(dish.name) }
-    var foil by rememberSaveable(dish) { mutableStateOf(dish.foil) }
-    val tilt = rememberTilt()
+    var name by remember(dish) { mutableStateOf(dish.name) }
     val grams = remember(dish) { mutableStateListOf(*dish.parts.map { it.grams.toString() }.toTypedArray()) }
     val values = grams.map { it.toIntOrNull() ?: 0 }
     val ready = name.isNotBlank() && values.any { it > 0 }
@@ -824,7 +820,6 @@ private fun DishEditor(dish: Dish, onSave: (name: String, grams: List<Int>, foil
     Column {
         SheetSpeech(DISH_SPEECH, Modifier.padding(bottom = 14.dp))
         NameField(name, onValueChange = { name = it })
-        FoilPicker(selected = foil, tilt = tilt, onPick = { foil = it }, modifier = Modifier.padding(top = 10.dp, bottom = 3.dp))
         dish.parts.forEachIndexed { index, part ->
             Row(
                 modifier = Modifier
@@ -872,7 +867,7 @@ private fun DishEditor(dish: Dish, onSave: (name: String, grams: List<Int>, foil
             WideButton(
                 text = "Сохранить",
                 enabled = ready,
-                onClick = { if (ready) onSave(name, values, foil) },
+                onClick = { if (ready) onSave(name, values) },
                 modifier = Modifier.weight(1f),
             )
         }

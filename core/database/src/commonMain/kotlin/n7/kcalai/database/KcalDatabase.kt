@@ -1,6 +1,8 @@
 package n7.kcalai.database
 
 import androidx.room.AutoMigration
+import androidx.room.DeleteTable
+import androidx.room.migration.AutoMigrationSpec
 import androidx.room.Database
 import androidx.room.ConstructedBy
 import androidx.room.RoomDatabaseConstructor
@@ -30,7 +32,6 @@ import kotlinx.coroutines.IO
         WalkEntity::class,
         DishPartEntity::class,
         EntryPartEntity::class,
-        DishLookEntity::class,
     ],
     version = KCAL_DB_VERSION,
     exportSchema = true,
@@ -69,8 +70,10 @@ import kotlinx.coroutines.IO
         AutoMigration(from = 19, to = 20),
         // Короткое имя у своих продуктов, кэша сети и вкладов — новые столбцы, у прежних его нет.
         AutoMigration(from = 20, to = 21),
-        // Фольга своих блюд — новая таблица; у прежних блюд строки нет, они полосой, как были.
+        // Фольга своих блюд — новая таблица (попробовали и откатили, см. specs/2026-12-03-dish-foil-todo.md).
         AutoMigration(from = 21, to = 22),
+        // Фольгу откатили — её таблица уходит; блюда и дневник не трогаются.
+        AutoMigration(from = 22, to = 23, spec = DropDishLook::class),
     ],
 )
 @ConstructedBy(KcalDatabaseConstructor::class)
@@ -91,7 +94,7 @@ abstract class KcalDatabase : RoomDatabase() {
 }
 
 /** Версия схемы базы. Константой — её читают тесты обновления и выгрузки схемы. */
-const val KCAL_DB_VERSION = 22
+const val KCAL_DB_VERSION = 23
 
 /** Реализацию для каждой платформы генерирует Room. */
 @Suppress("KotlinNoActualForExpect")
@@ -125,3 +128,7 @@ internal fun RoomDatabase.Builder<KcalDatabase>.configured(): KcalDatabase =
         .setQueryCoroutineContext(Dispatchers.IO)
         .fallbackToDestructiveMigrationOnDowngrade(dropAllTables = true)
         .build()
+
+/** Таблица фольги блюд — была в версии 22, фольгу откатили. */
+@DeleteTable(tableName = "dish_look")
+class DropDishLook : AutoMigrationSpec

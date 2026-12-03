@@ -62,7 +62,6 @@ import n7.kcalai.mascot.awaitsAnswer
 import n7.kcalai.mascot.isNight
 import n7.kcalai.mascot.question
 import n7.kcalai.mascot.voice.Topic
-import n7.kcalai.model.Foil
 import n7.kcalai.model.lineIsName
 import n7.kcalai.model.DEFAULT_STEPS_GOAL
 import n7.kcalai.model.EntrySource
@@ -535,9 +534,9 @@ class DiaryViewModel(
     /** Запись, что сейчас рассыпается на экране перед удалением. */
     private val vanishing = MutableStateFlow<Long?>(null)
 
-    /** Свои продукты, которые блюда, и их фольга: плашки в ленте под плёнкой и стопкой. */
-    val dishFoils: StateFlow<Map<Long, Foil>> = dishes?.observe()?.stateIn(viewModelScope, SharingStarted.Eagerly, emptyMap())
-        ?: MutableStateFlow(emptyMap())
+    /** Свои продукты, которые блюда: их плашки в ленте под плёнкой и стопкой. */
+    val dishIds: StateFlow<Set<Long>> = dishes?.observeIds()?.stateIn(viewModelScope, SharingStarted.Eagerly, emptySet())
+        ?: MutableStateFlow(emptySet())
 
     private val openDish = MutableStateFlow<OpenDish?>(null)
 
@@ -1699,13 +1698,13 @@ class DiaryViewModel(
     }
 
     /**
-     * Поправили блюдо из записи: название, вес составляющих и фольгу. Шит остаётся открытым уже с ним — как
+     * Поправили блюдо из записи: название и вес составляющих. Шит остаётся открытым уже с ним — как
      * после правки продукта.
      */
-    fun onSaveDishParts(entry: DiaryEntryEntity, name: String, grams: List<Int>, foil: Foil) {
+    fun onSaveDishParts(entry: DiaryEntryEntity, name: String, grams: List<Int>) {
         val known = dishes ?: return
         viewModelScope.launch {
-            val edited = known.update(entry, name, grams, foil) ?: return@launch
+            val edited = known.update(entry, name, grams) ?: return@launch
             overlay.value = Overlay.EditEntry(edited, edited.dateEpochDay != today, known.dishOf(edited))
             refreshOpen(edited)
         }
