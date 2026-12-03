@@ -133,6 +133,12 @@ export const world = {
       prop: { hue: 34, sat: 0.85, tint: '#4d7468', amount: 0.36, gain: 1.5, lift: 0.4, mul: 0.92, keepWater: 0.7 },
       path: { color: '#c2b187', edge: '#5d5b3e', amount: 0.75, edgeAmount: 0.3 }, // pine-needle track: the one warm line in the teal wood
     },
+    // KcalAI: огород — сочная трава между грядками, тропинки из рыхлой земли; фетр печатается своим цветом
+    ogorod: {
+      ground: { hue: 6, sat: 1.12, tint: '#93b85a', amount: 0.32, gain: 1.4, lift: 0.5, keepWater: 0.9 },
+      prop: { sat: 0.95, tint: '#a6b86a', amount: 0.1, gain: 1.0, lift: 0.4, keepWater: 0.9 },
+      path: { color: '#9c7048', edge: '#6b4a2e', amount: 0.9, edgeAmount: 0.35 },
+    },
   },
 };
 

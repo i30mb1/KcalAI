@@ -70,11 +70,14 @@ export function finish(cv, pad) {
 
 /**
  * Лист видов [skins] (номера) и таблица переездов — для шейдера плиток.
- * @return { sheet: DataTexture, table: DataTexture, scale: [атлас w, h, лист w, h] } или null, если нечего печатать
+ * [sheets] — атласы миров дня целиком ({ key, data, width, height }, kcal/worlds/index.js): встают в лист под видами,
+ * их карточки печатаются из листа напрямую (см. kcal/worlds/cards.js).
+ * @return { sheet: DataTexture, table: DataTexture, scale: [атлас w, h, лист w, h], at: { key: { x, y, W, H } } }
+ *   или null, если нечего печатать
  */
-export async function buildSkins(skins, THREE, art) {
+export async function buildSkins(skins, THREE, art, sheets = []) {
   const meta = await atlasMeta();
-  if (!meta || !skins.length) return null;
+  if (!meta || (!skins.length && !sheets.length)) return null;
   const t0 = performance.now();
   const items = [];
   for (const skin of skins) for (const [name, draw] of Object.entries(SKINS[skin] || {})) {
@@ -82,7 +85,7 @@ export async function buildSkins(skins, THREE, art) {
     const [x, y, w, h] = s.rect;
     items.push({ skin, x, y, w, h, px: finish(paintSprite(draw, w, h, s.outline), PAD) });
   }
-  if (!items.length) return null;
+  if (!items.length && !sheets.length) return null;
   // полки: по высоте сверху вниз, слева направо
   items.sort((a, b) => b.px.height - a.px.height);
   let cx = 0, cy = 0, row = 0;
@@ -90,11 +93,19 @@ export async function buildSkins(skins, THREE, art) {
     if (cx + it.px.width > SHEET_W) { cx = 0; cy += row; row = 0; }
     it.dx = cx; it.dy = cy; cx += it.px.width; row = Math.max(row, it.px.height);
   }
-  const H = cy + row;
+  let H = cy + row;
+  const at = {};
+  for (const s of sheets) { at[s.key] = { x: 0, y: H }; H += s.height; }
+  H = Math.max(4, H);
   const buf = new Uint8Array(SHEET_W * H * 4);
   for (const it of items) {
     const { data, width, height } = it.px;
     for (let r = 0; r < height; r++) buf.set(data.subarray(r * width * 4, (r + 1) * width * 4), ((it.dy + r) * SHEET_W + it.dx) * 4);
+  }
+  for (const s of sheets) {
+    const y0 = at[s.key].y;
+    for (let r = 0; r < s.height; r++) buf.set(s.data.subarray(r * s.width * 4, (r + 1) * s.width * 4), ((y0 + r) * SHEET_W) * 4);
+    Object.assign(at[s.key], { W: SHEET_W, H });
   }
   const sheet = new THREE.DataTexture(buf, SHEET_W, H, THREE.RGBAFormat);
   for (const k of ['colorSpace', 'wrapS', 'wrapT', 'anisotropy']) if (art) sheet[k] = art[k];
@@ -102,7 +113,7 @@ export async function buildSkins(skins, THREE, art) {
   sheet.minFilter = THREE.LinearMipmapLinearFilter; sheet.magFilter = THREE.LinearFilter;
   sheet.needsUpdate = true;
   // таблица: строка вида (номер - 1), по месту — два текселя: прямоугольник в атласе (px) и сдвиг в лист (px)
-  const rows = Math.max(...skins);
+  const rows = Math.max(1, ...skins);
   const tab = new Float32Array(SKIN_MAX * 2 * rows * 4);
   const used = new Array(rows).fill(0);
   for (const it of items) {
@@ -114,5 +125,6 @@ export async function buildSkins(skins, THREE, art) {
   const table = new THREE.DataTexture(tab, SKIN_MAX * 2, rows, THREE.RGBAFormat, THREE.FloatType);
   table.minFilter = table.magFilter = THREE.NearestFilter; table.generateMipmaps = false; table.needsUpdate = true;
   console.info(`[kcal] виды печати ${skins.join(', ')}: ${items.length} мест, лист ${SHEET_W}x${H}, ${Math.round(performance.now() - t0)} мс`);
-  return { sheet, table, scale: [meta.size[0], meta.size[1], SHEET_W, H] };
+  for (const k in at) at[k].H = H;
+  return { sheet, table, scale: [meta.size[0], meta.size[1], SHEET_W, H], at };
 }

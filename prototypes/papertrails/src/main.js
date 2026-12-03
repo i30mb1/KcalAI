@@ -23,6 +23,7 @@ import { createAnimals } from './life/animals.js';
 import { createGame } from './game/index.js';
 import { createViews } from './camera/views.js';
 import { buildSkins } from '../kcal/skins.js';
+import { loadWorldSheets, installWorldTiles } from '../kcal/worlds/index.js';
 import { dayGoal, todayScenes } from '../kcal/scenes.js';
 import { setScenes } from './core/biomes.js';
 // Allocation-free two-dimensional length.
@@ -53,7 +54,10 @@ async function boot() {
   const goal = dayGoal();
   setScenes(scenes.map((sc) => ({ biome: sc.biomeIndex, skin: sc.skin })), goal);
   window.KcalRoute = { lands: scenes.map((sc) => sc.short), goal }; // KcalAI: тропа слева от дневника (kcal/trail.js)
-  const skins = await buildSkins([...new Set(scenes.map((sc) => sc.skin).filter(Boolean))], THREE, assets.textures && assets.textures.art);
+  // KcalAI: миры дня в дороге (kcal/worlds/): их атласы — в лист видов, их плитки — в загрузчик
+  const worldSheets = await loadWorldSheets(scenes.map((sc) => sc.biomeIndex)).catch((err) => { console.warn('[kcal] атлас мира', err); return []; });
+  const skins = await buildSkins([...new Set(scenes.map((sc) => sc.skin).filter(Boolean))], THREE, assets.textures && assets.textures.art, worldSheets);
+  if (skins && worldSheets.length) installWorldTiles(assets, worldSheets, skins.at);
   if (skins) {
     paperUniforms.uPaperArtSkin.value = skins.sheet;
     paperUniforms.uSkinTable.value = skins.table;

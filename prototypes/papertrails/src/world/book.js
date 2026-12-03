@@ -331,7 +331,7 @@ export function createBook({ scene, assets, wfc, materials, quality }) {
       data[i * 4] = mi === undefined ? fallbackIndex : mi;
       // bits 0-1 rot, bits 2-4 biome, bit 5 = the tile carries a printed road (look pass: per-biome path tone)
       data[i * 4 + 1] = (((cell.rot % 4) + 4) % 4) | (biomeIndexOf(cell) << 2) | (cell.tags && cell.tags.includes('path') ? 32 : 0)
-        | (mi !== undefined && mi < FEN_N && cell.biome === 'desert' ? 192 : mi !== undefined && mi < VAR_N && (cell.biome === 'desert' || cell.biome === 'snow') ? 64 : VAR_N && (cell.model === 'meadow' || cell.model === 'meadow_flowers') && hayHidden(cx, cz) ? 128 : 0);
+        | (mi !== undefined && mi < FEN_N && cell.biome === 'desert' ? 192 : mi !== undefined && mi < VAR_N && (cell.biome === 'desert' || cell.biome === 'snow' || cell.biome === 'ogorod') ? 64 : VAR_N && (cell.model === 'meadow' || cell.model === 'meadow_flowers') && hayHidden(cx, cz) ? 128 : 0);
       ink[i] = 0; twin[i] = 1; mark[i] = 0; hold[i] = 0;
       data[i * 4 + 2] = 255; data[i * 4 + 3] = 0;
       cellTex.needsUpdate = true;

@@ -346,7 +346,8 @@ export async function loadAssets({ materials, renderer, quality } = {}) {
   }
   for (const id of MODEL_IDS) {
     if (!protos.has(id)) {
-      if (tilesGltf) warn('tile', id, 'missing in tiles.glb - placeholder');
+      // KcalAI: плитки миров дня (MODELS[id].kcal) собирает kcal/worlds/ после загрузки — до того заглушка
+      if (tilesGltf && !MODELS[id].kcal) warn('tile', id, 'missing in tiles.glb - placeholder');
       protos.set(id, buildPlaceholderTile(id, materials));
     }
   }
@@ -379,6 +380,8 @@ export async function loadAssets({ materials, renderer, quality } = {}) {
   const source = fromGltf === n && travFromGltf ? 'gltf' : (fromGltf === 0 && !travFromGltf ? 'placeholder' : 'mixed');
   const warned = new Set();
   return {
+    /** KcalAI: прототип плитки, собранный кодом (kcal/worlds/) — до создания мира. */
+    setTilePrototype(modelId, node) { protos.set(modelId, node); },
     /** Shared prototype (do NOT mutate or add to the scene): use getTilePrototype(id).clone(true). */
     getTilePrototype(modelId) {
       const p = protos.get(modelId);

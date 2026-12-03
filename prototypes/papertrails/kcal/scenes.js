@@ -14,6 +14,7 @@ export const SCENES = [
   { id: 'snow', label: 'Снег', short: 'Снег', biome: 'snow', skin: 0 },
   { id: 'blossom', label: 'Цветущий сад', short: 'Сад', biome: 'blossom', skin: 0 },
   { id: 'pinewood', label: 'Хвойный лес', short: 'Лес', biome: 'pinewood', skin: 0 },
+  { id: 'ogorod', label: 'Огород', short: 'Огород', biome: 'ogorod', skin: 0 },
 ];
 const DEFAULT = ['field', 'dairy', 'desert', 'blossom', 'pinewood'];
 
@@ -51,6 +52,10 @@ export function dayGoal() {
 export function todayScenes() {
   // Демо (?demo) показывает все земли сразу, по порядку.
   if (/[?&]demo/.test(location.search)) return SCENES.map((sc) => ({ ...sc, biomeIndex: BIOME_INDEX[sc.biome] }));
+  // ?scene=ogorod — одна сцена на весь день (проверка мира)
+  const one = new URLSearchParams(location.search).get('scene');
+  const only = one && SCENES.find((sc) => sc.id === one);
+  if (only) return [{ ...only, biomeIndex: BIOME_INDEX[only.biome] }];
   const scenes = chosenScenes();
   const now = new Date();
   const day = Math.floor((now.getTime() - now.getTimezoneOffset() * 60000) / 86400000);

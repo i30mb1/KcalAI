@@ -47,7 +47,8 @@ const OPT_T = new Uint8Array(NO);
 const MASK_LO = new Int32Array(12); // [dir*3 + socket] -> options having that socket on that side
 const MASK_HI = new Int32Array(12);
 const MASK_EX = new Int32Array(12); // biome pass: third word (options 64..95)
-if (NO > 96) throw new Error('wfc: more than 96 solver options (' + NO + '); widen the domain bitmask');
+const MASK_E2 = new Int32Array(12); // KcalAI: fourth word (options 96..127) — свои плитки миров дня
+if (NO > 128) throw new Error('wfc: more than 128 solver options (' + NO + '); widen the domain bitmask');
 const PATH_BITS = new Uint8Array(NO); // path sockets of an option as a 4-bit mask
 for (let o = 0; o < NO; o++) {
   OPT_T[o] = OPTIONS[o].t;
@@ -56,7 +57,8 @@ for (let o = 0; o < NO; o++) {
     SIG[o * 4 + d] = s;
     if (o < 32) MASK_LO[d * 3 + s] |= 1 << o;
     else if (o < 64) MASK_HI[d * 3 + s] |= 1 << (o - 32);
-    else MASK_EX[d * 3 + s] |= 1 << (o - 64);
+    else if (o < 96) MASK_EX[d * 3 + s] |= 1 << (o - 64);
+    else MASK_E2[d * 3 + s] |= 1 << (o - 96);
     if (s === P) PATH_BITS[o] |= BIT[d];
   }
 }
@@ -68,7 +70,7 @@ for (const o of OPTIONS) if (o.sig.every((s) => s === G)) IS_FILLER[o.t] = 1;
 // fixer (biome pass): the biome-pass fillers follow the same low-frequency fields as the old ones, so trees mass into
 // groves and open tiles into clearings instead of an even scatter. 1 = dense trees, 2 = open ground, 3 = dunes / relief.
 const NEW_KIND = new Uint8Array(NT);
-for (const [id, k] of [['desert_cacti', 1], ['snow_pines', 1], ['blossom_orchard', 1], ['deep_pines', 1], ['snow_drifts', 2], ['blossom_garden', 2], ['mushroom_glade', 2], ['fallen_log', 2], ['desert_dunes', 3], ['desert_dunes_b', 3], ['desert_dunes_c', 3]]) if (T[id] !== undefined) NEW_KIND[T[id]] = k;
+for (const [id, k] of [['desert_cacti', 1], ['snow_pines', 1], ['blossom_orchard', 1], ['deep_pines', 1], ['snow_drifts', 2], ['blossom_garden', 2], ['mushroom_glade', 2], ['fallen_log', 2], ['desert_dunes', 3], ['desert_dunes_b', 3], ['desert_dunes_c', 3], ['ogorod_orchard', 1], ['ogorod_beds', 2], ['ogorod_beds_b', 2]]) if (T[id] !== undefined) NEW_KIND[T[id]] = k;
 // composition pass: landmarks are rare and stand in a clearing (see pick()); tree masses keep away from them
 const IS_LM = new Uint8Array(NT); // any 'landmark' tile
 const IS_CLEAR = new Uint8Array(NT); // landmarks that want open ground around them
@@ -77,15 +79,15 @@ const IS_OPEN = new Uint8Array(NT); // low, open fillers that make a clearing
 const IS_MASS = new Uint8Array(NT); // one-layout fillers that wallpaper when laid side by side
 for (let t = 0; t < NT; t++) if ((TILES[t].tags || []).includes('landmark')) IS_LM[t] = 1;
 for (const id of ['church', 'manor', 'market_square', 'barn_farm', 'windmill', 'blossom_gazebo', 'watchtower', 'desert_ruin']) if (T[id] !== undefined) IS_CLEAR[T[id]] = 1;
-for (const id of ['forest', 'grove', 'blossom_orchard', 'deep_pines', 'snow_pines', 'hills']) if (T[id] !== undefined) IS_TREES[T[id]] = 1;
-for (const id of ['meadow', 'meadow_flowers', 'blossom_garden', 'snow_drifts']) if (T[id] !== undefined) IS_OPEN[T[id]] = 1;
+for (const id of ['forest', 'grove', 'blossom_orchard', 'deep_pines', 'snow_pines', 'hills', 'ogorod_orchard']) if (T[id] !== undefined) IS_TREES[T[id]] = 1;
+for (const id of ['meadow', 'meadow_flowers', 'blossom_garden', 'snow_drifts', 'ogorod_beds', 'ogorod_beds_b']) if (T[id] !== undefined) IS_OPEN[T[id]] = 1;
 for (const id of ['hills', 'rocks', 'deep_pines', 'desert_dunes', 'desert_dunes_b', 'desert_dunes_c']) if (T[id] !== undefined) IS_MASS[T[id]] = 1;
 // integrator (round 3): village, village_b and village_green are ONE hamlet family for the settlement factor, the
 // clustering bonus and the run limit in computeWeights() / pick(), so the variants gather into 3-4 cottage hamlets.
 // KcalAI: на самой дороге прогулки — только чистая дорога: прямая, перекрёстки улочек и мост. Улицы с домами, рынки,
 // хутора и фонарь у обочины встают по сторонам, а не на пути героя.
 const LANE_OK = new Uint8Array(NT);
-for (const id of ['path_straight', 'path_t', 'path_cross', 'bridge']) LANE_OK[T[id]] = 1;
+for (const id of ['path_straight', 'path_t', 'path_cross', 'bridge', 'ogorod_lane', 'ogorod_lane_b']) LANE_OK[T[id]] = 1; // KcalAI: в огороде дорогу героя обступают грядки
 const IS_HAMLET = new Uint8Array(NT);
 for (const id of ['village', 'village_b', 'village_green']) if (T[id] !== undefined) IS_HAMLET[T[id]] = 1;
 const PINEWOOD = BIOMES.indexOf('pinewood');
@@ -95,8 +97,9 @@ const OPT_BY = new Map(OPTIONS.map((o) => [o.tileId + ':' + o.sig.join(''), o.in
 const FALLBACK_OPT = OPT_BY.get(FALLBACK_TILE + ':0000');
 const HI_ALL = NO >= 64 ? -1 : NO > 32 ? (1 << (NO - 32)) - 1 : 0;
 const EX_ALL = NO >= 96 ? -1 : NO > 64 ? (1 << (NO - 64)) - 1 : 0;
-/** Is option o in the 96-bit domain (lo, hi, ex)? */
-const hasBit = (lo, hi, ex, o) => (o < 32 ? (lo >>> o) & 1 : o < 64 ? (hi >>> (o - 32)) & 1 : (ex >>> (o - 64)) & 1);
+const E2_ALL = NO >= 128 ? -1 : NO > 96 ? (1 << (NO - 96)) - 1 : 0;
+/** Is option o in the 128-bit domain (lo, hi, ex, e2)? */
+const hasBit = (lo, hi, ex, e2, o) => (o < 32 ? (lo >>> o) & 1 : o < 64 ? (hi >>> (o - 32)) & 1 : o < 96 ? (ex >>> (o - 64)) & 1 : (e2 >>> (o - 96)) & 1);
 
 const popcnt = (v) => {
   v -= (v >>> 1) & 0x55555555;
@@ -125,6 +128,7 @@ const WL = new Float64Array(NN * NO);
 const domLo = new Int32Array(NN);
 const domHi = new Int32Array(NN);
 const domEx = new Int32Array(NN);
+const domE2 = new Int32Array(NN);
 const res = new Int8Array(NN);
 const ent = new Float64Array(NN);
 const entOk = new Uint8Array(NN);
@@ -135,6 +139,7 @@ const MAX_DEPTH = NN + 2;
 const stLo = new Int32Array(MAX_DEPTH * NN);
 const stHi = new Int32Array(MAX_DEPTH * NN);
 const stEx = new Int32Array(MAX_DEPTH * NN);
+const stE2 = new Int32Array(MAX_DEPTH * NN);
 const stRes = new Int8Array(MAX_DEPTH * NN);
 const stCell = new Int16Array(MAX_DEPTH);
 const stOpt = new Int16Array(MAX_DEPTH);
@@ -857,6 +862,7 @@ export function createWFC({ seed = 1, _weights = null, _fault = 0 } = {}) {
       const lo = domLo[i];
       const hi = domHi[i];
       const ex = domEx[i];
+      const e2 = domE2[i];
       const x = i % N;
       const z = (i / N) | 0;
       for (let d = 0; d < 4; d++) {
@@ -868,15 +874,17 @@ export function createWFC({ seed = 1, _weights = null, _fault = 0 } = {}) {
         let aLo = 0;
         let aHi = 0;
         let aEx = 0;
+        let aE2 = 0;
         for (let s = 0; s < 3; s++) {
-          if ((lo & MASK_LO[d * 3 + s]) | (hi & MASK_HI[d * 3 + s]) | (ex & MASK_EX[d * 3 + s])) { aLo |= MASK_LO[od * 3 + s]; aHi |= MASK_HI[od * 3 + s]; aEx |= MASK_EX[od * 3 + s]; }
+          if ((lo & MASK_LO[d * 3 + s]) | (hi & MASK_HI[d * 3 + s]) | (ex & MASK_EX[d * 3 + s]) | (e2 & MASK_E2[d * 3 + s])) { aLo |= MASK_LO[od * 3 + s]; aHi |= MASK_HI[od * 3 + s]; aEx |= MASK_EX[od * 3 + s]; aE2 |= MASK_E2[od * 3 + s]; }
         }
         const nLo = domLo[j] & aLo;
         const nHi = domHi[j] & aHi;
         const nEx = domEx[j] & aEx;
-        if (nLo !== domLo[j] || nHi !== domHi[j] || nEx !== domEx[j]) {
-          domLo[j] = nLo; domHi[j] = nHi; domEx[j] = nEx; entOk[j] = 0;
-          if ((nLo | nHi | nEx) === 0) { qHead = qTail = 0; inQueue.fill(0); return false; }
+        const nE2 = domE2[j] & aE2;
+        if (nLo !== domLo[j] || nHi !== domHi[j] || nEx !== domEx[j] || nE2 !== domE2[j]) {
+          domLo[j] = nLo; domHi[j] = nHi; domEx[j] = nEx; domE2[j] = nE2; entOk[j] = 0;
+          if ((nLo | nHi | nEx | nE2) === 0) { qHead = qTail = 0; inQueue.fill(0); return false; }
           enqueue(j);
         }
       }
@@ -889,11 +897,12 @@ export function createWFC({ seed = 1, _weights = null, _fault = 0 } = {}) {
     const lo = domLo[i];
     const hi = domHi[i];
     const ex = domEx[i];
+    const e2 = domE2[i];
     const base = i * NO;
     let sum = 0;
     let sl = 0;
     for (let o = 0; o < NO; o++) {
-      if (hasBit(lo, hi, ex, o)) { sum += W[base + o]; sl += WL[base + o]; }
+      if (hasBit(lo, hi, ex, e2, o)) { sum += W[base + o]; sl += WL[base + o]; }
     }
     return Math.log(sum) - sl / sum + rng() * 1e-4;
   }
@@ -905,6 +914,7 @@ export function createWFC({ seed = 1, _weights = null, _fault = 0 } = {}) {
     const lo = domLo[i];
     const hi = domHi[i];
     const ex = domEx[i];
+    const e2 = domE2[i];
     const base = i * NO;
     const x = i % N;
     const z = (i / N) | 0;
@@ -956,7 +966,7 @@ export function createWFC({ seed = 1, _weights = null, _fault = 0 } = {}) {
     let sum = 0;
     for (let o = 0; o < NO; o++) {
       let w = 0;
-      if (hasBit(lo, hi, ex, o)) {
+      if (hasBit(lo, hi, ex, e2, o)) {
         w = W[base + o];
         const t = OPT_T[o];
         // landmarks: one of a kind per chunk, never side by side, spaced out, and not dropped into a tree mass
@@ -1015,7 +1025,7 @@ export function createWFC({ seed = 1, _weights = null, _fault = 0 } = {}) {
     }
     if (!(sum > 0)) { // all soft factors hit zero: fall back to the plain domain
       sum = 0;
-      for (let o = 0; o < NO; o++) { pickW[o] = (hasBit(lo, hi, ex, o)) ? 1 : 0; sum += pickW[o]; }
+      for (let o = 0; o < NO; o++) { pickW[o] = (hasBit(lo, hi, ex, e2, o)) ? 1 : 0; sum += pickW[o]; }
     }
     let r = rng() * sum;
     let last = -1;
@@ -1029,11 +1039,11 @@ export function createWFC({ seed = 1, _weights = null, _fault = 0 } = {}) {
   }
 
   function setSingle(i, o) {
-    domLo[i] = o < 32 ? 1 << o : 0; domHi[i] = o >= 32 && o < 64 ? 1 << (o - 32) : 0; domEx[i] = o >= 64 ? 1 << (o - 64) : 0;
+    domLo[i] = o < 32 ? 1 << o : 0; domHi[i] = o >= 32 && o < 64 ? 1 << (o - 32) : 0; domEx[i] = o >= 64 && o < 96 ? 1 << (o - 64) : 0; domE2[i] = o >= 96 ? 1 << (o - 96) : 0;
     entOk[i] = 0;
   }
-  const singleOf = (i) => (domLo[i] ? 31 - Math.clz32(domLo[i]) : domHi[i] ? 63 - Math.clz32(domHi[i]) : 95 - Math.clz32(domEx[i]));
-  const inDom = (i, o) => hasBit(domLo[i], domHi[i], domEx[i], o);
+  const singleOf = (i) => (domLo[i] ? 31 - Math.clz32(domLo[i]) : domHi[i] ? 63 - Math.clz32(domHi[i]) : domEx[i] ? 95 - Math.clz32(domEx[i]) : 127 - Math.clz32(domE2[i]));
+  const inDom = (i, o) => hasBit(domLo[i], domHi[i], domEx[i], domE2[i], o);
 
   /** One WFC run over the planned chunk. Returns false when the backtrack budget is exhausted. */
   function solve(rng, isOrigin) {
@@ -1044,13 +1054,14 @@ export function createWFC({ seed = 1, _weights = null, _fault = 0 } = {}) {
       let lo = -1;
       let hi = HI_ALL;
       let ex = EX_ALL;
+      let e2 = E2_ALL;
       for (let d = 0; d < 4; d++) {
         const q = req[i * 4 + d];
-        if (q < 0) { lo &= MASK_LO[d * 3 + G] | MASK_LO[d * 3 + P]; hi &= MASK_HI[d * 3 + G] | MASK_HI[d * 3 + P]; ex &= MASK_EX[d * 3 + G] | MASK_EX[d * 3 + P]; } else { lo &= MASK_LO[d * 3 + q]; hi &= MASK_HI[d * 3 + q]; ex &= MASK_EX[d * 3 + q]; }
+        if (q < 0) { lo &= MASK_LO[d * 3 + G] | MASK_LO[d * 3 + P]; hi &= MASK_HI[d * 3 + G] | MASK_HI[d * 3 + P]; ex &= MASK_EX[d * 3 + G] | MASK_EX[d * 3 + P]; e2 &= MASK_E2[d * 3 + G] | MASK_E2[d * 3 + P]; } else { lo &= MASK_LO[d * 3 + q]; hi &= MASK_HI[d * 3 + q]; ex &= MASK_EX[d * 3 + q]; e2 &= MASK_E2[d * 3 + q]; }
       }
-      for (let o = 0; o < NO; o++) if (!(W[i * NO + o] > 0)) { if (o < 32) lo &= ~(1 << o); else if (o < 64) hi &= ~(1 << (o - 32)); else ex &= ~(1 << (o - 64)); }
-      if ((lo | hi | ex) === 0) return false;
-      domLo[i] = lo; domHi[i] = hi; domEx[i] = ex; res[i] = -1; entOk[i] = 0;
+      for (let o = 0; o < NO; o++) if (!(W[i * NO + o] > 0)) { if (o < 32) lo &= ~(1 << o); else if (o < 64) hi &= ~(1 << (o - 32)); else if (o < 96) ex &= ~(1 << (o - 64)); else e2 &= ~(1 << (o - 96)); }
+      if ((lo | hi | ex | e2) === 0) return false;
+      domLo[i] = lo; domHi[i] = hi; domEx[i] = ex; domE2[i] = e2; res[i] = -1; entOk[i] = 0;
       enqueue(i);
     }
     if (isOrigin) {
@@ -1070,7 +1081,7 @@ export function createWFC({ seed = 1, _weights = null, _fault = 0 } = {}) {
       let bestE = Infinity;
       for (let i = 0; i < NN; i++) {
         if (res[i] >= 0) continue;
-        if (popcnt(domLo[i]) + popcnt(domHi[i]) + popcnt(domEx[i]) === 1) { res[i] = singleOf(i); continue; } // decided by propagation
+        if (popcnt(domLo[i]) + popcnt(domHi[i]) + popcnt(domEx[i]) + popcnt(domE2[i]) === 1) { res[i] = singleOf(i); continue; } // decided by propagation
         if (!entOk[i]) { ent[i] = entropy(i, rng); entOk[i] = 1; }
         if (ent[i] < bestE) { bestE = ent[i]; best = i; }
       }
@@ -1079,6 +1090,7 @@ export function createWFC({ seed = 1, _weights = null, _fault = 0 } = {}) {
       stLo.set(domLo, depth * NN);
       stHi.set(domHi, depth * NN);
       stEx.set(domEx, depth * NN);
+      stE2.set(domE2, depth * NN);
       stRes.set(res, depth * NN);
       const o = pick(best, rng);
       stCell[depth] = best;
@@ -1097,12 +1109,13 @@ export function createWFC({ seed = 1, _weights = null, _fault = 0 } = {}) {
         domLo.set(stLo.subarray(depth * NN, depth * NN + NN));
         domHi.set(stHi.subarray(depth * NN, depth * NN + NN));
         domEx.set(stEx.subarray(depth * NN, depth * NN + NN));
+        domE2.set(stE2.subarray(depth * NN, depth * NN + NN));
         res.set(stRes.subarray(depth * NN, depth * NN + NN));
         entOk.fill(0);
         const c = stCell[depth];
         const b = stOpt[depth];
-        if (b < 32) domLo[c] &= ~(1 << b); else if (b < 64) domHi[c] &= ~(1 << (b - 32)); else domEx[c] &= ~(1 << (b - 64));
-        if ((domLo[c] | domHi[c] | domEx[c]) === 0) { ok = false; continue; }
+        if (b < 32) domLo[c] &= ~(1 << b); else if (b < 64) domHi[c] &= ~(1 << (b - 32)); else if (b < 96) domEx[c] &= ~(1 << (b - 64)); else domE2[c] &= ~(1 << (b - 96));
+        if ((domLo[c] | domHi[c] | domEx[c] | domE2[c]) === 0) { ok = false; continue; }
         enqueue(c);
         ok = propagate();
       }

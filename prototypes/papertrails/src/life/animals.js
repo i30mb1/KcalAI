@@ -251,7 +251,7 @@ export function createAnimals({ scene, renderer, world, traveller, daynight, ass
   function resolveAnchor(vig, re, cell, cx, cz, rot, biome, h1, h2, list) {
     const pieces = piecesFor(cell.model, rot & 1);
     if (!pieces.length) return false;
-    const bare = biome === 'desert' || biome === 'snow';
+    const bare = biome === 'desert' || biome === 'snow' || biome === 'ogorod';
     const ox = cx * TILE_SIZE; const oz = cz * TILE_SIZE;
     const c4 = rot === 0 ? 1 : rot === 2 ? -1 : 0; const s4 = rot === 1 ? 1 : rot === 3 ? -1 : 0; // tile (u, v) -> world (u c - v s, u s + v c)
     if (vig === VIG.door) {

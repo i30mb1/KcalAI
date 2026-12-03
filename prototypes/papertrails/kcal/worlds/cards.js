@@ -1,0 +1,153 @@
+// KcalAI: плитки мира дня собираются кодом — не из tiles.glb. Каждая плитка — земля (`base`, взята у исходной плитки
+// с теми же гнёздами: луг, дорога) и стоячие карточки, вырезанные по контуру своего рисунка из атласа мира
+// (tools/pack-world.py). Устройство — как у плиток из Blender: петля (`hinge`, foldAngle, delay, layer) с карточкой,
+// у высоких — крестовина из двух половинок (_xf, _xb), которые складываются к карточке (src/world/fold.js).
+//
+// Печать карточки — из листа видов (kcal/skins.js): координаты печати сдвинуты на +2 по u, это метка «лист видов
+// напрямую» для шейдера плиток (src/world/world.js). Торец карточки — цвет `tone` места.
+import * as THREE from 'three';
+
+const T = 0.016;        // толщина карточки (как в tiles.glb)
+const FIBRE = 2.6;      // волокно бумаги: координаты uv на единицу мира
+const LAYER_STEP = 0.004;
+
+/** Многоугольник [[x, y]...] без повторов подряд и с обходом против часовой. */
+function ccw(pts) {
+  let a = 0;
+  for (let i = 0; i < pts.length; i++) { const p = pts[i], q = pts[(i + 1) % pts.length]; a += p[0] * q[1] - q[0] * p[1]; }
+  return a < 0 ? pts.slice().reverse() : pts;
+}
+
+/** Отрезать от многоугольника часть по одну сторону вертикали u = cut (keep > 0 — правую). */
+function clipU(pts, cut, keep) {
+  const inside = (p) => (p[0] - cut) * keep >= 0;
+  const out = [];
+  for (let i = 0; i < pts.length; i++) {
+    const p = pts[i], q = pts[(i + 1) % pts.length];
+    const pi = inside(p), qi = inside(q);
+    if (pi) out.push(p);
+    if (pi !== qi) { const t = (cut - p[0]) / (q[0] - p[0]); out.push([cut, p[1] + (q[1] - p[1]) * t]); }
+  }
+  return out;
+}
+
+/**
+ * Геометрия карточки: лицо и оборот с печатью, торец цветом места.
+ * @param sprite место атласа мира { rect, outline, tone }; at — где его прямоугольник в листе видов { x, y, W, H }
+ * @param h высота карточки (единицы мира)
+ * @param map (u, v) -> [x, y] в своей системе карточки; по умолчанию x = (u - 0.5) * ширина, y = v * h
+ * @param poly контур (доли места), по умолчанию — весь
+ */
+export function cardGeometry(sprite, at, h, map, poly) {
+  const [rx, ry, rw, rh] = sprite.rect;
+  const w = h * rw / rh;
+  const toXY = map || ((u, v) => [(u - 0.5) * w, v * h]);
+  const pts = ccw(poly || sprite.outline);
+  const xy = pts.map(([u, v]) => toXY(u, v));
+  const tris = THREE.ShapeUtils.triangulateShape(xy.map(([x, y]) => new THREE.Vector2(x, y)), []);
+  const pos = [], nrm = [], uv = [], uv1 = [], col = [], idx = [];
+  const tone = new THREE.Color(sprite.tone || '#c8b89a');
+  const ox = Math.random() * 7, oy = Math.random() * 7;
+  const vert = (x, y, z, nx, ny, nz, u1, v1, c) => {
+    pos.push(x, y, z); nrm.push(nx, ny, nz); uv.push(ox + (x + z) * FIBRE, oy + y * FIBRE); uv1.push(u1, v1);
+    col.push(c.r, c.g, c.b, 1);
+    return pos.length / 3 - 1;
+  };
+  const white = { r: 1, g: 1, b: 1 };
+  for (const side of [1, -1]) {
+    const base = pos.length / 3;
+    for (let i = 0; i < pts.length; i++) {
+      const [u, v] = pts[i];
+      vert(xy[i][0], xy[i][1], side * T / 2, 0, 0, side, 2 + (at.x + rx + u * rw) / at.W, (at.y + ry + (1 - v) * rh) / at.H, white);
+    }
+    for (const [a, b, c] of tris) side > 0 ? idx.push(base + a, base + b, base + c) : idx.push(base + a, base + c, base + b);
+  }
+  // торец: по ребру контура — полоска цвета места (без печати)
+  for (let i = 0; i < xy.length; i++) {
+    const p = xy[i], q = xy[(i + 1) % xy.length];
+    let nx = q[1] - p[1], ny = -(q[0] - p[0]);
+    const L = Math.hypot(nx, ny) || 1; nx /= L; ny /= L;
+    const a = vert(p[0], p[1], T / 2, nx, ny, 0, -1, -1, tone), b = vert(q[0], q[1], T / 2, nx, ny, 0, -1, -1, tone);
+    const c = vert(q[0], q[1], -T / 2, nx, ny, 0, -1, -1, tone), d = vert(p[0], p[1], -T / 2, nx, ny, 0, -1, -1, tone);
+    idx.push(a, d, c, a, c, b);
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute('normal', new THREE.Float32BufferAttribute(nrm, 3));
+  g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+  g.setAttribute('uv1', new THREE.Float32BufferAttribute(uv1, 2));
+  g.setAttribute('color', new THREE.Float32BufferAttribute(col, 4));
+  g.setIndex(idx);
+  g.computeBoundingBox(); g.computeBoundingSphere();
+  return { geometry: g, width: w };
+}
+
+const _m = new THREE.Matrix4();
+/** Половинка крестовины: местная x — вверх, y — от середины карточки вбок, z — толщина (так её складывает fold.js). */
+function halfQuaternion(sign) {
+  // x -> +Y (вверх), y -> sign * +Z родителя, z = x × y
+  const X = new THREE.Vector3(0, 1, 0), Y = new THREE.Vector3(0, 0, sign), Z = new THREE.Vector3().crossVectors(X, Y);
+  return new THREE.Quaternion().setFromRotationMatrix(_m.makeBasis(X, Y, Z));
+}
+
+/**
+ * Петля с карточкой. piece: { s: место, name, x, z, h, ry (градусы), cross, back (true — ложится назад), layer, delay }.
+ */
+function flap(piece, world, at, material) {
+  const sprite = world.sprites[piece.s];
+  if (!sprite) throw new Error('нет места ' + piece.s);
+  const hinge = new THREE.Object3D();
+  hinge.name = piece.name;
+  const lay = piece.back ? -1 : 1;
+  hinge.userData = { hinge: true, foldAngle: lay * (Math.PI / 2 - 0.012), delay: piece.delay, layer: piece.layer };
+  hinge.position.set(piece.x, LAYER_STEP * (piece.layer + 1), piece.z);
+  hinge.rotation.y = THREE.MathUtils.degToRad(piece.ry || 0);
+  const { geometry, width } = cardGeometry(sprite, at, piece.h);
+  const card = new THREE.Mesh(geometry, material);
+  card.name = piece.name + '_card';
+  hinge.add(card);
+  if (piece.cross) {
+    for (const [sign, keep, suffix] of [[1, 1, '_xf'], [-1, -1, '_xb']]) {
+      const half = new THREE.Object3D();
+      half.name = piece.name + suffix;
+      half.userData = { hinge: true, foldAngle: Math.PI / 2, delay: piece.delay, layer: piece.layer };
+      half.quaternion.copy(halfQuaternion(sign));
+      half.position.set(0, 0, sign * T * 0.575);
+      const poly = clipU(sprite.outline, 0.5, keep);
+      // u -> вбок от середины, v -> вверх: местная x = высота, y = расстояние от середины
+      const hg = cardGeometry(sprite, at, piece.h, (u, v) => [v * piece.h, Math.abs(u - 0.5) * width], poly);
+      const m = new THREE.Mesh(hg.geometry, material);
+      m.name = half.name + '_card';
+      half.add(m);
+      hinge.add(half);
+    }
+  }
+  return hinge;
+}
+
+/**
+ * Прототип плитки мира: земля исходной плитки `ground` и карточки recipe.pieces.
+ * @param assets загрузчик (src/assets/loader.js): земля берётся у его прототипа
+ */
+export function buildTile(id, recipe, world, at, assets) {
+  const src = assets.getTilePrototype(recipe.ground);
+  const base = src.getObjectByName('base');
+  const root = new THREE.Group();
+  root.name = id;
+  root.userData.model = id;
+  const b = base.clone(true);
+  b.name = 'base';
+  root.add(b);
+  const material = assets.materials.paper;
+  // раньше встают большие (delay ближе к 1), сверху в сложенном виде — мелкие (layer больше)
+  const pieces = recipe.pieces.map((p, i) => ({ ...p, name: p.name || p.s + '_' + i }));
+  const order = pieces.slice().sort((a, b2) => b2.h - a.h);
+  order.forEach((p, i) => { p.layer = p.layer ?? i; p.delay = p.delay ?? (order.length > 1 ? 1 - i / (order.length - 1) : 1); });
+  for (const p of pieces) {
+    const f = flap(p, world, at, material);
+    f.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
+    root.add(f);
+  }
+  root.updateMatrixWorld(true);
+  return root;
+}

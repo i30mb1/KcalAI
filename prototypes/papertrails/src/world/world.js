@@ -231,7 +231,9 @@ export function createWorld({ scene, assets, wfc, materials, quality }) {
         }
       }
     } }
-  #endif`;
+  #endif
+  // KcalAI: карточки миров дня (kcal/worlds/cards.js) печатаются из листа видов напрямую: метка — u + 2
+  if ( uv1.x > 1.5 ) { vPaperArtUv = uv1 - vec2( 2.0, 0.0 ); vSkin = 1.0; }`;
       let vs = shader.vertexShader;
       if (!vs.includes(stock)) vs = vs.replace('#include <color_vertex>', THREE.ShaderChunk.color_vertex);
       if (!vs.includes(stock)) { console.warn('[world] biome tint hook not applied (unexpected shader)'); return; }
@@ -252,7 +254,7 @@ export function createWorld({ scene, assets, wfc, materials, quality }) {
       fs = fs.includes(anchor) ? fs.replace(anchor, apply + anchor) : fs.replace('#include <color_fragment>', '#include <color_fragment>' + apply);
       shader.fragmentShader = fs;
     };
-    m.customProgramCacheKey = () => (prevKey ? prevKey.call(m) : '') + '|biome-tint-v5';
+    m.customProgramCacheKey = () => (prevKey ? prevKey.call(m) : '') + '|biome-tint-v6';
     m.needsUpdate = true;
   }
 
@@ -902,7 +904,7 @@ export function createWorld({ scene, assets, wfc, materials, quality }) {
       rec.hide = hd; return;
     }
     const name = BIOMES[bi];
-    const dry = name === 'desert' || name === 'snow';
+    const dry = name === 'desert' || name === 'snow' || name === 'ogorod'; // KcalAI: в огороде общие плитки без деревьев и кустов исходного атласа
     let any = false;
     const hide = rec.hideBuf || (rec.hideBuf = new Uint8Array(cls.length));
     for (let i = 0; i < cls.length; i++) {
@@ -1243,7 +1245,7 @@ export function createWorld({ scene, assets, wfc, materials, quality }) {
     let md = dataFor(cell.model);
     if (md.viewDep && (cell.rot & 1)) md = md.odd || (md.odd = analyse(cell.model, 1)); // camera-facing blockers lie along the other tile axis
     if (md.sdf === null || W.biomeCull === false) return md.sdf;
-    if (cell.biome === 'snow') return md.sdfDry;
+    if (cell.biome === 'snow' || cell.biome === 'ogorod') return md.sdfDry;
     if (cell.biome === 'desert') return md.sdfDryNF;
     if ((cell.model === 'meadow' || cell.model === 'meadow_flowers') && hayHidden(cell.x, cell.z)) return md.sdfDry; // hidden hay rick does not block
     return md.sdf;

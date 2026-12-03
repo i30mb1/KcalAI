@@ -119,6 +119,8 @@ export const GRADE = {
     },
   },
 };
+// KcalAI: огород — свет утреннего поля (heartland), свой цвет — у земли и фетра
+GRADE.ogorod = GRADE.heartland;
 
 const isHex = (v) => typeof v === 'string' && v[0] === '#';
 const _c = new THREE.Color();
