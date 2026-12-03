@@ -22,7 +22,6 @@ import n7.kcalai.model.parseFoodRef
 import n7.kcalai.model.FoodRef
 import n7.kcalai.ui.TightFlow
 import androidx.compose.foundation.layout.BoxWithConstraints
-import androidx.compose.ui.text.rememberTextMeasurer
 import n7.kcalai.ui.rememberDust
 import n7.kcalai.ui.dust
 import androidx.compose.ui.platform.LocalDensity
@@ -457,13 +456,16 @@ private fun EntryChip(entry: DiaryEntryEntity, onClick: () -> Unit) {
 @Composable
 private fun OneLineName(variants: List<String>, color: Color, modifier: Modifier = Modifier) {
     val style = KcalTheme.type.chip
-    val measurer = rememberTextMeasurer()
-    BoxWithConstraints(modifier) {
-        val width = constraints.maxWidth
-        val name = remember(variants, width, style) {
-            variants.firstOrNull { measurer.measure(it, style, maxLines = 1, softWrap = false).size.width <= width } ?: variants.last()
-        }
-        Text(name, style = style, color = color, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    // Все варианты в составе, на месте — первый влезший. Не BoxWithConstraints: карточка приёма меряет
+    // ширину по содержимому (IntrinsicSize.Max), а он на такой вопрос роняет приложение.
+    Layout(
+        content = { variants.forEach { Text(it, style = style, color = color, maxLines = 1, overflow = TextOverflow.Ellipsis) } },
+        modifier = modifier,
+    ) { measurables, constraints ->
+        val loose = constraints.copy(minWidth = 0)
+        val fits = measurables.indexOfFirst { it.maxIntrinsicWidth(constraints.maxHeight) <= constraints.maxWidth }
+        val name = measurables[if (fits >= 0) fits else measurables.lastIndex].measure(loose)
+        layout(name.width.coerceAtLeast(constraints.minWidth), name.height) { name.place(0, 0) }
     }
 }
 
