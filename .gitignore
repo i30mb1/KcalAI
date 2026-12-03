@@ -46,3 +46,7 @@ play-service-account.json
 
 # Наброски экранов из обсуждений — рабочий мусор, не история проекта.
 .superpowers/
+prototypes/papertrails/art-src/*/3d/*_tex.glb
+prototypes/papertrails/art-src/*/3d/*_lite.glb
+prototypes/papertrails/art-src/*/3d/*_shape.glb
+prototypes/papertrails/art-src/*/3d-src/cut/

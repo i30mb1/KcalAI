@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<title>Модель — проба</title>
+<link rel="icon" href="data:,">
+<style>html, body { margin: 0; height: 100%; overflow: hidden; background: #e9c79a; } canvas { display: block; }</style>
+<script type="importmap">{ "imports": { "three": "../vendor/three/build/three.module.js", "three/addons/": "../vendor/three/examples/jsm/" } }</script>
+</head>
+<body>
+<!-- Проба моделей «картинка → 3D»: ?src=../art-src/ogorod/3d/x.glb (несколько через запятую), ?clay — без текстуры. -->
+<script type="module">
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+const Q = new URLSearchParams(location.search);
+const srcs = (Q.get('src') || '').split(',').filter(Boolean);
+const r = new THREE.WebGLRenderer({ antialias: true });
+r.setPixelRatio(devicePixelRatio); r.setSize(innerWidth, innerHeight);
+r.toneMapping = THREE.ACESFilmicToneMapping; r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFSoftShadowMap;
+document.body.appendChild(r.domElement);
+const scene = new THREE.Scene(); scene.background = new THREE.Color('#efcf9e');
+const cam = new THREE.PerspectiveCamera(30, innerWidth / innerHeight, 0.05, 50);
+const ground = new THREE.Mesh(new THREE.CircleGeometry(6, 64).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ color: '#8aa556', roughness: 1 }));
+ground.receiveShadow = true; scene.add(ground);
+const sun = new THREE.DirectionalLight('#ffd29a', 3.2); sun.position.set(-3, 3.5, -4); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048);
+Object.assign(sun.shadow.camera, { left: -3, right: 3, top: 3, bottom: -3 }); sun.shadow.radius = 5; scene.add(sun);
+const key = new THREE.DirectionalLight('#fff1dc', 1.4); key.position.set(3, 4, 5); scene.add(key);
+scene.add(new THREE.HemisphereLight('#ffe7c4', '#5b6a30', 1.2));
+const group = new THREE.Group(); scene.add(group);
+const loader = new GLTFLoader();
+const objs = await Promise.all(srcs.map((s) => loader.loadAsync(s + '?v=' + Date.now()).then((g) => g.scene)));
+objs.forEach((o, i) => {
+  const box = new THREE.Box3().setFromObject(o), size = box.getSize(new THREE.Vector3()), c = box.getCenter(new THREE.Vector3());
+  const k = 1.4 / size.y;
+  o.scale.setScalar(k); o.position.set((i - (objs.length - 1) / 2) * 2.4 - c.x * k, -box.min.y * k, -c.z * k);
+  o.traverse((m) => { if (m.isMesh) { m.castShadow = m.receiveShadow = true;
+    if (!Q.has('clay') && m.geometry.attributes.color) m.material = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95 });
+    else if (Q.has('clay') || !m.material.map) m.material = new THREE.MeshStandardMaterial({ color: '#e0b48a', roughness: 0.9 });
+    else { m.material.roughness = 0.95; m.material.metalness = 0; } } });
+  group.add(o);
+});
+const t0 = performance.now();
+r.setAnimationLoop(() => {
+  const a = Q.has('still') ? 0.5 : (performance.now() - t0) / 4000;
+  const d = 3.4 + objs.length * 0.6;
+  cam.position.set(Math.sin(a) * d, 1.4, Math.cos(a) * d); cam.lookAt(0, 0.6, 0);
+  r.render(scene, cam);
+});
+</script>
+</body>
+</html>
