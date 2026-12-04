@@ -6,6 +6,7 @@ import * as THREE from 'three';
 import { campStories, nearestHouse, pickStory, placeStories, stage, walkStories } from './story-math.js';
 import { biomeAt } from '../src/core/biomes.js';
 import { banner } from './events.js';
+import { eventCard, hasEventArt } from './event-art.js';
 import { gait } from './friends.js';
 import { laneX } from './lane.js';
 
@@ -365,20 +366,24 @@ function start(pt, materials, friends) {
       return true;
     },
     picnic() {
+      if (!hasEventArt('picnic_blanket', 'picnic_basket', 'pie', 'teapot')) return false;
+      // плед лежит печатью, на нём встают корзинка, пирог и чайник — бумажные карточки атласа событий
       const spread = new THREE.Group();
-      for (let i = 0; i < 4; i++) {
-        for (let j = 0; j < 3; j++) {
-          spread.add(mesh(new THREE.BoxGeometry(0.17, 0.008, 0.13), (i + j) % 2 ? '#fdf8ea' : '#d95b4a', (i - 1.5) * 0.17, 0.006, (j - 1) * 0.13));
-        }
-      }
-      spread.add(mesh(new THREE.IcosahedronGeometry(0.06, 0), '#c8394f', -0.2, 0.065, 0));
-      spread.add(mesh(new THREE.SphereGeometry(0.1, 8, 5, 0, Math.PI * 2, 0, Math.PI / 2), '#d99a4e', 0.04, 0.01, -0.03));
-      spread.add(mesh(new THREE.CylinderGeometry(0.045, 0.06, 0.14, 8), '#86bfe0', 0.22, 0.08, 0.02));
-      spread.position.copy(behind(0, 0.75));
+      const cloth = eventCard(materials, 'picnic_blanket', 0.8, { flat: true, shadow: false });
+      cloth.group.position.y = 0.004;
+      spread.add(cloth.group);
+      const things = [['picnic_basket', 0.28, -0.22, -0.14], ['pie', 0.15, 0.06, 0.04], ['teapot', 0.21, 0.26, -0.1]].map(([name, h, x, z]) => {
+        const c = eventCard(materials, name, h);
+        c.group.position.set(x, 0.006, z);
+        spread.add(c.group);
+        return c;
+      });
+      spread.position.copy(behind(0.95, 0.1)); // сбоку от дороги, рядом с героем — не под лентой внизу экрана
       banner('Пикник!');
       scenelet(12, spread, (f, i, dt, t) => {
+        if (i === 0) for (const c of things) c.open(Math.min(1, Math.max(0, (t - 0.3) / 0.6)) * Math.min(1, Math.max(0, (11.6 - t) / 0.4)));
         const side = i ? 1 : -1;
-        ease(f, new THREE.Vector3(spread.position.x + side * 0.45, spread.position.y, spread.position.z), dt, -side * 0.55);
+        ease(f, new THREE.Vector3(spread.position.x + side * 0.55, spread.position.y, spread.position.z), dt, -side * 0.55);
         f.body.position.y = SEAT + Math.abs(Math.sin(t * 5 + i * 2)) * 0.012;
         f.body.rotation.z = Math.sin(t * 1.3 + i * 3) * 0.07;
         tuck(f);

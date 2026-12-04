@@ -33,7 +33,7 @@ export function nearestHouse(hero, isHouse) {
 
 /** Что может случиться здесь: домик и пруд рядом, а ещё — по землям (src/core/biomes.js). */
 export function placeStories({ biome, house = false, pond = false }) {
-  const byLand = { snow: 'snowball', pinewood: 'scare', desert: 'picnic', heartland: 'picnic', blossom: 'picnic' };
+  const byLand = { snow: 'snowball', pinewood: 'scare', desert: 'picnic', heartland: 'picnic', blossom: 'picnic', ogorod: 'picnic' };
   return [house && 'visit', pond && 'fishing', byLand[biome]].filter(Boolean);
 }
 

@@ -1,15 +1,23 @@
 // KcalAI: случайные события прогулки — чтобы каждый раз было что-то новое. Когда и что — events-math.js; здесь,
-// как это выглядит: посылка на тропе, ягоды, стая птиц, воздушный шар, танец друзей. Каждое — с короткой
+// как это выглядит: посылка на тропе, ягоды, стая птиц, воздушный шар, танец друзей — бумажными карточками атласа
+// событий (kcal/event-art.js). Каждое — с короткой
 // табличкой слева внизу. Ничего не копится и в дневник не пишется: это только мир.
 import * as THREE from 'three';
 import { milestone, offscreen, pause, pickEvent, upcoming } from './events-math.js';
 import { laneX } from './lane.js';
 import { goalArt, milestoneArt } from './signs.js';
+import { eventArtReady, eventCard, hasEventArt, loadEventArt } from './event-art.js';
 
 const FINDS = ['баранка', 'горсть семечек', 'кусочек сыра', 'яблоко', 'пирожок', 'орешек', 'ложка мёда', 'сушка', 'морковка', 'ягодный пряник'];
 const PAPER = ['#d95b4a', '#f4c95a', '#4c8f5a', '#86bfe0', '#e8759c', '#fdf8ea'];
 
 const pick = (list) => list[Math.floor(Math.random() * list.length)];
+
+/** Рисунки атласа событий (kcal/event-art.js), без которых событие не случается. */
+const ART = {
+  gift: ['gift'], berries: ['berries'], birds: ['bird'], balloon: ['balloon'], rainbow: ['rainbow'],
+  butterflies: ['butterfly'], ducks: ['duck', 'duckling'], kite: ['kite'], rain: ['cloud', 'drop'], dance: [],
+};
 
 /** Табличка о событии — поверх мира, мимо кликов, сама гаснет. Одна: новая сменяет прошлую, а не ложится сверху. */
 let shown = null;
@@ -76,35 +84,37 @@ function start(pt, materials) {
     });
   };
 
-  /** Что-то на тропе впереди: подошли — [found]; не дошли за минуту — тихо исчезает. */
-  const waiting = (object, found, bob) => {
-    run(object, (dt, t) => {
+  /** Что-то на тропе впереди (карточка события): встаёт, подошли — [found] и ложится; не дошли за минуту — тоже. */
+  const waiting = (item, found) => {
+    let gone = -1;
+    run(item.group, (dt, t) => {
       pt.traveller.model.getWorldPosition(at);
-      const near = Math.hypot(object.position.x - at.x, object.position.z - at.z) < 0.75;
-      object.rotation.y += dt * 0.8;
-      object.position.y = at.y + bob + Math.sin(t * 3) * 0.05;
-      if (near) found();
-      return !near && t < 60;
+      const near = Math.hypot(item.group.position.x - at.x, item.group.position.z - at.z) < 0.75;
+      if (gone < 0 && (near || t > 60)) { gone = t; if (near) found(); }
+      item.open(gone < 0 ? ease(Math.min(1, t / 0.6)) : 1 - ease(Math.min(1, (t - gone) / 0.4)));
+      return gone < 0 || t - gone < 0.4;
     });
   };
 
+  /** Бумажная карточка события: встаёт из земли на петле за [rise] секунд и в конце ложится обратно. */
+  const cardOf = (name, h, opts) => eventCard(materials, name, h, opts);
+  const ease = (k) => k * k * (3 - 2 * k);
+  /** Встаёт за 0.6 с, в последние 0.6 с из [life] ложится. */
+  const popK = (t, life) => ease(Math.min(1, t / 0.6, Math.max(0, (life - t) / 0.6)));
+
   const happenings = {
     gift(walking) {
-      const box = new THREE.Group();
-      box.add(mesh(new THREE.BoxGeometry(0.34, 0.28, 0.34), '#d95b4a', 0, 0.14, 0));
-      box.add(mesh(new THREE.BoxGeometry(0.37, 0.07, 0.37), '#f4c95a', 0, 0.31, 0));
-      box.add(mesh(new THREE.BoxGeometry(0.06, 0.29, 0.355), '#fdf8ea', 0, 0.145, 0));
-      box.add(mesh(new THREE.TorusGeometry(0.07, 0.025, 6, 10), '#fdf8ea', 0, 0.4, 0));
+      const box = cardOf('gift', 0.42);
       pt.traveller.model.getWorldPosition(at);
       // Стоящий до посылки не дойдёт — тогда она ложится у ног и открывается.
       const z = at.z - (walking ? 3.2 : 0.6);
-      box.position.set(laneX(z, pt.wfc.seed), at.y, z);
+      box.group.position.set(laneX(z, pt.wfc.seed), at.y, z);
       banner(walking ? 'Впереди посылка!' : 'Смотри, посылка!');
       waiting(box, () => {
-        confetti(box.position.x, box.position.y + 0.3, box.position.z);
+        confetti(box.group.position.x, box.group.position.y + 0.3, box.group.position.z);
         banner(`В посылке — ${pick(FINDS)}!`);
         window.KcalFriends && window.KcalFriends.dance(1.6);
-      }, 0);
+      });
     },
     berries(walking) {
       pt.traveller.model.getWorldPosition(at);
@@ -113,34 +123,25 @@ function start(pt, materials) {
       const total = walking ? 5 : 3;
       banner('На тропе ягоды!');
       for (let i = 0; i < total; i++) {
-        const berry = new THREE.Group();
-        berry.add(mesh(new THREE.IcosahedronGeometry(0.1, 0), '#c8394f'));
-        berry.add(mesh(new THREE.ConeGeometry(0.06, 0.07, 4), '#4c8f5a', 0, 0.11, 0));
+        const berry = cardOf('berries', 0.2);
         const bz = z - (walking ? 2 + i * 0.9 : 0.35 + i * 0.12);
-        berry.position.set(laneX(bz, pt.wfc.seed) + Math.sin(i * 1.7) * 0.2, 0, bz);
+        berry.group.position.set(laneX(bz, pt.wfc.seed) + Math.sin(i * 1.7) * 0.2, 0, bz);
         waiting(berry, () => {
-          confetti(berry.position.x, berry.position.y, berry.position.z);
+          confetti(berry.group.position.x, berry.group.position.y, berry.group.position.z);
           got += 1;
           if (got === total) banner('Все ягоды собраны!');
-        }, 0.25);
+        });
       }
     },
     birds() {
       pt.traveller.model.getWorldPosition(at);
       const flock = new THREE.Group();
-      const color = pick(['#fdf8ea', '#86bfe0', '#e8759c', '#f4c95a']);
-      const birds = Array.from({ length: 7 }, (_, i) => {
-        const bird = new THREE.Group();
-        bird.add(mesh(new THREE.ConeGeometry(0.05, 0.2, 4).rotateZ(-Math.PI / 2), color));
-        const wings = [-1, 1].map((side) => {
-          const wing = new THREE.Group();
-          wing.add(mesh(new THREE.PlaneGeometry(0.11, 0.2).rotateX(-Math.PI / 2), color, 0, 0, side * 0.1));
-          bird.add(wing);
-          return wing;
-        });
-        bird.position.set(-Math.abs(i - 3) * 0.35, Math.random() * 0.2, (i - 3) * 0.35);
-        flock.add(bird);
-        return wings;
+      const birds = Array.from({ length: 6 }, (_, i) => {
+        const b = cardOf('bird', 0.22, { lean: 0.5 });
+        b.open(1);
+        b.group.position.set(-Math.abs(i - 2.5) * 0.4, Math.random() * 0.25, (i - 2.5) * 0.3);
+        flock.add(b.group);
+        return b.card;
       });
       const from = -edge(-1, 1.9, -1.2) - 1;
       const to = edge(1, 1.9, -1.2) + 1;
@@ -150,77 +151,54 @@ function start(pt, materials) {
         pt.traveller.model.getWorldPosition(at);
         const x = from + 3 * t;
         flock.position.set(at.x + x, at.y + 1.9, at.z - 1.2);
-        birds.forEach((wings, i) => {
-          const flap = Math.sin(t * 11 + i) * 0.8;
-          wings[0].rotation.x = flap;
-          wings[1].rotation.x = -flap;
-        });
+        // взмах: карточка сплющивается и раскрывается по высоте
+        birds.forEach((card, i) => { card.scale.y = 0.55 + 0.45 * Math.abs(Math.cos(t * 7 + i)); });
         return x < to;
       });
     },
     balloon() {
       pt.traveller.model.getWorldPosition(at);
-      const ball = new THREE.Group();
-      const color = pick(['#d95b4a', '#f4c95a', '#4c8f5a', '#e8759c']);
-      ball.add(mesh(new THREE.IcosahedronGeometry(0.55, 1), color, 0, 0.9, 0));
-      ball.add(mesh(new THREE.TorusGeometry(0.55, 0.045, 6, 18).rotateX(Math.PI / 2), '#fdf8ea', 0, 0.9, 0));
-      ball.add(mesh(new THREE.BoxGeometry(0.24, 0.2, 0.24), '#8a5a33', 0, 0.02, 0));
-      for (const sx of [-1, 1]) ball.add(mesh(new THREE.BoxGeometry(0.012, 0.36, 0.012), '#6b4a2a', sx * 0.11, 0.28, 0));
+      const ball = cardOf('balloon', 1.5, { lean: 0.2 });
+      ball.open(1);
       const from = edge(1, 1.8, -2.4) + 0.7;
       const to = -edge(-1, 1.8, -2.4) - 0.7;
-      ball.position.set(at.x + from, at.y + 0.9, at.z - 2.4);
+      ball.group.position.set(at.x + from, at.y + 0.6, at.z - 2.4);
       banner('Кто-то летит на воздушном шаре!');
-      run(ball, (dt, t) => {
+      run(ball.group, (dt, t) => {
         pt.traveller.model.getWorldPosition(at);
         const x = from - 0.9 * t;
-        ball.position.set(at.x + x, at.y + 0.9 + Math.sin(t * 1.3) * 0.18, at.z - 2.4);
-        ball.rotation.y += dt * 0.25;
+        ball.group.position.set(at.x + x, at.y + 0.6 + Math.sin(t * 1.3) * 0.18, at.z - 2.4);
+        ball.card.rotation.z = Math.sin(t * 0.9) * 0.05;
         return x > to;
       });
     },
     rainbow() {
       pt.traveller.model.getWorldPosition(at);
-      const bow = new THREE.Group();
-      ['#d95b4a', '#f0933b', '#f4c95a', '#5fb874', '#3b9bd0', '#8a6fd0'].forEach((color, i) => {
-        bow.add(mesh(new THREE.TorusGeometry(2.4 - i * 0.12, 0.062, 5, 40, Math.PI), color));
-      });
-      bow.position.set(at.x, at.y, at.z - 3.4);
+      const bow = cardOf('rainbow', 3.2, { lean: 0.15, shadow: false });
+      bow.group.position.set(at.x, at.y, at.z - 7.5); // далеко впереди, над огородами, не заслоняет героя
       banner('Радуга над дорогой!');
-      run(bow, (dt, t) => {
-        // Встаёт из земли, стоит и прячется обратно.
-        const up = Math.min(1, t / 1.2) * Math.min(1, Math.max(0, (11 - t) / 1.2));
-        bow.scale.set(1, up, 1);
-        return t < 11;
-      });
+      // Раскрывается из земли, как страница книжки, стоит и складывается обратно.
+      run(bow.group, (dt, t) => { pt.traveller.model.getWorldPosition(at); bow.group.position.set(at.x, at.y, at.z - 7.5); bow.open(popK(t, 11)); return t < 11; });
     },
     butterflies() {
       const swarm = new THREE.Group();
-      const flies = Array.from({ length: 9 }, () => {
-        const fly = new THREE.Group();
-        const color = pick(PAPER);
-        const wings = [-1, 1].map((side) => {
-          const wing = new THREE.Group();
-          wing.add(mesh(new THREE.CircleGeometry(0.07, 5).rotateX(-Math.PI / 2), color, side * 0.065, 0, 0));
-          fly.add(wing);
-          return wing;
-        });
-        swarm.add(fly);
-        return { fly, wings, a: Math.random() * 6.3, r: 0.4 + Math.random() * 0.9, h: 0.5 + Math.random() * 0.8 };
+      const flies = Array.from({ length: 7 }, (_, i) => {
+        const f = cardOf('butterfly', 0.16, { lean: 0.6 });
+        f.open(1);
+        swarm.add(f.group);
+        return { f, a: Math.random() * 6.3, r: 0.4 + Math.random() * 0.9, h: 0.5 + Math.random() * 0.8, i };
       });
       const away = edge(1, 1, 0);
       banner('Бабочки налетели!');
       run(swarm, (dt, t) => {
         pt.traveller.model.getWorldPosition(at);
-        for (const [i, b] of flies.entries()) {
-          const a = b.a + t * (0.9 + (i % 3) * 0.35);
+        for (const b of flies) {
+          const a = b.a + t * (0.9 + (b.i % 3) * 0.35);
           // Слетаются из-за края кадра, под конец разлетаются обратно.
           const out = Math.max(0, 1 - t / 3, (t - 11) / 3);
           const far = b.r + out * out * away;
-          b.fly.position.set(at.x + Math.cos(a) * far, at.y + b.h + Math.sin(t * 4 + i) * 0.14, at.z + Math.sin(a) * far * 0.7);
-          b.fly.rotation.y = -a;
-          const flap = Math.sin(t * 16 + i) * 1.1;
-          b.wings[0].rotation.z = -flap;
-          b.wings[1].rotation.z = flap;
+          b.f.group.position.set(at.x + Math.cos(a) * far, at.y + b.h + Math.sin(t * 4 + b.i) * 0.14, at.z + Math.sin(a) * far * 0.7);
+          b.f.card.scale.x = 0.25 + 0.75 * Math.abs(Math.cos(t * 9 + b.i)); // крылья хлопают
         }
         return t < 14;
       });
@@ -229,17 +207,12 @@ function start(pt, materials) {
       pt.traveller.model.getWorldPosition(at);
       const z = at.z - 2.6;
       const family = new THREE.Group();
-      const line = [1, 0.62, 0.62, 0.62, 0.62].map((size, i) => {
-        const duck = new THREE.Group();
-        const body = i ? '#f4d35a' : '#fdf8ea';
-        duck.add(mesh(new THREE.IcosahedronGeometry(0.13, 0), body, 0, 0.14, 0));
-        duck.add(mesh(new THREE.IcosahedronGeometry(0.075, 0), body, 0.1, 0.28, 0));
-        duck.add(mesh(new THREE.ConeGeometry(0.035, 0.09, 4).rotateZ(-Math.PI / 2), '#e8832f', 0.19, 0.27, 0));
-        duck.add(mesh(new THREE.SphereGeometry(0.012, 6, 4), '#2c2618', 0.13, 0.3, 0.06));
-        duck.scale.setScalar(size);
-        duck.position.x = -i * 0.34 - (i ? 0.1 : 0);
-        family.add(duck);
-        return duck;
+      const line = [0, 1, 2, 3].map((i) => {
+        const d = cardOf(i ? 'duckling' : 'duck', i ? 0.17 : 0.3);
+        d.open(1);
+        d.group.position.x = -i * 0.3 - (i ? 0.1 : 0);
+        family.add(d.group);
+        return d;
       });
       const to = at.x + edge(1, 0, -2.6) + 2;
       family.position.set(at.x - edge(-1, 0, -2.6) - 0.5, at.y, z);
@@ -248,64 +221,55 @@ function start(pt, materials) {
         // Далеко от дороги торопятся, у самой дороги идут степенно.
         const near = Math.abs(family.position.x - laneX(z, pt.wfc.seed)) < 3;
         family.position.x += (near ? 0.55 : 2.2) * dt;
-        line.forEach((duck, i) => {
-          duck.rotation.z = Math.sin(t * 9 - i) * 0.14;
-          duck.position.y = Math.abs(Math.sin(t * 9 - i)) * 0.025;
-        });
+        line.forEach((d, i) => { d.card.rotation.z = Math.sin(t * 9 - i) * 0.12; d.group.position.y = Math.abs(Math.sin(t * 9 - i)) * 0.025; });
         return family.position.x < to && t < 40;
       });
     },
     kite() {
-      const kite = new THREE.Group();
-      const color = pick(['#d95b4a', '#3b7bb8', '#e8759c', '#4c8f5a']);
-      const sail = mesh(new THREE.CircleGeometry(0.3, 4), color);
-      sail.scale.set(0.75, 1, 1);
-      kite.add(sail, mesh(new THREE.BoxGeometry(0.012, 0.6, 0.012), '#fdf8ea', 0, 0, 0.01), mesh(new THREE.BoxGeometry(0.44, 0.012, 0.012), '#fdf8ea', 0, 0, 0.01));
-      const tail = Array.from({ length: 5 }, (_, i) => {
-        const bow = mesh(new THREE.BoxGeometry(0.09, 0.04, 0.008), PAPER[i % PAPER.length]);
-        kite.add(bow);
-        return bow;
-      });
+      const kite = cardOf('kite', 0.7, { lean: 0.1, shadow: false });
+      kite.open(1);
       const string = mesh(new THREE.BoxGeometry(0.006, 1, 0.006), '#fdf8ea');
       const group = new THREE.Group();
-      group.add(kite, string);
+      group.add(kite.group, string);
       const to = new THREE.Vector3();
       const UP = new THREE.Vector3(0, 1, 0);
       banner('Запустили воздушного змея!');
       run(group, (dt, t) => {
         pt.traveller.model.getWorldPosition(at);
         const rise = Math.min(1, t / 2);
-        kite.position.set(at.x + 1.1 + Math.sin(t * 1.4) * 0.35, at.y + 0.5 + rise * 1.5 + Math.sin(t * 2.3) * 0.12, at.z - 0.6);
-        kite.rotation.z = Math.sin(t * 1.9) * 0.28;
-        tail.forEach((bow, i) => bow.position.set(Math.sin(t * 4 - i * 0.9) * 0.08, -0.38 - i * 0.13, 0));
-        to.set(at.x + 0.2, at.y + 0.35, at.z).sub(kite.position);
+        kite.group.position.set(at.x + 1.1 + Math.sin(t * 1.4) * 0.35, at.y + 0.2 + rise * 1.5 + Math.sin(t * 2.3) * 0.12, at.z - 0.6);
+        kite.card.rotation.z = Math.sin(t * 1.9) * 0.25;
+        to.set(at.x + 0.2, at.y + 0.35, at.z).sub(kite.group.position);
         string.scale.y = to.length();
-        string.position.copy(kite.position).addScaledVector(to, 0.5);
+        string.position.copy(kite.group.position).addScaledVector(to, 0.5);
         string.quaternion.setFromUnitVectors(UP, to.normalize());
         return t < 12;
       });
     },
     rain() {
       const cloud = new THREE.Group();
-      for (const [x, y, r] of [[-0.45, 0, 0.3], [0, 0.12, 0.42], [0.45, 0, 0.32], [0.1, -0.05, 0.34]]) cloud.add(mesh(new THREE.IcosahedronGeometry(r, 1), '#b9c6d6', x, y, 0));
-      const drops = Array.from({ length: 36 }, () => {
-        const drop = mesh(new THREE.BoxGeometry(0.014, 0.1, 0.014), '#5b9bd0', (Math.random() - 0.5) * 1.4, -Math.random() * 1.6, (Math.random() - 0.5) * 0.8);
-        drop.castShadow = false;
-        cloud.add(drop);
-        return drop;
+      const puff = cardOf('cloud', 0.8, { lean: 0.35, shadow: false });
+      puff.open(1);
+      cloud.add(puff.group);
+      const drops = Array.from({ length: 16 }, () => {
+        const d = cardOf('drop', 0.1, { lean: 0.35, shadow: false });
+        d.open(1);
+        d.group.position.set((Math.random() - 0.5) * 1.1, -Math.random() * 1.6, (Math.random() - 0.5) * 0.4);
+        cloud.add(d.group);
+        return d.group;
       });
       const from = edge(1, 2, 0.2) + 1;
       const to = edge(-1, 2, 0.2) + 1;
-      cloud.position.set(at.x + from, at.y + 2, at.z + 0.2);
+      cloud.position.set(at.x + from, at.y + 1.6, at.z + 0.2);
       banner('Тучка увязалась следом');
       run(cloud, (dt, t) => {
         pt.traveller.model.getWorldPosition(at);
         // Приплывает из-за края, поливает и уплывает за другой.
         const away = from * Math.max(0, 1 - t / 3) ** 2 - to * Math.max(0, (t - 10) / 3) ** 2;
-        cloud.position.set(at.x + away, at.y + 2, at.z + 0.2);
+        cloud.position.set(at.x + away, at.y + 1.6 + Math.sin(t * 1.5) * 0.05, at.z + 0.2);
         for (const drop of drops) {
-          drop.position.y -= 2.6 * dt;
-          if (drop.position.y < -1.9) drop.position.y = -0.2;
+          drop.position.y -= 2.2 * dt;
+          if (drop.position.y < -1.5) drop.position.y = 0.05;
         }
         return t < 13;
       });
@@ -429,7 +393,12 @@ function start(pt, materials) {
     wait -= dt;
     if (wait > 0) return;
     const walking = (window.KcalWalk && window.KcalWalk.vis > 0.3) || false;
-    previous = pickEvent(previous);
+    if (!eventArtReady()) return; // рисунки событий ещё грузятся
+    // только события, чьи рисунки есть в атласе
+    let next = pickEvent(previous);
+    for (let k = 0; k < 12 && !hasEventArt(...(ART[next] || [])); k++) next = pickEvent(next);
+    if (!hasEventArt(...(ART[next] || []))) { wait = 5; return; }
+    previous = next;
     happenings[previous](walking);
     wait = pause(walking);
   };
@@ -441,5 +410,6 @@ function start(pt, materials) {
 const wait = setInterval(() => {
   if (!window.__pt || !window.__ptPaper) return;
   clearInterval(wait);
+  loadEventArt();
   start(window.__pt, window.__ptPaper);
 }, 300);
