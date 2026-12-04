@@ -58,6 +58,14 @@ function fence(x, z, ang, n, seed) {
   return Array.from({ length: n }, (_, i) => ({ s: 'wattle_fence', name: 'fence_' + seed + '_' + i, x: x + Math.cos(a) * w * i, z: z - Math.sin(a) * w * i, h: 0.24, ry: ang + (R() - 0.5) * 6 }));
 }
 
+/** Точка на дороге: рукава arms (N — z < 0, E — x > 0, S — z > 0, W — x < 0) шириной 2w и круг w в середине. */
+function onPath(arms, x, z, w) {
+  if (!arms) return false;
+  if (Math.hypot(x, z) < w) return true;
+  return (arms.includes('N') && z < 0 && Math.abs(x) < w) || (arms.includes('S') && z > 0 && Math.abs(x) < w)
+    || (arms.includes('E') && x > 0 && Math.abs(z) < w) || (arms.includes('W') && x < 0 && Math.abs(z) < w);
+}
+
 /** Мелочь огорода: место, высота карточки, доля в разбросе. Дикое — чаще, вещи — реже. */
 const FILL = [
   ['grass', 0.17, 5], ['dandelion', 0.18, 3], ['chamomile', 0.2, 3], ['poppy', 0.21, 2], ['weeds', 0.2, 3],
@@ -71,9 +79,9 @@ const FILL_SUM = FILL.reduce((a, f) => a + f[2], 0);
 /**
  * Заполнить свободную землю плитки мелочью: травой, цветами, сорняками, вёдрами, лейками. Кандидатов больше, чем
  * видно: у каждой клетки свой набор (src/world/world.js varyFor — crop_fill_* показывается примерно через раз), так
- * копии одной плитки не одинаковы. path — полоса дороги по x (|x| < path) свободна.
+ * копии одной плитки не одинаковы. arms — рукава дороги от середины к краям ('NS' — с севера на юг): на дороге пусто.
  */
-function fill(pieces, seed, { n = 26, path = 0 } = {}) {
+function fill(pieces, seed, { n = 26, arms = '' } = {}) {
   const R = rng(seed * 7 + 3);
   const busy = pieces.map((p) => p.flat
     ? { x: p.x, z: p.z, a: (p.ry || 0) * Math.PI / 180, hl: (p.s === 'soil_long' ? SOIL_LEN.long : SOIL_LEN.short) / 2 + 0.05, hd: p.h / 2 + 0.06 }
@@ -87,7 +95,7 @@ function fill(pieces, seed, { n = 26, path = 0 } = {}) {
   const out = [];
   for (let k = 0, tries = 0; k < n && tries < n * 20; tries++) {
     const x = (R() * 2 - 1) * 0.94, z = (R() * 2 - 1) * 0.94;
-    if (path && Math.abs(x) < path) continue;
+    if (onPath(arms, x, z, 0.36)) continue;
     let t = R() * FILL_SUM, f = FILL[0];
     for (const g of FILL) { t -= g[2]; if (t <= 0) { f = g; break; } }
     const h = f[1] * (0.85 + R() * 0.3), r = h * 0.4;
@@ -157,7 +165,7 @@ export const OGOROD_TILES = {
     pieces: fill([
       ...bed('carrot', -0.66, -0.4, 'short', 61, 6), ...bed('cabbage', 0.66, -0.38, 'short', 62, -6),
       ...bed('onion', -0.66, 0.45, 'short', 63, 6), ...bed('carrot', 0.66, 0.47, 'short', 64, -6),
-    ], 2065, { path: 0.36 }),
+    ], 2065, { arms: 'NS' }),
   },
   ogorod_lane_b: {
     ground: 'path_straight',
@@ -165,7 +173,42 @@ export const OGOROD_TILES = {
       { s: 'sunflowers', name: 'tall_sunflowers', x: -0.66, z: -0.45, h: 0.9, ry: 14, cross: true },
       ...bed('potato', 0.66, -0.4, 'short', 71, 6),
       ...bed('beet', -0.66, 0.42, 'short', 72, -6), ...bed('pumpkin', 0.66, 0.45, 'short', 73, 6),
-    ], 2078, { path: 0.36 }),
+    ], 2078, { arms: 'NS' }),
+  },
+  // развилки и повороты огорода: свои вещи у дороги вместо общих лавок и указателей исходного атласа
+  ogorod_path_corner: {
+    ground: 'path_corner', // N-E
+    pieces: fill([
+      { s: 'carrot_sign', name: 'sign_carrot', x: -0.42, z: 0.38, h: 0.34, ry: 8 },
+      ...bed('cabbage', -0.45, -0.62, 'short', 121, 4), ...bed('onion', 0.55, 0.6, 'short', 122, -6),
+      { s: 'potato_basket', name: 'crate_potato', x: 0.58, z: -0.55, h: 0.17, ry: -10 },
+    ], 2201, { arms: 'NE' }),
+  },
+  ogorod_path_t: {
+    ground: 'path_t', // E-S-W
+    pieces: fill([
+      { s: 'carrot_sign', name: 'sign_carrot', x: 0.42, z: 0.42, h: 0.34, ry: -8 },
+      ...bed('carrot', 0.0, -0.62, 'long', 131, 2),
+      { s: 'wheelbarrow', name: 'cart_wheelbarrow', x: -0.6, z: 0.6, h: 0.3, ry: 14 },
+    ], 2211, { arms: 'ESW' }),
+  },
+  ogorod_path_cross: {
+    ground: 'path_cross',
+    pieces: fill([
+      { s: 'scarecrow', name: 'tall_scarecrow', x: -0.6, z: -0.6, h: 0.75, ry: 6 },
+      { s: 'carrot_sign', name: 'sign_carrot', x: 0.42, z: 0.42, h: 0.32, ry: -6 },
+      { s: 'harvest', name: 'crate_harvest', x: 0.62, z: -0.6, h: 0.26, ry: -12 },
+      { s: 'bale', name: 'bale_straw', x: -0.6, z: 0.6, h: 0.2, ry: 10 },
+    ], 2221, { arms: 'NESW', n: 18 }),
+  },
+  ogorod_path_end: {
+    ground: 'path_end', // с юга в середину
+    pieces: fill([
+      { s: 'birdhouse', name: 'tall_birdhouse', x: 0.0, z: -0.42, h: 0.55, ry: 0 },
+      ...bed('pumpkin', -0.05, -0.75, 'long', 141, 0),
+      { s: 'watering_can', name: 'crate_can', x: 0.4, z: 0.1, h: 0.17, ry: -14 },
+      { s: 'bucket', name: 'crate_bucket', x: -0.38, z: 0.05, h: 0.16, ry: 12 },
+    ], 2231, { arms: 'S' }),
   },
   // двор: сарай, компост, тачка с урожаем, плетень спереди
   ogorod_yard: {
@@ -205,6 +248,6 @@ export const OGOROD_TILES = {
       { s: 'harvest', name: 'crate_harvest', x: -0.7, z: 0.55, h: 0.28, ry: 18 },
       { s: 'scarecrow', name: 'tall_scarecrow', x: 0.68, z: -0.45, h: 0.8, ry: -10 },
       ...bed('beet', 0.66, 0.45, 'short', 112, -6),
-    ], 2130, { path: 0.36 }),
+    ], 2130, { arms: 'NS' }),
   },
 };

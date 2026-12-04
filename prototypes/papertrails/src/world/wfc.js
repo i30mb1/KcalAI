@@ -87,7 +87,7 @@ for (const id of ['hills', 'rocks', 'deep_pines', 'desert_dunes', 'desert_dunes_
 // KcalAI: на самой дороге прогулки — только чистая дорога: прямая, перекрёстки улочек и мост. Улицы с домами, рынки,
 // хутора и фонарь у обочины встают по сторонам, а не на пути героя.
 const LANE_OK = new Uint8Array(NT);
-for (const id of ['path_straight', 'path_t', 'path_cross', 'bridge', 'ogorod_lane', 'ogorod_lane_b', 'ogorod_lane_c']) LANE_OK[T[id]] = 1; // KcalAI: в огороде дорогу героя обступают грядки
+for (const id of ['path_straight', 'path_t', 'path_cross', 'bridge', 'ogorod_lane', 'ogorod_lane_b', 'ogorod_lane_c', 'ogorod_path_t', 'ogorod_path_cross']) LANE_OK[T[id]] = 1; // KcalAI: в огороде дорогу героя обступают грядки
 const IS_HAMLET = new Uint8Array(NT);
 for (const id of ['village', 'village_b', 'village_green']) if (T[id] !== undefined) IS_HAMLET[T[id]] = 1;
 const PINEWOOD = BIOMES.indexOf('pinewood');

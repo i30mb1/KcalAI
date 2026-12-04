@@ -687,6 +687,7 @@ export function createWorld({ scene, assets, wfc, materials, quality }) {
           c = PIECE_CLASS(base);
         }
         if (KEEP_TINT_RX.test(base) || KEEP_TINT_RX.test(String(meshes[i].name || '').replace(/^.*__/, ''))) keep[i] = 1;
+        if (OWN_SCENE_RX.test(base)) bushy[i] = 3; // KcalAI: общая вещь исходного атласа — в сцене со своими вещами её нет
         if (!c) continue;
         if (c === 3 && /^bush/.test(base)) bushy[i] = 1;
         if ((model === 'meadow' && /^haystack/.test(base)) || (model === 'meadow_flowers' && /^beehive/.test(base))) bushy[i] = 2; // integrator: thinned per cell (hayHidden)
@@ -920,6 +921,8 @@ export function createWorld({ scene, assets, wfc, materials, quality }) {
     for (let i = 0; i < th.length; i++) if (th[i] === 1) hide[i] = 1;
     rec.hide = hide;
   }
+  /** KcalAI: вещи исходного атласа у дорог и рек, которые сцена со своими вещами прячет (повторялись бы во всех сценах). */
+  const OWN_SCENE_RX = /^(bench|guidepost|signpost|cart|barrels?|rock|fence|lamp|crates?|pots|woodpile|hay|stump|log)(_|$)/;
   function cullBiome(rec, cell, cx, cz) {
     const cls = rec.cls;
     const bi = cls && W.biomeCull !== false ? biomeIndexOf(cell) : 0;
@@ -932,6 +935,7 @@ export function createWorld({ scene, assets, wfc, materials, quality }) {
     }
     const name = BIOMES[bi];
     const dry = name === 'desert' || name === 'snow' || name === 'ogorod'; // KcalAI: в огороде общие плитки без деревьев и кустов исходного атласа
+    const own = name === 'ogorod'; // KcalAI: и без общих вещей у дороги — у огорода свои (kcal/worlds/ogorod.js)
     let any = false;
     const hide = rec.hideBuf || (rec.hideBuf = new Uint8Array(cls.length));
     for (let i = 0; i < cls.length; i++) {
@@ -946,6 +950,7 @@ export function createWorld({ scene, assets, wfc, materials, quality }) {
         h = dry && rec.bushy[i] === 1 ? 1 : 0;
       }
       if (noHay && rec.bushy[i] === 2) h = 1;
+      if (own && rec.bushy[i] === 3) h = 1;
       hide[i] = h; if (h) any = true;
     }
     rec.hide = any ? hide : null;

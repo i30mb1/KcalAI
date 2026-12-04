@@ -47,7 +47,7 @@ export const MODELS = {
   grove: { sockets: S(g, g, g, g), tags: ['forest', 'blocker'], biomes: B(1, 0, 0, 1.7, 0.3) }, // 1-2 trees, mostly open
   rocks: { sockets: S(g, g, g, g), tags: ['blocker'], biomes: B(1, 1.5, 1.1, 0.4, 0.9) },
   pond: { sockets: S(g, g, g, g), tags: ['water', 'blocker'], biomes: B(1, 0, 0, 1.4, 1.3) }, // round pond in the middle + reeds
-  windmill: { sockets: S(g, g, g, g), tags: ['landmark', 'blocker'], biomes: { ...B(1, 0, 0, 1.0, 0.1), ogorod: 0.25 } },
+  windmill: { sockets: S(g, g, g, g), tags: ['landmark', 'blocker'], biomes: B(1, 0, 0, 1.0, 0.1) },
   // --- paths (rot 0 layout in comments) -------------------------------------------------------
   path_straight: { sockets: S(p, g, p, g), tags: ['path'] }, // N-S
   path_corner: { sockets: S(p, p, g, g), tags: ['path'] }, // N-E
@@ -60,7 +60,7 @@ export const MODELS = {
   // round 3 (tiles): the hamlet set. village / village_b / village_green share the N-S street sockets and their lanes swing to
   // opposite sides, so two or three of them in a row read as one winding street. Every cottage shows its door gable to the lane.
   village_b: { sockets: S(p, g, p, g), tags: ['path', 'house', 'village', 'blocker'], biomes: { heartland: 1, blossom: 1.0, ogorod: 1.6 } }, // one large cottage east of the lane + flower garden
-  village_green: { sockets: S(p, g, p, g), tags: ['path', 'village'], biomes: { heartland: 1, blossom: 1.0, ogorod: 1.0 } }, // no house: well, bench, lamp post, two trees
+  village_green: { sockets: S(p, g, p, g), tags: ['path', 'village'], biomes: { heartland: 1, blossom: 1.0 } }, // no house: well, bench, lamp post, two trees
   // (house_garden / house_paddock exist as builders in tiles_more.py but are not registered: wfc.js allows 96 solver options, 95 are used)
   // --- rivers ---------------------------------------------------------------------------------
   river_reeds: { sockets: S(r, g, r, g), tags: ['water'], biomes: { heartland: 1, blossom: 1, pinewood: 0.8 } }, // N-S river with a reed bank, a jetty and a boat (river_straight stays the universal piece)
@@ -92,7 +92,7 @@ export const MODELS = {
   fallen_log: { sockets: S(g, g, g, g), tags: ['blocker'], biomes: { pinewood: 1.8 } },
   watchtower: { sockets: S(g, g, p, g), tags: ['path', 'landmark', 'blocker'], biomes: { pinewood: 2.5 } },
   church: { sockets: S(g, g, p, g), tags: ['path', 'landmark', 'blocker'], biomes: { heartland: 0.6, blossom: 0.5 } },
-  barn_farm: { sockets: S(g, g, g, g), tags: ['landmark', 'blocker'], biomes: { heartland: 0.16, blossom: 0.12, ogorod: 0.2 } },
+  barn_farm: { sockets: S(g, g, g, g), tags: ['landmark', 'blocker'], biomes: { heartland: 0.16, blossom: 0.12 } },
   market_square: { sockets: S(p, p, p, p), tags: ['path', 'landmark'], biomes: { heartland: 1.0, blossom: 0.6 } },
   manor: { sockets: S(g, g, p, g), tags: ['path', 'house', 'landmark', 'blocker'], biomes: { heartland: 0.7, blossom: 0.5 } },
   // --- KcalAI: мир «Огород» (kcal/worlds/ogorod.js): плитки собираются кодом из своего атласа, не из tiles.glb.
@@ -108,6 +108,11 @@ export const MODELS = {
   ogorod_scarecrow: { sockets: S(g, g, g, g), tags: ['blocker'], biomes: { ogorod: 1.0 }, rotations: [0, 2], kcal: 'ogorod' },
   ogorod_greenhouse: { sockets: S(g, g, g, g), tags: ['blocker'], biomes: { ogorod: 0.8 }, rotations: [0, 2], kcal: 'ogorod' },
   ogorod_meadow: { sockets: S(g, g, g, g), tags: ['open'], biomes: { ogorod: 0.9 }, kcal: 'ogorod' }, // луг огорода: цветы, трава, забытые вещи
+  // дорожные плитки огорода (свои вещи у дороги): почти всегда вместо общих path_* — те в огороде без вещей
+  ogorod_path_corner: { sockets: S(p, p, g, g), tags: ['path'], biomes: { ogorod: 3 }, kcal: 'ogorod' },
+  ogorod_path_t: { sockets: S(g, p, p, p), tags: ['path'], biomes: { ogorod: 3 }, kcal: 'ogorod' },
+  ogorod_path_cross: { sockets: S(p, p, p, p), tags: ['path'], biomes: { ogorod: 3 }, kcal: 'ogorod' },
+  ogorod_path_end: { sockets: S(g, g, p, g), tags: ['path'], biomes: { ogorod: 3 }, kcal: 'ogorod' },
   ogorod_lane: { sockets: S(p, g, p, g), tags: ['path'], biomes: { ogorod: 2.0 }, rotations: [0, 2], kcal: 'ogorod' },
   ogorod_lane_b: { sockets: S(p, g, p, g), tags: ['path'], biomes: { ogorod: 1.5 }, rotations: [0, 2], kcal: 'ogorod' },
   ogorod_lane_c: { sockets: S(p, g, p, g), tags: ['path'], biomes: { ogorod: 1.5 }, rotations: [0, 2], kcal: 'ogorod' },
