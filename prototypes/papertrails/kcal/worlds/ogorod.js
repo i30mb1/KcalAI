@@ -66,6 +66,26 @@ function onPath(arms, x, z, w) {
     || (arms.includes('E') && x > 0 && Math.abs(z) < w) || (arms.includes('W') && x < 0 && Math.abs(z) < w);
 }
 
+/**
+ * Поле высокого: ряды карточек-крестов s по всей клетке (подсолнухи, кукуруза) — стеной, с разбросом места,
+ * высоты и поворота, где-то пропуск.
+ */
+function tallField(s, seed, h, rows = 3, cols = 4) {
+  const R = rng(seed);
+  const out = [];
+  for (let r = 0; r < rows; r++) {
+    for (let c = 0; c < cols; c++) {
+      if (R() < 0.1) continue;
+      const x = -0.75 + (c + (r % 2) * 0.5) * (1.5 / (cols - 0.5)) + (R() - 0.5) * 0.12;
+      const z = -0.7 + r * (1.4 / (rows - 1)) + (R() - 0.5) * 0.12;
+      out.push({ s, name: `tall_${s}_${seed}_${r}_${c}`, x, z, h: h * (0.85 + R() * 0.3), ry: (R() - 0.5) * 40, cross: true });
+    }
+  }
+  return out;
+}
+
+const FLOWERS = ['dandelion', 'chamomile', 'poppy', 'cornflower', 'grass', 'strawberry'];
+
 /** Мелочь огорода: место, высота карточки, доля в разбросе. Дикое — чаще, вещи — реже. */
 const FILL = [
   ['grass', 0.17, 5], ['dandelion', 0.18, 3], ['chamomile', 0.2, 3], ['poppy', 0.21, 2], ['weeds', 0.2, 3],
@@ -81,7 +101,7 @@ const FILL_SUM = FILL.reduce((a, f) => a + f[2], 0);
  * видно: у каждой клетки свой набор (src/world/world.js varyFor — crop_fill_* показывается примерно через раз), так
  * копии одной плитки не одинаковы. arms — рукава дороги от середины к краям ('NS' — с севера на юг): на дороге пусто.
  */
-function fill(pieces, seed, { n = 26, arms = '' } = {}) {
+function fill(pieces, seed, { n = 26, arms = '', only = null } = {}) {
   const R = rng(seed * 7 + 3);
   const busy = pieces.map((p) => p.flat
     ? { x: p.x, z: p.z, a: (p.ry || 0) * Math.PI / 180, hl: (p.s === 'soil_long' ? SOIL_LEN.long : SOIL_LEN.short) / 2 + 0.05, hd: p.h / 2 + 0.06 }
@@ -96,8 +116,9 @@ function fill(pieces, seed, { n = 26, arms = '' } = {}) {
   for (let k = 0, tries = 0; k < n && tries < n * 20; tries++) {
     const x = (R() * 2 - 1) * 0.94, z = (R() * 2 - 1) * 0.94;
     if (onPath(arms, x, z, 0.36)) continue;
-    let t = R() * FILL_SUM, f = FILL[0];
-    for (const g of FILL) { t -= g[2]; if (t <= 0) { f = g; break; } }
+    const set = only ? FILL.filter((g) => only.includes(g[0])) : FILL;
+    let t = R() * set.reduce((a, g) => a + g[2], 0), f = set[0];
+    for (const g of set) { t -= g[2]; if (t <= 0) { f = g; break; } }
     const h = f[1] * (0.85 + R() * 0.3), r = h * 0.4;
     if (!free(x, z, r)) continue;
     busy.push({ x, z, r: r * 0.8 });
@@ -157,6 +178,26 @@ export const OGOROD_TILES = {
       ...bed('beet', -0.4, 0.62, 'short', 51), ...bed('pea', 0.45, 0.66, 'short', 52),
     ], 2052),
   },
+  // поля: подсолнухи и кукуруза стеной — зона высокого (src/world/wfc.js OG_ZONE)
+  ogorod_field_sunflower: { ground: 'meadow', pieces: fill(tallField('sunflowers', 151, 0.95), 2301, { n: 14, only: FLOWERS }) },
+  ogorod_field_corn: { ground: 'meadow', pieces: fill(tallField('corn', 161, 0.9, 3, 5), 2311, { n: 12, only: ['grass', 'weeds', 'dandelion'] }) },
+  // большие гряды одной культуры
+  ogorod_field_pumpkin: {
+    ground: 'meadow',
+    pieces: fill([
+      ...bed('pumpkin', -0.02, -0.72, 'long', 171, 2), ...bed('pumpkin', 0.03, -0.24, 'long', 172, -2),
+      ...bed('pumpkin', -0.03, 0.24, 'long', 173, 3), ...bed('pumpkin', 0.02, 0.72, 'long', 174, -1),
+    ], 2321, { n: 10, only: ['grass', 'weeds', 'bale', 'potato_basket'] }),
+  },
+  ogorod_field_potato: {
+    ground: 'meadow',
+    pieces: fill([
+      ...bed('potato', 0.02, -0.72, 'long', 181, -2), ...bed('potato', -0.02, -0.24, 'long', 182, 2),
+      ...bed('potato', 0.03, 0.24, 'long', 183, -3), ...bed('potato', -0.02, 0.72, 'long', 184, 1),
+    ], 2331, { n: 10, only: ['grass', 'weeds', 'seed_sack', 'rake_hoe', 'bucket'] }),
+  },
+  // цветочный луг: одни цветы, густо
+  ogorod_flowers: { ground: 'meadow', pieces: fill([], 3011, { n: 44, only: FLOWERS }) },
   // луг между огородами: только цветы, трава и забытые вещи — свой набор в каждой клетке
   ogorod_meadow: { ground: 'meadow', pieces: fill([], 3001, { n: 34 }) },
   // дорога между грядками: дорога север-юг по середине (x = 0), короткие грядки по сторонам поперёк взгляда

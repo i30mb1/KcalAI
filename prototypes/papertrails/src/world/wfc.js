@@ -66,11 +66,20 @@ const T = {};
 TILES.forEach((t, i) => { T[t.id] = i; });
 const NT = TILES.length;
 const IS_FILLER = new Uint8Array(NT);
+// KcalAI: зоны огорода — плитки огорода собираются кучками по полям шума (как лес и цветы исходного мира), а не
+// ровной кашей: 1 высокое (подсолнухи, кукуруза, фасоль), 2 цветочный луг, 3 дворы, 4 грядки.
+const OG_ZONE = new Uint8Array(NT);
+for (const [ids, z] of [
+  [['ogorod_patch', 'ogorod_patch_b', 'ogorod_field_sunflower', 'ogorod_field_corn'], 1],
+  [['ogorod_meadow', 'ogorod_flowers'], 2],
+  [['ogorod_yard', 'ogorod_greenhouse', 'ogorod_scarecrow'], 3],
+  [['ogorod_beds', 'ogorod_beds_b', 'ogorod_beds_c', 'ogorod_beds_d', 'ogorod_field_pumpkin', 'ogorod_field_potato'], 4],
+]) for (const id of ids) if (T[id] !== undefined) OG_ZONE[T[id]] = z;
 for (const o of OPTIONS) if (o.sig.every((s) => s === G)) IS_FILLER[o.t] = 1;
 // fixer (biome pass): the biome-pass fillers follow the same low-frequency fields as the old ones, so trees mass into
 // groves and open tiles into clearings instead of an even scatter. 1 = dense trees, 2 = open ground, 3 = dunes / relief.
 const NEW_KIND = new Uint8Array(NT);
-for (const [id, k] of [['desert_cacti', 1], ['snow_pines', 1], ['blossom_orchard', 1], ['deep_pines', 1], ['snow_drifts', 2], ['blossom_garden', 2], ['mushroom_glade', 2], ['fallen_log', 2], ['desert_dunes', 3], ['desert_dunes_b', 3], ['desert_dunes_c', 3], ['ogorod_beds', 2], ['ogorod_beds_b', 2], ['ogorod_beds_c', 2], ['ogorod_beds_d', 2]]) if (T[id] !== undefined) NEW_KIND[T[id]] = k;
+for (const [id, k] of [['desert_cacti', 1], ['snow_pines', 1], ['blossom_orchard', 1], ['deep_pines', 1], ['snow_drifts', 2], ['blossom_garden', 2], ['mushroom_glade', 2], ['fallen_log', 2], ['desert_dunes', 3], ['desert_dunes_b', 3], ['desert_dunes_c', 3], ]) if (T[id] !== undefined) NEW_KIND[T[id]] = k;
 // composition pass: landmarks are rare and stand in a clearing (see pick()); tree masses keep away from them
 const IS_LM = new Uint8Array(NT); // any 'landmark' tile
 const IS_CLEAR = new Uint8Array(NT); // landmarks that want open ground around them
@@ -817,6 +826,10 @@ export function createWFC({ seed = 1, _weights = null, _fault = 0 } = {}) {
           else if (t === T.hills) w *= (0.08 + 5.0 * H * H) * (1 - 0.45 * F) * (nearRoad ? 0.9 : 1) * (southOfRoad ? 0.45 : 1) * (bank ? 0.5 : 1) * (cBiome[i] === PINEWOOD ? 0 : 1); // no pale hill cards in the dark pinewood
           else if (t === T.rocks) w *= (0.13 + 1.6 * H) * (bank ? 0.7 : 1) * (1 - 0.5 * S);
           else if (t === T.pond) w *= 0.3 * (1 - 0.7 * H) * (nearRiver[i] ? 0.15 : 1) * (0.6 + 0.8 * Fl) * (nearStart ? cfg.startPond ?? 1 : 1);
+          else if (OG_ZONE[t] === 1) w *= 0.06 + 4.2 * F * F; // KcalAI: огород зонами — высокое полями там, где лес
+          else if (OG_ZONE[t] === 2) w *= (0.08 + 3.4 * Fl * Fl) * (1 - 0.6 * F); // цветочный луг — где цветы
+          else if (OG_ZONE[t] === 3) w *= 0.1 + 3.0 * S * S; // дворы — у жилья
+          else if (OG_ZONE[t] === 4) w *= (0.3 + 1.8 * open * open) * (1 - 0.7 * Fl) * (1 - 0.5 * S); // грядки — на открытом
           else if (NEW_KIND[t] === 1) w *= (0.07 + 3.6 * F * F) * (southOfRoad ? 0.6 : 1) * (1 - 0.5 * S);
           else if (NEW_KIND[t] === 2) w *= 0.25 + 1.9 * open * open;
           else if (NEW_KIND[t] === 3) w *= (0.5 + 2.2 * H) * (1 - 0.5 * F);

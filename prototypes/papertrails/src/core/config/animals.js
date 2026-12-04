@@ -178,6 +178,11 @@ export const animals = {
       ogorod_lane_b: [['crow', 0.3, 2, 2, 'dh'], ['mole', 0.25, 1, 1, '']],
       ogorod_lane_c: [['cat', 0.4, 1, 1, '', 'on:crate|cart'], ['crow', 0.4, 2, 3, 'dh', 'at:scarecrow']],
       meadow: [['hare', 0.3, 1, 1, ''], ['hen', 0.2, 2, 3, 'dh']],
+      ogorod_field_sunflower: [['crow', 0.5, 2, 4, 'dh'], ['songbird', 0.4, 2, 3, 'dh']],
+      ogorod_field_corn: [['crow', 0.5, 2, 3, 'dh'], ['hare', 0.3, 1, 1, '']],
+      ogorod_field_pumpkin: [['mole', 0.5, 1, 1, ''], ['crow', 0.3, 2, 2, 'dh']],
+      ogorod_field_potato: [['mole', 0.6, 1, 2, ''], ['hen', 0.3, 2, 3, 'dh']],
+      ogorod_flowers: [['songbird', 0.5, 2, 3, 'dh'], ['hare', 0.3, 1, 1, '']],
       ogorod_meadow: [['hare', 0.35, 1, 1, ''], ['songbird', 0.35, 2, 3, 'dh'], ['mole', 0.3, 1, 1, ''], ['hen', 0.25, 2, 3, 'dh']],
     },
     heartland: {
