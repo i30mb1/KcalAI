@@ -60,6 +60,9 @@ class WebSessionTest {
         val incoming = Channel<ToPhone>(Channel.UNLIMITED)
         val heard = mutableListOf<ToPage>()
 
+        /** Сессия кончилась: обработчик вернулся, и сервер закрывает сокет. */
+        var ended = false
+
         init {
             val session = WebSession(
                 clients = clients,
@@ -74,7 +77,10 @@ class WebSessionTest {
                 newToken = { "token-${++tokens}" },
                 newCode = { "4821" },
             )
-            scope.backgroundScope.launch { session.run(incoming.consumeAsFlow()) { heard += it } }
+            scope.backgroundScope.launch {
+                session.run(incoming.consumeAsFlow()) { heard += it }
+                ended = true
+            }
         }
 
         fun say(message: ToPhone) {
@@ -86,6 +92,38 @@ class WebSessionTest {
 
     private suspend fun admit(token: String) {
         clients.answer(clients.find(token)!!.id, Choice.YES)
+    }
+
+    /**
+     * Вкладку закрыли — сессия кончается. Иначе сокет так и остаётся открытым: сервер закрывает его, только
+     * когда обработчик вернулся, а на закрытом с той стороны сокете селектор Ktor на Android крутится без сна
+     * и ест два ядра, пока систему не убьёт процесс.
+     */
+    @Test
+    fun `вкладку закрыли — сессия пущенного браузера кончается`() = runTest {
+        val browser = Browser(this)
+        browser.say(ToPhone.Hello(token = null))
+        runCurrent()
+        admit("token-1")
+        runCurrent()
+        assertNotNull(browser.last<ToPage.Day>())
+
+        browser.incoming.close()
+        runCurrent()
+
+        assertTrue(browser.ended, "обработчик обязан вернуться")
+    }
+
+    @Test
+    fun `вкладку закрыли до того, как пустили, — сессия кончается`() = runTest {
+        val browser = Browser(this)
+        browser.say(ToPhone.Hello(token = null))
+        runCurrent()
+
+        browser.incoming.close()
+        runCurrent()
+
+        assertTrue(browser.ended, "обработчик обязан вернуться")
     }
 
     @Test

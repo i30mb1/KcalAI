@@ -1,5 +1,6 @@
 package n7.kcalai.webhost
 
+import kotlinx.coroutines.cancelChildren
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
@@ -216,9 +217,10 @@ class WebSession(
                 }
         }
         talk.join()
-        idle.cancel()
-        watcher.cancel()
-        messages.cancel()
+        // Всё, что сессия завела, — вместе с ней: `stateIn` клиента сам не кончается, и без этого обработчик
+        // не вернулся бы, а сервер не закрыл бы сокет. На закрытом с той стороны сокете селектор Ktor на
+        // Android крутится без сна и ест два ядра, пока система не убьёт процесс.
+        coroutineContext.cancelChildren()
     }
 
     /**
