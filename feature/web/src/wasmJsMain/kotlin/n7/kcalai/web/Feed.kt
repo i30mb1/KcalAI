@@ -2,28 +2,16 @@ package n7.kcalai.web
 
 import n7.kcalai.model.MascotLine
 import n7.kcalai.model.NAME_DISH_LINE
-import n7.kcalai.ui.DishSpring
 import n7.kcalai.ui.DishPlaque
 import n7.kcalai.ui.DishCard
 import n7.kcalai.ui.DISH_WARN_MS
-import n7.kcalai.ui.DISH_RESIZE_MS
 import n7.kcalai.ui.DISH_RESEAL_MS
 import n7.kcalai.model.Tilt
 import kotlinx.coroutines.delay
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.runtime.State
-import androidx.compose.material.icons.filled.Edit
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.animation.shrinkOut
-import androidx.compose.animation.scaleIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.expandIn
-import androidx.compose.animation.core.tween
 import androidx.compose.animation.core.MutableTransitionState
-import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import n7.kcalai.webapi.minute
 import n7.kcalai.webapi.bubbles
@@ -57,9 +45,9 @@ import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -316,8 +304,6 @@ private fun MealCard(
         val target = dish.open == entry.id
         if (state.targetState != target) state.targetState = target
     }
-    // Раскрыто блюдо этого пузырька — у времени карандаш: правка веса всей записи.
-    val pen = entries.firstOrNull { it.id == dish.open && editing != it.id }?.let { open -> { onEdit(open.id) } }
     val chips: @Composable () -> Unit = {
         entries.forEach { entry ->
             key(entry.id) {
@@ -335,6 +321,8 @@ private fun MealCard(
                         onToggle = { index -> dish.onToggle(entry.id, index) },
                         // На большом экране та же полоса бьёт в глаза — здесь она вдвое тише.
                         shine = WEB_SHINE,
+                        // Раскрыто — у плашки карандаш: правка веса всей записи; пока она правится, его нет.
+                        onPen = { onEdit(entry.id) }.takeIf { editing != entry.id },
                     )
                 } else {
                     EntryChip(entry, selected = editing == entry.id, onClick = { onEdit(entry.id) })
@@ -394,10 +382,7 @@ private fun MealCard(
             Spacer(Modifier.width(10.dp))
             Column(card, verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 chips()
-                Row(Modifier.align(Alignment.End), verticalAlignment = Alignment.Bottom) {
-                    DishPen(pen)
-                    Text(time, style = type.time, color = colors.onBubble2)
-                }
+                Text(time, style = type.time, color = colors.onBubble2, modifier = Modifier.align(Alignment.End))
             }
         }
         return
@@ -438,7 +423,6 @@ private fun MealCard(
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     macros(true)
                     Spacer(Modifier.weight(1f))
-                    DishPen(pen)
                     if (time.isNotEmpty()) Text(time, style = type.time, color = colors.onBubble2)
                 }
             }
@@ -446,39 +430,8 @@ private fun MealCard(
     }
 }
 
-/**
- * Карандаш у времени — правка веса всей записи, пока блюдо раскрыто. Место под ним растёт и сжимается вместе с
- * пузырьком: он выше подписи времени, и появлявшийся разом, он дёргал бы низ пузырька.
- */
-@Composable
-private fun DishPen(onPen: (() -> Unit)?) {
-    val colors = KcalTheme.colors
-    var last by remember { mutableStateOf<(() -> Unit)?>(null) }
-    if (onPen != null) last = onPen
-    AnimatedVisibility(
-        visible = onPen != null,
-        enter = expandIn(tween(DISH_RESIZE_MS, easing = FastOutSlowInEasing), expandFrom = Alignment.BottomEnd) +
-            fadeIn(tween(PEN_FADE_MS)) + scaleIn(tween(PEN_MS, easing = DishSpring), initialScale = 0.6f),
-        exit = shrinkOut(tween(DISH_RESIZE_MS, easing = FastOutSlowInEasing), shrinkTowards = Alignment.BottomEnd) + fadeOut(tween(PEN_FADE_MS)),
-    ) {
-        Icon(
-            Icons.Default.Edit,
-            contentDescription = "Правка блюда",
-            tint = colors.onBubble,
-            modifier = Modifier
-                .padding(end = 8.dp)
-                .press(CircleShape, colors.onBubble.copy(alpha = HOVER_ALPHA)) { last?.invoke() }
-                .background(colors.chipOnBubble)
-                .padding(8.dp)
-                .size(15.dp),
-        )
-    }
-}
-
 /** Блик плёнки блюда на странице — тише, чем на телефоне. */
 private const val WEB_SHINE = 0.45f
-private const val PEN_MS = 460
-private const val PEN_FADE_MS = 200
 
 /**
  * Продукт в пузырьке: название и вес. Клик — правка в панели справа, удаление — там же; правят этот —

@@ -4,20 +4,10 @@ import n7.kcalai.ui.DUST_CLOSE_MS
 import kotlin.math.roundToInt
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.Animatable
-import androidx.compose.runtime.setValue
-import androidx.compose.runtime.getValue
 import n7.kcalai.ui.DISH_RESIZE_MS
-import n7.kcalai.ui.DishSpring
 import n7.kcalai.ui.DishCard
 import n7.kcalai.ui.DishPlaque
-import androidx.compose.animation.shrinkOut
-import androidx.compose.animation.expandIn
 import androidx.compose.animation.core.MutableTransitionState
-import androidx.compose.material.icons.outlined.Edit
-import androidx.compose.animation.scaleIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.CapturedAnimatedVisibility
 import n7.kcalai.model.parseFoodRef
 import n7.kcalai.model.FoodRef
 import n7.kcalai.ui.TightFlow
@@ -182,6 +172,7 @@ fun MealBubble(
                         onTap = { onDishTap(entry) },
                         onPart = { index -> onEditPart(entry, index) },
                         onToggle = { index -> onTogglePart(entry, index) },
+                        onPen = { onEntry(entry) },
                     )
                 } else {
                     EntryChip(entry) { onEntry(entry) }
@@ -191,11 +182,9 @@ fun MealBubble(
     }
     Vanishing(whole, narrow = false) {
         val name = { onName(item.entries) }.takeIf { item.entries.size > 1 }
-        // Раскрыто блюдо этого пузырька — у времени карандаш: правка всего блюда.
-        val pen = item.entries.firstOrNull { it.id == opened?.entryId }?.let { open -> { onEntry(open) } }
         val size = BubbleSize(resize, follow)
         val stacked = dishIds.isNotEmpty()
-        if (item.timed) TimedBubble(item, chip, name, pen, size, stacked) else PastBubble(item, chip, name, pen, size, stacked)
+        if (item.timed) TimedBubble(item, chip, name, size, stacked) else PastBubble(item, chip, name, size, stacked)
     }
 }
 
@@ -238,7 +227,6 @@ private fun TimedBubble(
     item: FeedItem.Meal,
     chip: @Composable (DiaryEntryEntity) -> Unit,
     onName: (() -> Unit)?,
-    onPen: (() -> Unit)?,
     size: BubbleSize,
     /** Есть блюдо — продукты по одному в строке: раскрываясь, блюдо растёт вширь, и соседи перескакивали бы. */
     stacked: Boolean,
@@ -249,10 +237,7 @@ private fun TimedBubble(
         if (stacked) {
             Column(Modifier.weight(1f, fill = false).mealCard(item.key, size), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 item.entries.forEach { chip(it) }
-                Row(Modifier.align(Alignment.End), verticalAlignment = Alignment.Bottom) {
-                    PenSlot(onPen)
-                    Text(item.time, style = KcalTheme.type.time, color = KcalTheme.colors.onBubble2)
-                }
+                Text(item.time, style = KcalTheme.type.time, color = KcalTheme.colors.onBubble2, modifier = Modifier.align(Alignment.End))
             }
         } else {
             // Еда — потоком, друг за другом, а время — в конце последней строки: ни пустой строки под ним,
@@ -324,7 +309,6 @@ private fun PastBubble(
     item: FeedItem.Meal,
     chip: @Composable (DiaryEntryEntity) -> Unit,
     onName: (() -> Unit)?,
-    onPen: (() -> Unit)?,
     size: BubbleSize,
     /** Есть блюдо — продукты по одному в строке: раскрываясь, блюдо растёт вширь, и в строках вперемешку соседи перескакивали бы со строки на строку. */
     stacked: Boolean,
@@ -381,7 +365,6 @@ private fun PastBubble(
                     }
                     // Время — всегда у правого края, а не следом за макросами.
                     Spacer(Modifier.weight(1f))
-                    PenSlot(onPen)
                     Text(item.time, style = type.time, color = colors.onBubble2)
                 }
             }
@@ -486,6 +469,8 @@ private fun DishChip(
     onPart: (Int) -> Unit,
     /** Тап по карточке — зачеркнуть продукт или вернуть. */
     onToggle: (Int) -> Unit,
+    /** Карандаш у раскрытого — правка всего блюда. */
+    onPen: () -> Unit,
 ) {
     DishPlaque(
         name = entry.feedName,
@@ -498,40 +483,10 @@ private fun DishChip(
         onTap = onTap,
         onToggle = onToggle,
         onEdit = onPart,
+        onPen = onPen,
     )
 }
 
-/** Карандаш у времени — правка всего блюда, пока оно раскрыто; собранному места не занимает. */
-@Composable
-private fun PenSlot(onPen: (() -> Unit)?) {
-    val colors = KcalTheme.colors
-    // Уходящий карандаш — последним кадром: держать прежний обработчик ради сборки незачем.
-    CapturedAnimatedVisibility(
-        visible = onPen != null,
-        // Место под карандашом растёт и сжимается вместе с пузырьком, той же долей: он выше подписи времени,
-        // и появлявшийся или пропадавший разом, он дёргал низ пузырька — в начале раскрытия и в конце сборки.
-        enter = expandIn(tween(RESIZE_MS, easing = FastOutSlowInEasing), expandFrom = Alignment.BottomEnd) +
-            fadeIn(tween(FADE_MS, delayMillis = PART_DELAY)) + scaleIn(tween(PART_MS, delayMillis = PART_DELAY, easing = DishSpring), initialScale = 0.6f),
-        exit = shrinkOut(tween(RESIZE_MS, easing = FastOutSlowInEasing), shrinkTowards = Alignment.BottomEnd) + fadeOut(tween(FADE_MS)),
-    ) {
-        Box(
-            Modifier
-                .padding(end = 8.dp)
-                .size(PEN_SIZE)
-                .clip(CircleShape)
-                .background(colors.chipOnBubble)
-                .clickable(onClickLabel = "Правка всего блюда") { onPen?.invoke() },
-            contentAlignment = Alignment.Center,
-        ) {
-            Icon(Icons.Outlined.Edit, contentDescription = "Правка всего блюда", tint = colors.onBubble, modifier = Modifier.size(15.dp))
-        }
-    }
-}
-
-private const val PART_MS = 460
-private const val PART_DELAY = 0
-private const val FADE_MS = 200
-private val PEN_SIZE = 30.dp
 
 /** От трёх грамм клетчатки порция отмечается ростком — столько даёт тарелка гречки. */
 private const val FIBER_RICH_PORTION_CG = 300

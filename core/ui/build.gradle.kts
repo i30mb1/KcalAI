@@ -18,6 +18,8 @@ kotlin {
             api(libs.cmp.foundation)
             api(libs.cmp.ui)
             api(libs.cmp.material3)
+            // Карандаш раскрытого блюда.
+            implementation(libs.cmp.material.icons.core)
             // Морфинг форм: экраны строят RoundedPolygon сами, поэтому api.
             api(libs.androidx.graphics.shapes)
             // Кто такие Яйцо, Масло и Зёрнышко, знает модель; здесь — как они выглядят.

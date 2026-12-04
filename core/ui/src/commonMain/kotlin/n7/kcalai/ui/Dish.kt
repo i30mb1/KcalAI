@@ -13,10 +13,16 @@ import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Edit
+import androidx.compose.material3.Icon
 import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -103,6 +109,7 @@ val DishSpring = CubicBezierEasing(0.2f, 0.9f, 0.25f, 1.12f)
  * @param onToggle тап по карточке — зачеркнуть продукт или вернуть
  * @param onEdit долгое нажатие на карточку — вес продукта; `null` — нет такого
  * @param shine сила блика: 1 — как на телефоне; на большом экране страницы та же полоса смотрится ярче
+ * @param onPen карандаш справа от плашки раскрытого — правка всего блюда; `null` — карандаша нет
  */
 @Composable
 fun DishPlaque(
@@ -117,6 +124,7 @@ fun DishPlaque(
     onToggle: (Int) -> Unit,
     onEdit: ((Int) -> Unit)? = null,
     shine: Float = 1f,
+    onPen: (() -> Unit)? = null,
 ) {
     val colors = KcalTheme.colors
     val opened = open != null
@@ -156,6 +164,14 @@ fun DishPlaque(
         label = "rails",
     ) { if (it) 1f else 0f }
     val unfolded = transition.currentState || transition.targetState
+    // Карандаш — у самой плашки: правит то, рядом с чем стоит. Место под ним растёт той же долей, что и блюдо,
+    // и входит в его размер: у времени он появлялся в строке БЖУ, и пузырёк, меряющий ширину по содержимому,
+    // расширялся под него в первом же кадре. Уходящий — с последним обработчиком.
+    val penShown = opened && onPen != null
+    var penAction by remember { mutableStateOf<(() -> Unit)?>(null) }
+    if (penShown) penAction = onPen
+    val pen by animateFloatAsState(if (penShown) 1f else 0f, tween(DISH_RESIZE_MS, easing = FastOutSlowInEasing))
+    val penComposed = penAction != null && (penShown || pen > 0f)
     val cardColor = colors.chipOnBubble.compositeOver(colors.bubble)
     val railColor = colors.onBubble.copy(alpha = LINE_ALPHA)
     val geometry = remember { RailGeometry() }
@@ -181,6 +197,7 @@ fun DishPlaque(
                     }
                 }
             }
+            if (penComposed) Pen(progress = { pen }, onClick = { penAction?.invoke() })
         },
         measurePolicy = object : MeasurePolicy {
             // Пузырёк прошлого дня меряет ширину по содержимому. Без своего ответа блюдо мерилось бы при
@@ -196,12 +213,18 @@ fun DishPlaque(
             private fun IntrinsicMeasureScope.openIntrinsic(measurables: List<IntrinsicMeasurable>, plaque: (IntrinsicMeasurable) -> Int): Int {
                 val sealed = plaque(measurables[0])
                 val need = dishCardsWidth(
-                    natural = measurables.drop(1).map { it.maxIntrinsicWidth(Constraints.Infinity) },
+                    natural = measurables.subList(1, 1 + cardsIn(measurables)).map { it.maxIntrinsicWidth(Constraints.Infinity) },
                     gap = CARD_GAP.roundToPx(),
                     indent = (RAIL_STUB + RAIL_BRANCH).roundToPx(),
                 )
-                return lerp(sealed, maxOf(sealed, need), grow)
+                val penWidth = if (hasPen(measurables)) measurables.last().maxIntrinsicWidth(Constraints.Infinity) else 0
+                return maxOf(lerp(sealed, maxOf(sealed, need), grow), sealed + (penWidth * pen).roundToInt())
             }
+
+            /** Карточки — следом за плашкой, карандаш — последним. */
+            private fun cardsIn(measurables: List<IntrinsicMeasurable>) = measurables.size - 1 - if (hasPen(measurables)) 1 else 0
+
+            private fun hasPen(measurables: List<IntrinsicMeasurable>) = penComposed && measurables.size > 1
 
             override fun MeasureScope.measure(measurables: List<Measurable>, constraints: Constraints): MeasureResult {
                 val sealed = measurables[0].measure(constraints.copy(minWidth = 0))
@@ -209,7 +232,8 @@ fun DishPlaque(
                 val stepY = STACK_DROP.roundToPx()
                 val plaqueBottom = sealed.height - stepY * 2
                 val gap = CARD_GAP.roundToPx()
-                val cardMeasurables = measurables.drop(1)
+                val penPlaceable = if (hasPen(measurables)) measurables.last().measure(Constraints()) else null
+                val cardMeasurables = measurables.subList(1, 1 + cardsIn(measurables))
                 val indent = (RAIL_STUB + RAIL_BRANCH).roundToPx()
                 val plan = dishCards(
                     natural = cardMeasurables.map { it.maxIntrinsicWidth(Constraints.Infinity) },
@@ -232,7 +256,9 @@ fun DishPlaque(
                     openHeight = maxOf(openHeight, y + card.height)
                     if (plan.inRow) x += width + gap else y += card.height + gap
                 }
-                val width = lerp(sealed.width, openWidth, grow)
+                // Карандаш — справа от плашки, по её середине; стопка под ней на это время гаснет.
+                val penWidth = penPlaceable?.let { (it.width * pen).roundToInt() } ?: 0
+                val width = maxOf(lerp(sealed.width, openWidth, grow), sealed.width + penWidth).coerceAtMost(constraints.maxWidth)
                 // Карточки — под плашкой: из-под неё они и выезжают, со своего места в стопке. Вниз — без
                 // проскока: пружинили бы ниже своего места, на строку под блюдом.
                 val spots = placed.indices.map { i ->
@@ -260,6 +286,7 @@ fun DishPlaque(
 
                 return layout(width, height) {
                     placed.forEachIndexed { i, card -> card.place(spots[i]) }
+                    penPlaceable?.place(sealed.width, (plaqueBottom - penPlaceable.height) / 2)
                     sealed.place(0, 0)
                 }
             }
@@ -353,6 +380,28 @@ private fun SealedDish(name: String, grams: Int, opened: Boolean, tilt: State<Ti
             )
             ChipNumbers("· ${formatGrams(grams)}", colors.onBubble2)
         }
+    }
+}
+
+/** Карандаш раскрытого блюда — правка всего блюда. Проявляется и подрастает вместе с местом под ним. */
+@Composable
+private fun Pen(progress: () -> Float, onClick: () -> Unit) {
+    val colors = KcalTheme.colors
+    Box(
+        Modifier
+            .graphicsLayer {
+                val p = progress()
+                alpha = p
+                scaleX = 0.6f + 0.4f * p
+                scaleY = 0.6f + 0.4f * p
+            }
+            .size(PEN_SIZE)
+            .clip(CircleShape)
+            .background(colors.chipOnBubble)
+            .clickable(onClickLabel = "Правка всего блюда", onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(Icons.Outlined.Edit, contentDescription = "Правка всего блюда", tint = colors.onBubble, modifier = Modifier.size(15.dp))
     }
 }
 
@@ -495,6 +544,7 @@ private val RAIL_BRANCH = 12.dp
 private val CARD_PADDING_H = 12.dp
 private val CARD_PADDING_V = 8.dp
 private val LINE_WIDTH = 1.5.dp
+private val PEN_SIZE = 30.dp
 
 /** Смещение плашек стопки — на шаг вправо и вниз. */
 private val STACK_STEP = 4.dp
