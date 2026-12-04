@@ -72,5 +72,17 @@
   "chimney": "house-1-9",
   "room_bed": "house-1-10",
   "room_kitchen": "house-1-11",
-  "picket_gate": "house-1-12"
+  "picket_gate": "house-1-12",
+  "apple_tree": "garden-1-1",
+  "pear_tree": "garden-1-2",
+  "cherry_tree": "garden-1-3",
+  "skep": "garden-1-4",
+  "coop": "garden-1-5",
+  "reeds": "garden-1-6",
+  "lantern": "garden-1-7",
+  "garden_bench": "garden-1-8",
+  "goose": "garden-1-9",
+  "ground_pond": "garden-1-10",
+  "ground_bridge": "garden-1-11",
+  "ground_clover": "garden-1-12"
 }

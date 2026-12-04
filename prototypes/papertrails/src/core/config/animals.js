@@ -183,6 +183,9 @@ export const animals = {
       ogorod_field_pumpkin: [['mole', 0.5, 1, 1, ''], ['crow', 0.3, 2, 2, 'dh']],
       ogorod_field_potato: [['mole', 0.6, 1, 2, ''], ['hen', 0.3, 2, 3, 'dh']],
       ogorod_flowers: [['songbird', 0.5, 2, 3, 'dh'], ['hare', 0.3, 1, 1, '']],
+      ogorod_orchard: [['songbird', 0.6, 2, 3, 'dh'], ['hare', 0.35, 1, 1, ''], ['hedgehog', 0.4, 1, 1, 'n'], ['cat', 0.25, 1, 1, '', 'on:garden_bench']],
+      ogorod_pond: [['frog', 0.6, 1, 2, ''], ['duck', 0.5, 2, 3, 'd'], ['songbird', 0.3, 1, 2, 'dh']],
+      ogorod_coop: [['hen', 0.9, 3, 4, 'dh'], ['chick', 0.6, 2, 3, 'dh'], ['cat', 0.3, 1, 1, '']],
       ogorod_meadow: [['hare', 0.35, 1, 1, ''], ['songbird', 0.35, 2, 3, 'dh'], ['mole', 0.3, 1, 1, ''], ['hen', 0.25, 2, 3, 'dh']],
     },
     heartland: {

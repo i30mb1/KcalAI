@@ -84,10 +84,20 @@ function tallField(s, seed, h, rows = 3, cols = 4) {
   return out;
 }
 
+/** Сад: 5 деревьев вразбежку — яблони, груши, вишни, каждое своей высоты. */
+function orchard(seed) {
+  const R = rng(seed);
+  const kinds = ['apple_tree', 'pear_tree', 'cherry_tree'];
+  return [[-0.55, -0.6], [0.2, -0.7], [0.75, -0.25], [-0.75, 0.05], [0.05, -0.05]].map(([x, z], k) => {
+    const s = kinds[Math.floor(R() * 3)];
+    return { s, name: `tall_${s}_${seed}_${k}`, x: x + (R() - 0.5) * 0.12, z: z + (R() - 0.5) * 0.12, h: 0.78 + R() * 0.25, ry: (R() - 0.5) * 50, cross: true };
+  });
+}
+
 const FLOWERS = ['dandelion', 'chamomile', 'poppy', 'cornflower', 'grass', 'strawberry'];
 
 /** Плоские печати земли (tools/ground-prints.py): длина при глубине h — по пропорции рисунка. */
-const GROUND = { planks: [0.12, 620 / 120], puddle: [0.28, 360 / 200], straw: [0.3, 420 / 200], stones: [0.13, 520 / 150] };
+const GROUND = { planks: [0.12, 620 / 120], puddle: [0.28, 360 / 200], straw: [0.3, 420 / 200], stones: [0.13, 520 / 150], pond: [0.62, 298 / 167], bridge: [0.2, 297 / 125], clover: [0.22, 272 / 165] };
 const GROUND_LEN = Object.fromEntries(Object.entries(GROUND).map(([k, [h, r]]) => ['ground_' + k, h * r]));
 /** Печать земли kind в (x, z) под углом ang: лежит под всем (слой 0). */
 const ground = (kind, x, z, ang = 0, name = '') => ({ s: 'ground_' + kind, name: 'ground_' + kind + name, x, z, h: GROUND[kind][0], ry: ang, flat: true, layer: 0 });
@@ -207,6 +217,36 @@ export const OGOROD_TILES = {
   },
   // цветочный луг: одни цветы, густо
   ogorod_flowers: { ground: 'meadow', pieces: fill([], 3011, { n: 44, only: FLOWERS }) },
+  // сад: деревья рощей (крестовины, как кукуруза), под ними клевер, ульи и скамья — веха среди грядок
+  ogorod_orchard: {
+    ground: 'meadow',
+    pieces: fill([
+      ...orchard(2501),
+      ground('clover', -0.35, 0.55, 8), ground('clover', 0.5, -0.1, -14, '_b'),
+      { s: 'skep', x: 0.72, z: 0.62, h: 0.2, ry: -8 }, { s: 'skep', x: 0.9, z: 0.42, h: 0.18, ry: 6, name: 'skep_b' },
+      { s: 'garden_bench', x: -0.2, z: 0.82, h: 0.15, ry: 3 },
+    ], 2502, { n: 14 }),
+  },
+  // пруд: вода печатью, мостки, камыш по берегу, фонарь и скамья — ночью у воды свет
+  ogorod_pond: {
+    ground: 'meadow',
+    pieces: fill([
+      ground('pond', 0, -0.05, 0), ground('bridge', 0.42, 0.42, 34),
+      { s: 'reeds', x: -0.62, z: -0.32, h: 0.24, ry: 6 }, { s: 'reeds', x: -0.4, z: -0.5, h: 0.2, ry: -8, name: 'reeds_b' },
+      { s: 'reeds', x: 0.58, z: -0.38, h: 0.22, ry: 4, name: 'reeds_c' },
+      { s: 'lantern', name: 'lantern_lamp', x: -0.72, z: 0.42, h: 0.42, ry: 0 },
+      { s: 'garden_bench', x: -0.42, z: 0.6, h: 0.15, ry: -4 }, { s: 'goose', x: 0.1, z: 0.66, h: 0.2, ry: 0 },
+    ], 2503, { n: 16 }),
+  },
+  // курятник: домик с лесенкой на соломе, у ворот фонарь
+  ogorod_coop: {
+    ground: 'meadow',
+    pieces: fill([
+      ground('straw', 0.05, 0.1, -6), { s: 'coop', x: 0, z: -0.25, h: 0.42, ry: 0 },
+      { s: 'lantern', name: 'lantern_lamp', x: 0.62, z: 0.1, h: 0.42, ry: 0 },
+      { s: 'goose', x: -0.55, z: 0.45, h: 0.2, ry: 0 }, ...bed('cabbage', 0.35, 0.72, 'short', 194, -5),
+    ], 2504, { n: 18 }),
+  },
   // огородные дома: свои, из карточек (kcal/worlds/house.js) — белёная хата и бревенчатая изба, с комнатой под
   // крышей-крышкой и калиткой у грядок
   ogorod_cottage_a: {
