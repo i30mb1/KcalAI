@@ -80,7 +80,7 @@ const IS_MASS = new Uint8Array(NT); // one-layout fillers that wallpaper when la
 for (let t = 0; t < NT; t++) if ((TILES[t].tags || []).includes('landmark')) IS_LM[t] = 1;
 for (const id of ['church', 'manor', 'market_square', 'barn_farm', 'windmill', 'blossom_gazebo', 'watchtower', 'desert_ruin']) if (T[id] !== undefined) IS_CLEAR[T[id]] = 1;
 for (const id of ['forest', 'grove', 'blossom_orchard', 'deep_pines', 'snow_pines', 'hills']) if (T[id] !== undefined) IS_TREES[T[id]] = 1;
-for (const id of ['meadow', 'meadow_flowers', 'blossom_garden', 'snow_drifts', 'ogorod_beds', 'ogorod_beds_b', 'ogorod_beds_c']) if (T[id] !== undefined) IS_OPEN[T[id]] = 1;
+for (const id of ['meadow', 'meadow_flowers', 'blossom_garden', 'snow_drifts', 'ogorod_meadow', 'ogorod_beds', 'ogorod_beds_b', 'ogorod_beds_c']) if (T[id] !== undefined) IS_OPEN[T[id]] = 1;
 for (const id of ['hills', 'rocks', 'deep_pines', 'desert_dunes', 'desert_dunes_b', 'desert_dunes_c']) if (T[id] !== undefined) IS_MASS[T[id]] = 1;
 // integrator (round 3): village, village_b and village_green are ONE hamlet family for the settlement factor, the
 // clustering bonus and the run limit in computeWeights() / pick(), so the variants gather into 3-4 cottage hamlets.

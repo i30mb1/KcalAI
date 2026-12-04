@@ -703,7 +703,7 @@ export function createWorld({ scene, assets, wfc, materials, quality }) {
       room = new Float32Array(meshes.length); roomH = new Float32Array(meshes.length); roomW = new Float32Array(meshes.length);
       for (let i = 0; i < meshes.length; i++) { const d = sp.card[i] !== null ? dims.get(sp.card[i]) : undefined; if (d) { roomH[i] = d[0]; roomW[i] = d[1]; } }
     }
-    return { card: sp.card, cardS: sp.cardS, cardJ: sp.cardJ, cardP: sp.cardP, thin: sp.thin, thinAny: sp.thinAny, room, roomH, roomW, roomOn: false, cls, bushy, keep, hide: null, key: '', cx: 0, cz: 0, cell: null, group: g, fold, info, model, meshes, inst, shown: false, pending: false, guard: false, held: 0, timer: 0, dirty: false, index: -1, flipAt: -1e9, biome: 0, swayIdx: Int16Array.from(swayIdx), spins, wind: 1, cy: 1, sy: 0, lid: 0 };
+    return { card: sp.card, cardS: sp.cardS, cardJ: sp.cardJ, cardP: sp.cardP, thin: sp.thin, thinAny: sp.thinAny, room, roomH, roomW, roomOn: false, cls, bushy, keep, hide: null, key: '', cx: 0, cz: 0, cell: null, group: g, fold, info, model, meshes, inst, shown: false, pending: false, guard: false, held: 0, timer: 0, dirty: false, index: -1, flipAt: -1e9, biome: 0, swayIdx: Int16Array.from(swayIdx), spins, wind: 1, cy: 1, sy: 0, lid: 0, vary: varyIdx(meshes) };
   }
 
   /**
@@ -755,11 +755,11 @@ export function createWorld({ scene, assets, wfc, materials, quality }) {
     return { card: anyCard ? card : null, cardS, cardJ, cardP, thin, thinAny, pivots: housePivots, houseS };
   }
 
-  const CARD_RX = /^(bush|flowers|tuft|rock|fern|mushrooms|desert_flowers|thorn|snowbush|reeds|stump|pebble|stone_[a-d](_|$)|ice_rock|mossy_boulder|barrel|pots|crates|hay|hives|beehive|woodpile|sled|snowman|cart|bench|sign(_|$)|guidepost|scarecrow|picnic|shroom_c|well|fence$|fence(?:_(?:l|r|ne|yard_[ab]))?_0$)/; // shortfall fixer: + single fence sections (one flat diagonal card: a blade in yawed views); paddocks and longer runs keep their plan
+  const CARD_RX = /^(crop_|tall_|bush|flowers|tuft|rock|fern|mushrooms|desert_flowers|thorn|snowbush|reeds|stump|pebble|stone_[a-d](_|$)|ice_rock|mossy_boulder|barrel|pots|crates|hay|hives|beehive|woodpile|sled|snowman|cart|bench|sign(_|$)|guidepost|scarecrow|picnic|shroom_c|well|fence$|fence(?:_(?:l|r|ne|yard_[ab]))?_0$)/; // shortfall fixer: + single fence sections (one flat diagonal card: a blade in yawed views); paddocks and longer runs keep their plan
   const TREE_RX = /^(tree|birch|pear)/;
   const HOUSE_RX = /^((?:house|cottage|cabin|manor)(?:_[a-z])?)_(?:front|back|roof_[bf]|wall_[lr]|chim|chim_lid|chim_x|room)$/; // KcalAI: room — пол кукольного домика
   const _pv = new THREE.Vector3();
-  const CROSS_RX = /^(tree|birch|pear|pine|cactus|palm|dead_tree|shroom|column)/;
+  const CROSS_RX = /^(tree|birch|pear|pine|cactus|palm|dead_tree|shroom|column|tall_)/; // KcalAI: tall_ — высокое огорода
   // shortfall pass: CONFIG.world.makeRoom (cards in the sight line fold down a little; needs the card fix)
   const MR = W.makeRoom && W.makeRoom.enabled !== false && W.cards && W.cards.enabled !== false ? W.makeRoom : null;
   const MR_LEAN = MR !== null ? (MR.leanDeg ?? 50) * Math.PI / 180 : 0;
@@ -822,7 +822,7 @@ export function createWorld({ scene, assets, wfc, materials, quality }) {
     const ne = top.matrixWorld.elements;
     const up = ne[5] / (Math.hypot(ne[4], ne[5], ne[6]) || 1);
     let k = (up - 0.3) / 0.65; if (k <= 0) return; if (k > 1) k = 1; k = k * k * (3 - 2 * k);
-    turnMat(ne, cardTurn(ne, j, Math.atan2(view.rz, view.rx)) * k, 1 + (rec.cardS[i] - 1) * k);
+    turnMat(ne, cardTurn(ne, j, Math.atan2(view.rz, view.rx)) * k, (1 + (rec.cardS[i] - 1) * k) * (rec.vary !== null ? rec.vary[i] : 1));
     _m.premultiply(_cm);
     // make room: a card standing between the camera and the traveller tips sideways out of the sight line, about the
     // view direction through its hinge origin (so it keeps facing the camera and keeps its light; folding it toward
@@ -883,6 +883,33 @@ export function createWorld({ scene, assets, wfc, materials, quality }) {
   const KEEP_TINT_RX = /^(reeds?|rock|boulder|stone|crag|haystack|fence|roof|log|well|bridge|ramp|side_|post|lantern|sign)/;
   /** integrator: the meadow model carries a hay rick and meadow_flowers a beehive; each stands on about 4 of its cells in 10 so meadows stop repeating like wallpaper. */
   const hayHidden = (cx, cz) => ((Math.imul(cx * 73856093 ^ cz * 19349663 ^ 0x5bd1e995, 2654435761) >>> 9) % 100) < (W.hayDrop ?? 60);
+  /**
+   * KcalAI: копии одной плитки огорода не одинаковы — у каждой клетки свой разброс растений: где-то не взошло
+   * (масштаб 0), остальные крупнее или мельче; мелочь (crop_fill_*, kcal/worlds/ogorod.js fill) видна примерно через
+   * раз — у каждой клетки свой набор. Индексы карточек — по имени, разброс — от клетки.
+   */
+  function varyIdx(meshes) {
+    let any = false;
+    const crop = new Uint8Array(meshes.length);
+    for (let i = 0; i < meshes.length; i++) {
+      for (let a = meshes[i]; a; a = a.parent) {
+        const nm = String(a.name || '').replace(/^.*__/, '');
+        if (/^crop_/.test(nm)) { crop[i] = /^crop_fill_/.test(nm) ? 2 : 1; any = true; break; }
+      }
+    }
+    if (!any) return null;
+    const v = new Float32Array(meshes.length).fill(1);
+    v.crop = crop;
+    return v;
+  }
+  function varyFor(rec, cx, cz) {
+    const v = rec.vary; const crop = v.crop;
+    for (let i = 0; i < v.length; i++) {
+      if (!crop[i]) continue;
+      const h = hash2f(cx * 131 + i, cz * 71 - i, 913);
+      v[i] = h < (crop[i] === 2 ? 0.45 : 0.14) ? 0.0001 : 0.78 + 0.44 * hash2f(cx + i * 17, cz - i * 29, 331);
+    }
+  }
   function cullFor(rec, cell, cx, cz) {
     cullBiome(rec, cell, cx, cz);
     // fixer (gold pass): fewer, larger clumps with rest space between them - a share of the soft filler cards stays down.
@@ -932,6 +959,7 @@ export function createWorld({ scene, assets, wfc, materials, quality }) {
     let rec;
     if (list && list.length) { rec = list.pop(); pooledCount--; } else rec = createRecord(cell.model);
     rec.cx = cx; rec.cz = cz; rec.cell = cell; rec.key = cx + ',' + cz;
+    if (rec.vary !== null) varyFor(rec, cx, cz);
     rec.info.tileId = cell.tileId;
     rec.group.userData.tileId = cell.tileId;
     rec.group.position.set(cx * TILE_SIZE, 0, cz * TILE_SIZE);

@@ -40,7 +40,7 @@ const B = (heartland, desert, snow, blossom, pinewood) => ({ heartland, desert, 
  */
 export const MODELS = {
   // --- all-grass fillers -------------------------------------------------------------------
-  meadow: { sockets: S(g, g, g, g), tags: ['open'], biomes: { ...B(1, 0.75, 0.7, 0.8, 0.45), ogorod: 0.5 } }, // grass tufts only; the guaranteed FALLBACK
+  meadow: { sockets: S(g, g, g, g), tags: ['open'], biomes: { ...B(1, 0.75, 0.7, 0.8, 0.45), ogorod: 0.12 } }, // grass tufts only; the guaranteed FALLBACK
   meadow_flowers: { sockets: S(g, g, g, g), tags: ['open'], biomes: B(1, 0, 0.1, 2.4, 0.5) },
   hills: { sockets: S(g, g, g, g), tags: ['hills', 'blocker'], biomes: B(1, 0, 0.12, 0.6, 0.3) }, // layered rolling-hill silhouettes
   forest: { sockets: S(g, g, g, g), tags: ['forest', 'blocker'], biomes: B(1, 0, 0, 0.6, 0.7) }, // 4-6 layered trees
@@ -96,18 +96,20 @@ export const MODELS = {
   market_square: { sockets: S(p, p, p, p), tags: ['path', 'landmark'], biomes: { heartland: 1.0, blossom: 0.6 } },
   manor: { sockets: S(g, g, p, g), tags: ['path', 'house', 'landmark', 'blocker'], biomes: { heartland: 0.7, blossom: 0.5 } },
   // --- KcalAI: мир «Огород» (kcal/worlds/ogorod.js): плитки собираются кодом из своего атласа, не из tiles.glb.
-  // rotations: [0] — карточки всегда лицом к камере (камера смотрит на север, прогулка идёт на север).
-  ogorod_beds: { sockets: S(g, g, g, g), tags: ['open'], biomes: { ogorod: 0.7 }, rotations: [0], kcal: 'ogorod' },
-  ogorod_beds_b: { sockets: S(g, g, g, g), tags: ['open'], biomes: { ogorod: 0.8 }, rotations: [0], kcal: 'ogorod' },
-  ogorod_beds_c: { sockets: S(g, g, g, g), tags: ['open'], biomes: { ogorod: 0.8 }, rotations: [0], kcal: 'ogorod' },
-  ogorod_patch: { sockets: S(g, g, g, g), tags: ['blocker'], biomes: { ogorod: 1.0 }, rotations: [0], kcal: 'ogorod' },
-  ogorod_patch_b: { sockets: S(g, g, g, g), tags: ['blocker'], biomes: { ogorod: 0.9 }, rotations: [0], kcal: 'ogorod' },
-  ogorod_yard: { sockets: S(g, g, g, g), tags: ['blocker'], biomes: { ogorod: 0.55 }, rotations: [0], kcal: 'ogorod' },
-  ogorod_scarecrow: { sockets: S(g, g, g, g), tags: ['blocker'], biomes: { ogorod: 1.0 }, rotations: [0], kcal: 'ogorod' },
-  ogorod_greenhouse: { sockets: S(g, g, g, g), tags: ['blocker'], biomes: { ogorod: 0.8 }, rotations: [0], kcal: 'ogorod' },
-  ogorod_lane: { sockets: S(p, g, p, g), tags: ['path'], biomes: { ogorod: 2.0 }, rotations: [0], kcal: 'ogorod' },
-  ogorod_lane_b: { sockets: S(p, g, p, g), tags: ['path'], biomes: { ogorod: 1.5 }, rotations: [0], kcal: 'ogorod' },
-  ogorod_lane_c: { sockets: S(p, g, p, g), tags: ['path'], biomes: { ogorod: 1.5 }, rotations: [0], kcal: 'ogorod' },
+  // rotations: [0, 2] — грядки и плетни идут поперёк взгляда (вдоль взгляда ряд растений-карточек слипается в столбик);
+  // растения и высокое — карточки к камере (src/world/world.js CARD_RX / CROSS_RX).
+  ogorod_beds: { sockets: S(g, g, g, g), tags: ['open'], biomes: { ogorod: 0.7 }, rotations: [0, 2], kcal: 'ogorod' },
+  ogorod_beds_b: { sockets: S(g, g, g, g), tags: ['open'], biomes: { ogorod: 0.8 }, rotations: [0, 2], kcal: 'ogorod' },
+  ogorod_beds_c: { sockets: S(g, g, g, g), tags: ['open'], biomes: { ogorod: 0.8 }, rotations: [0, 2], kcal: 'ogorod' },
+  ogorod_patch: { sockets: S(g, g, g, g), tags: ['blocker'], biomes: { ogorod: 1.0 }, rotations: [0, 2], kcal: 'ogorod' },
+  ogorod_patch_b: { sockets: S(g, g, g, g), tags: ['blocker'], biomes: { ogorod: 0.9 }, rotations: [0, 2], kcal: 'ogorod' },
+  ogorod_yard: { sockets: S(g, g, g, g), tags: ['blocker'], biomes: { ogorod: 0.55 }, rotations: [0, 2], kcal: 'ogorod' },
+  ogorod_scarecrow: { sockets: S(g, g, g, g), tags: ['blocker'], biomes: { ogorod: 1.0 }, rotations: [0, 2], kcal: 'ogorod' },
+  ogorod_greenhouse: { sockets: S(g, g, g, g), tags: ['blocker'], biomes: { ogorod: 0.8 }, rotations: [0, 2], kcal: 'ogorod' },
+  ogorod_meadow: { sockets: S(g, g, g, g), tags: ['open'], biomes: { ogorod: 0.9 }, kcal: 'ogorod' }, // луг огорода: цветы, трава, забытые вещи
+  ogorod_lane: { sockets: S(p, g, p, g), tags: ['path'], biomes: { ogorod: 2.0 }, rotations: [0, 2], kcal: 'ogorod' },
+  ogorod_lane_b: { sockets: S(p, g, p, g), tags: ['path'], biomes: { ogorod: 1.5 }, rotations: [0, 2], kcal: 'ogorod' },
+  ogorod_lane_c: { sockets: S(p, g, p, g), tags: ['path'], biomes: { ogorod: 1.5 }, rotations: [0, 2], kcal: 'ogorod' },
 };
 
 export const MODEL_IDS = Object.keys(MODELS);

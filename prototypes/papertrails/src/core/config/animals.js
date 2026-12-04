@@ -177,6 +177,7 @@ export const animals = {
       ogorod_lane_b: [['crow', 0.3, 2, 2, 'dh'], ['mole', 0.25, 1, 1, '']],
       ogorod_lane_c: [['cat', 0.4, 1, 1, '', 'on:crate|cart'], ['crow', 0.4, 2, 3, 'dh', 'at:scarecrow']],
       meadow: [['hare', 0.3, 1, 1, ''], ['hen', 0.2, 2, 3, 'dh']],
+      ogorod_meadow: [['hare', 0.35, 1, 1, ''], ['songbird', 0.35, 2, 3, 'dh'], ['mole', 0.3, 1, 1, ''], ['hen', 0.25, 2, 3, 'dh']],
     },
     heartland: {
       meadow: [['sheep', 0.6, 2, 4, 'h', 'in:fence_pad', [0.24, 0.02, 0.26]], ['cat', 0.3, 1, 1, '', 'on:fence_pad'], ['lamb', 0.1, 1, 1, ''], ['cow', 0.09, 1, 2, 'h'], ['rabbit', 0.14, 1, 2, '']],
