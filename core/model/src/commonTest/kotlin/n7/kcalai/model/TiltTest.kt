@@ -61,4 +61,47 @@ class TiltTest {
 
         assertTrue(abs(settled.x) < 0.05f, "$settled")
     }
+
+    /**
+     * Телефон в руке не шевелят — блик стоит, и наклон не меняется: каждое новое значение — кадр на экране,
+     * а датчик шумит постоянно. Дрожь датчика в сотые доли м/с² наклоном не считается.
+     */
+    @Test
+    fun `неподвижный телефон с шумом датчика — наклон не меняется`() {
+        val filter = TiltFilter()
+        filter.hold(0.5f, 7.5f, 0, 3_000)
+
+        val seen = mutableSetOf<Tilt>()
+        var t = 3_016L
+        repeat(300) { i ->
+            val noise = if (i % 2 == 0) 0.03f else -0.03f
+            seen += filter.onSample(0.5f + noise, 7.5f - noise, t)
+            t += 16
+        }
+
+        assertEquals(1, seen.size, "$seen")
+    }
+
+    /** Медленно ведут телефон — блик едет плавно, мелкими шагами, а не прыгает. */
+    @Test
+    fun `плавный наклон — блик едет мелкими шагами`() {
+        val filter = TiltFilter()
+        filter.hold(0f, 7f, 0, 1_000)
+
+        var t = 1_016L
+        var last = Tilt.FLAT
+        var steps = 0
+        repeat(30) { i ->
+            val next = filter.onSample(i * 0.05f, 7f, t)
+            if (next != last) {
+                assertTrue(abs(next.x - last.x) < 0.1f, "$last -> $next")
+                steps++
+            }
+            last = next
+            t += 16
+        }
+
+        assertTrue(steps >= 5, "блик едет: $steps")
+    }
 }
+

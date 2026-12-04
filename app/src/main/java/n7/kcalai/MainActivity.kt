@@ -1,5 +1,7 @@
 package n7.kcalai
 
+import kotlinx.coroutines.flow.shareIn
+import kotlinx.coroutines.flow.SharingStarted
 import n7.kcalai.shake.phoneTilt
 import n7.kcalai.feature.diary.LocalTilt
 import n7.kcalai.walk.RecordedSteps
@@ -139,8 +141,9 @@ class MainActivity : ComponentActivity() {
         // При пересоздании активности тот же intent приходит снова — это не новый тап.
         if (savedInstanceState == null) openedFromNotification(intent)
 
-        // Наклон — для блика на плёнке блюда; датчик слушается, только пока такая плашка на экране.
-        val tilt = phoneTilt(this)
+        // Наклон — для блика на плёнке блюда; датчик слушается, только пока такая плашка на экране,
+        // и один на все плашки: без общего потока каждая заводила бы свой.
+        val tilt = phoneTilt(this).shareIn(lifecycleScope, SharingStarted.WhileSubscribed())
         setContent {
             KcalTheme {
                 // Нейросеть читает этикетку, когда камера застряла, — если она есть на телефоне.

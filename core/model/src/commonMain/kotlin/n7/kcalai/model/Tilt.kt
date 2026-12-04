@@ -1,5 +1,6 @@
 package n7.kcalai.model
 
+import kotlin.math.abs
 import kotlin.math.exp
 
 /**
@@ -18,13 +19,18 @@ data class Tilt(val x: Float, val y: Float) {
  * у края. Поэтому «ровно» медленно подтягивается за рукой ([settleMs]), а наклон считается от него и
  * сглажен ([followMs]): повернул телефон — блик проехал, держишь — через пару секунд он снова в середине.
  *
+ * Сдвиг меньше [step] — тот же наклон: датчик шумит постоянно, а каждое новое значение — кадр на экране.
+ * Неподвижный телефон кадров не просит.
+ *
  * @param range сколько м/с² по оси — наклон до края (≈ 3,5 — это градусов двадцать)
  */
 class TiltFilter(
     private val range: Float = 3.5f,
     private val followMs: Float = 70f,
     private val settleMs: Float = 1_200f,
+    private val step: Float = 0.02f,
 ) {
+    private var shown = Tilt.FLAT
     private var baseX = 0f
     private var baseY = 0f
     private var x = 0f
@@ -37,7 +43,8 @@ class TiltFilter(
         if (previous == null) {
             baseX = gx
             baseY = gy
-            return Tilt.FLAT
+            shown = Tilt.FLAT
+            return shown
         }
         val dt = (atMs - previous).coerceAtLeast(0).toFloat()
         val settle = 1f - exp(-dt / settleMs)
@@ -46,6 +53,8 @@ class TiltFilter(
         baseY += (gy - baseY) * settle
         x += (gx - baseX - x) * follow
         y += (gy - baseY - y) * follow
-        return Tilt((x / range).coerceIn(-1f, 1f), (y / range).coerceIn(-1f, 1f))
+        val next = Tilt((x / range).coerceIn(-1f, 1f), (y / range).coerceIn(-1f, 1f))
+        if (abs(next.x - shown.x) >= step || abs(next.y - shown.y) >= step) shown = next
+        return shown
     }
 }
