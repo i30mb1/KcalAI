@@ -48,5 +48,17 @@
   "strawberry": "fill-1-17",
   "cornflower": "fill-1-18",
   "lettuce": "fill-1-19",
-  "clay_pots": "fill-1-20"
+  "clay_pots": "fill-1-20",
+  "onion_1": "plants-2-1",
+  "radish_1": "plants-2-2",
+  "pea_1": "plants-2-3",
+  "potato_1": "plants-2-4",
+  "onion_2": "plants-2-5",
+  "radish_2": "plants-2-6",
+  "pea_2": "plants-2-7",
+  "potato_2": "plants-2-8",
+  "onion_3": "plants-2-9",
+  "radish_3": "plants-2-10",
+  "pea_3": "plants-2-11",
+  "potato_3": "plants-2-12"
 }

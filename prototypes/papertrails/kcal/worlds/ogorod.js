@@ -18,7 +18,11 @@ const CROPS = {
   carrot: { h: 0.4, step: 0.15, stages: [0.12, 0.3, 0.58] },
   beet: { h: 0.38, step: 0.17, stages: [0.12, 0.3, 0.58] },
   cabbage: { h: 0.26, step: 0.21, stages: [0.1, 0.3, 0.6] },
-  pumpkin: { h: 0.3, step: 0.34, stages: [0.1, 0.3, 0.6] },
+  pumpkin: { h: 0.3, step: 0.25, stages: [0.06, 0.24, 0.7] },
+  onion: { h: 0.36, step: 0.13, stages: [0.12, 0.3, 0.58] },
+  radish: { h: 0.3, step: 0.15, stages: [0.12, 0.3, 0.58] },
+  pea: { h: 0.46, step: 0.17, stages: [0.12, 0.3, 0.58] },
+  potato: { h: 0.34, step: 0.2, stages: [0.1, 0.3, 0.6] },
 };
 const STAGE_H = [0.36, 0.68, 1];
 const SOIL = { long: { s: 'soil_long', depth: 0.2 }, short: { s: 'soil_short', depth: 0.22 } };
@@ -35,7 +39,7 @@ function bed(crop, x, z, size, seed, ang = 0) {
   const a = ang * Math.PI / 180;
   const dx = Math.cos(a), dz = -Math.sin(a), nx = Math.sin(a), nz = Math.cos(a); // вдоль грядки и к её переднему краю
   const pieces = [{ s: soil.s, name: 'soil_' + seed, x, z, h: soil.depth, ry: ang, flat: true, layer: 0 }];
-  const n = Math.max(2, Math.floor(len / c.step));
+  const n = Math.max(3, Math.floor(len / c.step));
   for (let i = 0; i < n; i++) {
     if (R() < 0.07) continue; // пропуск: тут ещё не взошло
     const t = ((i + 0.5) / n - 0.5 + (R() - 0.5) * 0.35 / n) * len;
@@ -100,24 +104,31 @@ export const OGOROD_TILES = {
   ogorod_beds: {
     ground: 'meadow',
     pieces: fill([
-      ...bed('carrot', -0.02, -0.68, 'long', 11), ...bed('beet', 0.06, -0.22, 'long', 12),
-      ...bed('cabbage', -0.05, 0.24, 'long', 13), ...bed('carrot', 0.04, 0.7, 'long', 14),
+      ...bed('carrot', -0.02, -0.68, 'long', 11), ...bed('onion', 0.06, -0.22, 'long', 12),
+      ...bed('cabbage', -0.05, 0.24, 'long', 13), ...bed('potato', 0.04, 0.7, 'long', 14),
     ], 2000),
   },
   ogorod_beds_b: {
     ground: 'meadow',
     pieces: fill([
-      ...bed('cabbage', -0.5, -0.66, 'short', 21), ...bed('beet', 0.48, -0.6, 'short', 22),
+      ...bed('cabbage', -0.5, -0.66, 'short', 21), ...bed('radish', 0.48, -0.6, 'short', 22),
       ...bed('pumpkin', 0.0, -0.08, 'long', 23),
-      ...bed('carrot', -0.46, 0.5, 'short', 24), ...bed('cabbage', 0.5, 0.56, 'short', 25),
+      ...bed('carrot', -0.46, 0.5, 'short', 24), ...bed('pea', 0.5, 0.56, 'short', 25),
     ], 2013),
   },
   ogorod_beds_c: {
     ground: 'meadow',
     pieces: fill([
-      ...bed('beet', 0.05, -0.64, 'long', 31, 8), ...bed('carrot', -0.5, -0.1, 'short', 32, -14),
-      ...bed('cabbage', 0.48, -0.04, 'short', 33, 12), ...bed('pumpkin', -0.02, 0.52, 'long', 34, -6),
+      ...bed('beet', 0.05, -0.64, 'long', 31, 8), ...bed('onion', -0.5, -0.1, 'short', 32, -14),
+      ...bed('radish', 0.48, -0.04, 'short', 33, 12), ...bed('pumpkin', -0.02, 0.52, 'long', 34, -6),
     ], 2026),
+  },
+  ogorod_beds_d: {
+    ground: 'meadow',
+    pieces: fill([
+      ...bed('pea', -0.02, -0.66, 'long', 36, -4), ...bed('onion', -0.48, -0.12, 'short', 37, 10),
+      ...bed('potato', 0.5, -0.1, 'short', 38, -8), ...bed('radish', 0.0, 0.5, 'long', 39, 5),
+    ], 2040),
   },
   // высокое: шалаш фасоли, помидоры, кукуруза, подсолнухи — за ними низкая грядка
   ogorod_patch: {
@@ -135,7 +146,7 @@ export const OGOROD_TILES = {
       { s: 'bean_teepee', name: 'tall_bean', x: 0.0, z: -0.5, h: 0.95, ry: 0, cross: true },
       { s: 'corn', name: 'tall_corn', x: -0.62, z: 0.05, h: 0.85, ry: 14, cross: true },
       { s: 'tomato_stakes', name: 'tall_tomato', x: 0.6, z: 0.0, h: 0.62, ry: -14 },
-      ...bed('beet', -0.4, 0.62, 'short', 51), ...bed('carrot', 0.45, 0.66, 'short', 52),
+      ...bed('beet', -0.4, 0.62, 'short', 51), ...bed('pea', 0.45, 0.66, 'short', 52),
     ], 2052),
   },
   // луг между огородами: только цветы, трава и забытые вещи — свой набор в каждой клетке
@@ -145,14 +156,14 @@ export const OGOROD_TILES = {
     ground: 'path_straight',
     pieces: fill([
       ...bed('carrot', -0.66, -0.4, 'short', 61, 6), ...bed('cabbage', 0.66, -0.38, 'short', 62, -6),
-      ...bed('beet', -0.66, 0.45, 'short', 63, 6), ...bed('carrot', 0.66, 0.47, 'short', 64, -6),
+      ...bed('onion', -0.66, 0.45, 'short', 63, 6), ...bed('carrot', 0.66, 0.47, 'short', 64, -6),
     ], 2065, { path: 0.36 }),
   },
   ogorod_lane_b: {
     ground: 'path_straight',
     pieces: fill([
       { s: 'sunflowers', name: 'tall_sunflowers', x: -0.66, z: -0.45, h: 0.9, ry: 14, cross: true },
-      ...bed('cabbage', 0.66, -0.4, 'short', 71, 6),
+      ...bed('potato', 0.66, -0.4, 'short', 71, 6),
       ...bed('beet', -0.66, 0.42, 'short', 72, -6), ...bed('pumpkin', 0.66, 0.45, 'short', 73, 6),
     ], 2078, { path: 0.36 }),
   },
@@ -173,8 +184,8 @@ export const OGOROD_TILES = {
     ground: 'meadow',
     pieces: fill([
       { s: 'scarecrow', name: 'tall_scarecrow', x: 0.05, z: -0.05, h: 0.9, ry: -6 },
-      ...bed('carrot', -0.48, -0.62, 'short', 91, 10), ...bed('beet', 0.5, -0.6, 'short', 92, -12),
-      ...bed('cabbage', -0.55, 0.45, 'short', 93, -8), ...bed('carrot', 0.52, 0.5, 'short', 94, 14),
+      ...bed('carrot', -0.48, -0.62, 'short', 91, 10), ...bed('radish', 0.5, -0.6, 'short', 92, -12),
+      ...bed('potato', -0.55, 0.45, 'short', 93, -8), ...bed('carrot', 0.52, 0.5, 'short', 94, 14),
     ], 2104),
   },
   // теплица и колодец, перед ними грядка тыкв

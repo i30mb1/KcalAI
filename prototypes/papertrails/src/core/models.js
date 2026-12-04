@@ -101,6 +101,7 @@ export const MODELS = {
   ogorod_beds: { sockets: S(g, g, g, g), tags: ['open'], biomes: { ogorod: 0.7 }, rotations: [0, 2], kcal: 'ogorod' },
   ogorod_beds_b: { sockets: S(g, g, g, g), tags: ['open'], biomes: { ogorod: 0.8 }, rotations: [0, 2], kcal: 'ogorod' },
   ogorod_beds_c: { sockets: S(g, g, g, g), tags: ['open'], biomes: { ogorod: 0.8 }, rotations: [0, 2], kcal: 'ogorod' },
+  ogorod_beds_d: { sockets: S(g, g, g, g), tags: ['open'], biomes: { ogorod: 0.8 }, rotations: [0, 2], kcal: 'ogorod' },
   ogorod_patch: { sockets: S(g, g, g, g), tags: ['blocker'], biomes: { ogorod: 1.0 }, rotations: [0, 2], kcal: 'ogorod' },
   ogorod_patch_b: { sockets: S(g, g, g, g), tags: ['blocker'], biomes: { ogorod: 0.9 }, rotations: [0, 2], kcal: 'ogorod' },
   ogorod_yard: { sockets: S(g, g, g, g), tags: ['blocker'], biomes: { ogorod: 0.55 }, rotations: [0, 2], kcal: 'ogorod' },

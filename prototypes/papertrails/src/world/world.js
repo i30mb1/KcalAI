@@ -907,7 +907,7 @@ export function createWorld({ scene, assets, wfc, materials, quality }) {
     for (let i = 0; i < v.length; i++) {
       if (!crop[i]) continue;
       const h = hash2f(cx * 131 + i, cz * 71 - i, 913);
-      v[i] = h < (crop[i] === 2 ? 0.45 : 0.14) ? 0.0001 : 0.78 + 0.44 * hash2f(cx + i * 17, cz - i * 29, 331);
+      v[i] = h < (crop[i] === 2 ? 0.45 : 0.07) ? 0.0001 : 0.78 + 0.44 * hash2f(cx + i * 17, cz - i * 29, 331);
     }
   }
   function cullFor(rec, cell, cx, cz) {

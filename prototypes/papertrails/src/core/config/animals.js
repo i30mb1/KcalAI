@@ -168,6 +168,7 @@ export const animals = {
       ogorod_beds: [['mole', 0.65, 1, 1, ''], ['hare', 0.3, 1, 1, 'd', 'at:crop_carrot'], ['crow', 0.3, 2, 3, 'dh']],
       ogorod_beds_b: [['mole', 0.55, 1, 1, ''], ['hare', 0.3, 1, 1, 'd', 'at:crop_carrot'], ['crow', 0.3, 2, 2, 'dh']],
       ogorod_beds_c: [['mole', 0.6, 1, 2, ''], ['crow', 0.35, 2, 3, 'dh'], ['hare', 0.2, 1, 1, 'd', 'at:crop_carrot']],
+      ogorod_beds_d: [['mole', 0.6, 1, 1, ''], ['crow', 0.3, 2, 3, 'dh'], ['hen', 0.2, 2, 2, 'dh']],
       ogorod_scarecrow: [['crow', 0.95, 2, 4, 'dh', 'at:scarecrow'], ['mole', 0.4, 1, 1, '']],
       ogorod_patch: [['hare', 0.3, 1, 1, 'd', 'at:crop'], ['crow', 0.3, 2, 2, 'dh'], ['hen', 0.3, 2, 2, 'dh']],
       ogorod_patch_b: [['hare', 0.3, 1, 1, 'd', 'at:crop_carrot'], ['mole', 0.35, 1, 1, '']],
