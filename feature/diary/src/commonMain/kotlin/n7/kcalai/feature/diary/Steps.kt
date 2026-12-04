@@ -13,6 +13,11 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.em
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.withStyle
 import kotlin.math.roundToInt
 import kotlin.time.Instant
 import kotlinx.datetime.TimeZone
@@ -293,7 +298,7 @@ private fun WalkConsole(day: DaySteps, goal: Int, walks: List<Walk>, live: Tread
             modifier = Modifier.clearAndSetSemantics { contentDescription = "шаги ${stepsLabel(day.total)} из ${stepsLabel(goal)}" },
         ) {
             StepsIcon(colors.steps.text, Modifier.padding(end = 8.dp), size = 18.dp)
-            Text(stepsLabel(day.total), style = KcalTheme.type.hero, color = colors.text)
+            Text(tightGroups(stepsLabel(day.total)), style = KcalTheme.type.hero, color = colors.text)
             Text("/${stepsLabel(goal)}", style = KcalTheme.type.macro, color = colors.steps.text, modifier = Modifier.padding(start = 6.dp))
         }
         MiniBar(fraction = day.total.toFloat() / goal.coerceAtLeast(1), fill = colors.steps.fill, height = 8.dp)
@@ -370,6 +375,16 @@ private fun LiveDot(modifier: Modifier = Modifier, size: Dp = 8.dp) {
     )
 }
 
+/**
+ * Разряды крупного числа — узким зазором: моноширинный пробел в «4 161» на кегле героя
+ * разрывает число на два.
+ */
+private fun tightGroups(text: String): AnnotatedString = buildAnnotatedString {
+    text.forEach { c ->
+        if (c == ' ') withStyle(SpanStyle(letterSpacing = GROUP_GAP)) { append(c) } else append(c)
+    }
+}
+
 /** «3,2» — темп на плашке, без единиц: их подсказывает огонёк рядом. */
 internal fun kmhLabel(kmh: Double): String = speedLabel(kmh).removeSuffix(" км/ч")
 
@@ -424,6 +439,7 @@ private val PILL_BAR_WIDTH = 44.dp
 private val WALK_ROW_HEIGHT = 30.dp
 private val WALK_COLUMN = 72.dp
 private const val WALKS_SHOWN = 3
+private val GROUP_GAP = (-0.35).em
 private const val MINUTES_PER_HOUR = 60
 private const val LIVE_DIM = 0.35f
 private const val LIVE_BREATH_MS = 1_600
