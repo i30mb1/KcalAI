@@ -275,8 +275,7 @@ fun DiaryRoute(viewModel: DiaryViewModel, labelDebug: Boolean = false) {
                 pairing = if (viewModel.treadmillAvailable) {
                     TreadmillActions(
                         chosen = treadmillChosen,
-                        onAdd = viewModel::onAddTreadmill,
-                        onChange = viewModel::onChangeTreadmill,
+                        onChoose = viewModel::onChooseTreadmill,
                         onForget = viewModel::onForgetTreadmill,
                     )
                 } else {

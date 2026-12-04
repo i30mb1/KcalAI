@@ -813,7 +813,7 @@ class DiaryViewModel(
     )
 
     /** Открытый день так, как его отдала база, — и сегодняшнее, нужное шапке и шиту цели. */
-    private class DayData(
+    private data class DayData(
         val date: LocalDate,
         val today: LocalDate,
         val day: DayTotals,
@@ -825,7 +825,7 @@ class DiaryViewModel(
         val browsers: List<WebClientEntity> = emptyList(),
         val walked: Walked? = null,
     ) {
-        fun withSteps(steps: Walked?) = DayData(date, today, day, goal, week, todayGoal, said, offers, browsers, steps)
+        fun withSteps(steps: Walked?) = copy(walked = steps)
     }
 
     /**
@@ -2466,16 +2466,11 @@ class DiaryViewModel(
         }
     }
 
-    /** «+ дорожка» в шите шагов. */
-    fun onAddTreadmill() {
-        if (treadmill == null) return
-        // Шит закрывается: дальше системное окно, а ответ Зёрнышка — в ленте.
-        overlay.value = Overlay.None
-        askTreadmill()
-    }
-
-    /** «Сменить дорожку»: та, что выбрана, — чужая, из зала. Прежняя забывается, когда выберут новую. */
-    fun onChangeTreadmill() {
+    /**
+     * «+ дорожка» или «Сменить дорожку» в шите шагов: шит закрывается, дальше системное окно, а ответ
+     * Зёрнышка — в ленте. Прежняя дорожка забывается, когда выберут новую.
+     */
+    fun onChooseTreadmill() {
         if (treadmill == null) return
         overlay.value = Overlay.None
         askTreadmill()

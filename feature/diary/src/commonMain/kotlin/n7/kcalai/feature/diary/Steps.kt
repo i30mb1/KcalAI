@@ -20,9 +20,8 @@ import n7.kcalai.model.kmLabel
 import n7.kcalai.model.speedLabel
 import n7.kcalai.model.speedNumber
 import n7.kcalai.ui.tightGroups
-import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
-import androidx.compose.runtime.collectAsState
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import n7.kcalai.model.formatTime
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -131,8 +130,8 @@ data class StepsNow(
  */
 class TreadmillActions(
     val chosen: String?,
-    val onAdd: () -> Unit,
-    val onChange: () -> Unit,
+    /** «+ дорожка» и «Сменить дорожку» — одно: системное окно выбора. */
+    val onChoose: () -> Unit,
     val onForget: () -> Unit,
 )
 
@@ -151,9 +150,9 @@ fun StepsSheet(
     onConfirm: (goal: Int, heightCm: Int?) -> Unit,
     onDismiss: () -> Unit,
     pairing: TreadmillActions? = null,
-    now: StateFlow<StepsNow> = MutableStateFlow(StepsNow()),
+    now: StateFlow<StepsNow>,
 ) {
-    val shown by now.collectAsState()
+    val shown by now.collectAsStateWithLifecycle()
     var steps by remember { mutableStateOf(goal.toString()) }
     var height by remember { mutableStateOf(heightCm?.toString().orEmpty()) }
     val picked = stepsGoalInput(steps)
@@ -235,7 +234,7 @@ private fun TreadmillRow(pairing: TreadmillActions, live: Boolean) {
                 .height(TREADMILL_ROW_HEIGHT)
                 .clip(shape)
                 .border(1.5.dp, colors.text3, shape)
-                .clickable(onClick = pairing.onAdd)
+                .clickable(onClick = pairing.onChoose)
                 .padding(horizontal = 16.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -269,7 +268,7 @@ private fun TreadmillRow(pairing: TreadmillActions, live: Boolean) {
                 leadingIcon = { Icon(Icons.Outlined.SwapHoriz, contentDescription = null, tint = colors.text2) },
                 onClick = {
                     menu = false
-                    pairing.onChange()
+                    pairing.onChoose()
                 },
             )
             DropdownMenuItem(

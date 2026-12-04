@@ -1,5 +1,6 @@
 package n7.kcalai.mascot.voice
 
+import n7.kcalai.model.plural
 import kotlinx.datetime.DayOfWeek
 
 /*
@@ -178,13 +179,3 @@ private val NUMBERS = listOf(
     "", "", "", "три", "четыре", "пять", "шесть", "семь", "восемь", "девять", "десять", "одиннадцать", "двенадцать",
 )
 
-/** Русское счётное слово: 1 день, 2 дня, 5 дней, 11 дней, 21 день. */
-internal fun plural(n: Int, one: String, few: String, many: String): String {
-    val tens = n % 100
-    if (tens in 11..14) return many
-    return when (n % 10) {
-        1 -> one
-        2, 3, 4 -> few
-        else -> many
-    }
-}

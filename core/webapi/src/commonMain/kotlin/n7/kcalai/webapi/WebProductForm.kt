@@ -1,5 +1,6 @@
 package n7.kcalai.webapi
 
+import n7.kcalai.model.exactCentigrams
 import n7.kcalai.model.Nutriments
 import n7.kcalai.model.parseCentigrams
 
@@ -32,9 +33,9 @@ data class WebProductForm(val name: String, val kcal: String, val prot: String, 
             return WebProductForm(
                 name = entry.fullName,
                 kcal = per100.kcal100.toString(),
-                prot = exact(per100.prot100),
-                fat = exact(per100.fat100),
-                carb = exact(per100.carb100),
+                prot = exactCentigrams(per100.prot100),
+                fat = exactCentigrams(per100.fat100),
+                carb = exactCentigrams(per100.carb100),
             )
         }
     }
@@ -54,13 +55,3 @@ sealed interface ProductEdit {
 /** Полное название продукта записи: в ленте может стоять короткое. */
 val WebEntry.fullName: String get() = full ?: name
 
-/** Сотые грамма без потери: 1825 -> «18,25», 4800 -> «48», 450 -> «4,5». */
-private fun exact(cg: Int): String {
-    val whole = cg / 100
-    val rest = cg % 100
-    return when {
-        rest == 0 -> "$whole"
-        rest % 10 == 0 -> "$whole,${rest / 10}"
-        else -> "$whole,${rest.toString().padStart(2, '0')}"
-    }
-}

@@ -1,5 +1,6 @@
 package n7.kcalai.feature.diary
 
+import n7.kcalai.model.plural
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.LinkAnnotation
 import androidx.compose.ui.text.SpanStyle
@@ -101,18 +102,3 @@ fun describeOutbox(scans: Int, products: Int): String {
     return parts.joinToString(" и ")
 }
 
-/**
- * Русское счётное слово: «1 продукт», «3 продукта», «5 продуктов».
- *
- * Правило целиком: 11–14 берут форму множественного, и без этой оговорки
- * «11 продукта» появляется ровно тогда, когда его не ждут.
- */
-private fun plural(count: Int, one: String, few: String, many: String): String {
-    val tens = count % 100
-    if (tens in 11..14) return many
-    return when (count % 10) {
-        1 -> one
-        2, 3, 4 -> few
-        else -> many
-    }
-}

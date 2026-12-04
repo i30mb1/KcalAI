@@ -18,6 +18,13 @@ fun formatCentigrams(cg: Int): String {
 fun parseCentigrams(text: String): Int? =
     text.trim().replace(',', '.').toDoubleOrNull()?.takeIf { it >= 0 }?.let { (it * 100).roundToInt() }
 
+/** Сотые грамма без потери, без хвостовых нулей — в поле правки: 1825 -> «18,25», 4800 -> «48», 450 -> «4,5». */
+fun exactCentigrams(cg: Int): String {
+    val whole = cg / CENTIGRAMS_PER_GRAM
+    val rest = cg % CENTIGRAMS_PER_GRAM
+    return if (rest == 0) "$whole" else "$whole,${rest.toString().padStart(2, '0').trimEnd('0')}"
+}
+
 /** «200 г» / «1,2 кг» — вес записи. */
 fun formatGrams(grams: Int): String =
     if (grams >= 1000) "${formatCentigrams(grams / 10)} кг" else "$grams г"
@@ -41,7 +48,7 @@ private val TRAILING_GRAMS = Regex("""(\d{1,4})\s*(?:г|гр|грамм\w*|мл)
  * Неизвестна у всех — показывать нечего, и `null`: «0» было бы неправдой.
  */
 fun formatFiber(fiber: FiberTotal): String? {
-    val grams = fiber.cg / CENTIGRAMS_IN_GRAM
+    val grams = fiber.cg / CENTIGRAMS_PER_GRAM
     return when {
         fiber.complete -> "$grams"
         fiber.cg > 0 -> "≥$grams"
@@ -49,7 +56,8 @@ fun formatFiber(fiber: FiberTotal): String? {
     }
 }
 
-private const val CENTIGRAMS_IN_GRAM = 100
+/** Граммы в модели хранятся сотыми. */
+const val CENTIGRAMS_PER_GRAM = 100
 
 /**
  * Реплика Зёрнышка по тапу на клетчатку в шапке: что это за число и сколько её за день.

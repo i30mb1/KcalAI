@@ -74,7 +74,7 @@ class TreadmillChoiceTest {
         val vm = screen(treadmill = null)
         assertEquals(false, vm.treadmillAvailable)
         vm.onForgetTreadmill()
-        vm.onChangeTreadmill()
+        vm.onChooseTreadmill()
         settle()
         assertEquals(0, requests)
         assertTrue(harness.mascotDao.messages.value.isEmpty())
@@ -109,7 +109,7 @@ class TreadmillChoiceTest {
     fun `сменить — выбор дорожки, после выбора Зёрнышко называет новую`() = runTest(dispatcher) {
         val vm = screen()
 
-        vm.onChangeTreadmill()
+        vm.onChooseTreadmill()
         settle()
         assertEquals(1, requests)
 
@@ -142,7 +142,7 @@ class TreadmillChoiceTest {
         val none = FakePairing(null)
         val vm = screen(treadmill = none)
 
-        vm.onAddTreadmill()
+        vm.onChooseTreadmill()
         settle()
         assertEquals(1, requests)
 
@@ -158,7 +158,7 @@ class TreadmillChoiceTest {
     fun `выбор не удался — прежняя дорожка остаётся`() = runTest(dispatcher) {
         val vm = screen()
 
-        vm.onChangeTreadmill()
+        vm.onChooseTreadmill()
         settle()
         vm.onTreadmillResult(connected = false)
         settle()

@@ -1,5 +1,10 @@
 package n7.kcalai.feature.scanner
 
+import n7.kcalai.model.KCAL_PER_CARB
+import n7.kcalai.model.KCAL_PER_FAT
+import n7.kcalai.model.KCAL_PER_PROT
+import n7.kcalai.model.formatCentigrams
+import n7.kcalai.model.parseCentigrams
 import androidx.compose.runtime.Stable
 import n7.kcalai.model.needsShortName
 import n7.kcalai.model.shortNameShown
@@ -207,9 +212,9 @@ internal class ScanState(
         if (!check.valid || check.warning != null) return
 
         offerEmpty(this.kcal, kcal.toString())
-        offerEmpty(prot, numbers.prot100.centigramsToField())
-        offerEmpty(fat, numbers.fat100.centigramsToField())
-        offerEmpty(carb, numbers.carb100.centigramsToField())
+        offerEmpty(prot, numbers.prot100?.let(::formatCentigrams))
+        offerEmpty(fat, numbers.fat100?.let(::formatCentigrams))
+        offerEmpty(carb, numbers.carb100?.let(::formatCentigrams))
         draft.name?.trim()?.takeIf(String::isNotEmpty)?.let { offerEmpty(name, it) }
         noteProgress()
     }
@@ -271,7 +276,7 @@ internal class ScanState(
 
     /** Число с этикетки, которого ещё нет. */
     fun isMissing(field: ScanField): Boolean =
-        if (field === kcal) field.text.toIntOrNull() == null else field.text.toCentigrams() == null
+        if (field === kcal) field.text.toIntOrNull() == null else parseCentigrams(field.text) == null
 
     private fun firstMissingNumber(): ScanField? = numberFields.firstOrNull(::isMissing)
 
@@ -295,14 +300,14 @@ internal class ScanState(
     private fun deriveMissing() {
         val held = derived?.first?.takeIf(::isDerived)
         if (held == null) derived = null
-        val macros = listOf(prot to 4, fat to 9, carb to 4)
+        val macros = listOf(prot to KCAL_PER_PROT, fat to KCAL_PER_FAT, carb to KCAL_PER_CARB)
         val open = macros.filter { (f, _) -> f === held || isMissing(f) }
         val value = open.singleOrNull()?.let { (target, perGram) ->
             val kcal = kcal.text.toIntOrNull() ?: return@let null
-            val known = macros.filter { it.first !== target }.sumOf { (f, k) -> f.text.toCentigrams()!! * k }
+            val known = macros.filter { it.first !== target }.sumOf { (f, k) -> parseCentigrams(f.text)!! * k }
             // В сотых грамма, округлено до десятой: так его и печатают на пачке.
             val centigrams = ((kcal * 100 - known).toDouble() / perGram / 10).roundToInt() * 10
-            val others = macros.filter { it.first !== target }.sumOf { (f, _) -> f.text.toCentigrams()!! }
+            val others = macros.filter { it.first !== target }.sumOf { (f, _) -> parseCentigrams(f.text)!! }
             target to centigrams.takeIf { it >= 0 && it + others <= 100 * 100 }
         }
         if (held != null && (value == null || value.first !== held || value.second == null)) {
@@ -310,7 +315,7 @@ internal class ScanState(
             derived = null
         }
         val (target, centigrams) = value ?: return
-        val text = centigrams?.centigramsToField() ?: return
+        val text = centigrams?.let(::formatCentigrams) ?: return
         if (target === typing) return
         target.offer(text)
         if (target.text == text) derived = target to text
@@ -398,9 +403,9 @@ internal class ScanState(
         // три кадра с этикетки из окна не ушли, — и в него уезжало 5,5 с ценника
         // вместо нуля, за который кадры голосовали.
         offer(kcal, fields["ккал"]?.settledValue?.toString())
-        offer(prot, fields["Б"]?.settledValue.centigramsToField())
-        offer(fat, fields["Ж"]?.settledValue.centigramsToField())
-        offer(carb, fields["У"]?.settledValue.centigramsToField())
+        offer(prot, fields["Б"]?.settledValue?.let(::formatCentigrams))
+        offer(fat, fields["Ж"]?.settledValue?.let(::formatCentigrams))
+        offer(carb, fields["У"]?.settledValue?.let(::formatCentigrams))
 
         // Название не пересматривается на каждом кадре, в отличие от чисел,
         // и это не мелочь, а разница в природе величины. Числа на этикетке
@@ -455,9 +460,9 @@ internal class ScanState(
             // остальных чисел. Сохранить с пустыми не даёт [canSave].
             Nutriments(
                 kcal100 = it,
-                prot100 = prot.text.toCentigrams() ?: 0,
-                fat100 = fat.text.toCentigrams() ?: 0,
-                carb100 = carb.text.toCentigrams() ?: 0,
+                prot100 = parseCentigrams(prot.text) ?: 0,
+                fat100 = parseCentigrams(fat.text) ?: 0,
+                carb100 = parseCentigrams(carb.text) ?: 0,
             )
         }
 
@@ -473,9 +478,9 @@ internal class ScanState(
     val missing: List<String>
         get() = buildList {
             if (kcal.text.toIntOrNull() == null) add("калории")
-            if (prot.text.toCentigrams() == null) add("белки")
-            if (fat.text.toCentigrams() == null) add("жиры")
-            if (carb.text.toCentigrams() == null) add("углеводы")
+            if (parseCentigrams(prot.text) == null) add("белки")
+            if (parseCentigrams(fat.text) == null) add("жиры")
+            if (parseCentigrams(carb.text) == null) add("углеводы")
         }
 
     /**
@@ -625,12 +630,3 @@ private val ScanStateSaver: Saver<ScanState, Any> = listSaver(
     },
 )
 
-/** Сотые грамма в то, что человек ожидает увидеть в поле: «12,4», но «5», а не «5,0». */
-private fun Int?.centigramsToField(): String? {
-    if (this == null) return null
-    return if (this % 100 == 0) (this / 100).toString() else "${this / 100},${(this % 100) / 10}"
-}
-
-/** Граммы из поля в сотые грамма модели. Запятая и точка равноправны — клавиатуры разные. */
-internal fun String.toCentigrams(): Int? =
-    replace(',', '.').toDoubleOrNull()?.takeIf { it >= 0 }?.let { (it * 100).roundToInt() }

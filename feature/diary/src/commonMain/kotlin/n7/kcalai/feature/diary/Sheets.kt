@@ -1,5 +1,7 @@
 package n7.kcalai.feature.diary
 
+import n7.kcalai.model.exactCentigrams
+import n7.kcalai.model.parseCentigrams
 import n7.kcalai.model.MascotLine
 import n7.kcalai.model.NAME_DISH_LINE
 import n7.kcalai.model.DishPart
@@ -1409,12 +1411,10 @@ private fun per100Nutriments(
 
 private fun centigrams(text: String, original: Int?): Int? =
     if (original != null && text == original.gramsField()) original
-    else text.replace(',', '.').toDoubleOrNull()?.takeIf { it >= 0 }?.let { (it * 100).roundToInt() }
+    else parseCentigrams(text)
 
 /** Сотые грамма в поле: «2,9», «2,95», «3» — без хвостовых нулей. */
-private fun Int.gramsField(): String =
-    if (this % 100 == 0) (this / 100).toString()
-    else "${this / 100},${(this % 100).toString().padStart(2, '0').trimEnd('0')}"
+private fun Int.gramsField(): String = exactCentigrams(this)
 
 /**
  * Справочная клетчатка продукта с таким названием — ищется, когда набор затих.
