@@ -25,29 +25,33 @@ const SOIL = { long: { s: 'soil_long', depth: 0.2 }, short: { s: 'soil_short', d
 const SOIL_LEN = { long: 0.2 * 720 / 150, short: 0.22 * 420 / 140 };
 
 /**
- * Грядка: земля и ряд растений по её длине. along — грядка вдоль z (у дороги), иначе вдоль x.
+ * Грядка: земля и ряд растений по её длине. ang — поворот грядки (градусы, 90 — вдоль z, у дороги).
  * @return карточки плитки
  */
-function bed(crop, x, z, size, seed, along = false) {
+function bed(crop, x, z, size, seed, ang = 0) {
   const R = rng(seed);
   const c = CROPS[crop];
   const soil = SOIL[size], len = SOIL_LEN[size];
-  const pieces = [{ s: soil.s, name: 'soil_' + seed, x, z, h: soil.depth, ry: along ? 90 : 0, flat: true, layer: 0 }];
+  const a = ang * Math.PI / 180;
+  const dx = Math.cos(a), dz = -Math.sin(a), nx = Math.sin(a), nz = Math.cos(a); // вдоль грядки и к её переднему краю
+  const pieces = [{ s: soil.s, name: 'soil_' + seed, x, z, h: soil.depth, ry: ang, flat: true, layer: 0 }];
   const n = Math.max(2, Math.floor(len / c.step));
   for (let i = 0; i < n; i++) {
     if (R() < 0.07) continue; // пропуск: тут ещё не взошло
-    const t = (i + 0.5) / n - 0.5 + (R() - 0.5) * 0.35 / n;
+    const t = ((i + 0.5) / n - 0.5 + (R() - 0.5) * 0.35 / n) * len;
     const r = R();
     const stage = r < c.stages[0] ? 1 : r < c.stages[0] + c.stages[1] ? 2 : 3;
     const h = c.h * STAGE_H[stage - 1] * (0.88 + R() * 0.24);
     const off = (R() - 0.5) * soil.depth * 0.3 - soil.depth * 0.12; // чуть за серединой: низ растения на земле
-    pieces.push({
-      s: crop + '_' + stage, name: 'crop_' + crop + '_' + seed + '_' + i,
-      x: along ? x + off : x + t * len, z: along ? z + t * len : z + off,
-      h, ry: (R() - 0.5) * 24,
-    });
+    pieces.push({ s: crop + '_' + stage, name: 'crop_' + crop + '_' + seed + '_' + i, x: x + t * dx + off * nx, z: z + t * dz + off * nz, h, ry: (R() - 0.5) * 24 });
   }
   return pieces;
+}
+
+/** Плетень: секции подряд от (x, z) под углом ang, n штук. */
+function fence(x, z, ang, n, seed) {
+  const R = rng(seed), a = ang * Math.PI / 180, w = 0.24 * 316 / 215 * 0.96; // секции чуть внахлёст
+  return Array.from({ length: n }, (_, i) => ({ s: 'wattle_fence', name: 'fence_' + seed + '_' + i, x: x + Math.cos(a) * w * i, z: z - Math.sin(a) * w * i, h: 0.24, ry: ang + (R() - 0.5) * 6 }));
 }
 
 export const OGOROD_TILES = {
@@ -70,8 +74,8 @@ export const OGOROD_TILES = {
   ogorod_beds_c: {
     ground: 'meadow',
     pieces: [
-      ...bed('beet', 0.05, -0.66, 'long', 31), ...bed('carrot', -0.48, -0.12, 'short', 32),
-      ...bed('cabbage', 0.5, -0.08, 'short', 33), ...bed('pumpkin', -0.02, 0.5, 'long', 34),
+      ...bed('beet', 0.05, -0.64, 'long', 31, 8), ...bed('carrot', -0.5, -0.1, 'short', 32, -14),
+      ...bed('cabbage', 0.48, -0.04, 'short', 33, 12), ...bed('pumpkin', -0.02, 0.52, 'long', 34, -6),
     ],
   },
   // высокое: шалаш фасоли, помидоры, кукуруза, подсолнухи — за ними низкая грядка
@@ -97,16 +101,56 @@ export const OGOROD_TILES = {
   ogorod_lane: {
     ground: 'path_straight',
     pieces: [
-      ...bed('carrot', -0.66, -0.4, 'short', 61, true), ...bed('cabbage', 0.66, -0.38, 'short', 62, true),
-      ...bed('beet', -0.66, 0.45, 'short', 63, true), ...bed('carrot', 0.66, 0.47, 'short', 64, true),
+      ...bed('carrot', -0.66, -0.4, 'short', 61, 90), ...bed('cabbage', 0.66, -0.38, 'short', 62, 90),
+      ...bed('beet', -0.66, 0.45, 'short', 63, 90), ...bed('carrot', 0.66, 0.47, 'short', 64, 90),
     ],
   },
   ogorod_lane_b: {
     ground: 'path_straight',
     pieces: [
       { s: 'sunflowers', name: 'tall_sunflowers', x: -0.66, z: -0.45, h: 0.9, ry: 14, cross: true },
-      ...bed('cabbage', 0.66, -0.4, 'short', 71, true),
-      ...bed('beet', -0.66, 0.42, 'short', 72, true), ...bed('pumpkin', 0.66, 0.45, 'short', 73, true),
+      ...bed('cabbage', 0.66, -0.4, 'short', 71, 90),
+      ...bed('beet', -0.66, 0.42, 'short', 72, 90), ...bed('pumpkin', 0.66, 0.45, 'short', 73, 90),
+    ],
+  },
+  // двор: сарай, компост, тачка с урожаем, плетень спереди
+  ogorod_yard: {
+    ground: 'meadow',
+    pieces: [
+      { s: 'shed', name: 'tall_shed', x: -0.4, z: -0.55, h: 0.85, ry: 12, cross: true },
+      { s: 'compost', name: 'crate_compost', x: 0.45, z: -0.6, h: 0.34, ry: -10 },
+      { s: 'wheelbarrow', name: 'cart_wheelbarrow', x: 0.35, z: 0.0, h: 0.34, ry: -16 },
+      { s: 'harvest', name: 'crate_harvest', x: -0.45, z: 0.08, h: 0.3, ry: 14 },
+      ...bed('cabbage', 0.25, 0.42, 'short', 81, 6),
+      ...fence(-0.85, 0.82, 0, 5, 82),
+    ],
+  },
+  // пугало посреди грядок
+  ogorod_scarecrow: {
+    ground: 'meadow',
+    pieces: [
+      { s: 'scarecrow', name: 'tall_scarecrow', x: 0.05, z: -0.05, h: 0.9, ry: -6 },
+      ...bed('carrot', -0.48, -0.62, 'short', 91, 10), ...bed('beet', 0.5, -0.6, 'short', 92, -12),
+      ...bed('cabbage', -0.55, 0.45, 'short', 93, -8), ...bed('carrot', 0.52, 0.5, 'short', 94, 14),
+    ],
+  },
+  // теплица и колодец, перед ними грядка тыкв
+  ogorod_greenhouse: {
+    ground: 'meadow',
+    pieces: [
+      { s: 'greenhouse', name: 'tall_greenhouse', x: -0.3, z: -0.5, h: 0.7, ry: 8 },
+      { s: 'well', name: 'well_stone', x: 0.6, z: -0.25, h: 0.6, ry: -14 },
+      ...bed('pumpkin', -0.15, 0.48, 'long', 101, -4),
+    ],
+  },
+  // дорога мимо урожая: тачка и ящик у дороги, пугало над грядкой
+  ogorod_lane_c: {
+    ground: 'path_straight',
+    pieces: [
+      { s: 'wheelbarrow', name: 'cart_wheelbarrow', x: -0.66, z: -0.35, h: 0.3, ry: 16 },
+      { s: 'harvest', name: 'crate_harvest', x: -0.7, z: 0.55, h: 0.28, ry: 18 },
+      { s: 'scarecrow', name: 'tall_scarecrow', x: 0.68, z: -0.45, h: 0.8, ry: -10 },
+      ...bed('beet', 0.66, 0.45, 'short', 112, 90),
     ],
   },
 };
