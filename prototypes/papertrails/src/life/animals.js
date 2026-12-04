@@ -119,7 +119,7 @@ export function createAnimals({ scene, renderer, world, traveller, daynight, ass
         const idle = [];
         for (const n of sp.idle || []) if (P[n]) idle.push(P[n]);
         if (!idle.length) idle.push(stand);
-        sets.push({ art: cn, stand, walk, idle, air: get(sp.air, null), sit: get(sp.sit, stand), sleep: get(sp.sleep, null), float: get(sp.float, null), stretch: get('stretch', null), alert: get('tail_up', null) });
+        sets.push({ art: cn, stand, walk, idle, air: get(sp.air, null), sit: get(sp.sit, stand), sleep: get(sp.sleep, null), float: get(sp.float, null), stretch: get('stretch', null), alert: get('tail_up', null), fly: get(sp.flyPose, null), hide: get(sp.hide, null), carry: get(sp.carry, null) });
       }
       if (sets.length) { SETS[id] = sets; SPEC[id] = sp; }
     }
@@ -866,7 +866,7 @@ export function createAnimals({ scene, renderer, world, traveller, daynight, ass
             if (d2 < C.scatter * C.scatter && startFlee(sl, dx, dz, sp.flee, !!sp.fly)) break;
           } else if (b === 'shy') {
             const ar = sp.alert * (sl.cool > 0 ? 0.55 : 1);
-            if (d2 < ar * ar) { sl.st = ST_FREEZE; sl.t = 0; sl.dur = 0.35 + rnd(sl) * 0.4; sl.idle = pose = set.stand; if (Math.abs(dx) > 0.1) sl.face = dx > 0 ? 1 : -1; break; }
+            if (d2 < ar * ar) { sl.st = ST_FREEZE; sl.t = 0; sl.dur = 0.35 + rnd(sl) * 0.4; sl.idle = pose = set.hide || set.stand; if (Math.abs(dx) > 0.1) sl.face = dx > 0 ? 1 : -1; break; } // KcalAI: hide — крот ныряет в норку
           }
           if (sl.t >= sl.dur) think(sl);
           break;
@@ -876,7 +876,7 @@ export function createAnimals({ scene, renderer, world, traveller, daynight, ass
             const b = sp.b;
             if (b === 'pet') { if (tryFollow(sl, d2, tsp)) break; }
             else if (b === 'peck') { if (d2 < C.scatter * C.scatter && startFlee(sl, dx, dz, sp.flee, !!sp.fly)) break; }
-            else if (b === 'shy' && sl.cool <= 0 && d2 < sp.alert * sp.alert) { sl.st = ST_FREEZE; sl.t = 0; sl.dur = 0.3 + rnd(sl) * 0.3; sl.idle = set.stand; break; }
+            else if (b === 'shy' && sl.cool <= 0 && d2 < sp.alert * sp.alert) { sl.st = ST_FREEZE; sl.t = 0; sl.dur = 0.3 + rnd(sl) * 0.3; sl.idle = set.hide || set.stand; break; }
           }
           let gx = sl.tx; let gz = sl.tz;
           if (sl.st === ST_FLEE && sp.zig > 0) {
@@ -970,7 +970,7 @@ export function createAnimals({ scene, renderer, world, traveller, daynight, ass
           sl.x = nx; sl.z = sl.fz + (sl.tz - sl.fz) * e;
           lift = Math.sin(u * PI) * (0.35 + 0.25 * sl.dur * 0.4);
           rock = Math.sin(clock * 38 + i) * 0.3 * Math.sin(u * PI) + 0.25 * Math.sin(u * PI) * (1 - 2 * u);
-          pose = set.walk[0];
+          pose = set.fly || set.walk[0]; // KcalAI: птица с кадром полёта летит им
           if (u >= 1) { sl.y = world.heightAt(sl.x, sl.z) || 0; settleDown(sl, dx); }
           break;
         }
@@ -1019,7 +1019,8 @@ export function createAnimals({ scene, renderer, world, traveller, daynight, ass
         const ph = sl.ph;
         if (sl.air) {
           const f = ph - Math.floor(ph);
-          if (f < 0.76) { pose = set.air || set.walk[0]; lift = Math.sin((f / 0.76) * PI) * sp.hop; rock = (0.38 - f) * 0.25; } else pose = set.walk[0];
+          // KcalAI: carry — заяц удирает с морковкой
+          if (f < 0.76) { pose = (sl.st === ST_FLEE && set.carry) || set.air || set.walk[0]; lift = Math.sin((f / 0.76) * PI) * sp.hop; rock = (0.38 - f) * 0.25; } else pose = set.walk[0];
         } else {
           pose = set.walk[Math.floor(ph) & 1];
           const fast = sl.v > sp.speed * 1.8 ? 1.8 : 1;

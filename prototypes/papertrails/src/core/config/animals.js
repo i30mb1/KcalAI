@@ -100,6 +100,11 @@ export const animals = {
     hedgehog: { size: 1.25, b: 'shy', walk: ['stand', 'stand'], idle: ['stand'], speed: 0.08, run: 0.08, step: 0.025, hop: 0.003, rock: 0.05, roam: 0.3, alert: 0.8, flee: 0 },
     lizard: { size: 1.4, b: 'shy', walk: ['stand', 'stand'], idle: ['stand'], speed: 0.9, run: 2.6, step: 0.04, hop: 0.0, rock: 0.09, roam: 0.5, alert: 0.9, flee: 1.0, dart: 1, zig: 0.35 },
     owl: { size: 1.15, b: 'perch', walk: ['perched', 'perched'], idle: ['perched'], speed: 0, step: 1, hop: 0, rock: 0.03, roam: 0 },
+    // KcalAI, огород: крот ныряет в кротовину (hide), когда герой рядом, и выглядывает, когда ушёл; заяц сидит у
+    // морковки и удирает с ней (carry — кадр прыжка бегства); ворона вспархивает кадром полёта (flyPose)
+    mole: { size: 1.7, b: 'shy', walk: ['walk', 'walk'], idle: ['up', 'up', 'mound'], hide: 'mound', speed: 0.12, run: 0, step: 0.05, hop: 0.004, rock: 0.06, roam: 0.3, alert: 1.2, flee: 0 },
+    hare: { size: 1.3, b: 'shy', walk: ['sit', 'sit'], idle: ['sit'], air: 'hop', carry: 'carry', speed: 0.5, run: 2.4, step: 0.3, hop: 0.07, rock: 0.02, roam: 0.35, alert: 1.3, flee: 1.8, zig: 0.5 },
+    crow: { size: 1.4, b: 'peck', fly: 1, flyPose: 'fly', walk: ['stand', 'stand'], idle: ['stand'], speed: 0.18, run: 1.6, step: 0.05, hop: 0.02, rock: 0.06, roam: 0.35, flee: 1.6 },
     penguin: { b: 'graze', walk: ['stand', 'waddle'], idle: ['stand'], speed: 0.2, step: 0.06, hop: 0.006, rock: 0.1, roam: 0.7, gap: 0.2, restless: 1 },
   },
 
@@ -158,6 +163,20 @@ export const animals = {
       watchtower: [['cat', 0.35, 1, 1, ''], ['owl', 0.85, 1, 1, 'np', 'top:tower$'], ['dog', 0.2, 1, 1, ''], ['squirrel', 0.35, 1, 1, 'd', 'at:pine|stump']],
       grove: [['rabbit', 0.3, 1, 2, ''], ['squirrel', 0.4, 1, 1, 'd', 'at:tree'], ['fox', 0.3, 1, 1, 'd', 'behind:tree|bush'], ['fox', 0.4, 1, 1, 'n'], ['deer', 0.2, 1, 1, '', 'behind:tree'], ['hedgehog', 0.35, 1, 1, 'n'], ['cat', 0.25, 1, 1, '', 'on:bench']],
       forest: [['squirrel', 0.45, 1, 1, 'd', 'at:tree|pine|stump'], ['deer', 0.25, 1, 1, '', 'behind:tree|pine'], ['fox', 0.3, 1, 1, 'd', 'behind:tree|pine|bush'], ['fox', 0.4, 1, 1, 'n'], ['rabbit', 0.25, 1, 1, ''], ['hedgehog', 0.3, 1, 1, 'n'], ['owl', 0.3, 1, 1, 'np']],
+    },
+    ogorod: {
+      ogorod_beds: [['mole', 0.65, 1, 1, ''], ['hare', 0.3, 1, 1, 'd', 'at:crop_carrot'], ['crow', 0.3, 2, 3, 'dh']],
+      ogorod_beds_b: [['mole', 0.55, 1, 1, ''], ['hare', 0.3, 1, 1, 'd', 'at:crop_carrot'], ['crow', 0.3, 2, 2, 'dh']],
+      ogorod_beds_c: [['mole', 0.6, 1, 2, ''], ['crow', 0.35, 2, 3, 'dh'], ['hare', 0.2, 1, 1, 'd', 'at:crop_carrot']],
+      ogorod_scarecrow: [['crow', 0.95, 2, 4, 'dh', 'at:scarecrow'], ['mole', 0.4, 1, 1, '']],
+      ogorod_patch: [['hare', 0.3, 1, 1, 'd', 'at:crop'], ['crow', 0.3, 2, 2, 'dh'], ['hen', 0.3, 2, 2, 'dh']],
+      ogorod_patch_b: [['hare', 0.3, 1, 1, 'd', 'at:crop_carrot'], ['mole', 0.35, 1, 1, '']],
+      ogorod_yard: [['cat', 0.7, 1, 1, '', 'on:crate|cart'], ['hen', 0.7, 2, 3, 'dh'], ['chick', 0.3, 1, 2, 'dh']],
+      ogorod_greenhouse: [['cat', 0.5, 1, 1, '', 'at:well'], ['hen', 0.4, 2, 2, 'dh'], ['mole', 0.3, 1, 1, '']],
+      ogorod_lane: [['mole', 0.3, 1, 1, ''], ['hen', 0.2, 2, 3, 'dh']],
+      ogorod_lane_b: [['crow', 0.3, 2, 2, 'dh'], ['mole', 0.25, 1, 1, '']],
+      ogorod_lane_c: [['cat', 0.4, 1, 1, '', 'on:crate|cart'], ['crow', 0.4, 2, 3, 'dh', 'at:scarecrow']],
+      meadow: [['hare', 0.3, 1, 1, ''], ['hen', 0.2, 2, 3, 'dh']],
     },
     heartland: {
       meadow: [['sheep', 0.6, 2, 4, 'h', 'in:fence_pad', [0.24, 0.02, 0.26]], ['cat', 0.3, 1, 1, '', 'on:fence_pad'], ['lamb', 0.1, 1, 1, ''], ['cow', 0.09, 1, 2, 'h'], ['rabbit', 0.14, 1, 2, '']],

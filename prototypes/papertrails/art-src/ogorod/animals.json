@@ -1,0 +1,5 @@
+{
+  "mole": { "height": 0.1, "ref": "up", "poses": { "up": "life-1-1", "walk": "life-1-2", "mound": "life-1-3" } },
+  "hare": { "height": 0.15, "ref": "sit", "poses": { "sit": "life-1-4", "hop": ["life-1-5", "air"], "carry": ["life-1-6", "air"] } },
+  "crow": { "height": 0.1, "ref": "stand", "poses": { "stand": "life-1-7", "fly": "life-1-8" } }
+}
