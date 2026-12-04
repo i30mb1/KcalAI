@@ -96,7 +96,7 @@ export const lights = {
    * Lamp-post ground pools at night (look pass; fed by life.js from the lamp nodes of risen tiles, max 6 nearest):
    * radius of the pool (world units, measured from the lamp itself), strength at full night, colour.
    */
-  pools: { enabled: true, radius: 1.5, strength: 1.0, color: '#ffc878', offsets: { desert_camp: [[0.0, 0.22, -0.06]] } }, // offsets: extra pools per model, tile-local [x, y, z] (campfire)
+  pools: { enabled: true, radius: 1.5, strength: 1.0, color: '#ffc878', offsets: { desert_camp: [[0.0, 0.22, -0.06]], ogorod_greenhouse: [[-0.3, 0.3, -0.45]], ogorod_yard: [[-0.4, 0.3, -0.45]] } }, // KcalAI: в теплице и у сарая огорода ночью свет; // offsets: extra pools per model, tile-local [x, y, z] (campfire)
   /** World-space fade of everything to the dark surround beyond the lit area (acts as fog-to-dark at the far page). */
   // gold pass: the far page melts into a warm haze instead of a dark surround (corner / centre luma >= 0.58)
   fade: { start: 6.5, end: 13.5, amount: 0.72, color: '#a8804f', colorRight: '#9c7a54' },

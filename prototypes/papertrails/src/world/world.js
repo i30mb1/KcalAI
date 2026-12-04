@@ -1463,6 +1463,23 @@ export function createWorld({ scene, assets, wfc, materials, quality }) {
     },
     /** Signed room around world (x,z): <= 0 blocked (water, wall, solid prop), >= CONFIG.player.radius fully free. */
     clearance: clearanceAt,
+    /**
+     * KcalAI: убрать с плитки (cx, cz) вещь name (имя без префикса модели) до следующей сборки плитки — заяц утащил
+     * морковку. Только у вещей с разбросом по клеткам (crop_*, rec.vary). @return убрано ли
+     */
+    takePiece(cx, cz, name) {
+      const gi = ((cz & GMASK) << 5) | (cx & GMASK);
+      const rec = grid[gi];
+      if (rec === null || rec.cx !== cx || rec.cz !== cz || rec.vary === null) return false;
+      let any = false;
+      for (let i = 0; i < rec.meshes.length; i++) {
+        for (let a = rec.meshes[i]; a && a !== rec.group; a = a.parent) {
+          if (String(a.name || '').replace(/^.*__/, '') === name) { if (rec.vary.crop[i]) { rec.vary[i] = 0.0001; any = true; } break; }
+        }
+      }
+      if (any) writeMatrices(rec);
+      return any;
+    },
     /** Debug: [mesh name, top, 'T' tall | 'L' low | '-' walk-through] of a model (CONFIG.world.debugPieces !== false). */
     debugPieces(model) { return dataFor(model).pieces || []; },
     /** Ground height (world Y) under (x,z): 0 on the page, raised on a bridge deck, slightly below 0 in the gutter. */

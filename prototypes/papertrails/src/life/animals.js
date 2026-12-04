@@ -230,7 +230,7 @@ export function createAnimals({ scene, renderer, world, traveller, daynight, ass
   }
   const rxCache = new Map();
   function rxFor(src) { let r = rxCache.get(src); if (r === undefined) { r = new RegExp('^(?:' + src + ')'); rxCache.set(src, r); } return r; }
-  const _anc = { x: 0, y: 0, z: 0, face: 0, spread: 0 };
+  const _anc = { x: 0, y: 0, z: 0, face: 0, spread: 0, piece: '' };
   const _cand = [];
   const spotOk = (x, z, room) => world.clearance(x, z) >= room && world.surfaceAt(x, z) !== 'water' && world.surfaceAt(x, z) !== 'bridge';
   // a sitter up on a piece shows on screen where the ground about 1.1 x its height further north would be (camera pitch
@@ -323,6 +323,7 @@ export function createAnimals({ scene, renderer, world, traveller, daynight, ass
         return true;
       }
       const s0 = h2 < 0.5 ? -1 : 1;
+      _anc.piece = pc.name;
       if (vig === VIG.at) {
         const trunk = TRUNK_RX.test(pc.name);
         const reach = (trunk ? 0.08 : Math.abs(ax)) + 0.14;
@@ -432,9 +433,9 @@ export function createAnimals({ scene, renderer, world, traveller, daynight, ass
         let prev = null;
         for (let j = 0; j < n; j++) {
           const salt = e * 17 + j * 5;
-          let x; let z; let y = 0; let vig = 0; let face = 0; let m = mode;
+          let x; let z; let y = 0; let vig = 0; let face = 0; let m = mode; let piece = '';
           if (vk !== 0 && vk !== VIG.in && resolveAnchor(vk, vre, cell, cx, cz, rot, biome, hash2f(cx * 7 + salt, cz * 3 - salt, HA + 17), hash2f(cx * 3 - salt, cz * 7 + salt, HA + 19), list)) {
-            x = _anc.x; z = _anc.z; y = _anc.y; vig = vk; face = _anc.face; m = vk === VIG.on || vk === VIG.top ? MODE_PERCH : MODE_GROUND;
+            x = _anc.x; z = _anc.z; y = _anc.y; vig = vk; face = _anc.face; m = vk === VIG.on || vk === VIG.top ? MODE_PERCH : MODE_GROUND; piece = _anc.piece;
           } else if (mode === MODE_PERCH) {
             const ps = perchesFor(cell.model);
             if (!ps.length) break;
@@ -452,6 +453,7 @@ export function createAnimals({ scene, renderer, world, traveller, daynight, ass
             key: k * 32 + list.length, id, sp, set: SETS[id][Math.floor(hash2f(cx * 11 + salt, cz * 13 + salt, HA + 5) * SETS[id].length)],
             x, y, z, when, mode: m, vig: vig || (vk === VIG.in && fixed ? VIG.in : 0), face, lead: flags.includes('c') ? prev : null,
             seed: (hash2f(cx * 17 + salt, cz * 19 - salt, HB + 9) * 4294967296) >>> 0,
+            cx, cz, piece, // KcalAI: вещь плитки, у которой зверь (заяц у морковки утаскивает её)
           };
           list.push(spec);
           prev = spec;
@@ -630,7 +632,12 @@ export function createAnimals({ scene, renderer, world, traveller, daynight, ass
         if (!fly && !okAt(sl, (sl.x + tx) / 2, (sl.z + tz) / 2)) continue;
         sl.tx = tx; sl.tz = tz; sl.t = 0; sl.stuck = 0;
         if (fly) { sl.st = ST_FLY; sl.fx = sl.x; sl.fz = sl.z; sl.dur = 1.3 + d * 0.5; }
-        else { sl.st = ST_FLEE; sl.v = sl.sp.run || sl.sp.speed; sl.air = !!sl.set.air || !!sl.sp.leap; }
+        else {
+          sl.st = ST_FLEE; sl.v = sl.sp.run || sl.sp.speed; sl.air = !!sl.set.air || !!sl.sp.leap;
+          // KcalAI: удирает с добычей в зубах — то, у чего сидел, пропадает с грядки (вырастет, когда плитка соберётся заново)
+          const sc0 = sl.spec;
+          if (sl.set.carry && sc0 && sc0.piece && world.takePiece) { world.takePiece(sc0.cx, sc0.cz, sc0.piece); sc0.piece = ''; }
+        }
         return true;
       }
     }
