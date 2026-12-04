@@ -45,7 +45,11 @@ class PageAddressTest {
             advertised += name
         }
 
-        override fun peers(): Flow<List<Peer>> = flow { awaitCancellation() }
+        var searches = 0
+        override fun peers(): Flow<List<Peer>> = flow {
+            searches++
+            awaitCancellation()
+        }
         override fun localAddress(): String? = local
         override fun stop() = Unit
     }
@@ -168,6 +172,34 @@ class PageAddressTest {
 
         assertEquals(before, after, "порт тот же — сервер не перезапускался")
         assertEquals(listOf("Женя", "Аня"), discovery.advertised)
+    }
+
+    /**
+     * Соседи выключены — телефон не объявляет себя и не ищет: поиск держит Wi-Fi на приёме мультикаста
+     * и ест батарею. Страница дневника при этом работает.
+     */
+    @Test
+    fun `соседи выключены — страница есть, а ни объявления, ни поиска нет`() = runTest {
+        val discovery = Discovery("192.168.1.5")
+        val lan = NearbyPeersOverLan(
+            discovery,
+            OfferReceiver(NoOffers),
+            myName = MutableStateFlow("Женя"),
+            scope = lanScope,
+            neighbours = false,
+        )
+
+        val address = withContext(Dispatchers.Default) {
+            val running = launch { lan.nearby().collect {} }
+            lan.address().filterNotNull().first().also {
+                delay(200)
+                running.cancelAndJoin()
+            }
+        }
+
+        assertTrue(address.startsWith("http://192.168.1.5:"), address)
+        assertTrue(discovery.advertised.isEmpty(), "соседи выключены — себя не объявляем")
+        assertEquals(0, discovery.searches, "соседи выключены — не ищем")
     }
 
     /** Не в Wi-Fi — адреса, по которому браузер достучался бы, нет: молчим, а не врём. */

@@ -49,6 +49,8 @@ import n7.kcalai.nearby.pageUrl
  * @param myName имя владельца; `null` — ещё не назвал
  * @param scope где живёт сервер — область приложения, а не экрана
  * @param grace сколько держать сервер после ухода экрана; `null` — пока система не остановит
+ * @param neighbours включены ли соседи. Выключены — ни объявления, ни поиска: поиск держит Wi-Fi на приёме
+ *   мультикаста и ест батарею, а страница дневника работает и без них
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 class NearbyPeersOverLan(
@@ -58,6 +60,7 @@ class NearbyPeersOverLan(
     scope: CoroutineScope,
     grace: Flow<Duration?> = flowOf(Duration.ZERO),
     private val sender: OfferSender = OfferSender(),
+    private val neighbours: Boolean = true,
 ) : NearbyPeers {
 
     /** Адреса соседей: экран знает только имя и ключ, адрес — дело этого класса. */
@@ -94,7 +97,7 @@ class NearbyPeersOverLan(
                     // Профиль повторяет себя на каждое изменение базы — объявляемся заново только на новое имя.
                     .map { it?.takeIf(String::isNotBlank) }
                     // Без домашней сети объявляться незачем: соседи не дозовутся, а поиск встал бы окном.
-                    .combine(allowed) { name, network -> name.takeIf { network } }
+                    .combine(allowed) { name, network -> name.takeIf { network && neighbours } }
                     .distinctUntilChanged()
                     .flatMapLatest { name -> announced(name, port) },
             )

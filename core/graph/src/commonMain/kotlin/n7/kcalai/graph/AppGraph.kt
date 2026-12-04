@@ -296,6 +296,9 @@ abstract class AppGraph {
             // Сервер страницы живёт в области приложения: ушёл экран — держится выбранный запас.
             scope = lanScope,
             grace = mascotBrain.profile.map { it.pageGrace.keep },
+            // Соседи выключены, пока не решено, откуда человек зовёт их искать: фоновый поиск ест батарею.
+            // См. specs/2026-12-04-neighbours-todo.md
+            neighbours = false,
         )
     }
 
