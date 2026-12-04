@@ -70,7 +70,7 @@ for (const o of OPTIONS) if (o.sig.every((s) => s === G)) IS_FILLER[o.t] = 1;
 // fixer (biome pass): the biome-pass fillers follow the same low-frequency fields as the old ones, so trees mass into
 // groves and open tiles into clearings instead of an even scatter. 1 = dense trees, 2 = open ground, 3 = dunes / relief.
 const NEW_KIND = new Uint8Array(NT);
-for (const [id, k] of [['desert_cacti', 1], ['snow_pines', 1], ['blossom_orchard', 1], ['deep_pines', 1], ['snow_drifts', 2], ['blossom_garden', 2], ['mushroom_glade', 2], ['fallen_log', 2], ['desert_dunes', 3], ['desert_dunes_b', 3], ['desert_dunes_c', 3], ['ogorod_orchard', 1], ['ogorod_beds', 2], ['ogorod_beds_b', 2]]) if (T[id] !== undefined) NEW_KIND[T[id]] = k;
+for (const [id, k] of [['desert_cacti', 1], ['snow_pines', 1], ['blossom_orchard', 1], ['deep_pines', 1], ['snow_drifts', 2], ['blossom_garden', 2], ['mushroom_glade', 2], ['fallen_log', 2], ['desert_dunes', 3], ['desert_dunes_b', 3], ['desert_dunes_c', 3], ['ogorod_beds', 2], ['ogorod_beds_b', 2], ['ogorod_beds_c', 2]]) if (T[id] !== undefined) NEW_KIND[T[id]] = k;
 // composition pass: landmarks are rare and stand in a clearing (see pick()); tree masses keep away from them
 const IS_LM = new Uint8Array(NT); // any 'landmark' tile
 const IS_CLEAR = new Uint8Array(NT); // landmarks that want open ground around them
@@ -79,8 +79,8 @@ const IS_OPEN = new Uint8Array(NT); // low, open fillers that make a clearing
 const IS_MASS = new Uint8Array(NT); // one-layout fillers that wallpaper when laid side by side
 for (let t = 0; t < NT; t++) if ((TILES[t].tags || []).includes('landmark')) IS_LM[t] = 1;
 for (const id of ['church', 'manor', 'market_square', 'barn_farm', 'windmill', 'blossom_gazebo', 'watchtower', 'desert_ruin']) if (T[id] !== undefined) IS_CLEAR[T[id]] = 1;
-for (const id of ['forest', 'grove', 'blossom_orchard', 'deep_pines', 'snow_pines', 'hills', 'ogorod_orchard']) if (T[id] !== undefined) IS_TREES[T[id]] = 1;
-for (const id of ['meadow', 'meadow_flowers', 'blossom_garden', 'snow_drifts', 'ogorod_beds', 'ogorod_beds_b']) if (T[id] !== undefined) IS_OPEN[T[id]] = 1;
+for (const id of ['forest', 'grove', 'blossom_orchard', 'deep_pines', 'snow_pines', 'hills']) if (T[id] !== undefined) IS_TREES[T[id]] = 1;
+for (const id of ['meadow', 'meadow_flowers', 'blossom_garden', 'snow_drifts', 'ogorod_beds', 'ogorod_beds_b', 'ogorod_beds_c']) if (T[id] !== undefined) IS_OPEN[T[id]] = 1;
 for (const id of ['hills', 'rocks', 'deep_pines', 'desert_dunes', 'desert_dunes_b', 'desert_dunes_c']) if (T[id] !== undefined) IS_MASS[T[id]] = 1;
 // integrator (round 3): village, village_b and village_green are ONE hamlet family for the settlement factor, the
 // clustering bonus and the run limit in computeWeights() / pick(), so the variants gather into 3-4 cottage hamlets.

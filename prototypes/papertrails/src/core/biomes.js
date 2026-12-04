@@ -9,7 +9,7 @@
 //   snow       snowy pines, cabins, frozen ponds             (snowfall, cool light)
 //   blossom    spring green, pink blossom trees, gardens     (petals, butterflies)
 //   pinewood   dark misty conifer forest, mushrooms, marsh   (light rain / mist, fireflies at night)
-//   ogorod     KcalAI: огород из фетра — грядки, домики-овощи (мир дня, своя печать kcal/worlds/ogorod.js)
+//   ogorod     KcalAI: бумажный огород — грядки поштучно, дома атласа (мир дня, свои плитки kcal/worlds/ogorod.js)
 
 export const BIOMES = ['heartland', 'desert', 'snow', 'blossom', 'pinewood', 'ogorod'];
 export const BIOME_INDEX = { heartland: 0, desert: 1, snow: 2, blossom: 3, pinewood: 4, ogorod: 5 };

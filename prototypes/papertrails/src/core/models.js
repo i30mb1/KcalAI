@@ -40,14 +40,14 @@ const B = (heartland, desert, snow, blossom, pinewood) => ({ heartland, desert, 
  */
 export const MODELS = {
   // --- all-grass fillers -------------------------------------------------------------------
-  meadow: { sockets: S(g, g, g, g), tags: ['open'], biomes: B(1, 0.75, 0.7, 0.8, 0.45) }, // grass tufts only; the guaranteed FALLBACK
+  meadow: { sockets: S(g, g, g, g), tags: ['open'], biomes: { ...B(1, 0.75, 0.7, 0.8, 0.45), ogorod: 0.3 } }, // grass tufts only; the guaranteed FALLBACK
   meadow_flowers: { sockets: S(g, g, g, g), tags: ['open'], biomes: B(1, 0, 0.1, 2.4, 0.5) },
   hills: { sockets: S(g, g, g, g), tags: ['hills', 'blocker'], biomes: B(1, 0, 0.12, 0.6, 0.3) }, // layered rolling-hill silhouettes
   forest: { sockets: S(g, g, g, g), tags: ['forest', 'blocker'], biomes: B(1, 0, 0, 0.6, 0.7) }, // 4-6 layered trees
   grove: { sockets: S(g, g, g, g), tags: ['forest', 'blocker'], biomes: B(1, 0, 0, 1.7, 0.3) }, // 1-2 trees, mostly open
   rocks: { sockets: S(g, g, g, g), tags: ['blocker'], biomes: B(1, 1.5, 1.1, 0.4, 0.9) },
   pond: { sockets: S(g, g, g, g), tags: ['water', 'blocker'], biomes: B(1, 0, 0, 1.4, 1.3) }, // round pond in the middle + reeds
-  windmill: { sockets: S(g, g, g, g), tags: ['landmark', 'blocker'], biomes: B(1, 0, 0, 1.0, 0.1) },
+  windmill: { sockets: S(g, g, g, g), tags: ['landmark', 'blocker'], biomes: { ...B(1, 0, 0, 1.0, 0.1), ogorod: 0.25 } },
   // --- paths (rot 0 layout in comments) -------------------------------------------------------
   path_straight: { sockets: S(p, g, p, g), tags: ['path'] }, // N-S
   path_corner: { sockets: S(p, p, g, g), tags: ['path'] }, // N-E
@@ -55,12 +55,12 @@ export const MODELS = {
   path_cross: { sockets: S(p, p, p, p), tags: ['path'] },
   path_end: { sockets: S(g, g, p, g), tags: ['path'] }, // path comes from S, ends at centre (signpost)
   lantern_post: { sockets: S(p, g, p, g), tags: ['path', 'lantern'], biomes: B(1, 1.6, 2.6, 1.8, 2.2) }, // N-S path + lantern post on the east side
-  house: { sockets: S(g, g, p, g), tags: ['path', 'house', 'blocker'], biomes: B(1, 0, 0, 1.1, 0.45) }, // house in the north half, door + path to S
-  village: { sockets: S(p, g, p, g), tags: ['path', 'house', 'village', 'blocker'], biomes: B(1, 0, 0, 1.0, 0.08) }, // N-S street, houses both sides
+  house: { sockets: S(g, g, p, g), tags: ['path', 'house', 'blocker'], biomes: { ...B(1, 0, 0, 1.1, 0.45), ogorod: 0.7 } }, // house in the north half, door + path to S
+  village: { sockets: S(p, g, p, g), tags: ['path', 'house', 'village', 'blocker'], biomes: { ...B(1, 0, 0, 1.0, 0.08), ogorod: 0.8 } }, // N-S street, houses both sides
   // round 3 (tiles): the hamlet set. village / village_b / village_green share the N-S street sockets and their lanes swing to
   // opposite sides, so two or three of them in a row read as one winding street. Every cottage shows its door gable to the lane.
-  village_b: { sockets: S(p, g, p, g), tags: ['path', 'house', 'village', 'blocker'], biomes: { heartland: 1, blossom: 1.0 } }, // one large cottage east of the lane + flower garden
-  village_green: { sockets: S(p, g, p, g), tags: ['path', 'village'], biomes: { heartland: 1, blossom: 1.0 } }, // no house: well, bench, lamp post, two trees
+  village_b: { sockets: S(p, g, p, g), tags: ['path', 'house', 'village', 'blocker'], biomes: { heartland: 1, blossom: 1.0, ogorod: 0.6 } }, // one large cottage east of the lane + flower garden
+  village_green: { sockets: S(p, g, p, g), tags: ['path', 'village'], biomes: { heartland: 1, blossom: 1.0, ogorod: 0.6 } }, // no house: well, bench, lamp post, two trees
   // (house_garden / house_paddock exist as builders in tiles_more.py but are not registered: wfc.js allows 96 solver options, 95 are used)
   // --- rivers ---------------------------------------------------------------------------------
   river_reeds: { sockets: S(r, g, r, g), tags: ['water'], biomes: { heartland: 1, blossom: 1, pinewood: 0.8 } }, // N-S river with a reed bank, a jetty and a boat (river_straight stays the universal piece)
@@ -92,21 +92,16 @@ export const MODELS = {
   fallen_log: { sockets: S(g, g, g, g), tags: ['blocker'], biomes: { pinewood: 1.8 } },
   watchtower: { sockets: S(g, g, p, g), tags: ['path', 'landmark', 'blocker'], biomes: { pinewood: 2.5 } },
   church: { sockets: S(g, g, p, g), tags: ['path', 'landmark', 'blocker'], biomes: { heartland: 0.6, blossom: 0.5 } },
-  barn_farm: { sockets: S(g, g, g, g), tags: ['landmark', 'blocker'], biomes: { heartland: 0.16, blossom: 0.12 } },
+  barn_farm: { sockets: S(g, g, g, g), tags: ['landmark', 'blocker'], biomes: { heartland: 0.16, blossom: 0.12, ogorod: 0.2 } },
   market_square: { sockets: S(p, p, p, p), tags: ['path', 'landmark'], biomes: { heartland: 1.0, blossom: 0.6 } },
   manor: { sockets: S(g, g, p, g), tags: ['path', 'house', 'landmark', 'blocker'], biomes: { heartland: 0.7, blossom: 0.5 } },
   // --- KcalAI: мир «Огород» (kcal/worlds/ogorod.js): плитки собираются кодом из своего атласа, не из tiles.glb.
   // rotations: [0] — карточки всегда лицом к камере (камера смотрит на север, прогулка идёт на север).
   ogorod_beds: { sockets: S(g, g, g, g), tags: ['open'], biomes: { ogorod: 1.3 }, rotations: [0], kcal: 'ogorod' },
-  ogorod_beds_b: { sockets: S(g, g, g, g), tags: ['open'], biomes: { ogorod: 1.0 }, rotations: [0], kcal: 'ogorod' },
-  ogorod_patch: { sockets: S(g, g, g, g), tags: ['blocker'], biomes: { ogorod: 1.2 }, rotations: [0], kcal: 'ogorod' },
-  ogorod_patch_b: { sockets: S(g, g, g, g), tags: ['blocker'], biomes: { ogorod: 1.0 }, rotations: [0], kcal: 'ogorod' },
-  ogorod_orchard: { sockets: S(g, g, g, g), tags: ['forest', 'blocker'], biomes: { ogorod: 1.1 }, rotations: [0], kcal: 'ogorod' },
-  ogorod_berry: { sockets: S(g, g, g, g), tags: ['blocker'], biomes: { ogorod: 0.9 }, rotations: [0], kcal: 'ogorod' },
-  ogorod_cottage: { sockets: S(g, g, g, g), tags: ['house', 'blocker'], biomes: { ogorod: 0.9 }, rotations: [0], kcal: 'ogorod' },
-  ogorod_cottage_b: { sockets: S(g, g, g, g), tags: ['house', 'blocker'], biomes: { ogorod: 0.9 }, rotations: [0], kcal: 'ogorod' },
-  ogorod_cottage_c: { sockets: S(g, g, g, g), tags: ['house', 'blocker'], biomes: { ogorod: 0.8 }, rotations: [0], kcal: 'ogorod' },
-  ogorod_yard: { sockets: S(g, g, g, g), tags: ['blocker'], biomes: { ogorod: 0.8 }, rotations: [0], kcal: 'ogorod' },
+  ogorod_beds_b: { sockets: S(g, g, g, g), tags: ['open'], biomes: { ogorod: 1.1 }, rotations: [0], kcal: 'ogorod' },
+  ogorod_beds_c: { sockets: S(g, g, g, g), tags: ['open'], biomes: { ogorod: 1.1 }, rotations: [0], kcal: 'ogorod' },
+  ogorod_patch: { sockets: S(g, g, g, g), tags: ['blocker'], biomes: { ogorod: 1.0 }, rotations: [0], kcal: 'ogorod' },
+  ogorod_patch_b: { sockets: S(g, g, g, g), tags: ['blocker'], biomes: { ogorod: 0.9 }, rotations: [0], kcal: 'ogorod' },
   ogorod_lane: { sockets: S(p, g, p, g), tags: ['path'], biomes: { ogorod: 4.0 }, rotations: [0], kcal: 'ogorod' },
   ogorod_lane_b: { sockets: S(p, g, p, g), tags: ['path'], biomes: { ogorod: 3.0 }, rotations: [0], kcal: 'ogorod' },
 };
