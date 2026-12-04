@@ -52,11 +52,6 @@ function bed(crop, x, z, size, seed, ang = 0) {
   return pieces;
 }
 
-/** Плетень: секции подряд от (x, z) под углом ang, n штук. */
-function fence(x, z, ang, n, seed) {
-  const R = rng(seed), a = ang * Math.PI / 180, w = 0.24 * 316 / 215 * 0.96; // секции чуть внахлёст
-  return Array.from({ length: n }, (_, i) => ({ s: 'wattle_fence', name: 'fence_' + seed + '_' + i, x: x + Math.cos(a) * w * i, z: z - Math.sin(a) * w * i, h: 0.24, ry: ang + (R() - 0.5) * 6 }));
-}
 
 /** Точка на дороге: рукава arms (N — z < 0, E — x > 0, S — z > 0, W — x < 0) шириной 2w и круг w в середине. */
 function onPath(arms, x, z, w) {
@@ -102,6 +97,45 @@ const GROUND_LEN = Object.fromEntries(Object.entries(GROUND).map(([k, [h, r]]) =
 /** Печать земли kind в (x, z) под углом ang: лежит под всем (слой 0). */
 const ground = (kind, x, z, ang = 0, name = '') => ({ s: 'ground_' + kind, name: 'ground_' + kind + name, x, z, h: GROUND[kind][0], ry: ang, flat: true, layer: 0 });
 
+/** Ограды: печать, высота панели, ширина панели. Штакетник — tools/picket.py, калитка — от него же. */
+const FENCES = {
+  picket: { s: 'picket', h: 0.13, w: 0.13 * 213 / 111 },
+  wattle: { s: 'wattle_fence', h: 0.22, w: 0.22 * 316 / 215 },
+};
+const GATE = { s: 'picket_gate', h: 0.13, w: 0.13 * 312 / 111 };
+
+/**
+ * Ограда kind от (ax, az) до (bx, bz): панели внахлёст, чтобы отрезок вышел ровно; gate — калитка посередине.
+ * Вдоль x панели смотрят в камеру, вдоль z — стоят ребром (ry 90).
+ */
+function fenceLine(kind, ax, az, bx, bz, seed, gate = false) {
+  const F = FENCES[kind], R = rng(seed), out = [];
+  const len = Math.hypot(bx - ax, bz - az), ux = (bx - ax) / len, uz = (bz - az) / len;
+  const ry = -Math.atan2(uz, ux) * 180 / Math.PI;
+  const runs = gate ? [[0, (len - GATE.w) / 2], [(len + GATE.w) / 2, len]] : [[0, len]];
+  if (gate) out.push({ s: GATE.s, name: `${kind}_gate_${seed}`, x: (ax + bx) / 2, z: (az + bz) / 2, h: GATE.h, ry, wall: GATE.w });
+  runs.forEach(([t0, t1], r) => {
+    if (t1 - t0 < F.w * 0.3) return;
+    const n = Math.max(1, Math.ceil((t1 - t0) / (F.w * 0.96)));
+    const step = (t1 - t0) / n;
+    for (let k = 0; k < n; k++) {
+      const t = t0 + step * (k + 0.5);
+      out.push({ s: F.s, name: `${kind}_${seed}_${r}_${k}`, x: ax + ux * t, z: az + uz * t, h: F.h * (0.95 + R() * 0.1), ry: ry + (R() - 0.5) * 4, wall: step });
+    }
+  });
+  return out;
+}
+
+/** Огороженный участок [x0, x1] × [z0, z1]: калитка в стороне gate ('S' — к камере, 'N', 'E', 'W', '' — без). */
+function enclose(kind, x0, z0, x1, z1, gate, seed) {
+  return [
+    ...fenceLine(kind, x0, z0, x1, z0, seed, gate === 'N'),
+    ...fenceLine(kind, x0, z1, x1, z1, seed + 1, gate === 'S'),
+    ...fenceLine(kind, x0, z0, x0, z1, seed + 2, gate === 'W'),
+    ...fenceLine(kind, x1, z0, x1, z1, seed + 3, gate === 'E'),
+  ];
+}
+
 /** Мелочь огорода: место, высота карточки, доля в разбросе. Дикое — чаще, вещи — реже. */
 const FILL = [
   ['grass', 0.17, 5], ['dandelion', 0.18, 3], ['chamomile', 0.2, 3], ['poppy', 0.21, 2], ['weeds', 0.2, 3],
@@ -119,7 +153,9 @@ const FILL_SUM = FILL.reduce((a, f) => a + f[2], 0);
  */
 function fill(pieces, seed, { n = 26, arms = '', only = null } = {}) {
   const R = rng(seed * 7 + 3);
-  const busy = pieces.map((p) => p.flat
+  const busy = pieces.map((p) => p.wall
+    ? { x: p.x, z: p.z, a: (p.ry || 0) * Math.PI / 180, hl: p.wall / 2 + 0.02, hd: 0.07 }
+    : p.flat
     ? { x: p.x, z: p.z, a: (p.ry || 0) * Math.PI / 180, hl: (GROUND_LEN[p.s] ?? (p.s === 'soil_long' ? SOIL_LEN.long : SOIL_LEN.short)) / 2 + 0.05, hd: p.h / 2 + 0.06 }
     : { x: p.x, z: p.z, r: p.house ? 0.5 : Math.max(0.1, p.h * (p.cross ? 0.5 : 0.35)) });
   const free = (x, z, r) => busy.every((b) => {
@@ -238,32 +274,70 @@ export const OGOROD_TILES = {
       { s: 'garden_bench', x: -0.42, z: 0.6, h: 0.15, ry: -4 }, { s: 'goose', x: 0.1, z: 0.66, h: 0.2, ry: 0 },
     ], 2503, { n: 16 }),
   },
-  // курятник: домик с лесенкой на соломе, у ворот фонарь
+  // птичий двор: курятник за плетнём, солома, гусь, у калитки фонарь
   ogorod_coop: {
     ground: 'meadow',
     pieces: fill([
-      ground('straw', 0.05, 0.1, -6), { s: 'coop', x: 0, z: -0.25, h: 0.42, ry: 0 },
-      { s: 'lantern', name: 'lantern_lamp', x: 0.62, z: 0.1, h: 0.42, ry: 0 },
-      { s: 'goose', x: -0.55, z: 0.45, h: 0.2, ry: 0 }, ...bed('cabbage', 0.35, 0.72, 'short', 194, -5),
-    ], 2504, { n: 18 }),
+      ...enclose('wattle', -0.8, -0.78, 0.8, 0.66, 'S', 2600),
+      ground('straw', 0.1, 0.05, -6), ground('puddle', -0.45, 0.3, 10),
+      { s: 'coop', x: -0.05, z: -0.42, h: 0.46, ry: 0 },
+      { s: 'goose', x: 0.45, z: 0.25, h: 0.2, ry: 0 }, { s: 'bale', x: 0.55, z: -0.45, h: 0.17, ry: 8 },
+      { s: 'lantern', name: 'lantern_lamp', x: 0.42, z: 0.8, h: 0.42, ry: 0 },
+    ], 2504, { n: 10, only: ['grass', 'dandelion', 'chamomile', 'weeds', 'poppy'] }),
   },
-  // огородные дома: свои, из карточек (kcal/worlds/house.js) — белёная хата и бревенчатая изба, с комнатой под
-  // крышей-крышкой и калиткой у грядок
+  // пасека: ульи рядком за штакетником, вишни в цвету, скамья и клевер
+  ogorod_apiary: {
+    ground: 'meadow',
+    pieces: fill([
+      ...enclose('picket', -0.82, -0.72, 0.82, 0.7, 'S', 2610),
+      { s: 'cherry_tree', name: 'tall_cherry_ap_a', x: -0.5, z: -0.5, h: 0.85, ry: 20, cross: true },
+      { s: 'cherry_tree', name: 'tall_cherry_ap_b', x: 0.5, z: -0.48, h: 0.78, ry: -15, cross: true },
+      ...[-0.5, -0.17, 0.17, 0.5].map((x, k) => ({ s: 'skep', name: 'skep_' + k, x, z: -0.02 + (k % 2) * 0.05, h: 0.19 + (k % 2) * 0.02, ry: (k - 1.5) * 4 })),
+      ground('clover', -0.35, 0.38, 6), ground('clover', 0.38, 0.36, -10, '_b'),
+      { s: 'garden_bench', x: 0.0, z: -0.45, h: 0.15, ry: 0 },
+    ], 2611, { n: 12, only: ['chamomile', 'dandelion', 'poppy', 'cornflower', 'grass'] }),
+  },
+  // огород за забором: три грядки рядами, калитка к дороге
+  ogorod_kitchen: {
+    ground: 'meadow',
+    pieces: fill([
+      ...enclose('picket', -0.84, -0.74, 0.84, 0.74, 'S', 2620),
+      ...bed('carrot', -0.05, -0.45, 'long', 2621, 0), ...bed('cabbage', 0.05, -0.05, 'long', 2622, 0),
+      ...bed('beet', -0.3, 0.38, 'short', 2623, 0), ground('straw', 0.48, 0.4, 4),
+      { s: 'watering_can', x: 0.6, z: 0.15, h: 0.15, ry: -10 },
+    ], 2624, { n: 8, only: ['grass', 'dandelion', 'chamomile', 'weeds', 'poppy'] }),
+  },
+  // огород за плетнём: четыре грядки (тыквы, картошка, горох, редиска), между ними настил, калитка сбоку
+  ogorod_kitchen_b: {
+    ground: 'meadow',
+    pieces: fill([
+      ...enclose('wattle', -0.86, -0.7, 0.86, 0.76, 'E', 2650),
+      ...bed('pumpkin', -0.4, -0.38, 'short', 2651, 0), ...bed('potato', 0.4, -0.38, 'short', 2652, 0),
+      ...bed('pea', -0.4, 0.38, 'short', 2653, 0), ...bed('radish', 0.4, 0.38, 'short', 2654, 0),
+      ground('planks', 0, 0.0, 90),
+    ], 2655, { n: 8, only: ['grass', 'dandelion', 'weeds'] }),
+  },
+  // дворы хат: забор вокруг, дом в глубине, грядки и цветы перед ним, скамья и фонарь у калитки
   ogorod_cottage_a: {
     ground: 'meadow',
     pieces: fill([
-      { house: 'cottage_a', front: 'cottage_a_front', side: 'cottage_a_side', back: 'cottage_a_back', roof: 'cottage_a_roof', x: 0.05, z: -0.3, h: 0.36, ry: 0, room: 'room_bed' },
-      { s: 'picket_gate', x: -0.5, z: 0.45, h: 0.14, ry: 4 },
-      ...bed('carrot', 0.5, 0.55, 'short', 191, 4), ...FLOWERS.slice(0, 3).map((f, k) => ({ s: f, x: -0.75 + k * 0.18, z: 0.1, h: 0.12 })),
-    ], 2401),
+      ...enclose('picket', -0.88, -0.86, 0.88, 0.82, 'S', 2630),
+      { house: 'cottage_a', front: 'cottage_a_front', side: 'cottage_a_side', back: 'cottage_a_back', roof: 'cottage_a_roof', x: 0.0, z: -0.42, h: 0.34, ry: 0, room: 'room_bed' },
+      ...bed('carrot', -0.42, 0.3, 'short', 191, 0), ...bed('cabbage', 0.42, 0.3, 'short', 192, 0),
+      ...FLOWERS.slice(0, 4).map((f, k) => ({ s: f, name: 'flower_' + k, x: -0.72 + k * 0.1, z: -0.12 + (k % 2) * 0.06, h: 0.13 })),
+      { s: 'garden_bench', x: 0.55, z: -0.1, h: 0.15, ry: 0 },
+      { s: 'lantern', name: 'lantern_lamp', x: 0.3, z: 0.92, h: 0.42, ry: 0 },
+    ], 2401, { n: 10, only: ['grass', 'dandelion', 'chamomile', 'weeds', 'poppy'] }),
   },
   ogorod_cottage_b: {
     ground: 'meadow',
     pieces: fill([
-      { house: 'cottage_b', front: 'cottage_b_front', side: 'cottage_b_side', back: 'cottage_b_back', roof: 'cottage_b_roof', x: -0.05, z: -0.3, h: 0.34, ry: -6, room: 'room_kitchen' },
-      { s: 'picket_gate', x: 0.45, z: 0.5, h: 0.14, ry: -3 },
-      ...bed('cabbage', -0.45, 0.55, 'short', 192, -4), ...bed('beet', 0.0, 0.75, 'short', 193, 3),
-    ], 2402),
+      ...enclose('wattle', -0.86, -0.86, 0.86, 0.8, 'S', 2640),
+      { house: 'cottage_b', front: 'cottage_b_front', side: 'cottage_b_side', back: 'cottage_b_back', roof: 'cottage_b_roof', x: -0.05, z: -0.42, h: 0.32, ry: 0, room: 'room_kitchen' },
+      ...bed('beet', -0.4, 0.3, 'short', 193, 0), ...bed('onion', 0.42, 0.3, 'short', 194, 0),
+      { s: 'skep', x: 0.62, z: -0.15, h: 0.18, ry: -6 }, { s: 'bale', x: -0.65, z: -0.1, h: 0.16, ry: 10 },
+      { s: 'lantern', name: 'lantern_lamp', x: -0.3, z: 0.9, h: 0.42, ry: 0 },
+    ], 2402, { n: 10, only: ['grass', 'dandelion', 'chamomile', 'weeds', 'poppy'] }),
   },
   // луг между огородами: только цветы, трава и забытые вещи — свой набор в каждой клетке
   ogorod_meadow: { ground: 'meadow', pieces: fill([ground('puddle', 0.3, 0.2, 14)], 3001, { n: 34 }) },
@@ -328,7 +402,7 @@ export const OGOROD_TILES = {
       { s: 'wheelbarrow', name: 'cart_wheelbarrow', x: 0.35, z: 0.0, h: 0.34, ry: -16 },
       { s: 'harvest', name: 'crate_harvest', x: -0.45, z: 0.08, h: 0.3, ry: 14 },
       ...bed('cabbage', 0.25, 0.42, 'short', 81, 6),
-      ...fence(-0.85, 0.82, 0, 5, 82),
+      ...fenceLine('wattle', -0.85, 0.82, 0.85, 0.82, 82),
     ], 2091),
   },
   // пугало посреди грядок

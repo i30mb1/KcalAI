@@ -186,6 +186,11 @@ export const animals = {
       ogorod_orchard: [['songbird', 0.6, 2, 3, 'dh'], ['hare', 0.35, 1, 1, ''], ['hedgehog', 0.4, 1, 1, 'n'], ['cat', 0.25, 1, 1, '', 'on:garden_bench']],
       ogorod_pond: [['frog', 0.6, 1, 2, ''], ['duck', 0.5, 2, 3, 'd'], ['songbird', 0.3, 1, 2, 'dh']],
       ogorod_coop: [['hen', 0.9, 3, 4, 'dh'], ['chick', 0.6, 2, 3, 'dh'], ['cat', 0.3, 1, 1, '']],
+      ogorod_apiary: [['songbird', 0.5, 1, 2, 'dh'], ['cat', 0.35, 1, 1, '', 'on:garden_bench'], ['hedgehog', 0.3, 1, 1, 'n']],
+      ogorod_kitchen: [['hare', 0.4, 1, 1, 'd', 'at:crop_carrot'], ['crow', 0.35, 2, 3, 'dh'], ['mole', 0.3, 1, 1, '']],
+      ogorod_kitchen_b: [['crow', 0.45, 2, 3, 'dh'], ['mole', 0.4, 1, 1, ''], ['hen', 0.25, 2, 2, 'dh']],
+      ogorod_cottage_a: [['cat', 0.6, 1, 1, '', 'on:garden_bench'], ['hen', 0.4, 2, 3, 'dh'], ['dog', 0.3, 1, 1, '']],
+      ogorod_cottage_b: [['cat', 0.5, 1, 1, ''], ['hen', 0.5, 2, 3, 'dh'], ['dog', 0.35, 1, 1, '']],
       ogorod_meadow: [['hare', 0.35, 1, 1, ''], ['songbird', 0.35, 2, 3, 'dh'], ['mole', 0.3, 1, 1, ''], ['hen', 0.25, 2, 3, 'dh']],
     },
     heartland: {
