@@ -1,5 +1,11 @@
 package n7.kcalai.repositories
 
+import kotlin.test.assertTrue
+import kotlinx.datetime.atStartOfDayIn
+import kotlinx.coroutines.test.advanceTimeBy
+import kotlinx.coroutines.test.runCurrent
+import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.datetime.LocalDate
@@ -86,4 +92,79 @@ class StepsRepositoryTest {
         assertEquals(StepsRepository(walks, pocket, zone, clock).day(today).total, week.last().second)
         assertEquals(2_400, week.first().second, "прошлый день — целиком: 24 часа по 100")
     }
+
+    /** Считает, сколько раз спросили шагомер: каждый вопрос — вызов в Play services. */
+    private class Counting(private val inner: PhoneSteps) : PhoneSteps {
+        val asked = mutableListOf<LongRange>()
+        override suspend fun between(from: Long, to: Long): Int? {
+            asked += from..to
+            return inner.between(from, to)
+        }
+    }
+
+    /** Пакет дорожки — раз в секунду, пока идут: шаги дорожки растут, а шагомер телефона на это не спрашивают. */
+    private suspend fun stride(second: Int) =
+        walks.record(TreadmillSample(speedKmh = 4.0, distanceM = 2_000 + second * 1, kcal = 80, elapsedS = 1_800 + second), at(18, 30) + second * 1_000L)
+
+    @Test
+    fun `пакеты дорожки не дёргают шагомер телефона — день`() = runTest {
+        walk()
+        val phone = Counting(pocket)
+        val shown = mutableListOf<DaySteps>()
+        backgroundScope.launch { StepsRepository(walks, phone, zone, clock).observeDay(today).collect { shown += it } }
+        runCurrent()
+        val asked = phone.asked.size
+
+        repeat(5) { stride(it + 1); runCurrent() }
+
+        assertEquals(asked, phone.asked.size, "шагомер спрашивают раз в минуту, а не на каждый пакет")
+        assertTrue(shown.last().treadmill > shown.first().treadmill, "шаги дорожки растут с каждым пакетом")
+        assertEquals(1_950, shown.last().phone)
+    }
+
+    @Test
+    fun `пакеты дорожки не дёргают шагомер телефона — неделя`() = runTest {
+        walk()
+        val phone = Counting(pocket)
+        val shown = mutableListOf<List<Pair<Long, Int>>>()
+        backgroundScope.launch { StepsRepository(walks, phone, zone, clock).observeWeek(today).collect { shown += it } }
+        runCurrent()
+        val asked = phone.asked.size
+
+        repeat(5) { stride(it + 1); runCurrent() }
+
+        assertEquals(asked, phone.asked.size, "шагомер спрашивают раз в минуту, а не на каждый пакет")
+        assertTrue(shown.last().last().second > shown.first().last().second, "сегодня растёт с каждым пакетом")
+    }
+
+    /** Прошлые дни уже не меняются: раз в минуту перечитывается только сегодня. */
+    @Test
+    fun `раз в минуту неделя перечитывает только сегодня`() = runTest {
+        val phone = Counting(pocket)
+        backgroundScope.launch { StepsRepository(walks, phone, zone, clock).observeWeek(today).collect {} }
+        runCurrent()
+        phone.asked.clear()
+
+        advanceTimeBy(60_001)
+        runCurrent()
+
+        val todayFrom = LocalDate.fromEpochDays(today).atStartOfDayIn(zone).toEpochMilliseconds()
+        assertTrue(phone.asked.isNotEmpty(), "сегодня перечитали")
+        assertTrue(phone.asked.all { it.first >= todayFrom }, "прошлые дни не спрашивали: ${phone.asked}")
+    }
+
+    /** Прошлый день не перечитывают по минутам: он кончился. */
+    @Test
+    fun `прошлый день не перечитывается раз в минуту`() = runTest {
+        val phone = Counting(pocket)
+        backgroundScope.launch { StepsRepository(walks, phone, zone, clock).observeDay(today - 1).collect {} }
+        runCurrent()
+        val asked = phone.asked.size
+
+        advanceTimeBy(5 * 60_001)
+        runCurrent()
+
+        assertEquals(asked, phone.asked.size)
+    }
 }
+

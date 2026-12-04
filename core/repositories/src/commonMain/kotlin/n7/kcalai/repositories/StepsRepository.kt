@@ -9,11 +9,11 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flow
-import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.atStartOfDayIn
+import kotlinx.datetime.toLocalDateTime
 import n7.kcalai.model.Walk
 import n7.kcalai.model.totals
 
@@ -55,35 +55,52 @@ class StepsRepository(
      */
     private val known = MutableStateFlow<Map<Long, Int>>(emptyMap())
 
-    suspend fun day(date: Long): DaySteps = stepsOf(date, walks.day(date))
-
-    /** Шаги дня — заново на каждую прогулку и раз в минуту: телефон считает и без дорожки. */
-    fun observeDay(date: Long): Flow<DaySteps> =
-        combine(walks.observeDay(date), ticks()) { walked, _ -> walked }.map { stepsOf(date, it) }
-
-    /** Шаги семи дней, кончая [date]: пары (день, шаги вместе). */
-    fun observeWeek(date: Long): Flow<List<Pair<Long, Int>>> =
-        combine(walks.observeWeekSteps(date), ticks()) { _, _ -> Unit }
-            .map { (date - DAYS_IN_WEEK + 1..date).map { day -> day to day(day).total } }
-
-    private suspend fun stepsOf(date: Long, walked: List<Walk>): DaySteps {
-        val treadmill = walked.totals().steps
-        val from = LocalDate.fromEpochDays(date).atStartOfDayIn(zone).toEpochMilliseconds()
-        val to = min(LocalDate.fromEpochDays(date + 1).atStartOfDayIn(zone).toEpochMilliseconds(), clock.now().toEpochMilliseconds())
-        if (to <= from) return DaySteps(phone = 0, treadmill = treadmill)
-        val all = phone.between(from, to) ?: return DaySteps(phone = known.value[date], treadmill = treadmill)
-        val pocket = walked.sumOf { phone.between(max(it.startedAt, from), min(it.seenAt, to)) ?: 0 }
-        val steps = max(0, all - pocket)
-        known.update { it + (date to steps) }
-        return DaySteps(phone = steps, treadmill = treadmill)
+    suspend fun day(date: Long): DaySteps {
+        val walked = walks.day(date)
+        return DaySteps(phone = phoneSteps(date, walked), treadmill = walked.totals().steps)
     }
 
-    private fun ticks(): Flow<Unit> = flow {
+    /**
+     * Шаги дня: дорожки — на каждый её пакет, из базы; телефона — раз в минуту, и только пока день идёт.
+     * Шагомер — вызов в Play services, а пакет дорожки приходит каждую секунду: спрашивать его на каждый
+     * пакет — батарея впустую.
+     */
+    fun observeDay(date: Long): Flow<DaySteps> =
+        combine(walks.observeDay(date), phoneOf(date)) { walked, phone -> DaySteps(phone, walked.totals().steps) }
+
+    /** Шаги семи дней, кончая [date]: пары (день, шаги вместе). Прошедшие дни телефон отдаёт один раз. */
+    fun observeWeek(date: Long): Flow<List<Pair<Long, Int>>> {
+        val phones = combine((date - DAYS_IN_WEEK + 1..date).map(::phoneOf)) { it.toList() }
+        return combine(walks.observeWeekSteps(date), phones) { treadmill, phone ->
+            treadmill.mapIndexed { i, (day, steps) -> day to steps + (phone[i] ?: 0) }
+        }
+    }
+
+    /** Шаги телефона за день: сегодня — раз в минуту, прошедший день — один раз: он уже не изменится. */
+    private fun phoneOf(date: Long): Flow<Int?> = flow {
         while (true) {
-            emit(Unit)
+            emit(phoneSteps(date, walks.day(date)))
+            if (date < today()) break
             delay(TICK_MS)
         }
     }
+
+    /**
+     * Шаги телефона за день без тех, что он насчитал в кармане на дорожке: их уже посчитала дорожка.
+     * Шагомер не ответил — последние известные.
+     */
+    private suspend fun phoneSteps(date: Long, walked: List<Walk>): Int? {
+        val from = LocalDate.fromEpochDays(date).atStartOfDayIn(zone).toEpochMilliseconds()
+        val to = min(LocalDate.fromEpochDays(date + 1).atStartOfDayIn(zone).toEpochMilliseconds(), clock.now().toEpochMilliseconds())
+        if (to <= from) return 0
+        val all = phone.between(from, to) ?: return known.value[date]
+        val pocket = walked.sumOf { phone.between(max(it.startedAt, from), min(it.seenAt, to)) ?: 0 }
+        val steps = max(0, all - pocket)
+        known.update { it + (date to steps) }
+        return steps
+    }
+
+    private fun today(): Long = clock.now().toLocalDateTime(zone).date.toEpochDays()
 
     private companion object {
         const val TICK_MS = 60_000L
