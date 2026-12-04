@@ -48,7 +48,13 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.layout.IntrinsicMeasurable
+import androidx.compose.ui.layout.IntrinsicMeasureScope
 import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.layout.Measurable
+import androidx.compose.ui.layout.MeasurePolicy
+import androidx.compose.ui.layout.MeasureResult
+import androidx.compose.ui.layout.MeasureScope
 import androidx.compose.ui.layout.Placeable
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
@@ -175,61 +181,84 @@ fun DishPlaque(
                 }
             }
         },
-    ) { measurables, constraints ->
-        val sealed = measurables[0].measure(constraints.copy(minWidth = 0))
-        val stepX = STACK_STEP.roundToPx()
-        val stepY = STACK_DROP.roundToPx()
-        val plaqueBottom = sealed.height - stepY * 2
-        val gap = CARD_GAP.roundToPx()
-        val cardMeasurables = measurables.drop(1)
-        val indent = (RAIL_STUB + RAIL_BRANCH).roundToPx()
-        val plan = dishCards(
-            natural = cardMeasurables.map { it.maxIntrinsicWidth(Constraints.Infinity) },
-            room = constraints.maxWidth,
-            gap = gap,
-            indent = indent,
-        )
-        val placed = ArrayList<Placeable>(cardMeasurables.size)
-        val slots = ArrayList<IntOffset>(cardMeasurables.size)
-        val cardTop = plaqueBottom + RAIL_GAP.roundToPx()
-        var x = if (plan.inRow) 0 else indent
-        var y = cardTop
-        var openWidth = sealed.width
-        var openHeight = sealed.height
-        plan.widths.forEachIndexed { i, width ->
-            val card = cardMeasurables[i].measure(Constraints.fixedWidth(width))
-            placed += card
-            slots += IntOffset(x, y)
-            openWidth = maxOf(openWidth, x + width)
-            openHeight = maxOf(openHeight, y + card.height)
-            if (plan.inRow) x += width + gap else y += card.height + gap
-        }
-        val width = lerp(sealed.width, openWidth, grow)
-        val height = lerp(sealed.height, openHeight, grow)
+        measurePolicy = object : MeasurePolicy {
+            // Пузырёк прошлого дня меряет ширину по содержимому. Без своего ответа блюдо мерилось бы при
+            // бесконечной ширине — карточки там всегда «влезают в ряд», — и пузырёк раздувался под ряд, а на
+            // кадрах роста карточки перескакивали из столбика в ряд и обратно. Отвечает — сколько нужно, чтобы
+            // все названия были целиком, той же долей роста, что и сам размер.
+            override fun IntrinsicMeasureScope.maxIntrinsicWidth(measurables: List<IntrinsicMeasurable>, height: Int): Int =
+                openIntrinsic(measurables) { it.maxIntrinsicWidth(height) }
 
-        // Линии: в ряд — от плашки вниз, вдоль ряда и к каждой; столбиком — ствол вниз и отвод к каждой.
-        geometry.inRow = plan.inRow
-        geometry.stubX = RAIL_STUB.toPx()
-        geometry.top = plaqueBottom.toFloat()
-        geometry.railY = plaqueBottom + RAIL_GAP.toPx() / 2
-        geometry.cardTop = cardTop.toFloat()
-        geometry.cardLeft = indent.toFloat()
-        geometry.centers = if (plan.inRow) {
-            placed.indices.map { slots[it].x + placed[it].width / 2f }
-        } else {
-            placed.indices.map { slots[it].y + placed[it].height / 2f }
-        }
+            override fun IntrinsicMeasureScope.minIntrinsicWidth(measurables: List<IntrinsicMeasurable>, height: Int): Int =
+                openIntrinsic(measurables) { it.minIntrinsicWidth(height) }
 
-        layout(width, height) {
-            // Карточки — под плашкой: из-под неё они и выезжают, со своего места в стопке.
-            placed.forEachIndexed { i, card ->
-                val p = cards.getOrNull(i)?.value ?: 0f
-                val k = minOf(i + 1, 2)
-                card.place(lerp(stepX * k, slots[i].x, p), lerp(stepY * k, slots[i].y, p))
+            private fun IntrinsicMeasureScope.openIntrinsic(measurables: List<IntrinsicMeasurable>, plaque: (IntrinsicMeasurable) -> Int): Int {
+                val sealed = plaque(measurables[0])
+                val need = dishCardsWidth(
+                    natural = measurables.drop(1).map { it.maxIntrinsicWidth(Constraints.Infinity) },
+                    gap = CARD_GAP.roundToPx(),
+                    indent = (RAIL_STUB + RAIL_BRANCH).roundToPx(),
+                )
+                return lerp(sealed, maxOf(sealed, need), grow)
             }
-            sealed.place(0, 0)
-        }
-    }
+
+            override fun MeasureScope.measure(measurables: List<Measurable>, constraints: Constraints): MeasureResult {
+                val sealed = measurables[0].measure(constraints.copy(minWidth = 0))
+                val stepX = STACK_STEP.roundToPx()
+                val stepY = STACK_DROP.roundToPx()
+                val plaqueBottom = sealed.height - stepY * 2
+                val gap = CARD_GAP.roundToPx()
+                val cardMeasurables = measurables.drop(1)
+                val indent = (RAIL_STUB + RAIL_BRANCH).roundToPx()
+                val plan = dishCards(
+                    natural = cardMeasurables.map { it.maxIntrinsicWidth(Constraints.Infinity) },
+                    room = constraints.maxWidth,
+                    gap = gap,
+                    indent = indent,
+                )
+                val placed = ArrayList<Placeable>(cardMeasurables.size)
+                val slots = ArrayList<IntOffset>(cardMeasurables.size)
+                val cardTop = plaqueBottom + RAIL_GAP.roundToPx()
+                var x = if (plan.inRow) 0 else indent
+                var y = cardTop
+                var openWidth = sealed.width
+                var openHeight = sealed.height
+                plan.widths.forEachIndexed { i, width ->
+                    val card = cardMeasurables[i].measure(Constraints.fixedWidth(width))
+                    placed += card
+                    slots += IntOffset(x, y)
+                    openWidth = maxOf(openWidth, x + width)
+                    openHeight = maxOf(openHeight, y + card.height)
+                    if (plan.inRow) x += width + gap else y += card.height + gap
+                }
+                val width = lerp(sealed.width, openWidth, grow)
+                val height = lerp(sealed.height, openHeight, grow)
+
+                // Линии: в ряд — от плашки вниз, вдоль ряда и к каждой; столбиком — ствол вниз и отвод к каждой.
+                geometry.inRow = plan.inRow
+                geometry.stubX = RAIL_STUB.toPx()
+                geometry.top = plaqueBottom.toFloat()
+                geometry.railY = plaqueBottom + RAIL_GAP.toPx() / 2
+                geometry.cardTop = cardTop.toFloat()
+                geometry.cardLeft = indent.toFloat()
+                geometry.centers = if (plan.inRow) {
+                    placed.indices.map { slots[it].x + placed[it].width / 2f }
+                } else {
+                    placed.indices.map { slots[it].y + placed[it].height / 2f }
+                }
+
+                return layout(width, height) {
+                    // Карточки — под плашкой: из-под неё они и выезжают, со своего места в стопке.
+                    placed.forEachIndexed { i, card ->
+                        val p = cards.getOrNull(i)?.value ?: 0f
+                        val k = minOf(i + 1, 2)
+                        card.place(lerp(stepX * k, slots[i].x, p), lerp(stepY * k, slots[i].y, p))
+                    }
+                    sealed.place(0, 0)
+                }
+            }
+        },
+    )
 }
 
 /** Где идут линии от плашки к карточкам — замеряется при раскладке, рисуется под ней. */
@@ -411,15 +440,28 @@ internal data class DishCards(val inRow: Boolean, val widths: List<Int>)
  *
  * Влезают целиком — в ряд, каждая своей ширины. Нет — столбиком, веточкой от плашки: каждой достаётся вся
  * ширина за отступом [indent], и название читается, а не режется до пары букв, как в ужатом ряду. Шире места
- * — по месту, с многоточием.
+ * — по месту, с многоточием. Ряд и так не шире столбика (одна карточка) — ряд.
  *
  * @param natural ширина каждой карточки целиком
  * @param room ширина под плашкой
  */
 internal fun dishCards(natural: List<Int>, room: Int, gap: Int, indent: Int): DishCards {
-    if (natural.sum() + gap * (natural.size - 1).coerceAtLeast(0) <= room) return DishCards(inRow = true, widths = natural)
+    val row = rowWidth(natural, gap)
+    if (row <= room || row <= columnWidth(natural, indent)) return DishCards(inRow = true, widths = natural.map { minOf(it, room) })
     return DishCards(inRow = false, widths = natural.map { minOf(it, (room - indent).coerceAtLeast(0)) })
 }
+
+/**
+ * Сколько карточкам нужно в ширину, чтобы все названия были целиком: у самой узкой из раскладок. Этим блюдо
+ * отвечает пузырьку, который меряет ширину по содержимому. С такой шириной [dishCards] выбирает ту же
+ * раскладку, что и с любой меньшей, — растущий пузырёк не перекладывает карточки посреди роста.
+ */
+internal fun dishCardsWidth(natural: List<Int>, gap: Int, indent: Int): Int =
+    if (natural.isEmpty()) 0 else minOf(rowWidth(natural, gap), columnWidth(natural, indent))
+
+private fun rowWidth(natural: List<Int>, gap: Int): Int = natural.sum() + gap * (natural.size - 1).coerceAtLeast(0)
+
+private fun columnWidth(natural: List<Int>, indent: Int): Int = indent + (natural.maxOrNull() ?: 0)
 
 private const val STACK_MS = 250
 private const val PART_MS = 460
