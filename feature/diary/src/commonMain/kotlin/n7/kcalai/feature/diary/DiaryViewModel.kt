@@ -1,5 +1,6 @@
 package n7.kcalai.feature.diary
 
+import n7.kcalai.model.DAYS_IN_WEEK
 import kotlinx.coroutines.withTimeoutOrNull
 import n7.kcalai.ui.DISH_WARN_MS
 import n7.kcalai.ui.DISH_RESEAL_MS
@@ -498,7 +499,7 @@ class DiaryViewModel(
     /** Соседние дни открытого — их переписки тянутся за пальцем, когда листают. */
     private val around = shownAndToday
         .flatMapLatest { (now, shown) ->
-            val week = now.toEpochDays() - (WEEK_DAYS - 1)..now.toEpochDays()
+            val week = now.toEpochDays() - (DAYS_IN_WEEK - 1)..now.toEpochDays()
             val days = listOf(shown.toEpochDays() - 1, shown.toEpochDays() + 1).filter { it in week }
             combine(days.map { dayData(now, LocalDate.fromEpochDays(it)) }) { it.toList() }
         }
@@ -2741,8 +2742,6 @@ private val WEIGHT_PATTERN = Regex(
 private const val MIN_WEIGHT_G = 20_000
 private const val MAX_WEIGHT_G = 400_000
 
-/** Сколько дней листается и видно на графике. */
-private const val WEEK_DAYS = 7
 
 /** Имя выбранной дорожки, если платформа его не знает: оно встаёт в реплику Зёрнышка. */
 private const val TREADMILL_UNNAMED = "дорожку"

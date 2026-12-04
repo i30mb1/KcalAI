@@ -1,5 +1,6 @@
 package n7.kcalai.feature.diary
 
+import n7.kcalai.model.CENTIGRAMS_PER_GRAM
 import androidx.compose.runtime.getValue
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.core.animateIntAsState
@@ -437,7 +438,6 @@ fun headline(eatenKcal: Int, targetKcal: Int?, past: Boolean): Headline {
     }
 }
 
-private const val CENTIGRAMS_PER_GRAM = 100
 
 /** Высота полосы макроса — та же, что у MiniBar по умолчанию. */
 private val MINI_BAR_HEIGHT = 4.dp
