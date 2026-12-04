@@ -238,7 +238,7 @@ export function createFoldInstance(tileGroup, info = {}) {
       f.lidPos = f.node.position.clone();
     }
   }
-  const rooms = []; // пол комнаты под крышей (kcal/worlds/rooms.js): виден, только пока крыша открыта
+  const rooms = []; // пол комнаты под крышей (kcal/worlds/house.js): виден, только пока крыша открыта
   tileGroup.traverse((o) => { if (/_room$/.test(o.name || '')) rooms.push(o); });
   const swFade = Math.max(1e-3, WIND.fadeIn ?? 1.2);
   const swMax = (WIND.limitDeg ?? 2.5) * DEG;

@@ -111,7 +111,7 @@ function fill(pieces, seed, { n = 26, arms = '', only = null } = {}) {
   const R = rng(seed * 7 + 3);
   const busy = pieces.map((p) => p.flat
     ? { x: p.x, z: p.z, a: (p.ry || 0) * Math.PI / 180, hl: (GROUND_LEN[p.s] ?? (p.s === 'soil_long' ? SOIL_LEN.long : SOIL_LEN.short)) / 2 + 0.05, hd: p.h / 2 + 0.06 }
-    : { x: p.x, z: p.z, r: Math.max(0.1, p.h * (p.cross ? 0.5 : 0.35)) });
+    : { x: p.x, z: p.z, r: p.house ? 0.5 : Math.max(0.1, p.h * (p.cross ? 0.5 : 0.35)) });
   const free = (x, z, r) => busy.every((b) => {
     if (b.r !== undefined) return Math.hypot(x - b.x, z - b.z) > b.r + r;
     const dx = x - b.x, dz = z - b.z, c = Math.cos(b.a), sn = Math.sin(b.a);
@@ -207,6 +207,24 @@ export const OGOROD_TILES = {
   },
   // цветочный луг: одни цветы, густо
   ogorod_flowers: { ground: 'meadow', pieces: fill([], 3011, { n: 44, only: FLOWERS }) },
+  // огородные дома: свои, из карточек (kcal/worlds/house.js) — белёная хата и бревенчатая изба, с комнатой под
+  // крышей-крышкой и калиткой у грядок
+  ogorod_cottage_a: {
+    ground: 'meadow',
+    pieces: fill([
+      { house: 'cottage_a', front: 'cottage_a_front', side: 'cottage_a_side', back: 'cottage_a_back', roof: 'cottage_a_roof', x: 0.05, z: -0.3, h: 0.36, ry: 0, room: 'room_bed' },
+      { s: 'picket_gate', x: -0.5, z: 0.45, h: 0.14, ry: 4 },
+      ...bed('carrot', 0.5, 0.55, 'short', 191, 4), ...FLOWERS.slice(0, 3).map((f, k) => ({ s: f, x: -0.75 + k * 0.18, z: 0.1, h: 0.12 })),
+    ], 2401),
+  },
+  ogorod_cottage_b: {
+    ground: 'meadow',
+    pieces: fill([
+      { house: 'cottage_b', front: 'cottage_b_front', side: 'cottage_b_side', back: 'cottage_b_back', roof: 'cottage_b_roof', x: -0.05, z: -0.3, h: 0.34, ry: -6, room: 'room_kitchen' },
+      { s: 'picket_gate', x: 0.45, z: 0.5, h: 0.14, ry: -3 },
+      ...bed('cabbage', -0.45, 0.55, 'short', 192, -4), ...bed('beet', 0.0, 0.75, 'short', 193, 3),
+    ], 2402),
+  },
   // луг между огородами: только цветы, трава и забытые вещи — свой набор в каждой клетке
   ogorod_meadow: { ground: 'meadow', pieces: fill([ground('puddle', 0.3, 0.2, 14)], 3001, { n: 34 }) },
   // дорога между грядками: дорога север-юг по середине (x = 0), короткие грядки по сторонам поперёк взгляда

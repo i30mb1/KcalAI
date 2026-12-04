@@ -72,7 +72,7 @@ const OG_ZONE = new Uint8Array(NT);
 for (const [ids, z] of [
   [['ogorod_patch', 'ogorod_patch_b', 'ogorod_field_sunflower', 'ogorod_field_corn'], 1],
   [['ogorod_meadow', 'ogorod_flowers'], 2],
-  [['ogorod_yard', 'ogorod_greenhouse', 'ogorod_scarecrow'], 3],
+  [['ogorod_yard', 'ogorod_greenhouse', 'ogorod_scarecrow', 'ogorod_cottage_a', 'ogorod_cottage_b'], 3],
   [['ogorod_beds', 'ogorod_beds_b', 'ogorod_beds_c', 'ogorod_beds_d', 'ogorod_field_pumpkin', 'ogorod_field_potato'], 4],
 ]) for (const id of ids) if (T[id] !== undefined) OG_ZONE[T[id]] = z;
 for (const o of OPTIONS) if (o.sig.every((s) => s === G)) IS_FILLER[o.t] = 1;

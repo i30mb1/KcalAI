@@ -55,11 +55,11 @@ export const MODELS = {
   path_cross: { sockets: S(p, p, p, p), tags: ['path'] },
   path_end: { sockets: S(g, g, p, g), tags: ['path'] }, // path comes from S, ends at centre (signpost)
   lantern_post: { sockets: S(p, g, p, g), tags: ['path', 'lantern'], biomes: B(1, 1.6, 2.6, 1.8, 2.2) }, // N-S path + lantern post on the east side
-  house: { sockets: S(g, g, p, g), tags: ['path', 'house', 'blocker'], biomes: { ...B(1, 0, 0, 1.1, 0.45), ogorod: 1.2 } }, // house in the north half, door + path to S
-  village: { sockets: S(p, g, p, g), tags: ['path', 'house', 'village', 'blocker'], biomes: { ...B(1, 0, 0, 1.0, 0.08), ogorod: 2.4 } }, // N-S street, houses both sides
+  house: { sockets: S(g, g, p, g), tags: ['path', 'house', 'blocker'], biomes: { ...B(1, 0, 0, 1.1, 0.45) } }, // house in the north half, door + path to S
+  village: { sockets: S(p, g, p, g), tags: ['path', 'house', 'village', 'blocker'], biomes: { ...B(1, 0, 0, 1.0, 0.08) } }, // N-S street, houses both sides
   // round 3 (tiles): the hamlet set. village / village_b / village_green share the N-S street sockets and their lanes swing to
   // opposite sides, so two or three of them in a row read as one winding street. Every cottage shows its door gable to the lane.
-  village_b: { sockets: S(p, g, p, g), tags: ['path', 'house', 'village', 'blocker'], biomes: { heartland: 1, blossom: 1.0, ogorod: 1.6 } }, // one large cottage east of the lane + flower garden
+  village_b: { sockets: S(p, g, p, g), tags: ['path', 'house', 'village', 'blocker'], biomes: { heartland: 1, blossom: 1.0 } }, // one large cottage east of the lane + flower garden
   village_green: { sockets: S(p, g, p, g), tags: ['path', 'village'], biomes: { heartland: 1, blossom: 1.0 } }, // no house: well, bench, lamp post, two trees
   // (house_garden / house_paddock exist as builders in tiles_more.py but are not registered: wfc.js allows 96 solver options, 95 are used)
   // --- rivers ---------------------------------------------------------------------------------
@@ -118,6 +118,8 @@ export const MODELS = {
   ogorod_field_pumpkin: { sockets: S(g, g, g, g), tags: ['open'], biomes: { ogorod: 0.6 }, rotations: [0, 2], kcal: 'ogorod' },
   ogorod_field_potato: { sockets: S(g, g, g, g), tags: ['open'], biomes: { ogorod: 0.6 }, rotations: [0, 2], kcal: 'ogorod' },
   ogorod_flowers: { sockets: S(g, g, g, g), tags: ['open'], biomes: { ogorod: 1.0 }, kcal: 'ogorod' },
+  ogorod_cottage_a: { sockets: S(g, g, g, g), tags: ['blocker', 'house'], biomes: { ogorod: 2.2 }, rotations: [0], kcal: 'ogorod' },
+  ogorod_cottage_b: { sockets: S(g, g, g, g), tags: ['blocker', 'house'], biomes: { ogorod: 2.2 }, rotations: [0], kcal: 'ogorod' },
   ogorod_lane: { sockets: S(p, g, p, g), tags: ['path'], biomes: { ogorod: 2.0 }, rotations: [0, 2], kcal: 'ogorod' },
   ogorod_lane_b: { sockets: S(p, g, p, g), tags: ['path'], biomes: { ogorod: 1.5 }, rotations: [0, 2], kcal: 'ogorod' },
   ogorod_lane_c: { sockets: S(p, g, p, g), tags: ['path'], biomes: { ogorod: 1.5 }, rotations: [0, 2], kcal: 'ogorod' },

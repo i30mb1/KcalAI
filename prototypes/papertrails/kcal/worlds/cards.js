@@ -6,6 +6,7 @@
 // Печать карточки — из листа видов (kcal/skins.js): координаты печати сдвинуты на +2 по u, это метка «лист видов
 // напрямую» для шейдера плиток (src/world/world.js). Торец карточки — цвет `tone` места.
 import * as THREE from 'three';
+import { buildHouse } from './house.js';
 
 const T = 0.016;        // толщина карточки (как в tiles.glb)
 const FIBRE = 2.6;      // волокно бумаги: координаты uv на единицу мира
@@ -151,9 +152,11 @@ export function buildTile(id, recipe, world, at, assets) {
   const order = pieces.slice().sort((a, b2) => b2.h - a.h);
   order.forEach((p, i) => { p.layer = p.layer ?? i; p.delay = p.delay ?? (order.length > 1 ? 1 - i / (order.length - 1) : 1); });
   for (const p of pieces) {
-    const f = flap(p, world, at, material);
-    f.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
-    root.add(f);
+    const fs = p.house ? buildHouse(p, world, at, material, LAYER_STEP * (Math.min(p.layer, MAX_LAYER) + 1)) : [flap(p, world, at, material)];
+    for (const f of fs) {
+      f.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
+      root.add(f);
+    }
   }
   root.updateMatrixWorld(true);
   return root;
