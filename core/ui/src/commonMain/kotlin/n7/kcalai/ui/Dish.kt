@@ -15,7 +15,7 @@ import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.foundation.relocation.bringIntoViewRequester
@@ -30,6 +30,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
@@ -232,7 +233,17 @@ fun DishPlaque(
                     if (plan.inRow) x += width + gap else y += card.height + gap
                 }
                 val width = lerp(sealed.width, openWidth, grow)
-                val height = lerp(sealed.height, openHeight, grow)
+                // Карточки — под плашкой: из-под неё они и выезжают, со своего места в стопке. Вниз — без
+                // проскока: пружинили бы ниже своего места, на строку под блюдом.
+                val spots = placed.indices.map { i ->
+                    val p = cards.getOrNull(i)?.value ?: 0f
+                    val k = minOf(i + 1, 2)
+                    IntOffset(lerp(stepX * k, slots[i].x, p), lerp(stepY * k, slots[i].y, p.coerceAtMost(1f)))
+                }
+                // Высота — по самим карточкам, кадр в кадр: растя своим ходом, пузырёк отставал от них, и
+                // карточка на миг ложилась поверх строки под блюдом.
+                val height = (placed.indices.maxOfOrNull { spots[it].y + placed[it].height } ?: 0)
+                    .coerceIn(sealed.height, openHeight)
 
                 // Линии: в ряд — от плашки вниз, вдоль ряда и к каждой; столбиком — ствол вниз и отвод к каждой.
                 geometry.inRow = plan.inRow
@@ -248,12 +259,7 @@ fun DishPlaque(
                 }
 
                 return layout(width, height) {
-                    // Карточки — под плашкой: из-под неё они и выезжают, со своего места в стопке.
-                    placed.forEachIndexed { i, card ->
-                        val p = cards.getOrNull(i)?.value ?: 0f
-                        val k = minOf(i + 1, 2)
-                        card.place(lerp(stepX * k, slots[i].x, p), lerp(stepY * k, slots[i].y, p))
-                    }
+                    placed.forEachIndexed { i, card -> card.place(spots[i]) }
                     sealed.place(0, 0)
                 }
             }
@@ -351,7 +357,9 @@ private fun SealedDish(name: String, grams: Int, opened: Boolean, tilt: State<Ti
 }
 
 /**
- * Продукт раскрытого блюда — карточкой: название в одну строку (длинное — с многоточием), под ним граммы. Тап
+ * Продукт раскрытого блюда — карточкой в одну строку, как продукт в пузырьке: название (длинное — с
+ * многоточием) и граммы. Столбиком в две строки карточки выходили высокими и узкими: пузырёк — длинным, а справа
+ * — пустым. Тап
  * зачёркивает продукт — сегодня его не было — и возвращает; зачёркнутый бледный. Долгое нажатие — вес
  * продукта, где это есть. Последний не зачёркивается — карточка вздрагивает.
  */
@@ -362,8 +370,9 @@ private fun PartCard(part: DishCard, progress: () -> Float, background: Color, l
     val strike = if (part.removed) TextDecoration.LineThrough else null
     val shake = remember { Animatable(0f) }
     val scope = rememberCoroutineScope()
-    Column(
-        Modifier
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier
             .graphicsLayer {
                 // Проявляется быстрее, чем доезжает: из-под плашки сразу видно, что едет.
                 alpha = (progress() * 2f).coerceIn(0f, 1f) * if (part.removed) REMOVED_ALPHA else 1f
@@ -393,8 +402,9 @@ private fun PartCard(part: DishCard, progress: () -> Float, background: Color, l
             color = colors.onBubble,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f, fill = false),
         )
-        Text(formatGrams(part.grams), style = KcalTheme.type.time, color = colors.onBubble2, maxLines = 1)
+        ChipNumbers("· ${formatGrams(part.grams)}", colors.onBubble2)
     }
 }
 
@@ -482,8 +492,8 @@ private val RAIL_STUB = 16.dp
 private val CARD_GAP = 6.dp
 /** Столбиком — отвод от ствола до карточки. */
 private val RAIL_BRANCH = 12.dp
-private val CARD_PADDING_H = 10.dp
-private val CARD_PADDING_V = 6.dp
+private val CARD_PADDING_H = 12.dp
+private val CARD_PADDING_V = 8.dp
 private val LINE_WIDTH = 1.5.dp
 
 /** Смещение плашек стопки — на шаг вправо и вниз. */
