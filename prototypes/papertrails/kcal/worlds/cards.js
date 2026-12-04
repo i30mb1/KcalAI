@@ -10,6 +10,7 @@ import * as THREE from 'three';
 const T = 0.016;        // толщина карточки (как в tiles.glb)
 const FIBRE = 2.6;      // волокно бумаги: координаты uv на единицу мира
 const LAYER_STEP = 0.004;
+const MAX_LAYER = 5;
 
 /** Многоугольник [[x, y]...] без повторов подряд и с обходом против часовой. */
 function ccw(pts) {
@@ -102,7 +103,9 @@ function flap(piece, world, at, material) {
   hinge.name = piece.name;
   const lay = piece.back ? -1 : 1;
   hinge.userData = { hinge: true, foldAngle: piece.flat ? 0 : lay * (Math.PI / 2 - 0.012), delay: piece.delay, layer: piece.layer };
-  hinge.position.set(piece.x, LAYER_STEP * (piece.layer + 1), piece.z);
+  // слои сложенных карточек: выше — мельче. Слоёв в плитке огорода десятки, а петля стоящей карточки на высоте слоя —
+  // без потолка мелочь повисла бы над землёй (50 слоёв * 0.004 = 0.2); лёжа мелкие карточки почти не перекрываются.
+  hinge.position.set(piece.x, LAYER_STEP * (Math.min(piece.layer, MAX_LAYER) + 1), piece.z);
   // лёжа: сначала положить лицом вверх (x), потом повернуть (y)
   if (piece.flat) hinge.rotation.set(-Math.PI / 2, THREE.MathUtils.degToRad(piece.ry || 0), 0, 'YXZ');
   else hinge.rotation.y = THREE.MathUtils.degToRad(piece.ry || 0);
