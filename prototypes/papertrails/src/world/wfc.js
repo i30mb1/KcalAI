@@ -826,10 +826,10 @@ export function createWFC({ seed = 1, _weights = null, _fault = 0 } = {}) {
           else if (t === T.hills) w *= (0.08 + 5.0 * H * H) * (1 - 0.45 * F) * (nearRoad ? 0.9 : 1) * (southOfRoad ? 0.45 : 1) * (bank ? 0.5 : 1) * (cBiome[i] === PINEWOOD ? 0 : 1); // no pale hill cards in the dark pinewood
           else if (t === T.rocks) w *= (0.13 + 1.6 * H) * (bank ? 0.7 : 1) * (1 - 0.5 * S);
           else if (t === T.pond) w *= 0.3 * (1 - 0.7 * H) * (nearRiver[i] ? 0.15 : 1) * (0.6 + 0.8 * Fl) * (nearStart ? cfg.startPond ?? 1 : 1);
-          else if (OG_ZONE[t] === 1) w *= 0.06 + 4.2 * F * F; // KcalAI: огород зонами — высокое полями там, где лес
-          else if (OG_ZONE[t] === 2) w *= (0.08 + 3.4 * Fl * Fl) * (1 - 0.6 * F); // цветочный луг — где цветы
+          else if (OG_ZONE[t] === 1) w *= 0.04 + 1.6 * F * F; // KcalAI: огород зонами — высокое полями там, где лес
+          else if (OG_ZONE[t] === 2) w *= (0.15 + 4.0 * Fl * Fl) * (1 - 0.6 * F); // цветочный луг — где цветы
           else if (OG_ZONE[t] === 3) w *= 0.1 + 3.0 * S * S; // дворы — у жилья
-          else if (OG_ZONE[t] === 4) w *= (0.3 + 1.8 * open * open) * (1 - 0.7 * Fl) * (1 - 0.5 * S); // грядки — на открытом
+          else if (OG_ZONE[t] === 4) w *= (0.12 + 0.9 * open * open) * (1 - 0.7 * Fl) * (1 - 0.5 * S); // грядки — на открытом, не сплошь
           else if (NEW_KIND[t] === 1) w *= (0.07 + 3.6 * F * F) * (southOfRoad ? 0.6 : 1) * (1 - 0.5 * S);
           else if (NEW_KIND[t] === 2) w *= 0.25 + 1.9 * open * open;
           else if (NEW_KIND[t] === 3) w *= (0.5 + 2.2 * H) * (1 - 0.5 * F);

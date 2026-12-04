@@ -60,5 +60,9 @@
   "onion_3": "plants-2-9",
   "radish_3": "plants-2-10",
   "pea_3": "plants-2-11",
-  "potato_3": "plants-2-12"
+  "potato_3": "plants-2-12",
+  "ground_planks": "ground-planks",
+  "ground_puddle": "ground-puddle",
+  "ground_straw": "ground-straw",
+  "ground_stones": "ground-stones"
 }

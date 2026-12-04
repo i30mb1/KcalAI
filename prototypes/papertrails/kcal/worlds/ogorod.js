@@ -86,6 +86,12 @@ function tallField(s, seed, h, rows = 3, cols = 4) {
 
 const FLOWERS = ['dandelion', 'chamomile', 'poppy', 'cornflower', 'grass', 'strawberry'];
 
+/** Плоские печати земли (tools/ground-prints.py): длина при глубине h — по пропорции рисунка. */
+const GROUND = { planks: [0.12, 620 / 120], puddle: [0.28, 360 / 200], straw: [0.3, 420 / 200], stones: [0.13, 520 / 150] };
+const GROUND_LEN = Object.fromEntries(Object.entries(GROUND).map(([k, [h, r]]) => ['ground_' + k, h * r]));
+/** Печать земли kind в (x, z) под углом ang: лежит под всем (слой 0). */
+const ground = (kind, x, z, ang = 0, name = '') => ({ s: 'ground_' + kind, name: 'ground_' + kind + name, x, z, h: GROUND[kind][0], ry: ang, flat: true, layer: 0 });
+
 /** Мелочь огорода: место, высота карточки, доля в разбросе. Дикое — чаще, вещи — реже. */
 const FILL = [
   ['grass', 0.17, 5], ['dandelion', 0.18, 3], ['chamomile', 0.2, 3], ['poppy', 0.21, 2], ['weeds', 0.2, 3],
@@ -104,7 +110,7 @@ const FILL_SUM = FILL.reduce((a, f) => a + f[2], 0);
 function fill(pieces, seed, { n = 26, arms = '', only = null } = {}) {
   const R = rng(seed * 7 + 3);
   const busy = pieces.map((p) => p.flat
-    ? { x: p.x, z: p.z, a: (p.ry || 0) * Math.PI / 180, hl: (p.s === 'soil_long' ? SOIL_LEN.long : SOIL_LEN.short) / 2 + 0.05, hd: p.h / 2 + 0.06 }
+    ? { x: p.x, z: p.z, a: (p.ry || 0) * Math.PI / 180, hl: (GROUND_LEN[p.s] ?? (p.s === 'soil_long' ? SOIL_LEN.long : SOIL_LEN.short)) / 2 + 0.05, hd: p.h / 2 + 0.06 }
     : { x: p.x, z: p.z, r: Math.max(0.1, p.h * (p.cross ? 0.5 : 0.35)) });
   const free = (x, z, r) => busy.every((b) => {
     if (b.r !== undefined) return Math.hypot(x - b.x, z - b.z) > b.r + r;
@@ -133,6 +139,7 @@ export const OGOROD_TILES = {
   ogorod_beds: {
     ground: 'meadow',
     pieces: fill([
+      ground('planks', 0.3, -0.45, 2), ground('planks', -0.35, 0.47, -2, '_b'),
       ...bed('carrot', -0.02, -0.68, 'long', 11), ...bed('onion', 0.06, -0.22, 'long', 12),
       ...bed('cabbage', -0.05, 0.24, 'long', 13), ...bed('potato', 0.04, 0.7, 'long', 14),
     ], 2000),
@@ -155,6 +162,7 @@ export const OGOROD_TILES = {
   ogorod_beds_d: {
     ground: 'meadow',
     pieces: fill([
+      ground('stones', 0.0, 0.17, 0), ground('puddle', 0.62, -0.38, 10),
       ...bed('pea', -0.02, -0.66, 'long', 36, -4), ...bed('onion', -0.48, -0.12, 'short', 37, 10),
       ...bed('potato', 0.5, -0.1, 'short', 38, -8), ...bed('radish', 0.0, 0.5, 'long', 39, 5),
     ], 2040),
@@ -185,6 +193,7 @@ export const OGOROD_TILES = {
   ogorod_field_pumpkin: {
     ground: 'meadow',
     pieces: fill([
+      ground('straw', 0.55, 0.0, 4), ground('planks', -0.4, 0.0, 0),
       ...bed('pumpkin', -0.02, -0.72, 'long', 171, 2), ...bed('pumpkin', 0.03, -0.24, 'long', 172, -2),
       ...bed('pumpkin', -0.03, 0.24, 'long', 173, 3), ...bed('pumpkin', 0.02, 0.72, 'long', 174, -1),
     ], 2321, { n: 10, only: ['grass', 'weeds', 'bale', 'potato_basket'] }),
@@ -199,7 +208,7 @@ export const OGOROD_TILES = {
   // цветочный луг: одни цветы, густо
   ogorod_flowers: { ground: 'meadow', pieces: fill([], 3011, { n: 44, only: FLOWERS }) },
   // луг между огородами: только цветы, трава и забытые вещи — свой набор в каждой клетке
-  ogorod_meadow: { ground: 'meadow', pieces: fill([], 3001, { n: 34 }) },
+  ogorod_meadow: { ground: 'meadow', pieces: fill([ground('puddle', 0.3, 0.2, 14)], 3001, { n: 34 }) },
   // дорога между грядками: дорога север-юг по середине (x = 0), короткие грядки по сторонам поперёк взгляда
   ogorod_lane: {
     ground: 'path_straight',
@@ -255,6 +264,7 @@ export const OGOROD_TILES = {
   ogorod_yard: {
     ground: 'meadow',
     pieces: fill([
+      ground('straw', 0.38, -0.12, 8), ground('puddle', -0.62, 0.35, -12),
       { s: 'shed', name: 'tall_shed', x: -0.4, z: -0.55, h: 0.85, ry: 12, cross: true },
       { s: 'compost', name: 'crate_compost', x: 0.45, z: -0.6, h: 0.34, ry: -10 },
       { s: 'wheelbarrow', name: 'cart_wheelbarrow', x: 0.35, z: 0.0, h: 0.34, ry: -16 },
@@ -276,6 +286,7 @@ export const OGOROD_TILES = {
   ogorod_greenhouse: {
     ground: 'meadow',
     pieces: fill([
+      ground('stones', 0.3, -0.05, -20), ground('puddle', 0.75, 0.05, 4),
       { s: 'greenhouse', name: 'tall_greenhouse', x: -0.3, z: -0.5, h: 0.7, ry: 8 },
       { s: 'well', name: 'well_stone', x: 0.6, z: -0.25, h: 0.6, ry: -14 },
       ...bed('pumpkin', -0.15, 0.48, 'long', 101, -4),
