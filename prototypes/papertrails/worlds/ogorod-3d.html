@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Огород 3D — проба</title>
+<link rel="icon" href="data:,">
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #e9c08a; }
+  canvas { display: block; width: 100%; height: 100%; }
+  #hud { position: fixed; left: 8px; top: 8px; font: 12px/1.3 system-ui, sans-serif; color: #fff; background: rgba(0,0,0,.45); padding: 4px 8px; border-radius: 6px; pointer-events: none; white-space: pre; }
+</style>
+<script type="importmap">{ "imports": { "three": "../vendor/three/build/three.module.js", "three/addons/": "../vendor/three/examples/jsm/" } }</script>
+</head>
+<body>
+<div id="hud">загрузка…</div>
+<!-- Проба: огород из объёмных войлочных моделей (art-src/ogorod/3d/*_m.glb), вид как в art-src/ogorod/target/target-2.jpg.
+     ?night — сумерки, ?lite — без теней и размытия (для слабых телефонов), ?n=2 — гуще в n раз, ?still — камера стоит. -->
+<script type="module" src="./ogorod-3d.js"></script>
+</body>
+</html>
