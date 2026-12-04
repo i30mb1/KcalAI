@@ -5,6 +5,7 @@ import { MODELS } from '../../src/core/models.js';
 import { BIOMES } from '../../src/core/biomes.js';
 import { buildTile } from './cards.js';
 import { OGOROD_TILES } from './ogorod.js';
+import { installRooms } from './rooms.js';
 
 /** Мир по зоне (src/core/biomes.js): плитки — по MODELS[id].kcal. */
 export const WORLDS = { ogorod: { tiles: OGOROD_TILES } };
@@ -59,5 +60,7 @@ export function installWorldTiles(assets, sheets, at) {
       if (MODELS[id].kcal !== s.key) continue;
       try { assets.setTilePrototype(id, buildTile(id, tiles[id], s.meta, at[s.key], assets)); } catch (err) { console.warn('[kcal] плитка', id, err); }
     }
+    // комнаты кукольных домиков печатаются атласом огорода
+    if (s.key === 'ogorod') installRooms(assets, s.meta, at[s.key]);
   }
 }

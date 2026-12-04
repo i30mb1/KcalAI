@@ -51,6 +51,11 @@ const rx = (src) => (src ? new RegExp(src, 'i') : null);
 const RX_LOOSE = rx(WIND.loose); const RX_RIGID = rx(WIND.rigid); const RX_STIFF = rx(WIND.stiff);
 
 /** Gust strength 0..1 at a world position and simulation time (pure; the same field that drives the sway). */
+/** KcalAI: крыша-крышка кукольного домика: передний скат (задний скат и труба — на нём), подъём вверх и наклон (rad). */
+const LID_RX = /^(?:house|cottage|cabin|manor)(?:_[a-z])?_roof_f$/;
+const LID_LIFT = 0.55;
+const LID_TILT = 0.18;
+
 export function gustAt(x, z, t) {
   const a = (x * D1X + z * D1Z) * K1 - t * W1 + WARP * Math.sin((z * D1X - x * D1Z) * K1 * 0.6);
   const b = (x * D2X + z * D2Z) * K2 - t * W2;
@@ -163,6 +168,7 @@ export function createFoldInstance(tileGroup, info = {}) {
       locked: false, // LOCKED regime (reached upright since it last started rising)
       // wind (top-level flaps only; children ride along through the hierarchy)
       sw: 0, // current sway angle about the hinge (rad), added to the fold angle in pose()
+      lid: 0, // KcalAI: крыша-крышка кукольного домика (rad), добавляется к углу в pose() (setLid)
       swAmp: 0, // amplitude (rad) at wind strength 1; 0 = this flap does not sway
       swHz: 0, // flutter angular frequency (rad/s)
       swPh: 0, // flutter phase
@@ -220,6 +226,20 @@ export function createFoldInstance(tileGroup, info = {}) {
     }
   }
   const nSway = sway.length;
+  // KcalAI: кукольный домик — передний скат крыши (с задним скатом и трубой на нём) откидывается назад, как крышка
+  const lids = flaps.filter((f) => LID_RX.test(String(f.node.name || '').replace(/^.*__/, '')));
+  // крышка поднимается вверх мира: «вверх» в системе родителя ската (плитка сейчас в позе из tiles.glb — поднята)
+  if (lids.length) {
+    tileGroup.updateMatrixWorld(true);
+    const qt = tileGroup.getWorldQuaternion(new THREE.Quaternion()).invert();
+    for (const f of lids) {
+      const qp = f.node.parent.getWorldQuaternion(new THREE.Quaternion()).premultiply(qt).invert();
+      f.lidUp = new THREE.Vector3(0, 1, 0).applyQuaternion(qp);
+      f.lidPos = f.node.position.clone();
+    }
+  }
+  const rooms = []; // пол комнаты под крышей (kcal/worlds/rooms.js): виден, только пока крыша открыта
+  tileGroup.traverse((o) => { if (/_room$/.test(o.name || '')) rooms.push(o); });
   const swFade = Math.max(1e-3, WIND.fadeIn ?? 1.2);
   const swMax = (WIND.limitDeg ?? 2.5) * DEG;
   let swOn = false; // the wind currently owns the sway angle (tile risen and settled)
@@ -243,7 +263,7 @@ export function createFoldInstance(tileGroup, info = {}) {
    */
   function pose(f, p, sync) {
     const r = f.rest;
-    const half = (f.foldAngle * (1 - p) + f.sw) * 0.5;
+    const half = (f.foldAngle * (1 - p) + f.sw + f.lid) * 0.5;
     const s = Math.sin(half);
     const c = Math.cos(half);
     let x = r._x * c + r._w * s;
@@ -356,6 +376,18 @@ export function createFoldInstance(tileGroup, info = {}) {
       }
       settled = !any;
       if (n === 0) st[1] = t;
+    },
+    /** KcalAI: крыши домов тайла (кукольный домик); пусто — у тайла нет домов. */
+    lids,
+    /** KcalAI: откинуть крыши на долю v (0 — закрыта, 1 — открыта); только у поднятого тайла. */
+    setLid(v) {
+      for (let i = 0; i < lids.length; i++) {
+        const f = lids[i];
+        f.node.position.copy(f.lidPos).addScaledVector(f.lidUp, v * LID_LIFT);
+        f.lid = v * LID_TILT; pose(f, f.p, false);
+      }
+      const s = v > 0.02 ? 1 : 1e-4;
+      for (let i = 0; i < rooms.length; i++) rooms[i].scale.setScalar(s);
     },
     /** Instantly place every flap at progress p (0 or 1) with zero velocity. */
     snap,

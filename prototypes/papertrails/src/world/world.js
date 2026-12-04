@@ -703,7 +703,7 @@ export function createWorld({ scene, assets, wfc, materials, quality }) {
       room = new Float32Array(meshes.length); roomH = new Float32Array(meshes.length); roomW = new Float32Array(meshes.length);
       for (let i = 0; i < meshes.length; i++) { const d = sp.card[i] !== null ? dims.get(sp.card[i]) : undefined; if (d) { roomH[i] = d[0]; roomW[i] = d[1]; } }
     }
-    return { card: sp.card, cardS: sp.cardS, cardJ: sp.cardJ, cardP: sp.cardP, thin: sp.thin, thinAny: sp.thinAny, room, roomH, roomW, roomOn: false, cls, bushy, keep, hide: null, key: '', cx: 0, cz: 0, cell: null, group: g, fold, info, model, meshes, inst, shown: false, pending: false, guard: false, held: 0, timer: 0, dirty: false, index: -1, flipAt: -1e9, biome: 0, swayIdx: Int16Array.from(swayIdx), spins, wind: 1, cy: 1, sy: 0 };
+    return { card: sp.card, cardS: sp.cardS, cardJ: sp.cardJ, cardP: sp.cardP, thin: sp.thin, thinAny: sp.thinAny, room, roomH, roomW, roomOn: false, cls, bushy, keep, hide: null, key: '', cx: 0, cz: 0, cell: null, group: g, fold, info, model, meshes, inst, shown: false, pending: false, guard: false, held: 0, timer: 0, dirty: false, index: -1, flipAt: -1e9, biome: 0, swayIdx: Int16Array.from(swayIdx), spins, wind: 1, cy: 1, sy: 0, lid: 0 };
   }
 
   /**
@@ -757,7 +757,7 @@ export function createWorld({ scene, assets, wfc, materials, quality }) {
 
   const CARD_RX = /^(bush|flowers|tuft|rock|fern|mushrooms|desert_flowers|thorn|snowbush|reeds|stump|pebble|stone_[a-d](_|$)|ice_rock|mossy_boulder|barrel|pots|crates|hay|hives|beehive|woodpile|sled|snowman|cart|bench|sign(_|$)|guidepost|scarecrow|picnic|shroom_c|well|fence$|fence(?:_(?:l|r|ne|yard_[ab]))?_0$)/; // shortfall fixer: + single fence sections (one flat diagonal card: a blade in yawed views); paddocks and longer runs keep their plan
   const TREE_RX = /^(tree|birch|pear)/;
-  const HOUSE_RX = /^((?:house|cottage|cabin|manor)(?:_[a-z])?)_(?:front|back|roof_[bf]|wall_[lr]|chim|chim_lid|chim_x)$/;
+  const HOUSE_RX = /^((?:house|cottage|cabin|manor)(?:_[a-z])?)_(?:front|back|roof_[bf]|wall_[lr]|chim|chim_lid|chim_x|room)$/; // KcalAI: room — пол кукольного домика
   const _pv = new THREE.Vector3();
   const CROSS_RX = /^(tree|birch|pear|pine|cactus|palm|dead_tree|shroom|column)/;
   // shortfall pass: CONFIG.world.makeRoom (cards in the sight line fold down a little; needs the card fix)
@@ -958,6 +958,7 @@ export function createWorld({ scene, assets, wfc, materials, quality }) {
     }
     cullFor(rec, cell, cx, cz);
     if (rec.room !== null) { rec.room.fill(0); rec.roomOn = false; }
+    if (rec.lid !== 0) { rec.lid = 0; rec.fold.setLid(0); }
     rec.fold.snap(0);
     rec.shown = false; rec.pending = false; rec.timer = 0; rec.dirty = true; rec.flipAt = -1e9;
     rec.index = activeList.length;
@@ -1160,6 +1161,18 @@ export function createWorld({ scene, assets, wfc, materials, quality }) {
           // idle life: a risen, settled tile rocks in the wind (pure function of state.time; no 'fold' events)
           fold.applyWind(state.time, rec.wind, 0.6 + 0.4 * rec.wind, rec.cy, rec.sy);
           writeSway(rec);
+        }
+        // KcalAI: кукольный домик — герой рядом с поднятым домом: крыша откидывается, внутри видно комнату
+        if (fold.lids.length > 0 && W.lid) {
+          const LID = W.lid;
+          const want = fold.target === 1 && fold.settled && dT < LID.near ? 1 : 0;
+          if (want !== rec.lid) {
+            const step = dt * (want > rec.lid ? LID.open : LID.close);
+            rec.lid = want > rec.lid ? Math.min(want, rec.lid + step) : Math.max(want, rec.lid - step);
+            const u = rec.lid;
+            fold.setLid(u * u * (3 - 2 * u));
+            writeMatrices(rec);
+          }
         }
         if (fold.settled && fold.target === 0) setShown(rec, false);
       }
