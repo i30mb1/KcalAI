@@ -72,7 +72,7 @@ class MainActivity : ComponentActivity() {
     private var choosingTreadmill = false
 
     private val treadmillChooser = registerForActivityResult(ActivityResultContracts.StartIntentSenderForResult()) { result ->
-        treadmill.onChooserResult(result.resultCode == RESULT_OK, result.data)?.let(::treadmillChosen)
+        treadmill.onChooserResult(result.resultCode == RESULT_OK, result.data)?.let(::treadmillReady)
     }
 
     private val askBluetooth = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
@@ -215,10 +215,9 @@ class MainActivity : ComponentActivity() {
 
     private fun chooseTreadmill() = treadmill.choose(
         onChooser = { sender -> treadmillChooser.launch(IntentSenderRequest.Builder(sender).build()) },
-        onChosen = ::treadmillChosen,
+        onChosen = ::treadmillReady,
     )
 
-    private fun treadmillChosen(chosen: Boolean) = treadmillReady(chosen)
 
     private fun treadmillReady(ready: Boolean) {
         if (!choosingTreadmill) return

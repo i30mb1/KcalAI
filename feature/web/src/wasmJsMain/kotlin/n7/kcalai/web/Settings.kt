@@ -101,7 +101,7 @@ fun SettingsPanel(day: WebDay, link: PhoneLink, worldAlways: Boolean, onWorldAlw
                     style = KcalTheme.type.title,
                     color = colors.text3,
                     modifier = Modifier
-                        .press(RoundedCornerShape(10.dp), colors.text.copy(alpha = HOVER), onClose)
+                        .press(RoundedCornerShape(10.dp), colors.text.copy(alpha = HOVER_ALPHA), onClose)
                         .padding(horizontal = 10.dp, vertical = 2.dp),
                 )
             }
@@ -275,7 +275,7 @@ private fun SaveChip(enabled: Boolean, onClick: () -> Unit) {
         style = KcalTheme.type.chip,
         color = if (enabled) colors.onBubble else colors.text3,
         modifier = Modifier
-            .then(if (enabled) Modifier.press(RoundedCornerShape(KcalShapes.chip), colors.onBubble.copy(alpha = HOVER), onClick) else Modifier)
+            .then(if (enabled) Modifier.press(RoundedCornerShape(KcalShapes.chip), colors.onBubble.copy(alpha = HOVER_ALPHA), onClick) else Modifier)
             .background(if (enabled) colors.bubble else colors.chip, RoundedCornerShape(KcalShapes.chip))
             .padding(horizontal = 14.dp, vertical = 9.dp),
     )
@@ -289,9 +289,8 @@ private fun TextAction(text: String, onClick: () -> Unit) {
         style = KcalTheme.type.chip,
         color = colors.error,
         modifier = Modifier
-            .press(RoundedCornerShape(8.dp), colors.error.copy(alpha = HOVER), onClick)
+            .press(RoundedCornerShape(8.dp), colors.error.copy(alpha = HOVER_ALPHA), onClick)
             .padding(horizontal = 10.dp, vertical = 6.dp),
     )
 }
 
-private const val HOVER = 0.08f

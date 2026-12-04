@@ -1,5 +1,7 @@
 package n7.kcalai.mascot
 
+import n7.kcalai.model.DAYS_IN_WEEK
+import n7.kcalai.model.CENTIGRAMS_PER_GRAM
 import kotlin.time.Instant
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toLocalDateTime
@@ -115,7 +117,7 @@ class FactsBuilder(
      * Меньше двух дней с записями — подводить нечего: `null`.
      */
     suspend fun lastWeek(monday: Long): WeekFacts? {
-        val entries = diaryDao.since(monday - WEEK_DAYS).filter { it.dateEpochDay < monday }
+        val entries = diaryDao.since(monday - DAYS_IN_WEEK).filter { it.dateEpochDay < monday }
         val days = entries.mapTo(HashSet()) { it.dateEpochDay }
         if (days.size < WEEK_MIN_DAYS) return null
         val food = entries.groupingBy { it.displayName }.eachCount()
@@ -144,10 +146,8 @@ class FactsBuilder(
         /** Та же глубина, что у моделей персонализации. */
         const val HISTORY_DAYS = 90
         const val MINUTE_MS = 60_000L
-        const val CENTIGRAMS_PER_GRAM = 100
         const val FAVORITE_MIN = 3
         const val GOAL_TOLERANCE = 0.10
-        const val WEEK_DAYS = 7
         /** С двух дней есть что подводить; еда — если встречалась хотя бы дважды. */
         const val WEEK_MIN_DAYS = 2
     }

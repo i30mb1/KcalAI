@@ -1,5 +1,6 @@
 package n7.kcalai.web
 
+import n7.kcalai.model.KMH_PER_MPS
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -35,4 +36,3 @@ fun rememberDemoWalk(): TreadmillSample? {
 private const val TICK_MS = 1_000L
 private const val DEMO_KMH = 4.0
 private const val DEMO_M_PER_KCAL = 20.0
-private const val KMH_PER_MPS = 3.6

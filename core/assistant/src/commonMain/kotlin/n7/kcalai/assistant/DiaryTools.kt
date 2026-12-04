@@ -1,5 +1,6 @@
 package n7.kcalai.assistant
 
+import n7.kcalai.model.CENTIGRAMS_PER_GRAM
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import n7.kcalai.database.DailyGoalEntity
@@ -109,7 +110,7 @@ class DiaryTools(
                 append("; цель ${target.kcal} ккал, белок ${target.prot} г")
                 if (back == 0) {
                     append(" — осталось ${target.kcal - eaten.kcal} ккал, ")
-                    append("белка ${target.prot - eaten.protCg / CENTIGRAMS} г")
+                    append("белка ${target.prot - eaten.protCg / CENTIGRAMS_PER_GRAM} г")
                 }
             }
         }
@@ -138,7 +139,7 @@ class DiaryTools(
     }
 
     private fun NutrimentTotals.describe(): String =
-        "$kcal ккал, белки ${protCg / CENTIGRAMS} г, жиры ${fatCg / CENTIGRAMS} г, углеводы ${carbCg / CENTIGRAMS} г"
+        "$kcal ккал, белки ${protCg / CENTIGRAMS_PER_GRAM} г, жиры ${fatCg / CENTIGRAMS_PER_GRAM} г, углеводы ${carbCg / CENTIGRAMS_PER_GRAM} г"
 
     companion object {
         /** Имя инструмента, вызов которого становится чипсом. */
@@ -154,7 +155,6 @@ class DiaryTools(
         /** Ниже любого разбора правилами: продукт из базы, но выбирала его модель. */
         private const val PROPOSAL_CONFIDENCE = 0.6f
 
-        private const val CENTIGRAMS = 100
     }
 }
 

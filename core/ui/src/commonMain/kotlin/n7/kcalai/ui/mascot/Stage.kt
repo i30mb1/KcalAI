@@ -51,24 +51,12 @@ fun gaze(from: Offset, to: Offset, reachPx: Float): Offset {
     return delta / distance * strength
 }
 
-/** Сколько осталось бодрости у оставленных без внимания. */
-enum class Rest { AWAKE, DROWSY, ASLEEP }
-
 /** Через сколько без касаний кто-то зевает. */
 const val IDLE_YAWN_MS = 40_000L
 
 /** Через сколько без касаний засыпают все. */
 const val IDLE_SLEEP_MS = 60_000L
 
-/**
- * Бодрость после [idleMs] без касаний: зевают, потом спят. Спящие замирают —
- * и экран без человека перестаёт перерисовываться.
- */
-fun restAfterIdle(idleMs: Long): Rest = when {
-    idleMs < IDLE_YAWN_MS -> Rest.AWAKE
-    idleMs < IDLE_SLEEP_MS -> Rest.DROWSY
-    else -> Rest.ASLEEP
-}
 
 /**
  * Где встать облачку.

@@ -1,5 +1,6 @@
 package n7.kcalai.assistant
 
+import n7.kcalai.model.CENTIGRAMS_PER_GRAM
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
 import n7.kcalai.database.DailyGoalEntity
@@ -76,9 +77,9 @@ private enum class Metric(val stems: List<String>) {
 
     fun of(totals: NutrimentTotals): Int = when (this) {
         KCAL -> totals.kcal
-        PROT -> totals.protCg / CENTIGRAMS
-        FAT -> totals.fatCg / CENTIGRAMS
-        CARB -> totals.carbCg / CENTIGRAMS
+        PROT -> totals.protCg / CENTIGRAMS_PER_GRAM
+        FAT -> totals.fatCg / CENTIGRAMS_PER_GRAM
+        CARB -> totals.carbCg / CENTIGRAMS_PER_GRAM
     }
 
     fun target(goal: DailyGoalEntity): Int = when (this) {
@@ -107,7 +108,6 @@ private enum class Period(val words: List<String>, val label: String, val back: 
 /** Вопрос про один приём — не про день: его итог код не считает. */
 private val MEALS = listOf("завтрак", "обед", "ужин", "перекус")
 
-private const val CENTIGRAMS = 100
 
 /**
  * Ответ модели без предложений с числами не из [allowed].

@@ -458,7 +458,7 @@ private data class Added(val query: String, val index: Int, val grams: Int, val 
 
 private class FakeWebDiary : WebDiary {
     val entries = MutableStateFlow<List<WebEntry>>(emptyList())
-    val found = listOf(WebSuggestion("Гречка отварная", 200, 220, Mascot.GRAIN), WebSuggestion("Гречка ядрица", 60, 188, Mascot.GRAIN))
+    val found = listOf(WebSuggestion("Гречка отварная", 200), WebSuggestion("Гречка ядрица", 60))
     val added = mutableListOf<Added>()
     val regrammed = mutableListOf<Pair<Long, Int>>()
     val deleted = mutableListOf<Long>()

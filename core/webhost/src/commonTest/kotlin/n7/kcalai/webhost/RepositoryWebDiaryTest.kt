@@ -1,5 +1,6 @@
 package n7.kcalai.webhost
 
+import n7.kcalai.model.totals
 import n7.kcalai.webapi.WebPart
 import n7.kcalai.model.DishPart
 import kotlinx.coroutines.flow.Flow
@@ -122,8 +123,8 @@ class RepositoryWebDiaryTest {
     fun `подсказки — с калориями на свою порцию, без неопознанного`() = runTest {
         assertEquals(
             listOf(
-                WebSuggestion("Гречка отварная", 200, 220, Mascot.GRAIN),
-                WebSuggestion("Гречка ядрица", 60, 188, Mascot.GRAIN, guessed = true),
+                WebSuggestion("Гречка отварная", 200),
+                WebSuggestion("Гречка ядрица", 60, guessed = true),
             ),
             web.suggest("гречка").items,
         )
@@ -259,11 +260,13 @@ class RepositoryWebDiaryTest {
         assertEquals(8 * 60 + 28, walk.startMinute, "началась 32 минуты назад, в 08:28")
         assertEquals(9 * 60, walk.endMinute)
         assertEquals(2_140, walk.distanceM)
-        assertEquals(walk.steps, shown.steps)
+        val walked = walks.day(today).totals().steps
+        assertTrue(walked > 0)
+        assertEquals(walked, shown.steps)
         assertEquals(DEFAULT_STEPS_GOAL, shown.stepsGoal)
         assertEquals(true, shown.treadmillSeen, "сигнал дорожки поймали")
         assertEquals("Прогулка в копилке", shown.said.single().text)
-        assertEquals(walk.steps, web.week(today).first().single { it.date == today }.steps)
+        assertEquals(walked, web.week(today).first().single { it.date == today }.steps)
     }
 
     /** Цель шагов на странице — та, что задана на телефоне, и меняется вместе с ней. */

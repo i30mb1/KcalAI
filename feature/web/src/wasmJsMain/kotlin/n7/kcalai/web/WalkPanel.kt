@@ -1,5 +1,7 @@
 package n7.kcalai.web
 
+import n7.kcalai.model.STEP_PRESETS
+import n7.kcalai.model.KMH_PER_MPS
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.StrokeCap
@@ -450,8 +452,6 @@ private fun WalkRow(walk: WebWalk, live: Boolean) {
 
 private const val PANEL_MS = 240
 
-/** Готовые цели шагов — те же, что в шите шагов на телефоне. */
-private val STEP_PRESETS = listOf(6_000, 8_000, 10_000, 12_000)
 private const val GOAL_DIGITS = 5
 private const val HEIGHT_DIGITS = 3
 private const val GOAL_FIELD_DP = 64
@@ -469,7 +469,6 @@ private const val WALKS_SHOWN = 4
 private const val DAY_MINUTES = 24 * 60
 private const val MIN_SEGMENT_PX = 3f
 
-private const val KMH_PER_MPS = 3.6
 
 /** Подписи под полосой суток — по краям и четвертям. */
 private val TRACK_HOURS = listOf("00", "06", "12", "18", "24")

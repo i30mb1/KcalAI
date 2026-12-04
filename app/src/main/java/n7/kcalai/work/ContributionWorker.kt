@@ -30,11 +30,9 @@ class ContributionWorker(
 
     override suspend fun doWork(): Result {
         val container = (applicationContext as KcalApp).container
-        // Сервера пока нет. Строки ждут его в очереди, а не в бесконечном
-        // бэкоффе WorkManager: `retry()` без адреса — это работа, которая
-        // будет просыпаться каждые пять часов до конца жизни установки.
-        if (!container.serverConfigured) return Result.success()
         // У людей фоном ничего не уходит: продукт отправляется по согласию, через Яйцо.
+        // Без сервера (silentUploads его требует) строки ждут в очереди, а не в бесконечном
+        // бэкоффе WorkManager: `retry()` без адреса просыпался бы каждые пять часов.
         if (!container.silentUploads) return Result.success()
 
         val outcome = uploadPendingContributions(container.database.contributionDao(), container.contributionUploader)

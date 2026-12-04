@@ -99,13 +99,6 @@ class TreadmillTest {
         assertTrue(strideMeters(6.0) > strideMeters(3.0))
     }
 
-    @Test
-    fun `прогулка закончилась, когда дорожка давно молчит или стоит`() {
-        val w = track(null, TreadmillSample(3.0, 500, 25, 600), t0)!!
-        assertEquals(false, w.isOver(t0 + 30_000))
-        assertEquals(true, w.isOver(t0 + WALK_OVER_MS + 1))
-    }
-
     /** Идут — темп с десятой, как на экране; дорожка стоит или едва трогается — не идут. */
     @Test
     fun `темп пока идут — с десятой, стоят — нет`() {

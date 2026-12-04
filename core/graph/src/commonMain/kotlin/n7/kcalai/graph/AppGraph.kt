@@ -162,14 +162,14 @@ abstract class AppGraph {
      * лежит под ODbL. ВкусВилл последний: его ответ берётся, только если выше чисел не нашлось.
      * Спрашиваются все разом — порядок решает, чей ответ взять, а не кого ждать.
      */
-    val remoteProductSource: RemoteProductSource by lazy {
+    private val remoteProductSource: RemoteProductSource by lazy {
         ChainedProductSource(listOf(kcalServer, OffProductSource(userAgent), VkusVillProductSource(userAgent)))
     }
 
     val contributionUploader: ContributionUploader get() = kcalServer
     val seedSource: SeedSource get() = kcalServer
     val scanUploader: ScanUploader get() = kcalServer
-    val serverProbe: ServerProbe get() = kcalServer
+    private val serverProbe: ServerProbe get() = kcalServer
 
     val foodRepository: FoodRepository by lazy {
         val semantic = semantic()
@@ -302,7 +302,7 @@ abstract class AppGraph {
     /** Где живёт сервер страницы дневника: дольше экрана — на выбранный запас. */
     private val lanScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
-    val nearbyPeers: NearbyPeers get() = lan
+    private val nearbyPeers: NearbyPeers get() = lan
 
     /** Сколько пущенных браузеров на связи со страницей дневника. */
     private val webPresence = WebPresence()

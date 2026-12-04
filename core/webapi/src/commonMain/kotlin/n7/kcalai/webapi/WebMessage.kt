@@ -1,5 +1,6 @@
 package n7.kcalai.webapi
 
+import n7.kcalai.model.KMH_PER_MPS
 import kotlin.math.roundToInt
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.minutes
@@ -191,8 +192,6 @@ data class WebWalk(
     val endMinute: Int,
     val distanceM: Int,
     val elapsedS: Int,
-    val steps: Int,
-    val topSpeedKmh: Double,
 ) {
     /** Средний темп, км/ч. */
     val avgSpeedKmh: Double get() = if (elapsedS > 0) distanceM * KMH_PER_MPS / elapsedS else 0.0
@@ -206,7 +205,6 @@ data class WebWalk(
  */
 data class WebSaid(val id: Long, val mascot: Mascot, val text: String, val minute: Int)
 
-private const val KMH_PER_MPS = 3.6
 
 /**
  * Дневник дня глазами страницы.
@@ -251,8 +249,6 @@ data class WebDay(
     val said: List<WebSaid> = emptyList(),
     val live: TreadmillSample? = null,
 ) {
-    val kcal: Int get() = entries.sumOf { it.kcal }
-
     fun totals(): NutrimentTotals = entries.totals()
 
     fun fiber(): FiberTotal = entries.fiber()
@@ -321,7 +317,7 @@ data class WebPart(val name: String, val grams: Int, val removed: Boolean)
  * @param mascot хозяин макроса продукта — цвет точки на подсказке
  * @param guessed вес не назван, порция угадана: тап вписывает продукт в строку, а не записывает
  */
-data class WebSuggestion(val name: String, val grams: Int, val kcal: Int, val mascot: Mascot, val guessed: Boolean = false)
+data class WebSuggestion(val name: String, val grams: Int, val guessed: Boolean = false)
 
 /** Телефон рядом. Имя объявлено его владельцем и ничем не подтверждено. */
 data class WebPeer(val name: String, val url: String)
@@ -506,8 +502,6 @@ private fun WebWalk.toJson() = buildJsonObject {
     put("to", endMinute)
     put("distance", distanceM)
     put("elapsed", elapsedS)
-    put("steps", steps)
-    put("top", topSpeedKmh)
 }
 
 private fun WebSaid.toJson() = buildJsonObject {
@@ -531,8 +525,6 @@ private fun WebPeer.toJson() = buildJsonObject {
 private fun WebSuggestion.toJson() = buildJsonObject {
     put("name", name)
     put("grams", grams)
-    put("kcal", kcal)
-    put("mascot", mascot.name)
     if (guessed) put("guessed", true)
 }
 
@@ -679,8 +671,6 @@ private fun JsonObject.toWalk(): WebWalk? = WebWalk(
     endMinute = long("to")?.toInt() ?: return null,
     distanceM = long("distance")?.toInt() ?: return null,
     elapsedS = long("elapsed")?.toInt() ?: return null,
-    steps = long("steps")?.toInt() ?: return null,
-    topSpeedKmh = double("top") ?: return null,
 )
 
 private fun JsonObject.toLive(): TreadmillSample? = TreadmillSample(
@@ -712,8 +702,6 @@ private fun JsonObject.toPeer(): WebPeer? = WebPeer(name = text("name") ?: retur
 private fun JsonObject.toSuggestion(): WebSuggestion? = WebSuggestion(
     name = text("name") ?: return null,
     grams = long("grams")?.toInt() ?: return null,
-    kcal = long("kcal")?.toInt() ?: return null,
-    mascot = text("mascot")?.let { name -> Mascot.entries.firstOrNull { it.name == name } } ?: return null,
     guessed = (this["guessed"] as? JsonPrimitive)?.booleanOrNull == true,
 )
 

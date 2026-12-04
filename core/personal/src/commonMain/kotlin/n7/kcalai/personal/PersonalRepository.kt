@@ -1,5 +1,6 @@
 package n7.kcalai.personal
 
+import n7.kcalai.model.CENTIGRAMS_PER_GRAM
 import kotlinx.datetime.TimeZone
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -260,7 +261,6 @@ class PersonalRepository(
     private companion object {
         /** Глубина истории. Дальше привычки человека уже не те. */
         const val HISTORY_DAYS = 90
-        const val CENTIGRAMS_PER_GRAM = 100
         const val LATEST_WEIGHT_DAYS = 365
     }
 }

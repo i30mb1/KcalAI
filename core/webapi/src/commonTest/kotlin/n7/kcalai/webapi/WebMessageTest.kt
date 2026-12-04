@@ -36,7 +36,7 @@ class WebMessageTest {
         date = 20_781,
         today = 20_782,
         week = listOf(WebDaySummary(date = 20_781, kcal = 320, goalKcal = 2_100, steps = 6_240), WebDaySummary(date = 20_782, kcal = 0, goalKcal = null)),
-        walks = listOf(WebWalk(startMinute = 18 * 60 + 20, endMinute = 18 * 60 + 52, distanceM = 2_140, elapsedS = 1_920, steps = 3_242, topSpeedKmh = 4.5)),
+        walks = listOf(WebWalk(startMinute = 18 * 60 + 20, endMinute = 18 * 60 + 52, distanceM = 2_140, elapsedS = 1_920)),
         steps = 6_240,
         phoneSteps = 2_998,
         stepsGoal = 8_000,
@@ -88,8 +88,8 @@ class WebMessageTest {
             ToPage.Suggestions(
                 query = "гречка",
                 items = listOf(
-                    WebSuggestion(name = "Гречка отварная", grams = 200, kcal = 220, mascot = Mascot.GRAIN),
-                    WebSuggestion(name = "Гречка ядрица", grams = 100, kcal = 330, mascot = Mascot.GRAIN, guessed = true),
+                    WebSuggestion(name = "Гречка отварная", grams = 200),
+                    WebSuggestion(name = "Гречка ядрица", grams = 100, guessed = true),
                 ),
             ),
             ToPage.Suggestions("гречка, плюмбус", items = emptyList(), several = true, unknown = listOf("плюмбус")),
@@ -100,7 +100,6 @@ class WebMessageTest {
 
     @Test
     fun `итог дня складывается из записей`() {
-        assertEquals(320, day.kcal)
         assertEquals(NutrimentTotals(kcal = 320, protCg = 1_590, fatCg = 470, carbCg = 5_260), day.totals())
     }
 

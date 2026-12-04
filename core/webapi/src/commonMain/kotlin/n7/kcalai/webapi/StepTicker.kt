@@ -1,5 +1,6 @@
 package n7.kcalai.webapi
 
+import n7.kcalai.model.KMH_PER_MPS
 import kotlin.math.max
 import kotlin.math.min
 import n7.kcalai.model.strideMeters
@@ -36,4 +37,3 @@ fun stepsPerSecond(speedKmh: Double): Double =
     if (speedKmh <= 0.0) 0.0 else speedKmh / KMH_PER_MPS / strideMeters(speedKmh)
 
 private const val MS_PER_S = 1_000.0
-private const val KMH_PER_MPS = 3.6

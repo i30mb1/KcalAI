@@ -1,8 +1,8 @@
 package n7.kcalai.repositories
 
+import n7.kcalai.model.DAYS_IN_WEEK
 import kotlin.math.max
 import kotlin.math.min
-import kotlin.math.roundToInt
 import kotlin.time.Clock
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
@@ -15,6 +15,7 @@ import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.atStartOfDayIn
 import n7.kcalai.model.Walk
+import n7.kcalai.model.totals
 
 /**
  * Шаги, которые насчитал сам телефон: Recording API на Android, Core Motion на iOS. Платформа — только
@@ -63,10 +64,10 @@ class StepsRepository(
     /** Шаги семи дней, кончая [date]: пары (день, шаги вместе). */
     fun observeWeek(date: Long): Flow<List<Pair<Long, Int>>> =
         combine(walks.observeWeekSteps(date), ticks()) { _, _ -> Unit }
-            .map { (date - WEEK_DAYS + 1..date).map { day -> day to day(day).total } }
+            .map { (date - DAYS_IN_WEEK + 1..date).map { day -> day to day(day).total } }
 
     private suspend fun stepsOf(date: Long, walked: List<Walk>): DaySteps {
-        val treadmill = walked.sumOf { it.steps }.roundToInt()
+        val treadmill = walked.totals().steps
         val from = LocalDate.fromEpochDays(date).atStartOfDayIn(zone).toEpochMilliseconds()
         val to = min(LocalDate.fromEpochDays(date + 1).atStartOfDayIn(zone).toEpochMilliseconds(), clock.now().toEpochMilliseconds())
         if (to <= from) return DaySteps(phone = 0, treadmill = treadmill)
@@ -85,7 +86,6 @@ class StepsRepository(
     }
 
     private companion object {
-        const val WEEK_DAYS = 7
         const val TICK_MS = 60_000L
     }
 }

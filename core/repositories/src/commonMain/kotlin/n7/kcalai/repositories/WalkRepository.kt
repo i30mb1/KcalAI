@@ -1,5 +1,6 @@
 package n7.kcalai.repositories
 
+import n7.kcalai.model.DAYS_IN_WEEK
 import kotlin.math.roundToInt
 import kotlin.time.Instant
 import kotlinx.coroutines.flow.Flow
@@ -37,8 +38,8 @@ class WalkRepository(
 
     /** Шаги семи дней, кончая [date]: пары (день, шаги), пустой день — ноль. */
     fun observeWeekSteps(date: Long): Flow<List<Pair<Long, Int>>> =
-        dao.observeDays(date - WEEK_DAYS + 1, date).map { list ->
-            (date - WEEK_DAYS + 1..date).map { day -> day to list.filter { it.dateEpochDay == day }.sumOf { it.steps }.roundToInt() }
+        dao.observeDays(date - DAYS_IN_WEEK + 1, date).map { list ->
+            (date - DAYS_IN_WEEK + 1..date).map { day -> day to list.filter { it.dateEpochDay == day }.sumOf { it.steps }.roundToInt() }
         }
 
     /** Последняя прогулка и рассказано ли о ней. */
@@ -48,11 +49,7 @@ class WalkRepository(
 
     suspend fun markTold(walk: WalkEntity, at: Long) = dao.markTold(walk.startedAt, at)
 
-    fun dayOf(ms: Long): Long = Instant.fromEpochMilliseconds(ms).toLocalDateTime(zone).date.toEpochDays()
-
-    private companion object {
-        const val WEEK_DAYS = 7
-    }
+    private fun dayOf(ms: Long): Long = Instant.fromEpochMilliseconds(ms).toLocalDateTime(zone).date.toEpochDays()
 }
 
 fun WalkEntity.toWalk() = Walk(startedAt, seenAt, distanceM, kcal, elapsedS, steps, topSpeedKmh)

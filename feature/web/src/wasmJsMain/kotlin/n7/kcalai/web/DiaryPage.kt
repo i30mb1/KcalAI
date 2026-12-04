@@ -1,5 +1,6 @@
 package n7.kcalai.web
 
+import n7.kcalai.model.CENTIGRAMS_PER_GRAM
 import n7.kcalai.model.MascotLine
 import androidx.compose.runtime.SideEffect
 import androidx.compose.animation.ExitTransition
@@ -127,7 +128,6 @@ internal const val NUMBER_MS = 280
 /** Подсветка под курсором — едва заметная: она говорит «нажимается», а не кричит. */
 internal const val HOVER_ALPHA = 0.08f
 
-internal const val CENTIGRAMS_PER_GRAM = 100
 
 /** Смена дня: лента сдвигается на шестую ширины — заметно, куда листаешь, но без карусели. */
 private const val DAY_SLIDE = 6

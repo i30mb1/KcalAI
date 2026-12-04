@@ -86,15 +86,6 @@ class StageTest {
         }
     }
 
-    // --- Сон ------------------------------------------------------------------------------
-
-    @Test
-    fun `от безделья сначала зевают потом спят`() {
-        assertEquals(Rest.AWAKE, restAfterIdle(10_000))
-        assertEquals(Rest.DROWSY, restAfterIdle(45_000))
-        assertEquals(Rest.ASLEEP, restAfterIdle(70_000))
-    }
-
     // --- Облачко --------------------------------------------------------------------------
 
     private val screen = IntSize(1_080, 2_000)

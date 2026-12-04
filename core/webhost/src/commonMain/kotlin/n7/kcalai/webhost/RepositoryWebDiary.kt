@@ -23,10 +23,8 @@ import n7.kcalai.model.EntrySource
 import n7.kcalai.model.MealType
 import n7.kcalai.model.Nutriments
 import n7.kcalai.model.PageGrace
-import n7.kcalai.model.forGrams
 import n7.kcalai.model.formatTime
 import n7.kcalai.model.suggestedFiber
-import n7.kcalai.model.owner
 import n7.kcalai.personal.defaultPastMeal
 import n7.kcalai.personal.mealForHour
 import n7.kcalai.personal.pastEntryTime
@@ -37,7 +35,6 @@ import n7.kcalai.model.TreadmillSample
 import n7.kcalai.model.Walk
 import n7.kcalai.webapi.WebSaid
 import n7.kcalai.webapi.WebWalk
-import kotlin.math.roundToInt
 import kotlin.time.Instant
 import n7.kcalai.resolver.FoodList
 import n7.kcalai.resolver.ResolvedItem
@@ -140,7 +137,7 @@ class RepositoryWebDiary(
             val at = Instant.fromEpochMilliseconds(ms).toLocalDateTime(zone)
             return if (at.date.toEpochDays() > date) DAY_MINUTES else at.hour * MINUTES_PER_HOUR + at.minute
         }
-        return WebWalk(minuteOf(startedAt), minuteOf(seenAt), distanceM, elapsedS, steps.roundToInt(), topSpeedKmh)
+        return WebWalk(minuteOf(startedAt), minuteOf(seenAt), distanceM, elapsedS)
     }
 
     override suspend fun suggest(query: String): ToPage.Suggestions {
@@ -153,8 +150,6 @@ class RepositoryWebDiary(
                 WebSuggestion(
                     name = candidate.displayName,
                     grams = item.grams,
-                    kcal = candidate.nutriments.forGrams(item.grams).kcal,
-                    mascot = candidate.nutriments.owner(),
                     guessed = item.gramsGuessed,
                 )
             },

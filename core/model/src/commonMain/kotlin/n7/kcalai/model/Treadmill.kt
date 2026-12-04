@@ -18,10 +18,7 @@ data class Walk(
     val topSpeedKmh: Double,
 ) {
     /** Средний темп, км/ч. */
-    val avgSpeedKmh: Double get() = if (elapsedS > 0) distanceM / elapsedS.toDouble() * MPS_TO_KMH else 0.0
-
-    /** Дорожка давно не шлёт новых метров — прогулка кончилась, её итог можно рассказать. */
-    fun isOver(now: Long): Boolean = now - seenAt > WALK_OVER_MS
+    val avgSpeedKmh: Double get() = if (elapsedS > 0) distanceM / elapsedS.toDouble() * KMH_PER_MPS else 0.0
 }
 
 data class WalkTotals(val steps: Int, val distanceM: Int, val elapsedS: Int, val kcal: Int, val walks: Int)
@@ -124,7 +121,7 @@ fun List<Walk>.totals(): WalkTotals = WalkTotals(
     walks = size,
 )
 
-private fun avgKmh(s: TreadmillSample) = if (s.elapsedS > 0) s.distanceM / s.elapsedS.toDouble() * MPS_TO_KMH else 0.0
+private fun avgKmh(s: TreadmillSample) = if (s.elapsedS > 0) s.distanceM / s.elapsedS.toDouble() * KMH_PER_MPS else 0.0
 
 /** «6 240» — шаги до единицы, с разрядами: в ленте телефона и на странице одинаково. */
 fun stepsLabel(steps: Int): String = steps.toString().reversed().chunked(DIGITS_GROUP).joinToString(" ").reversed()
@@ -150,6 +147,9 @@ val STEPS_GOAL_RANGE = 1_000..50_000
 /** Рост, по которому считают: и шаг дорожки, и помощник цели. */
 val HEIGHT_CM_RANGE = 120..230
 
+/** Готовые цели шагов — одни на шит телефона и панель страницы. */
+val STEP_PRESETS = listOf(6_000, 8_000, 10_000, 12_000)
+
 /** Цель шагов из набранного; вне [STEPS_GOAL_RANGE] — не цель. */
 fun stepsGoalInput(text: String): Int? = text.trim().toIntOrNull()?.takeIf { it in STEPS_GOAL_RANGE }
 
@@ -162,4 +162,5 @@ private const val SAME_START_MS = 90_000L
 /** Короткий обрыв связи — та же прогулка, даже если таймер дорожки стоял на паузе. */
 private const val SHORT_GAP_MS = 180_000L
 private const val MS_PER_S = 1_000L
-private const val MPS_TO_KMH = 3.6
+/** Метры в секунду -> километры в час. */
+const val KMH_PER_MPS = 3.6

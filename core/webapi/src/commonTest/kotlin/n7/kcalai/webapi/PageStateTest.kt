@@ -69,7 +69,7 @@ class PageStateTest {
      */
     @Test
     fun `обрыв не стирает дневник — он остаётся, но неживой`() {
-        val found = ToPage.Suggestions("гречка", listOf(WebSuggestion("Гречка отварная", 200, 220, Mascot.GRAIN)))
+        val found = ToPage.Suggestions("гречка", listOf(WebSuggestion("Гречка отварная", 200)))
         val open = PageState.Diary(day).after(found)
 
         val offline = assertIs<PageState.Diary>(open.lost())
@@ -130,7 +130,7 @@ class PageStateTest {
 
     @Test
     fun `подсказки — только к тому, что сейчас в строке`() {
-        val found = ToPage.Suggestions("гречка", listOf(WebSuggestion("Гречка отварная", 200, 220, Mascot.GRAIN)))
+        val found = ToPage.Suggestions("гречка", listOf(WebSuggestion("Гречка отварная", 200)))
         val state = assertIs<PageState.Diary>(PageState.Diary(day).after(found))
 
         assertEquals(found.items, state.suggestionsFor("гречка"))
@@ -140,7 +140,7 @@ class PageStateTest {
 
     @Test
     fun `обновлённый дневник подсказки не сбрасывает`() {
-        val found = ToPage.Suggestions("гречка", listOf(WebSuggestion("Гречка отварная", 200, 220, Mascot.GRAIN)))
+        val found = ToPage.Suggestions("гречка", listOf(WebSuggestion("Гречка отварная", 200)))
         val state = PageState.Diary(day).after(found).after(ToPage.Day(day.copy(entries = listOf(buckwheat))))
 
         assertEquals(found.items, assertIs<PageState.Diary>(state).suggestionsFor("гречка"))

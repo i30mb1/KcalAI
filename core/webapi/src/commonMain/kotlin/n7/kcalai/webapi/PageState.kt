@@ -1,5 +1,6 @@
 package n7.kcalai.webapi
 
+import n7.kcalai.model.DAYS_IN_WEEK
 import n7.kcalai.model.MascotLine
 import n7.kcalai.model.Mascot
 import kotlinx.datetime.LocalDate
@@ -138,7 +139,6 @@ fun weekOf(day: Long): LongRange {
     return monday..monday + DAYS_IN_WEEK - 1
 }
 
-private const val DAYS_IN_WEEK = 7
 
 /** Приём, в который пишется прошлый день, пока человек не выбрал другой: первый незаписанный. */
 fun WebDay.defaultMeal(): MealType = firstUnloggedMeal(entries.map { it.meal })

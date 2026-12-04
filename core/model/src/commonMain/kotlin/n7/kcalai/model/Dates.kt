@@ -60,3 +60,6 @@ fun formatTime(millis: Long, zone: TimeZone): String =
 fun formatHour(hour: Int): String = "${hour.twoDigits()}:00"
 
 private fun Int.twoDigits(): String = toString().padStart(2, '0')
+
+/** Дней в неделе: неделя ленты и шагов — семь дней, кончая выбранным. */
+const val DAYS_IN_WEEK = 7

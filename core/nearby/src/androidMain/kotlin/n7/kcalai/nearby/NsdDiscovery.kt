@@ -164,4 +164,4 @@ class NsdDiscovery(context: Context) : NearbyDiscovery {
 const val LOCAL_NETWORK_PERMISSION = "android.permission.ACCESS_LOCAL_NETWORK"
 
 /** Android 17: с него домашняя сеть — по разрешению. */
-const val LOCAL_NETWORK_SDK = 37
+private const val LOCAL_NETWORK_SDK = 37

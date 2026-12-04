@@ -1,5 +1,6 @@
 package n7.kcalai.web
 
+import n7.kcalai.model.DAYS_IN_WEEK
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
@@ -225,5 +226,4 @@ private fun Arrow(icon: ImageVector, description: String, enabled: Boolean, onCl
     )
 }
 
-private const val DAYS_IN_WEEK = 7
 private const val STEP_BAR_DP = 28

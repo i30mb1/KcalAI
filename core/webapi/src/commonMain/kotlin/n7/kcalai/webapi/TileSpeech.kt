@@ -1,5 +1,6 @@
 package n7.kcalai.webapi
 
+import n7.kcalai.model.CENTIGRAMS_PER_GRAM
 import n7.kcalai.model.MascotLine
 import n7.kcalai.model.FiberTotal
 import n7.kcalai.model.Mascot
@@ -27,7 +28,7 @@ const val TILE_LINES = 3
  * @param past открыт прошлый день: «сегодня» было бы неправдой
  */
 fun tileSpeech(tile: WebTile, eatenCg: Int, goalGrams: Int?, fiber: FiberTotal, tap: Int, past: Boolean = false): MascotLine {
-    val amount = eatenCg / CG_PER_G
+    val amount = eatenCg / CENTIGRAMS_PER_GRAM
     val when_ = if (past) "В тот день" else "Сегодня"
     val today = "$when_ " + if (goalGrams != null) "$amount из $goalGrams г" else "$amount г"
     val lines = when (tile) {
@@ -55,4 +56,3 @@ fun tileSpeech(tile: WebTile, eatenCg: Int, goalGrams: Int?, fiber: FiberTotal, 
     return MascotLine(tile.mascot, lines[tap.mod(TILE_LINES)])
 }
 
-private const val CG_PER_G = 100
