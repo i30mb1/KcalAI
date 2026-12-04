@@ -71,6 +71,7 @@ import kotlinx.browser.document
 import kotlinx.coroutines.launch
 import kotlinx.datetime.LocalDate
 import n7.kcalai.model.FiberTotal
+import n7.kcalai.model.MOVING_KMH
 import n7.kcalai.model.Mascot
 import n7.kcalai.model.NutrimentTotals
 import n7.kcalai.model.dayLabel

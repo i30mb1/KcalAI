@@ -282,6 +282,7 @@ fun DiaryRoute(viewModel: DiaryViewModel, labelDebug: Boolean = false) {
                 } else {
                     null
                 },
+                now = viewModel.stepsNow.collectAsStateWithLifecycle().value,
             )
         }
     }

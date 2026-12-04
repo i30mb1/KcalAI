@@ -110,8 +110,10 @@ sealed interface FeedItem {
     /**
      * Шаги дня — тихая плашка после записей, одна на день: число меняется на месте, новой не добавляется.
      * Тап открывает цель шагов и рост.
+     *
+     * @param liveKmh темп, пока идут по дорожке: на плашке горит огонёк; иначе `null`
      */
-    data class Steps(val steps: Int, val goal: Int) : FeedItem {
+    data class Steps(val steps: Int, val goal: Int, val liveKmh: Double? = null) : FeedItem {
         override val key get() = "steps"
     }
 

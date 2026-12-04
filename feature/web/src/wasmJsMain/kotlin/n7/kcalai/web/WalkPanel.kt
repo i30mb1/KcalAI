@@ -66,14 +66,14 @@ import n7.kcalai.model.stepsGoalInput
 import n7.kcalai.ui.KcalTheme
 import n7.kcalai.webapi.WebDay
 import n7.kcalai.webapi.WebWalk
-import n7.kcalai.webapi.clockLabel
-import n7.kcalai.webapi.durationLabel
-import n7.kcalai.webapi.kmLabel
-import n7.kcalai.webapi.speedLabel
+import n7.kcalai.model.clockLabel
+import n7.kcalai.model.durationLabel
+import n7.kcalai.model.kmLabel
+import n7.kcalai.model.speedLabel
 import n7.kcalai.webapi.stepsPerSecond
 import n7.kcalai.webapi.stepsShown
 import n7.kcalai.model.stepsLabel
-import n7.kcalai.webapi.timerLabel
+import n7.kcalai.model.timerLabel
 import n7.kcalai.ui.filterInput
 import n7.kcalai.ui.rememberExternalTextField
 

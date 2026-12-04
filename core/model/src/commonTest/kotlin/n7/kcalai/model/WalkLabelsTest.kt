@@ -1,6 +1,5 @@
-package n7.kcalai.webapi
+package n7.kcalai.model
 
-import n7.kcalai.model.stepsLabel
 import kotlin.test.Test
 import kotlin.test.assertEquals
 

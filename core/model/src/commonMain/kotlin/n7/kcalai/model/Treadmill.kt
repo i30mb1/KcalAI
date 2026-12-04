@@ -30,6 +30,9 @@ data class WalkTotals(val steps: Int, val distanceM: Int, val elapsedS: Int, val
 const val FTMS_SERVICE = 0x1826
 const val TREADMILL_DATA = 0x2ACD
 
+/** Медленнее — дорожка стоит или только трогается: по ней не идут. */
+const val MOVING_KMH = 0.3
+
 /** Столько дорожка может молчать или стоять, пока прогулка ещё не кончилась: отошли попить — не новая. */
 const val WALK_OVER_MS = 3 * 60_000L
 

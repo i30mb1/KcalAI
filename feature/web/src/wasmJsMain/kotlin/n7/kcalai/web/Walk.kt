@@ -4,6 +4,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
+import n7.kcalai.model.MOVING_KMH
 
 /**
  * Прогулка за страницей: пока по дорожке идут, под дневником оживает бумажный мир, и по нему
@@ -46,9 +47,6 @@ private fun setPageBg(css: String): Unit = js("document.documentElement.style.se
 
 /** Анимация фона страницы — в такт проявлению мира (`transition` холста в index.html). */
 internal const val WALK_FADE_MS = 1_200
-
-/** Медленнее — дорожка стоит или только трогается. */
-internal const val MOVING_KMH = 0.3
 
 /** Шаги дня ещё не пришли с телефона — герою рано вставать на своё место на дороге. */
 internal const val STEPS_UNKNOWN = -1

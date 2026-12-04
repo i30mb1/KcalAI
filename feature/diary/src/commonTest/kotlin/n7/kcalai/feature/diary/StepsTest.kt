@@ -14,6 +14,7 @@ import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import n7.kcalai.database.MascotProfileEntity
@@ -23,6 +24,8 @@ import n7.kcalai.model.MealType
 import n7.kcalai.model.heightInput
 import n7.kcalai.model.stepsGoalInput
 import n7.kcalai.repositories.DaySteps
+import n7.kcalai.model.TreadmillSample
+import n7.kcalai.model.Walk
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
@@ -44,6 +47,14 @@ class StepsTest {
     private val counted = MutableStateFlow(DaySteps(phone = 2_010, treadmill = 3_232))
     private val asked = mutableListOf<Long>()
     private val treadmill = MutableStateFlow(false)
+    private val live = MutableStateFlow<TreadmillSample?>(null)
+    private val walked = MutableStateFlow(listOf(walk(startMinute = 12 * 60 + 6, minutes = 17, meters = 500, steps = 872)))
+    private val walksAsked = mutableListOf<Long>()
+
+    private fun walk(startMinute: Int, minutes: Int, meters: Int, steps: Int): Walk {
+        val start = (harness.today * 24 * 60 + startMinute) * 60_000L
+        return Walk(start, start + minutes * 60_000L, meters, 0, minutes * 60, steps.toDouble(), 3.0)
+    }
 
     @BeforeTest
     fun setUp() = Dispatchers.setMain(dispatcher)
@@ -61,7 +72,14 @@ class StepsTest {
         counted.map { now -> (today - 6..today).map { it to if (it == today) now.total else if (it == today - 2) 9_000 else 0 } }
 
     private fun TestScope.screen(): DiaryViewModel =
-        harness.viewModel(dispatcher, daySteps = ::daySteps, weekSteps = ::weekSteps, treadmillSeen = treadmill).also { vm ->
+        harness.viewModel(
+            dispatcher,
+            daySteps = ::daySteps,
+            weekSteps = ::weekSteps,
+            treadmillSeen = treadmill,
+            walks = { day -> walksAsked += day; walked },
+            treadmillLive = live,
+        ).also { vm ->
             backgroundScope.launch { vm.state.collect {} }
             advanceUntilIdle()
         }
@@ -221,6 +239,55 @@ class StepsTest {
         advanceUntilIdle()
 
         assertEquals(true, (vm.state.value.overlay as Overlay.Steps).treadmill)
+    }
+
+    /** Идут по дорожке — на плашке горит огонёк и темп: видно, что дорожка на связи и шаги идут. */
+    @Test
+    fun `идут по дорожке — на плашке огонёк и темп`() = runTest(dispatcher) {
+        val vm = screen()
+        assertNull(vm.steps()?.liveKmh, "дорожки нет на связи — огонька нет")
+
+        live.value = TreadmillSample(speedKmh = 3.2, distanceM = 400, kcal = 20, elapsedS = 360)
+        advanceUntilIdle()
+        assertEquals(3.2, vm.steps()?.liveKmh)
+
+        live.value = TreadmillSample(speedKmh = 0.0, distanceM = 400, kcal = 20, elapsedS = 380)
+        advanceUntilIdle()
+        assertNull(vm.steps()?.liveKmh, "дорожка на связи, но стоит — не идут")
+    }
+
+    @Test
+    fun `на прошлом дне огонька нет, даже если идут`() = runTest(dispatcher) {
+        live.value = TreadmillSample(speedKmh = 3.2, distanceM = 400, kcal = 20, elapsedS = 360)
+        val vm = screen()
+
+        vm.onSelectDay(harness.today - 2)
+        advanceUntilIdle()
+
+        assertNull(vm.steps()?.liveKmh)
+    }
+
+    /** Шит шагов — пульт прогулки: откуда шаги, заходы на дорожку за сегодня и идущий сейчас. */
+    @Test
+    fun `шит шагов — источники, заходы дня и идущий сейчас`() = runTest(dispatcher) {
+        val vm = screen()
+        backgroundScope.launch { vm.stepsNow.collect {} }
+        runCurrent()
+        advanceUntilIdle()
+
+        assertEquals(DaySteps(phone = 2_010, treadmill = 3_232), vm.stepsNow.value.steps)
+        assertEquals(walked.value, vm.stepsNow.value.walks)
+        assertNull(vm.stepsNow.value.live)
+        assertEquals(listOf(harness.today), walksAsked.distinct())
+
+        val now = TreadmillSample(speedKmh = 3.2, distanceM = 400, kcal = 20, elapsedS = 360)
+        live.value = now
+        advanceUntilIdle()
+        assertEquals(now, vm.stepsNow.value.live)
+
+        live.value = now.copy(speedKmh = 0.0)
+        advanceUntilIdle()
+        assertNull(vm.stepsNow.value.live, "стоят — заход не идёт")
     }
 
     @Test

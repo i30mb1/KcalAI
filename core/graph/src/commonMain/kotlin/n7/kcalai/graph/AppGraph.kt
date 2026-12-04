@@ -403,6 +403,9 @@ abstract class AppGraph {
         treadmillSeen = walkRepository.observeLast().map { it != null },
         // Выбранная дорожка — по имени в шите шагов: сменить или забыть.
         treadmill = treadmillPairing(),
+        // Пульт прогулки в шите шагов: заходы дня и огонёк, пока идут.
+        walks = walkRepository::observeDay,
+        treadmillLive = treadmillFeed.live,
     )
 }
 

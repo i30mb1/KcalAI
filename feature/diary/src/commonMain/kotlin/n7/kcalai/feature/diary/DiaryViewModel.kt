@@ -9,6 +9,9 @@ import kotlinx.coroutines.flow.StateFlow
 import n7.kcalai.database.stepsGoalOrDefault
 import n7.kcalai.database.feedName
 import n7.kcalai.repositories.DaySteps
+import n7.kcalai.model.MOVING_KMH
+import n7.kcalai.model.TreadmillSample
+import n7.kcalai.model.Walk
 import n7.kcalai.repositories.TreadmillPairing
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -351,6 +354,10 @@ class DiaryViewModel(
     private val treadmillSeen: Flow<Boolean> = flowOf(false),
     /** Выбранная беговая дорожка. `null` — телефон дорожек не умеет, и строки дорожки в шите шагов нет. */
     private val treadmill: TreadmillPairing? = null,
+    /** Прогулки дня по дорожке. `null` — дорожек нет, и заходов в шите шагов тоже. */
+    private val walks: ((Long) -> Flow<List<Walk>>)? = null,
+    /** Последний пакет подключённой дорожки; `null` — её нет на связи. */
+    private val treadmillLive: Flow<TreadmillSample?> = flowOf(null),
     private val clock: Clock = Clock.System,
     /** Зона, в которой считаются день и час: `createdAt` хранится в UTC. */
     private val zone: TimeZone = TimeZone.currentSystemDefault(),
@@ -442,6 +449,10 @@ class DiaryViewModel(
      * шагов небыстрое, и переключение дня, ждавшее его, подтормаживало. Пока шаги не прочитаны, экран
      * их не ждёт.
      */
+    /** Пакет дорожки, пока по ней идут; стоит или её нет на связи — `null`. */
+    private val moving: Flow<TreadmillSample?> =
+        treadmillLive.map { sample -> sample?.takeIf { it.speedKmh > MOVING_KMH } }.distinctUntilChanged()
+
     private fun walking(): Flow<Walked> = combine(date, stepsGranted, ::Pair).flatMapLatest { (now, granted) ->
         val day = now.toEpochDays()
         var steps = daySteps?.invoke(day)?.map<DaySteps, DaySteps?> { it } ?: flowOf(null)
@@ -451,7 +462,7 @@ class DiaryViewModel(
             steps = steps.onStart { emit(null) }
             week = week.onStart { emit(emptyMap()) }
         }
-        combine(steps, week, brain.profile.map { it.stepsGoalOrDefault }.distinctUntilChanged(), ::Walked)
+        combine(steps, week, brain.profile.map { it.stepsGoalOrDefault }.distinctUntilChanged(), moving.map { it?.speedKmh }, ::Walked)
     }.distinctUntilChanged().onEach { walked ->
         // Дошли до цели — персонажи подпрыгнут; что это раз в день, помнит мозг.
         if ((walked.today?.total ?: 0) >= walked.goal) show(brain.react(MascotEvent.StepsGoal, clock.now()))
@@ -470,6 +481,17 @@ class DiaryViewModel(
 
     /** Шаги — отдельным потоком поверх дней: переключение дня их не ждёт и не перечитывает. */
     private val walked = walking().stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+
+    /**
+     * Шит шагов — пульт прогулки: шаги дня по источникам, заходы на дорожку за сегодня
+     * и идущий сейчас. Читается, только пока шит открыт.
+     */
+    val stepsNow: StateFlow<StepsNow> = combine(
+        walked.map { it?.today },
+        date.flatMapLatest { now -> walks?.invoke(now.toEpochDays()) ?: flowOf(emptyList()) },
+        moving,
+        ::StepsNow,
+    ).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), StepsNow())
 
     private val data = shownAndToday
         .flatMapLatest { (now, day) -> dayData(now, day) }
@@ -810,7 +832,8 @@ class DiaryViewModel(
     }
 
     /** Шаги сегодняшнего дня (`null` — ещё не прочитаны или их нет), шаги недели по дням и цель. */
-    private data class Walked(val today: DaySteps?, val week: Map<Long, Int>, val goal: Int)
+    /** @param liveKmh темп, пока идут по дорожке; иначе `null` */
+    private data class Walked(val today: DaySteps?, val week: Map<Long, Int>, val goal: Int, val liveKmh: Double?)
 
 
     /** Рост из профиля — помощник цели подставляет его сам. */
@@ -1082,7 +1105,8 @@ class DiaryViewModel(
             return if (total > 0) FeedItem.Steps(steps = total, goal = walked.goal) else null
         }
         val steps = walked.today ?: return null
-        return if (steps.phone != null || steps.treadmill > 0) FeedItem.Steps(steps = steps.total, goal = walked.goal) else null
+        val shown = steps.phone != null || steps.treadmill > 0 || walked.liveKmh != null
+        return if (shown) FeedItem.Steps(steps = steps.total, goal = walked.goal, liveKmh = walked.liveKmh) else null
     }
 
     /**

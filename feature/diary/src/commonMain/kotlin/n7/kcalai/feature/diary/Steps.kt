@@ -2,6 +2,25 @@ package n7.kcalai.feature.diary
 
 import n7.kcalai.model.MascotLine
 import androidx.compose.foundation.background
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material.icons.outlined.Smartphone
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
+import kotlin.math.roundToInt
+import kotlin.time.Instant
+import kotlinx.datetime.TimeZone
+import kotlinx.datetime.toLocalDateTime
+import n7.kcalai.model.durationLabel
+import n7.kcalai.model.kmLabel
+import n7.kcalai.model.speedLabel
+import n7.kcalai.model.clockLabel
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -42,6 +61,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import n7.kcalai.model.DEFAULT_HEIGHT_CM
+import n7.kcalai.model.TreadmillSample
+import n7.kcalai.model.Walk
+import n7.kcalai.repositories.DaySteps
 import n7.kcalai.model.Mascot
 import n7.kcalai.model.heightInput
 import n7.kcalai.model.stepsGoalInput
@@ -66,7 +88,10 @@ fun StepsPill(item: FeedItem.Steps, onOpen: () -> Unit) {
                 .clip(shape)
                 .background(palette.fill.copy(alpha = PILL_ALPHA))
                 .clickable(onClick = onOpen)
-                .clearAndSetSemantics { contentDescription = "шаги ${stepsLabel(item.steps)} из ${stepsLabel(item.goal)}" }
+                .clearAndSetSemantics {
+                    val walking = item.liveKmh?.let { ", идёте ${speedLabel(it)}" }.orEmpty()
+                    contentDescription = "шаги ${stepsLabel(item.steps)} из ${stepsLabel(item.goal)}$walking"
+                }
                 .padding(horizontal = 12.dp, vertical = 6.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -78,9 +103,24 @@ fun StepsPill(item: FeedItem.Steps, onOpen: () -> Unit) {
             )
             Text(stepsLabel(item.steps), style = KcalTheme.type.macro.copy(fontWeight = FontWeight.W700), color = palette.text)
             Text("/${stepsLabel(item.goal)}", style = KcalTheme.type.macro, color = palette.text)
+            // Идут по дорожке — горит огонёк и темп: видно, что дорожка на связи и шаги капают.
+            item.liveKmh?.let { kmh ->
+                LiveDot(Modifier.padding(start = 9.dp, end = 5.dp), size = 6.dp)
+                Text(kmhLabel(kmh), style = KcalTheme.type.macro, color = KcalTheme.colors.fiber.text)
+            }
         }
     }
 }
+
+/**
+ * Пульт прогулки в шите шагов: шаги дня по источникам ([steps], `null` — ещё не прочитаны),
+ * заходы на дорожку за сегодня и идущий сейчас ([live], `null` — не идут).
+ */
+data class StepsNow(
+    val steps: DaySteps? = null,
+    val walks: List<Walk> = emptyList(),
+    val live: TreadmillSample? = null,
+)
 
 /**
  * Беговая дорожка в шите шагов: выбранная — по имени, тап по ней или «⋯» — «Сменить дорожку» и «Забыть»
@@ -108,6 +148,7 @@ fun StepsSheet(
     onConfirm: (goal: Int, heightCm: Int?) -> Unit,
     onDismiss: () -> Unit,
     pairing: TreadmillActions? = null,
+    now: StepsNow = StepsNow(),
 ) {
     var steps by remember { mutableStateOf(goal.toString()) }
     var height by remember { mutableStateOf(heightCm?.toString().orEmpty()) }
@@ -122,7 +163,16 @@ fun StepsSheet(
     CompositionLocalProvider(LocalMascotAnchors provides anchors) {
     Box(Modifier.observeTouches(pointer)) {
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            SheetSpeech(if (treadmill) TREADMILL_LINE else STEPS_LINE, Modifier.padding(bottom = 4.dp))
+            SheetSpeech(
+                when {
+                    now.live != null -> WALKING_LINE
+                    treadmill -> TREADMILL_LINE
+                    else -> STEPS_LINE
+                },
+                Modifier.padding(bottom = 4.dp),
+            )
+            now.steps?.let { day -> WalkConsole(day, goal, now.walks, now.live) }
+            if (pairing != null) TreadmillRow(pairing, live = now.live != null)
             Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
                 StepsField(
                     value = steps,
@@ -146,7 +196,6 @@ fun StepsSheet(
                 )
             }
             Choices(STEP_PRESETS, picked, ::stepsLabel) { steps = it.toString() }
-            if (pairing != null) TreadmillRow(pairing)
             WideButton(
                 text = "Сохранить",
                 enabled = ready,
@@ -172,7 +221,7 @@ fun StepsSheet(
 
 /** Строка дорожки: имя и «⋯» с «Сменить» и «Забыть» — или «+ дорожка». Высота одна, интерфейс не прыгает. */
 @Composable
-private fun TreadmillRow(pairing: TreadmillActions) {
+private fun TreadmillRow(pairing: TreadmillActions, live: Boolean) {
     val colors = KcalTheme.colors
     val shape = RoundedCornerShape(percent = 50)
     val name = pairing.chosen
@@ -207,6 +256,7 @@ private fun TreadmillRow(pairing: TreadmillActions) {
         ) {
             Icon(Icons.AutoMirrored.Outlined.DirectionsWalk, contentDescription = null, tint = colors.text2, modifier = Modifier.size(18.dp))
             Text(name, style = KcalTheme.type.chip, color = colors.text, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+            if (live) LiveDot()
             Icon(Icons.Outlined.MoreHoriz, contentDescription = null, tint = colors.text3, modifier = Modifier.size(20.dp))
         }
         DropdownMenu(expanded = menu, onDismissRequest = { menu = false }, containerColor = colors.surface) {
@@ -229,6 +279,99 @@ private fun TreadmillRow(pairing: TreadmillActions) {
         }
     }
 }
+
+/**
+ * Пульт прогулки: шаги дня крупно с полосой до цели, откуда они (телефон, дорожка) и заходы на дорожку
+ * за сегодня. Идут — у дорожки и у захода «сейчас» горит огонёк. Подписей нет: их называют иконки и единицы.
+ */
+@Composable
+private fun WalkConsole(day: DaySteps, goal: Int, walks: List<Walk>, live: TreadmillSample?) {
+    val colors = KcalTheme.colors
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier.clearAndSetSemantics { contentDescription = "шаги ${stepsLabel(day.total)} из ${stepsLabel(goal)}" },
+        ) {
+            StepsIcon(colors.steps.text, Modifier.padding(end = 8.dp), size = 18.dp)
+            Text(stepsLabel(day.total), style = KcalTheme.type.hero, color = colors.text)
+            Text("/${stepsLabel(goal)}", style = KcalTheme.type.macro, color = colors.steps.text, modifier = Modifier.padding(start = 6.dp))
+        }
+        MiniBar(fraction = day.total.toFloat() / goal.coerceAtLeast(1), fill = colors.steps.fill, height = 8.dp)
+    }
+    val treadmillShown = day.treadmill > 0 || walks.isNotEmpty() || live != null
+    if (day.phone != null || treadmillShown) {
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            day.phone?.let { phone -> SourceTile(Icons.Outlined.Smartphone, "с телефона", phone, live = false, Modifier.weight(1f)) }
+            if (treadmillShown) SourceTile(Icons.AutoMirrored.Outlined.DirectionsWalk, "с дорожки", day.treadmill, live = live != null, Modifier.weight(1f))
+        }
+    }
+    if (walks.isNotEmpty()) {
+        Column(Modifier.padding(top = 2.dp)) {
+            walks.asReversed().take(WALKS_SHOWN).forEachIndexed { i, walk -> WalkRow(walk, now = live != null && i == 0) }
+        }
+    }
+}
+
+/** Плитка источника шагов: иконка, число и огонёк, пока с него капают шаги. */
+@Composable
+private fun SourceTile(icon: ImageVector, description: String, steps: Int, live: Boolean, modifier: Modifier = Modifier) {
+    val colors = KcalTheme.colors
+    Row(
+        modifier = modifier
+            .clip(RoundedCornerShape(KcalShapes.tile))
+            .background(colors.chip)
+            .clearAndSetSemantics { contentDescription = "$description ${stepsLabel(steps)}" }
+            .padding(horizontal = 14.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Icon(icon, contentDescription = null, tint = colors.text2, modifier = Modifier.size(16.dp))
+        Text(stepsLabel(steps), style = KcalTheme.type.number, color = colors.text, modifier = Modifier.weight(1f))
+        // Место под огонёк есть всегда: загорелся — число не сдвигается.
+        Box(Modifier.size(8.dp)) { if (live) LiveDot(size = 8.dp) }
+    }
+}
+
+/** Заход на дорожку: начало (идёт — «сейчас» с огоньком), путь, время и шаги. Колонки одной ширины — цифры не прыгают. */
+@Composable
+private fun WalkRow(walk: Walk, now: Boolean) {
+    val colors = KcalTheme.colors
+    val style = KcalTheme.type.time
+    Row(Modifier.height(WALK_ROW_HEIGHT), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.width(WALK_COLUMN), verticalAlignment = Alignment.CenterVertically) {
+            if (now) {
+                LiveDot(Modifier.padding(end = 6.dp), size = 7.dp)
+                Text("сейчас", style = style, color = colors.text2)
+            } else {
+                val start = Instant.fromEpochMilliseconds(walk.startedAt).toLocalDateTime(TimeZone.currentSystemDefault())
+                Text(clockLabel(start.hour * MINUTES_PER_HOUR + start.minute), style = style, color = colors.text2)
+            }
+        }
+        Text(kmLabel(walk.distanceM), style = style, color = colors.text, modifier = Modifier.width(WALK_COLUMN))
+        Text(durationLabel(walk.elapsedS), style = style, color = colors.text2, modifier = Modifier.width(WALK_COLUMN))
+        Text(stepsLabel(walk.steps.roundToInt()), style = style, color = colors.steps.text, textAlign = TextAlign.End, modifier = Modifier.weight(1f))
+    }
+}
+
+/** Огонёк «идут прямо сейчас»: зелёный Зёрнышка, мерно дышит. */
+@Composable
+private fun LiveDot(modifier: Modifier = Modifier, size: Dp = 8.dp) {
+    val breath by rememberInfiniteTransition().animateFloat(
+        initialValue = 1f,
+        targetValue = LIVE_DIM,
+        animationSpec = infiniteRepeatable(tween(LIVE_BREATH_MS / 2), RepeatMode.Reverse),
+    )
+    Box(
+        modifier
+            .size(size)
+            .graphicsLayer { alpha = breath }
+            .clip(CircleShape)
+            .background(KcalTheme.colors.fiber.fill)
+    )
+}
+
+/** «3,2» — темп на плашке, без единиц: их подсказывает огонёк рядом. */
+internal fun kmhLabel(kmh: Double): String = speedLabel(kmh).removeSuffix(" км/ч")
 
 /** Поле шита шагов: число и единица; цель — в цвете шагов, рост — нейтральный. */
 @Composable
@@ -269,6 +412,7 @@ internal fun stepsSheetPlaces(): Map<Mascot, MascotPlace> =
         if (mascot == Mascot.GRAIN) MascotPlace.Reply(SHEET_SPEECH_ANCHOR) else MascotPlace.Offstage
     }
 
+private val WALKING_LINE = MascotLine(Mascot.GRAIN, "Идём! Шаги с дорожки считаю сам.")
 private val STEPS_LINE = MascotLine(Mascot.GRAIN, "Сколько шагов в день берём? Выбери или впиши своё.")
 private val TREADMILL_LINE = MascotLine(Mascot.GRAIN, "Сколько шагов в день берём? По росту мерю шаг на дорожке.")
 private val STEP_PRESETS = listOf(6_000, 8_000, 10_000, 12_000)
@@ -277,3 +421,9 @@ private const val STEPS_FIELD_WEIGHT = 1.4f
 private const val PILL_ALPHA = 0.12f
 private val TREADMILL_ROW_HEIGHT = 44.dp
 private val PILL_BAR_WIDTH = 44.dp
+private val WALK_ROW_HEIGHT = 30.dp
+private val WALK_COLUMN = 72.dp
+private const val WALKS_SHOWN = 3
+private const val MINUTES_PER_HOUR = 60
+private const val LIVE_DIM = 0.35f
+private const val LIVE_BREATH_MS = 1_600
