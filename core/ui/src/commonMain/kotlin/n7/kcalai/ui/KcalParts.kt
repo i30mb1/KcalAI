@@ -25,7 +25,12 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
@@ -220,3 +225,14 @@ fun StepsIcon(color: Color, modifier: Modifier = Modifier, size: Dp = 12.dp) {
     }
 }
 
+/**
+ * Разряды крупного числа — узким зазором: моноширинный пробел в «4 161» на кегле героя
+ * разрывает число на два. Для чисел из [n7.kcalai.model.stepsLabel] и похожих, где разряды — пробелом.
+ */
+fun tightGroups(text: String): AnnotatedString = buildAnnotatedString {
+    text.forEach { c ->
+        if (c == ' ') withStyle(SpanStyle(letterSpacing = GROUP_GAP)) { append(c) } else append(c)
+    }
+}
+
+private val GROUP_GAP = (-0.35).em

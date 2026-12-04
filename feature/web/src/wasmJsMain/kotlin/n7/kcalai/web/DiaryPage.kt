@@ -71,7 +71,7 @@ import kotlinx.browser.document
 import kotlinx.coroutines.launch
 import kotlinx.datetime.LocalDate
 import n7.kcalai.model.FiberTotal
-import n7.kcalai.model.MOVING_KMH
+import n7.kcalai.model.walkingPace
 import n7.kcalai.model.Mascot
 import n7.kcalai.model.NutrimentTotals
 import n7.kcalai.model.dayLabel
@@ -181,7 +181,7 @@ fun DiaryPage(link: PhoneLink) {
     val worldDay = diary?.day?.takeIf { it.date == it.today } ?: todaySeen
     SideEffect { todaySeen = worldDay }
     val worldShown = rememberWalking(colors.bg, live?.speedKmh ?: 0.0, worldDay?.steps ?: STEPS_UNKNOWN, worldDay?.stepsGoal ?: 0, worldAlways)
-    val walking = (live?.speedKmh ?: 0.0) > MOVING_KMH
+    val walking = live?.walkingPace() != null
     val pageBg by animateColorAsState(if (worldShown) colors.bg.copy(alpha = 0f) else colors.bg, tween(WALK_FADE_MS))
 
     // На прогулке дневник уступает место миру: задвигается и бледнеет, пока им не пользуются (diaryShown).

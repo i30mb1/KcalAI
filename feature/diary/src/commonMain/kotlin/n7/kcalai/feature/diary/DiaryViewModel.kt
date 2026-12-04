@@ -9,7 +9,7 @@ import kotlinx.coroutines.flow.StateFlow
 import n7.kcalai.database.stepsGoalOrDefault
 import n7.kcalai.database.feedName
 import n7.kcalai.repositories.DaySteps
-import n7.kcalai.model.MOVING_KMH
+import n7.kcalai.model.walkingPace
 import n7.kcalai.model.TreadmillSample
 import n7.kcalai.model.Walk
 import n7.kcalai.repositories.TreadmillPairing
@@ -444,15 +444,14 @@ class DiaryViewModel(
     /** Сколько раз разрешили читать шаги: на каждый раз шагомер перечитывается. */
     private val stepsGranted = MutableStateFlow(0)
 
+    /** Темп с десятой, пока идут по дорожке; стоит или её нет на связи — `null`. */
+    private val pace: Flow<Double?> = treadmillLive.map { it?.walkingPace() }.distinctUntilChanged()
+
     /**
      * Шаги зависят только от сегодняшней даты, а не от открытого дня: чтение шагомера и записи
      * шагов небыстрое, и переключение дня, ждавшее его, подтормаживало. Пока шаги не прочитаны, экран
      * их не ждёт.
      */
-    /** Пакет дорожки, пока по ней идут; стоит или её нет на связи — `null`. */
-    private val moving: Flow<TreadmillSample?> =
-        treadmillLive.map { sample -> sample?.takeIf { it.speedKmh > MOVING_KMH } }.distinctUntilChanged()
-
     private fun walking(): Flow<Walked> = combine(date, stepsGranted, ::Pair).flatMapLatest { (now, granted) ->
         val day = now.toEpochDays()
         var steps = daySteps?.invoke(day)?.map<DaySteps, DaySteps?> { it } ?: flowOf(null)
@@ -462,7 +461,7 @@ class DiaryViewModel(
             steps = steps.onStart { emit(null) }
             week = week.onStart { emit(emptyMap()) }
         }
-        combine(steps, week, brain.profile.map { it.stepsGoalOrDefault }.distinctUntilChanged(), moving.map { it?.speedKmh }, ::Walked)
+        combine(steps, week, brain.profile.map { it.stepsGoalOrDefault }.distinctUntilChanged(), pace, ::Walked)
     }.distinctUntilChanged().onEach { walked ->
         // Дошли до цели — персонажи подпрыгнут; что это раз в день, помнит мозг.
         if ((walked.today?.total ?: 0) >= walked.goal) show(brain.react(MascotEvent.StepsGoal, clock.now()))
@@ -487,11 +486,9 @@ class DiaryViewModel(
      * и идущий сейчас. Читается, только пока шит открыт.
      */
     val stepsNow: StateFlow<StepsNow> = combine(
-        walked.map { it?.today },
+        walked,
         date.flatMapLatest { now -> walks?.invoke(now.toEpochDays()) ?: flowOf(emptyList()) },
-        moving,
-        ::StepsNow,
-    ).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), StepsNow())
+    ) { steps, today -> StepsNow(steps?.today, today, walking = steps?.liveKmh != null) }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), StepsNow())
 
     private val data = shownAndToday
         .flatMapLatest { (now, day) -> dayData(now, day) }
@@ -831,8 +828,10 @@ class DiaryViewModel(
         fun withSteps(steps: Walked?) = DayData(date, today, day, goal, week, todayGoal, said, offers, browsers, steps)
     }
 
-    /** Шаги сегодняшнего дня (`null` — ещё не прочитаны или их нет), шаги недели по дням и цель. */
-    /** @param liveKmh темп, пока идут по дорожке; иначе `null` */
+    /**
+     * Шаги сегодняшнего дня (`null` — ещё не прочитаны или их нет), шаги недели по дням, цель
+     * и темп, пока идут по дорожке ([liveKmh], иначе `null`).
+     */
     private data class Walked(val today: DaySteps?, val week: Map<Long, Int>, val goal: Int, val liveKmh: Double?)
 
 

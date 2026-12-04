@@ -73,6 +73,7 @@ import n7.kcalai.model.speedLabel
 import n7.kcalai.webapi.stepsPerSecond
 import n7.kcalai.webapi.stepsShown
 import n7.kcalai.model.stepsLabel
+import n7.kcalai.ui.tightGroups
 import n7.kcalai.model.timerLabel
 import n7.kcalai.ui.filterInput
 import n7.kcalai.ui.rememberExternalTextField
@@ -183,7 +184,7 @@ private fun Card(
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         Row(verticalAlignment = Alignment.Bottom) {
-            Text(stepsLabel(steps), style = type.hero, color = colors.text)
+            Text(tightGroups(stepsLabel(steps)), style = type.hero, color = colors.text)
             Spacer(Modifier.width(6.dp))
             if (editing) {
                 Text("/ ", style = type.number, color = colors.text3, modifier = Modifier.padding(bottom = 4.dp))

@@ -30,6 +30,7 @@ import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
@@ -50,6 +51,7 @@ class StepsTest {
     private val live = MutableStateFlow<TreadmillSample?>(null)
     private val walked = MutableStateFlow(listOf(walk(startMinute = 12 * 60 + 6, minutes = 17, meters = 500, steps = 872)))
     private val walksAsked = mutableListOf<Long>()
+    private val going = TreadmillSample(speedKmh = 3.2, distanceM = 400, kcal = 20, elapsedS = 360)
 
     private fun walk(startMinute: Int, minutes: Int, meters: Int, steps: Int): Walk {
         val start = (harness.today * 24 * 60 + startMinute) * 60_000L
@@ -247,18 +249,18 @@ class StepsTest {
         val vm = screen()
         assertNull(vm.steps()?.liveKmh, "дорожки нет на связи — огонька нет")
 
-        live.value = TreadmillSample(speedKmh = 3.2, distanceM = 400, kcal = 20, elapsedS = 360)
+        live.value = going
         advanceUntilIdle()
         assertEquals(3.2, vm.steps()?.liveKmh)
 
-        live.value = TreadmillSample(speedKmh = 0.0, distanceM = 400, kcal = 20, elapsedS = 380)
+        live.value = going.copy(speedKmh = 0.0, elapsedS = 380)
         advanceUntilIdle()
         assertNull(vm.steps()?.liveKmh, "дорожка на связи, но стоит — не идут")
     }
 
     @Test
     fun `на прошлом дне огонька нет, даже если идут`() = runTest(dispatcher) {
-        live.value = TreadmillSample(speedKmh = 3.2, distanceM = 400, kcal = 20, elapsedS = 360)
+        live.value = going
         val vm = screen()
 
         vm.onSelectDay(harness.today - 2)
@@ -277,17 +279,16 @@ class StepsTest {
 
         assertEquals(DaySteps(phone = 2_010, treadmill = 3_232), vm.stepsNow.value.steps)
         assertEquals(walked.value, vm.stepsNow.value.walks)
-        assertNull(vm.stepsNow.value.live)
+        assertFalse(vm.stepsNow.value.walking)
         assertEquals(listOf(harness.today), walksAsked.distinct())
 
-        val now = TreadmillSample(speedKmh = 3.2, distanceM = 400, kcal = 20, elapsedS = 360)
-        live.value = now
+        live.value = going
         advanceUntilIdle()
-        assertEquals(now, vm.stepsNow.value.live)
+        assertTrue(vm.stepsNow.value.walking)
 
-        live.value = now.copy(speedKmh = 0.0)
+        live.value = going.copy(speedKmh = 0.0)
         advanceUntilIdle()
-        assertNull(vm.stepsNow.value.live, "стоят — заход не идёт")
+        assertFalse(vm.stepsNow.value.walking, "стоят — заход не идёт")
     }
 
     @Test

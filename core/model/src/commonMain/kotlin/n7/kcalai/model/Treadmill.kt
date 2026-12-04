@@ -31,7 +31,14 @@ const val FTMS_SERVICE = 0x1826
 const val TREADMILL_DATA = 0x2ACD
 
 /** Медленнее — дорожка стоит или только трогается: по ней не идут. */
-const val MOVING_KMH = 0.3
+private const val MOVING_KMH = 0.3
+
+/** Идут ли по дорожке на таком темпе — одно правило для телефона и страницы. */
+fun isWalkingPace(kmh: Double): Boolean = kmh > MOVING_KMH
+
+/** Темп с десятой, как его показывают, пока по дорожке идут; стоит — `null`. */
+fun TreadmillSample.walkingPace(): Double? =
+    if (isWalkingPace(speedKmh)) (speedKmh * TENTHS).roundToInt() / TENTHS.toDouble() else null
 
 /** Столько дорожка может молчать или стоять, пока прогулка ещё не кончилась: отошли попить — не новая. */
 const val WALK_OVER_MS = 3 * 60_000L

@@ -105,4 +105,18 @@ class TreadmillTest {
         assertEquals(false, w.isOver(t0 + 30_000))
         assertEquals(true, w.isOver(t0 + WALK_OVER_MS + 1))
     }
+
+    /** Идут — темп с десятой, как на экране; дорожка стоит или едва трогается — не идут. */
+    @Test
+    fun `темп пока идут — с десятой, стоят — нет`() {
+        assertEquals(3.2, TreadmillSample(speedKmh = 3.24, distanceM = 0, kcal = 0, elapsedS = 0).walkingPace())
+        assertNull(TreadmillSample(speedKmh = 0.3, distanceM = 0, kcal = 0, elapsedS = 0).walkingPace())
+        assertNull(TreadmillSample(speedKmh = 0.0, distanceM = 0, kcal = 0, elapsedS = 0).walkingPace())
+    }
+
+    @Test
+    fun `темп без единиц`() {
+        assertEquals("3,2", speedNumber(3.24))
+        assertEquals("3,2 км/ч", speedLabel(3.24))
+    }
 }

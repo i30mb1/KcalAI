@@ -14,9 +14,12 @@ fun clockLabel(minute: Int): String = "${pad(minute / MINUTES_PER_HOUR)}:${pad(m
 fun kmLabel(meters: Int): String = "${meters / METERS_PER_KM},${pad(meters % METERS_PER_KM / METERS_PER_HUNDREDTH)} км"
 
 /** «4,0 км/ч». */
-fun speedLabel(kmh: Double): String {
+fun speedLabel(kmh: Double): String = "${speedNumber(kmh)} км/ч"
+
+/** «4,0» — темп без единиц: там, где их подсказывает место. */
+fun speedNumber(kmh: Double): String {
     val tenths = (kmh * TENTHS).roundToInt()
-    return "${tenths / TENTHS},${tenths % TENTHS} км/ч"
+    return "${tenths / TENTHS},${tenths % TENTHS}"
 }
 
 /** «32 мин», «1 ч 05 мин» — сколько длилась прогулка. */
@@ -40,4 +43,4 @@ private const val SECONDS_PER_MINUTE = 60
 private const val SECONDS_PER_HOUR = 3_600
 private const val METERS_PER_KM = 1_000
 private const val METERS_PER_HUNDREDTH = 10
-private const val TENTHS = 10
+internal const val TENTHS = 10

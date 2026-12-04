@@ -4,7 +4,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
-import n7.kcalai.model.MOVING_KMH
+import n7.kcalai.model.isWalkingPace
 
 /**
  * Прогулка за страницей: пока по дорожке идут, под дневником оживает бумажный мир, и по нему
@@ -19,7 +19,7 @@ import n7.kcalai.model.MOVING_KMH
  */
 @Composable
 fun rememberWalking(pageBg: Color, speedKmh: Double, steps: Int, goal: Int, always: Boolean): Boolean {
-    val shown = speedKmh > MOVING_KMH || always
+    val shown = isWalkingPace(speedKmh) || always
     LaunchedEffect(pageBg) { setPageBg("#" + (pageBg.toArgb() and RGB).toString(HEX).padStart(RGB_DIGITS, '0')) }
     LaunchedEffect(shown, speedKmh, steps, goal) { showWalk(shown, speedKmh, steps, goal) }
     return shown
