@@ -1,3 +1,5 @@
+import org.jetbrains.kotlin.gradle.targets.wasm.binaryen.BinaryenExec
+
 plugins {
     id("n7.kcalai.web-app")
 }
@@ -30,6 +32,15 @@ tasks.named("wasmJsBrowserDistribution") {
     // Своя ссылка на папку: лямбда, захватившая скрипт сборки, не ложится в кеш конфигурации.
     val dist = layout.buildDirectory.dir("dist/wasmJs/productionExecutable")
     doFirst { dist.get().asFile.deleteRecursively() }
+}
+
+/*
+ * Оптимизация Wasm (binaryen) — почти минута на каждой сборке с нуля, а плагин Kotlin в кеш сборки её не кладёт.
+ * Входы у задачи объявлены целиком: файлы, аргументы, а версия binaryen приходит с плагином Kotlin и меняет ключ
+ * вместе с ним. Свою версию binaryen поверх плагина не ставить — кеш её не заметит.
+ */
+tasks.withType<BinaryenExec>().configureEach {
+    outputs.cacheIf("входы объявлены целиком") { true }
 }
 
 val webBundle by configurations.creating {

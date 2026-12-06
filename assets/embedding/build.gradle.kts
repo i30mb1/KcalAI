@@ -23,11 +23,16 @@ assetPack {
 
 val model = Properties().apply { rootProject.file("tools/embeddb/model.properties").reader().use(::load) }
 
-/** Файл модели в git не хранится: сборка берёт его из tools/embeddb/model или с Hugging Face. */
+/**
+ * Файл модели в git не хранится: сборка берёт его из tools/embeddb/model или с Hugging Face.
+ * Результат задаёт один sha256, поэтому задача кешируется: релиз в свежем worktree берёт 165 МБ
+ * из кеша сборки, а не качает заново. Где лежит своя копия, на результат не влияет — не вход.
+ */
+@CacheableTask
 abstract class FetchModel : DefaultTask() {
     @get:Input abstract val url: Property<String>
     @get:Input abstract val sha256: Property<String>
-    @get:InputFiles @get:Optional abstract val cached: RegularFileProperty
+    @get:Internal abstract val cached: RegularFileProperty
     @get:OutputFile abstract val target: RegularFileProperty
 
     @TaskAction
