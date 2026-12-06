@@ -11,7 +11,7 @@ import kotlin.test.assertEquals
 class NameDishSheetTest {
 
     @Test
-    fun `Яйцо стоит у реплики, остальные за сценой`() {
+    fun `Яйцо стоит у реплики а остальные за сценой`() {
         val places = nameDishSheetPlaces()
 
         assertEquals(MascotPlace.Reply(SHEET_SPEECH_ANCHOR), places.getValue(Mascot.EGG))

@@ -17,7 +17,7 @@ class Migration22To23Test {
     fun close() = connection.close()
 
     @Test
-    fun `таблицы фольги нет, состав блюда на месте`() {
+    fun `таблицы фольги нет — состав блюда на месте`() {
         createSqlOf(22).forEach(connection::execSQL)
         connection.execSQL(
             "INSERT INTO dish_part (dishId, position, name, grams, kcal100, prot100, fat100, carb100, fiber100) " +

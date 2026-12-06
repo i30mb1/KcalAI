@@ -17,7 +17,7 @@ class Migration16To17Test {
     fun close() = connection.close()
 
     @Test
-    fun `дневник и свои продукты на месте, блюд пока нет`() {
+    fun `дневник и свои продукты на месте — блюд пока нет`() {
         createSqlOf(16).forEach(connection::execSQL)
         connection.execSQL(
             "INSERT INTO diary_entry (dateEpochDay, meal, displayName, grams, kcal100, prot100, fat100, " +

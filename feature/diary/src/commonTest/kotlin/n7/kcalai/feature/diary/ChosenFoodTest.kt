@@ -156,7 +156,7 @@ class ChosenFoodTest {
     }
 
     @Test
-    fun `стёр название — выбор снят, снова поиск`() = runTest(dispatcher) {
+    fun `стёр название — выбор снят и снова поиск`() = runTest(dispatcher) {
         own("Рыба", 120)
         val vm = screen()
 
@@ -167,7 +167,7 @@ class ChosenFoodTest {
     }
 
     @Test
-    fun `подсказка «обычно» — тоже два тапа, второй записывает обычную порцию`() = runTest(dispatcher) {
+    fun `подсказка «обычно» — тоже два тапа и второй записывает обычную порцию`() = runTest(dispatcher) {
         own("Кешью", 600)
         val vm = screen()
         val cashew = typed(vm, "кешью").named("Кешью").candidate!!.copy(servingG = 12)

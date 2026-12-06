@@ -166,7 +166,7 @@ class JsonParsingTest {
 
     /** Клетчатка уходит в тот же блок, что и БЖУ; неизвестная — ключа нет вовсе. */
     @Test
-    fun `клетчатка вклада уходит полем fiber100, а неизвестная не уходит`() {
+    fun `клетчатка вклада уходит полем fiber100 а неизвестная не уходит`() {
         val known = contributionsJson(
             listOf(
                 ContributionEntity(

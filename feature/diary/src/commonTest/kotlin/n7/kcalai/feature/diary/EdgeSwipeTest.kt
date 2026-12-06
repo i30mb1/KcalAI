@@ -8,7 +8,7 @@ import kotlin.test.assertTrue
 class EdgeSwipeTest {
 
     @Test
-    fun `палец у края — это системный жест, а не листание`() {
+    fun `палец у края — системный жест а не листание`() {
         assertTrue(startsAtEdge(x = 5f, width = 1080, left = 80, right = 80))
         assertTrue(startsAtEdge(x = 1075f, width = 1080, left = 80, right = 80))
         assertFalse(startsAtEdge(x = 540f, width = 1080, left = 80, right = 80))

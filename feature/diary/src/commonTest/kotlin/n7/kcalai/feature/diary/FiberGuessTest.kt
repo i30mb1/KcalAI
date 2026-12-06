@@ -10,14 +10,14 @@ import kotlin.test.assertEquals
 class FiberGuessTest {
 
     @Test
-    fun `подсказка — граммы справочника под тильдой, без неё — прочерк «неизвестно»`() {
+    fun `подсказка — граммы справочника под тильдой а без неё прочерк «неизвестно»`() {
         assertEquals("~7,5", fiberPlaceholder(750))
         assertEquals("~3", fiberPlaceholder(300))
         assertEquals("–", fiberPlaceholder(null))
     }
 
     @Test
-    fun `тап по пустому полю вписывает подсказку, по заполненному — ничего`() {
+    fun `тап по пустому полю вписывает подсказку а по заполненному ничего`() {
         assertEquals("7,5", fiberOnTap(value = "", hint = 750))
         assertEquals(null, fiberOnTap(value = "2", hint = 750))
         assertEquals(null, fiberOnTap(value = "", hint = null))

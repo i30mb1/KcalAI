@@ -48,7 +48,7 @@ class ServerOutboxTest {
     }
 
     @Test
-    fun `сервер не принял ничего — недоступен, отказ помнится`() = runTest {
+    fun `сервер не принял ничего — недоступен и отказ помнится`() = runTest {
         dao.insert(product("1"))
         memory.remember(OutboxCount(0, 1))
         accepts = false
@@ -100,7 +100,8 @@ class ServerOutboxTest {
         override suspend fun pendingCount(): Int = rows.count { it.sentAt == null }
 
         override suspend fun markSent(ids: List<Long>, sentAt: Long) {
-            rows.replaceAll { if (it.id in ids) it.copy(sentAt = sentAt) else it }
+            // Не `replaceAll`: на Kotlin/Native он экспериментальный, а подменить строки можно и так.
+            rows.forEachIndexed { index, row -> if (row.id in ids) rows[index] = row.copy(sentAt = sentAt) }
         }
     }
 }

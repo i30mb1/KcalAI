@@ -124,7 +124,7 @@ class MascotRoutinesTest {
 
     /** Не только тем, кто открывает дневник с компьютера: без вопроса шаги не найти — плашки без доступа нет. */
     @Test
-    fun `шаги предлагают всем, у кого есть шагомер`() = runTest {
+    fun `шаги предлагают всем у кого есть шагомер`() = runTest {
         eat(now - 1.days)
 
         routines().offerSteps(available = true)
@@ -179,7 +179,7 @@ class MascotRoutinesTest {
 
     /** Выбранная дорожка подключилась — Зёрнышко называет её; обрыв и новое подключение той же — без повторов. */
     @Test
-    fun `подключилась дорожка — Зёрнышко называет её по имени, один раз`() = runTest {
+    fun `подключилась дорожка — Зёрнышко называет её по имени и только раз`() = runTest {
         eat(now - 1.days)
         val live = MutableStateFlow<TreadmillSample?>(null)
         val chosen = MutableStateFlow<String?>("Umay-TM-F2AF")
@@ -259,7 +259,7 @@ class MascotRoutinesTest {
     }
 
     @Test
-    fun `о взятой цели — раз в день, дальше про прогулки молчат`() = runTest {
+    fun `о взятой цели — раз в день и дальше про прогулки молчат`() = runTest {
         eat(now - 1.days)
         mascots.upsertProfile(MascotProfileEntity(stepsGoal = 1_000))
         mascots.insert(
@@ -277,7 +277,7 @@ class MascotRoutinesTest {
     }
 
     @Test
-    fun `пока прогулка идёт, о ней молчат`() = runTest {
+    fun `пока прогулка идёт о ней молчат`() = runTest {
         eat(now - 1.days)
         walks.record(TreadmillSample(speedKmh = 4.0, distanceM = 2_140, kcal = 90, elapsedS = 1_920), (now - 10.seconds).toEpochMilliseconds())
 

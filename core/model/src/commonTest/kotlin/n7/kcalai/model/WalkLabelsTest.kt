@@ -20,7 +20,7 @@ class WalkLabelsTest {
     }
 
     @Test
-    fun `путь — километры с сотыми, темп — с десятой`() {
+    fun `путь — километры с сотыми а темп с десятой`() {
         assertEquals("2,14 км", kmLabel(2_140))
         assertEquals("0,05 км", kmLabel(50))
         assertEquals("4,0 км/ч", speedLabel(4.0))
@@ -28,7 +28,7 @@ class WalkLabelsTest {
     }
 
     @Test
-    fun `сколько шли — минуты, после часа — часы и минуты, на ходу — секунды`() {
+    fun `сколько шли — минуты после часа часы и минуты а на ходу секунды`() {
         assertEquals("32 мин", durationLabel(32 * 60 + 40))
         assertEquals("1 ч 05 мин", durationLabel(65 * 60))
         assertEquals("32:07", timerLabel(32 * 60 + 7))

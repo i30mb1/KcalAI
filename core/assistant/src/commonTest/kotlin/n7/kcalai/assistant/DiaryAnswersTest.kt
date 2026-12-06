@@ -87,7 +87,7 @@ class DiaryAnswersTest {
     }
 
     @Test
-    fun `цель перебрана — так и сказано, без минуса`() = runTest {
+    fun `цель перебрана — так и сказано без минуса`() = runTest {
         entries[today] = listOf(entry(today, 2_300))
         currentGoal = DailyGoalEntity(fromDateEpochDay = 0, kcal = 2_000, prot = 120, fat = 70, carb = 220)
 

@@ -59,7 +59,7 @@ class SeveralFoodsTest {
     }
 
     @Test
-    fun `отправили раньше, чем нашлось, — записываются всё равно все`() = runTest(dispatcher) {
+    fun `отправили раньше чем нашлось — записываются всё равно все`() = runTest(dispatcher) {
         val vm = screen()
         vm.type("гречка 200, курица 150")
         vm.onSubmit()
@@ -82,7 +82,7 @@ class SeveralFoodsTest {
     }
 
     @Test
-    fun `тап по чипсу записывает один, остальные ждут`() = runTest(dispatcher) {
+    fun `тап по чипсу записывает один — остальные ждут`() = runTest(dispatcher) {
         val vm = screen()
         vm.type("гречка 200, курица 150")
         advanceUntilIdle()

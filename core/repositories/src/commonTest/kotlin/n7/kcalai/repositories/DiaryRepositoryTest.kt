@@ -288,7 +288,7 @@ class DiaryRepositoryTest {
      * записях оно же. Пустое — снова как было: сокращённое из названия.
      */
     @Test
-    fun `короткое имя — у всех записей продукта, прошлых и следующих`() = runBlocking {
+    fun `короткое имя — у всех записей продукта прошлых и следующих`() = runBlocking {
         val cashew = FoodCandidate(FoodRef.Barcode("4600000000000"), "Кешью жареный солёный Global Village 150 г", Nutriments(600, 1800, 4800, 2600), servingG = 30)
         repository.add(cashew, grams = 30, meal = MealType.SNACK, date = TODAY - 2, source = EntrySource.TEXT, now = 1)
         add(grams = 200, date = TODAY - 2)
@@ -309,7 +309,7 @@ class DiaryRepositoryTest {
 
     /** Короткое имя, пришедшее с продуктом (своё при заведении или с сервера), ложится в запись; своё, данное в ленте, важнее. */
     @Test
-    fun `короткое имя продукта — в записи, а данное в ленте — важнее`() = runBlocking {
+    fun `короткое имя продукта — в записи а данное в ленте важнее`() = runBlocking {
         val milk = FoodCandidate(FoodRef.Barcode("4600699500001"), "Молоко Простоквашино ультрапастеризованное 3,2%", Nutriments(59, 290, 320, 470), servingG = 250, shortName = "Молоко Простоквашино")
         repository.add(milk, grams = 250, meal = MealType.BREAKFAST, date = TODAY, source = EntrySource.TEXT, now = 1)
         assertEquals("Молоко Простоквашино", diaryDao.since(TODAY).single().shortName)
@@ -325,7 +325,7 @@ class DiaryRepositoryTest {
      * оно ещё и запоминается. Стёртое — не вклад: «нет имени» серверу не нужно. Генерику отправлять некуда.
      */
     @Test
-    fun `короткое имя товара с кодом уходит вкладом, свой продукт его запоминает`() = runBlocking {
+    fun `короткое имя товара с кодом уходит вкладом и свой продукт его запоминает`() = runBlocking {
         val cashew = FoodCandidate(FoodRef.Barcode("4600000000000"), "Кешью жареный солёный Global Village 150 г", Nutriments(600, 1800, 4800, 2600, 300), servingG = 30)
         val ownId = userFoods.insert(UserFoodEntity(barcode = "4607001234567", name = "Псиллиум", kcal100 = 200, prot100 = 200, fat100 = 50, carb100 = 8500, createdAt = 0))
         val own = FoodCandidate(FoodRef.User(ownId), "Псиллиум", Nutriments(200, 200, 50, 8500), servingG = null)

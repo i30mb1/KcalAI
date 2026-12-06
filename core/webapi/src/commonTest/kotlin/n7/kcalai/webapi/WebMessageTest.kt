@@ -181,7 +181,7 @@ class WebMessageTest {
 
     /** Чтобы править продукт, странице нужны его цифры на 100 г — порция их не восстановит без округления. */
     @Test
-    fun `цифры на 100 г доходят до страницы, у блюда их нет`() {
+    fun `цифры на 100 г доходят до страницы а у блюда их нет`() {
         val pear = WebEntry(
             id = 13, name = "Груша", grams = 180, meal = MealType.SNACK, kcal = 85, protCg = 70, fatCg = 50, carbCg = 1_980,
             per100 = Nutriments(kcal100 = 47, prot100 = 40, fat100 = 30, carb100 = 1_100),

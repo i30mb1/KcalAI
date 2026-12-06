@@ -15,14 +15,14 @@ class DustTest {
     private val half = IntArray(8 * 4) { i -> if (i % 8 < 4) opaque else 0 }
 
     @Test
-    fun `крошки — только из закрашенного, по клетке на крошку`() {
+    fun `крошки — только из закрашенного по клетке на крошку`() {
         val crumbs = crumbsOf(half, width = 8, height = 4, cell = 2, random = Random(1))
         assertEquals(4, crumbs.size, "левая половина 4 x 4 при клетке 2 — четыре крошки")
         assertTrue(crumbs.all { it.x < 4f && it.color == opaque })
     }
 
     @Test
-    fun `в начале крошки на своих местах и видны, в конце погасли`() {
+    fun `в начале крошки на своих местах и видны а в конце погасли`() {
         val crumb = crumbsOf(half, 8, 4, 2, Random(1)).first()
         val start = crumb.at(0f)
         assertEquals(crumb.x, start.x)

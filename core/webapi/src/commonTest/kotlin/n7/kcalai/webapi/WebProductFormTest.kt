@@ -20,7 +20,7 @@ class WebProductFormTest {
     }
 
     @Test
-    fun `у продукта без своего короткого имени название — то, что в ленте`() {
+    fun `у продукта без своего короткого имени название то что в ленте`() {
         assertEquals("Гречка", WebProductForm.of(cashew.copy(name = "Гречка", full = null))?.name)
     }
 
@@ -36,14 +36,14 @@ class WebProductFormTest {
     }
 
     @Test
-    fun `поправили — правка с новыми цифрами, точка и запятая одинаково`() {
+    fun `поправили — правка с новыми цифрами а точка и запятая одинаково`() {
         val edit = WebProductForm("Кешью жареный", "590", "18.5", "47,5", "22").edit(cashew)
 
         assertEquals(ProductEdit.Changed(ToPhone.Correct(7, "Кешью жареный", Nutriments(590, 1_850, 4_750, 2_200))), edit)
     }
 
     @Test
-    fun `пустое, не число и невозможное — не записать`() {
+    fun `пустое не число и невозможное — не записать`() {
         val form = WebProductForm.of(cashew)!!
         assertEquals(ProductEdit.Wrong, form.copy(name = " ").edit(cashew))
         assertEquals(ProductEdit.Wrong, form.copy(kcal = "").edit(cashew))

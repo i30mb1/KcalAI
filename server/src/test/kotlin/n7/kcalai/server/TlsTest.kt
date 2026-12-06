@@ -44,7 +44,7 @@ class TlsTest {
 
     /** Порт 80 открыт в интернет ради проверки — данные по нему не ходят, только по https. */
     @Test
-    fun `на открытом http-порту — только проверка, остальное уводится на https`() = testApplication {
+    fun `на открытом http-порту — только проверка а остальное уводится на https`() = testApplication {
         val challenges = ConcurrentHashMap(mapOf("token-1" to "token-1.thumbprint"))
         application { kcalServer(db, dataDir, challenges = challenges, plainPublic = PlainPublic(port = 80, host = "93.84.96.193")) }
         val client = createClient { followRedirects = false }
@@ -57,7 +57,7 @@ class TlsTest {
     }
 
     @Test
-    fun `сертификата нет — его надо получить, хранилища для https пока нет`() {
+    fun `сертификата нет — его надо получить и хранилища для https пока нет`() {
         val store = CertStore(File(dataDir, "tls"))
 
         assertNull(store.keyStore())
@@ -66,7 +66,7 @@ class TlsTest {
 
     /** Сертификат живёт шесть дней — продлевается, когда осталось меньше половины. */
     @Test
-    fun `свежий сертификат держится, к концу срока — продлевается`() {
+    fun `свежий сертификат держится а к концу срока продлевается`() {
         val store = CertStore(File(dataDir, "tls"))
         val issued = Instant.parse("2026-11-11T00:00:00Z")
         writeSelfSigned(store, issued, issued.plus(Duration.ofHours(160)))

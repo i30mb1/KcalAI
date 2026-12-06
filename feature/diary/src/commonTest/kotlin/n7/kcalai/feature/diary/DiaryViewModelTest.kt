@@ -322,7 +322,7 @@ class DiaryViewModelTest {
 
     /** Удалил несколько подряд — одна реплика на всё, и «Вернуть» возвращает всё разом. */
     @Test
-    fun `удаления за пять минут — одна реплика, «Вернуть» возвращает всё`() = runTest(dispatcher) {
+    fun `удаления за пять минут — одна реплика и «Вернуть» возвращает всё`() = runTest(dispatcher) {
         val buckwheat = harness.addEntry("Гречка отварная", grams = 200, meal = n7.kcalai.model.MealType.LUNCH)
         val nuts = harness.addEntry("Орех", grams = 11, meal = n7.kcalai.model.MealType.LUNCH)
         val vm = screen()

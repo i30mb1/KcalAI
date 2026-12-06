@@ -11,7 +11,7 @@ import kotlin.test.assertTrue
 class ScanFlowTest {
 
     @Test
-    fun `подсказка внизу — поиск, ожидание доступа, наведение`() {
+    fun `подсказка внизу — поиск ожидание доступа и наведение`() {
         assertEquals("Ищу товар…", scanHint(searching = true, answered = true))
         assertEquals("Запрашиваем доступ к камере…", scanHint(searching = false, answered = false))
         assertEquals("Наведите на штрих-код", scanHint(searching = false, answered = true))
@@ -26,20 +26,20 @@ class ScanFlowTest {
 
     /** Отказ в камере — не тупик: внизу сразу ввод цифр. Пока не ответили — рано. */
     @Test
-    fun `без камеры — ввод цифр, но только после ответа`() {
+    fun `без камеры — ввод цифр но только после ответа`() {
         assertEquals(Bottom.Code(false), scanBottom(null, typingCode = false, answered = true, granted = false, searching = false))
         assertEquals(Bottom.Hint(false), scanBottom(null, typingCode = false, answered = false, granted = false, searching = false))
     }
 
     @Test
-    fun `с камерой — подсказка, а по кнопке — ввод цифр`() {
+    fun `с камерой — подсказка а по кнопке ввод цифр`() {
         assertEquals(Bottom.Hint(true), scanBottom(null, typingCode = false, answered = true, granted = true, searching = true))
         assertEquals(Bottom.Code(true), scanBottom(null, typingCode = true, answered = true, granted = true, searching = true))
     }
 
     /** Камера читает код десятки раз подряд, а набранный руками в ту же секунду — всё ещё один товар. */
     @Test
-    fun `код уходит наружу один раз — и с камеры, и с клавиатуры`() {
+    fun `код уходит наружу один раз — и с камеры и с клавиатуры`() {
         val scanned = mutableListOf<String>()
         val router = BarcodeRouter { scanned += it }
 
@@ -60,7 +60,7 @@ class ScanFlowTest {
     }
 
     @Test
-    fun `в карточке код с камеры встаёт в её поле, а не уходит наружу`() {
+    fun `в карточке код с камеры встаёт в её поле а не уходит наружу`() {
         val scanned = mutableListOf<String>()
         val card = ScanState(null)
 

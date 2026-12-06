@@ -17,7 +17,7 @@ class Migration18To19Test {
     fun close() = connection.close()
 
     @Test
-    fun `состав записей на месте, ничего не убрано`() {
+    fun `состав записей на месте и ничего не убрано`() {
         createSqlOf(18).forEach(connection::execSQL)
         connection.execSQL(
             "INSERT INTO diary_entry (dateEpochDay, meal, displayName, grams, kcal100, prot100, fat100, " +

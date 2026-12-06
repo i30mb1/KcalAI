@@ -56,7 +56,7 @@ class LocalNetworkTest {
     private fun said(topic: Topic) = harness.mascotDao.messages.value.filter { it.topic == topic.name }
 
     @Test
-    fun `адрес без разрешения — сначала окно, адрес после «разрешить»`() = runTest(dispatcher) {
+    fun `адрес без разрешения — сначала окно и адрес после «разрешить»`() = runTest(dispatcher) {
         harness.addEntry("Гречка отварная", grams = 200, meal = MealType.BREAKFAST, daysAgo = 1)
         peers.allowed = false
         val vm = screen()
@@ -78,7 +78,7 @@ class LocalNetworkTest {
     }
 
     @Test
-    fun `отказал — Зёрнышко говорит, где разрешить, адреса нет`() = runTest(dispatcher) {
+    fun `отказал — Зёрнышко говорит где разрешить и адреса нет`() = runTest(dispatcher) {
         harness.addEntry("Гречка отварная", grams = 200, meal = MealType.BREAKFAST, daysAgo = 1)
         peers.allowed = false
         val vm = screen()
@@ -93,7 +93,7 @@ class LocalNetworkTest {
     }
 
     @Test
-    fun `«да» на предложение страницы без разрешения — окно, потом адрес`() = runTest(dispatcher) {
+    fun `«да» на предложение страницы без разрешения — окно потом адрес`() = runTest(dispatcher) {
         harness.addEntry("Гречка отварная", grams = 200, meal = MealType.BREAKFAST, daysAgo = 1)
         peers.allowed = false
         val vm = screen()
@@ -127,7 +127,7 @@ class LocalNetworkTest {
 
     /** Без домашней сети соседей не видно вовсе — поэтому обмен предлагает Зёрнышко, а «да» открывает окно. */
     @Test
-    fun `сети нет — Зёрнышко предлагает обмен с соседом, «да» — окно разрешения`() = runTest(dispatcher) {
+    fun `сети нет — Зёрнышко предлагает обмен с соседом и «да» открывает окно разрешения`() = runTest(dispatcher) {
         harness.addEntry("Гречка отварная", grams = 200, meal = MealType.BREAKFAST, daysAgo = 1)
         harness.mascotDao.upsertProfile(MascotProfileEntity(name = "Женя", nameAsked = true))
         peers.allowed = false

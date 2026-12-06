@@ -25,7 +25,7 @@ class Migration9To10Test {
     fun close() = connection.close()
 
     @Test
-    fun `очередь вкладов на месте, клетчатка у неё неизвестна, таблица совпадает со схемой версии 10`() {
+    fun `очередь вкладов на месте с неизвестной клетчаткой — таблица совпадает со схемой версии 10`() {
         createSqlOf(9).forEach(connection::execSQL)
         connection.execSQL(
             "INSERT INTO contribution (gtin, name, kcal100, prot100, fat100, carb100, servingG, createdAt, sentAt) " +

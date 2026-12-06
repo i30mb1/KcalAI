@@ -66,7 +66,7 @@ class PageAddressTest {
     }
 
     @Test
-    fun `пока сервер поднят — адрес есть, ушёл экран — адреса нет`() = runTest {
+    fun `пока сервер поднят адрес есть — ушёл экран и адреса нет`() = runTest {
         val lan = NearbyPeersOverLan(Discovery("192.168.1.5"), OfferReceiver(NoOffers), myName = MutableStateFlow("Женя"), scope = lanScope)
 
         // Сокет настоящий: ждём его на настоящих потоках, а не на виртуальном времени теста.
@@ -111,7 +111,7 @@ class PageAddressTest {
      * открывают и без него, а после «Не скажу» Яйцо имя больше не спрашивает.
      */
     @Test
-    fun `без имени страница поднимается, но себя соседям не объявляет`() = runTest {
+    fun `без имени страница поднимается но себя соседям не объявляет`() = runTest {
         val discovery = Discovery("192.168.1.5")
         val lan = NearbyPeersOverLan(discovery, OfferReceiver(NoOffers), myName = MutableStateFlow(null), scope = lanScope)
 
@@ -129,7 +129,7 @@ class PageAddressTest {
      * оно вставало бы на каждом запуске. Поэтому до разрешения ни объявления, ни поиска; сервер страницы — есть.
      */
     @Test
-    fun `без разрешения на домашнюю сеть соседей не ищут, после разрешения — ищут`() = runTest {
+    fun `без разрешения на домашнюю сеть соседей не ищут а после разрешения ищут`() = runTest {
         val discovery = Discovery("192.168.1.5").apply { allowed = false }
         val lan = NearbyPeersOverLan(discovery, OfferReceiver(NoOffers), myName = MutableStateFlow("Женя"), scope = lanScope)
 
@@ -179,7 +179,7 @@ class PageAddressTest {
      * и ест батарею. Страница дневника при этом работает.
      */
     @Test
-    fun `соседи выключены — страница есть, а ни объявления, ни поиска нет`() = runTest {
+    fun `соседи выключены — страница есть а ни объявления ни поиска нет`() = runTest {
         val discovery = Discovery("192.168.1.5")
         val lan = NearbyPeersOverLan(
             discovery,

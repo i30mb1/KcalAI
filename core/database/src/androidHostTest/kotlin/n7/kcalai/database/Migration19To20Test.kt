@@ -17,7 +17,7 @@ class Migration19To20Test {
     fun close() = connection.close()
 
     @Test
-    fun `записи на месте, своего короткого имени ни у кого нет`() {
+    fun `записи на месте — своего короткого имени ни у кого нет`() {
         createSqlOf(19).forEach(connection::execSQL)
         connection.execSQL(
             "INSERT INTO diary_entry (dateEpochDay, meal, displayName, grams, kcal100, prot100, fat100, " +

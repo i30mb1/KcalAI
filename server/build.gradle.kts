@@ -1,6 +1,7 @@
 plugins {
     kotlin("jvm") version "2.3.21"
     application
+    id("n7.kcalai.test-names")
 }
 
 repositories { mavenCentral() }

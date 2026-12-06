@@ -52,7 +52,7 @@ class ScannedFiberTest {
     }
 
     @Test
-    fun `повторный скан из кэша подсказывает клетчатку так же, а в кэше её нет`() = runTest(dispatcher) {
+    fun `повторный скан из кэша подсказывает клетчатку так же а в кэше её нет`() = runTest(dispatcher) {
         food.byBarcode(GTIN)
 
         val again = food.byBarcode(GTIN) as BarcodeLookup.Found

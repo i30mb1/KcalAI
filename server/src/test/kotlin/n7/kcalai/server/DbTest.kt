@@ -15,7 +15,7 @@ class DbTest {
     }
 
     @Test
-    fun `товар находится после записи, повторная запись обновляет`() {
+    fun `товар находится после записи — повторная запись обновляет`() {
         db.upsertProduct(milk, now = 1)
         db.upsertProduct(milk.copy(name = "Молоко 3,2% пастеризованное"), now = 2)
 
@@ -23,7 +23,7 @@ class DbTest {
     }
 
     @Test
-    fun `вклады копятся все, повтор того же GTIN — ещё один голос`() {
+    fun `вклады копятся все и повтор того же GTIN — ещё один голос`() {
         val vote = Contribution(milk.gtin, milk.name, milk.nutriments, 250, createdAt = 10)
         db.insertContribution(vote, receivedAt = 100)
         db.insertContribution(vote, receivedAt = 101)

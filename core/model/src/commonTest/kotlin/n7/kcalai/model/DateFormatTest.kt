@@ -26,7 +26,7 @@ class DateFormatTest {
 
     /** Неделя над столбиками — датами: листая прошлое, видно, какая это неделя. */
     @Test
-    fun `неделя — диапазоном дат, месяц один раз`() {
+    fun `неделя — диапазоном дат и месяц один раз`() {
         assertEquals("16–22 нояб", formatWeekRange(LocalDate(2026, 11, 16), LocalDate(2026, 11, 22)))
         assertEquals("27 окт – 2 нояб", formatWeekRange(LocalDate(2025, 10, 27), LocalDate(2025, 11, 2)))
     }

@@ -15,7 +15,7 @@ class StepTickerTest {
     }
 
     @Test
-    fun `отстали от итога — догоняют быстрее темпа, но не прыжком`() {
+    fun `отстали от итога — догоняют быстрее темпа но не прыжком`() {
         val shown = stepsShown(shown = 1_000.0, target = 1_030, sinceTargetMs = 0, stepsPerSecond = 2.0, frameMs = 16)
         assertTrue(shown > 1_000.0 && shown < 1_005.0, "$shown")
     }
@@ -32,7 +32,7 @@ class StepTickerTest {
     }
 
     @Test
-    fun `назад не отматывают — ждут, пока итог догонит`() {
+    fun `назад не отматывают — ждут пока итог догонит`() {
         assertEquals(1_004.0, stepsShown(shown = 1_004.0, target = 1_002, sinceTargetMs = 0, stepsPerSecond = 2.0, frameMs = 16))
     }
 

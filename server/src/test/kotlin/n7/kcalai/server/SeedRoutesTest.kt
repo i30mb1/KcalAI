@@ -31,7 +31,7 @@ class SeedRoutesTest {
     }
 
     @Test
-    fun `манифест описывает файл, файл отдаётся целиком`() = app {
+    fun `манифест описывает файл и файл отдаётся целиком`() = app {
         val seed = File(dataDir, "seed").apply { mkdirs() }
         val bytes = byteArrayOf(1, 2, 3, 4)
         File(seed, "seed.db").writeBytes(bytes)

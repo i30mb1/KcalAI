@@ -42,7 +42,7 @@ class DishTest {
         }
 
     @Test
-    fun `тап по цифрам пузырька открывает название блюда, у одного продукта — нет`() = runTest(dispatcher) {
+    fun `тап по цифрам пузырька открывает название блюда а у одного продукта нет`() = runTest(dispatcher) {
         val buckwheat = harness.addEntry("Гречка", grams = 200, meal = MealType.LUNCH, minutesAgo = 20)
         val chicken = harness.addEntry("Куриная грудка", grams = 150, meal = MealType.LUNCH, minutesAgo = 19, kcal100 = 165)
         val vm = screen()
@@ -57,7 +57,7 @@ class DishTest {
     }
 
     @Test
-    fun `сохранённый пузырёк становится одной записью, и Яйцо подтверждает`() = runTest(dispatcher) {
+    fun `сохранённый пузырёк становится одной записью и Яйцо подтверждает`() = runTest(dispatcher) {
         val buckwheat = harness.addEntry("Гречка", grams = 200, meal = MealType.LUNCH, minutesAgo = 20)
         val chicken = harness.addEntry("Куриная грудка", grams = 150, meal = MealType.LUNCH, minutesAgo = 19, kcal100 = 165)
         val vm = screen()
@@ -93,7 +93,7 @@ class DishTest {
     }
 
     @Test
-    fun `поправленный состав пересчитывает запись, шит остаётся с ним`() = runTest(dispatcher) {
+    fun `поправленный состав пересчитывает запись — шит остаётся с ним`() = runTest(dispatcher) {
         val buckwheat = harness.addEntry("Гречка", grams = 200, meal = MealType.LUNCH, minutesAgo = 20)
         val chicken = harness.addEntry("Куриная грудка", grams = 150, meal = MealType.LUNCH, minutesAgo = 19, kcal100 = 165)
         val vm = screen()
@@ -135,7 +135,7 @@ class DishTest {
     }
 
     @Test
-    fun `тап по плашке блюда раскрывает его прямо в пузырьке, второй тап собирает`() = runTest(dispatcher) {
+    fun `тап по плашке блюда раскрывает его прямо в пузырьке а второй собирает`() = runTest(dispatcher) {
         val vm = screen()
         backgroundScope.launch { vm.opened.collect {} }
         val dish = savedDish(vm)
@@ -154,7 +154,7 @@ class DishTest {
     }
 
     @Test
-    fun `раскрытое собирается само через пять секунд, пока правят — ждёт`() = runTest(dispatcher) {
+    fun `раскрытое собирается само через пять секунд а пока правят ждёт`() = runTest(dispatcher) {
         val vm = screen()
         backgroundScope.launch { vm.opened.collect {} }
         val dish = savedDish(vm)
@@ -174,7 +174,7 @@ class DishTest {
     }
 
     @Test
-    fun `поправленный продукт пересчитывает только эту запись, рецепт прежний`() = runTest(dispatcher) {
+    fun `поправленный продукт пересчитывает только эту запись — рецепт прежний`() = runTest(dispatcher) {
         val vm = screen()
         backgroundScope.launch { vm.opened.collect {} }
         val dish = savedDish(vm)
@@ -191,7 +191,7 @@ class DishTest {
     }
 
     @Test
-    fun `убранный продукт остаётся зачёркнутым, тап возвращает`() = runTest(dispatcher) {
+    fun `убранный продукт остаётся зачёркнутым и тап возвращает`() = runTest(dispatcher) {
         val vm = screen()
         backgroundScope.launch { vm.opened.collect {} }
         val dish = savedDish(vm)
@@ -210,7 +210,7 @@ class DishTest {
     }
 
     @Test
-    fun `тап по карточке зачёркивает продукт и возвращает, последний не зачёркивается`() = runTest(dispatcher) {
+    fun `тап по карточке зачёркивает продукт и возвращает а последний не зачёркивается`() = runTest(dispatcher) {
         val vm = screen()
         backgroundScope.launch { vm.opened.collect {} }
         val dish = savedDish(vm)
@@ -262,7 +262,7 @@ class DishTest {
     }
 
     @Test
-    fun `«Расскажи» про блюда — Яйцо говорит, как завести`() = runTest(dispatcher) {
+    fun `«Расскажи» про блюда — Яйцо говорит как завести`() = runTest(dispatcher) {
         harness.mascotDao.insert(harness.message(n7.kcalai.model.Mascot.EGG, MascotQuestion.DISH.text).copy(topic = MascotQuestion.DISH.topic))
         val vm = screen()
 

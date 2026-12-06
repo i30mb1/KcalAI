@@ -50,7 +50,7 @@ class RepeatMealTest {
 
     /** Открыл приложение, чтобы записать еду, — Яйцо не перебивает вопросом в ту же секунду. */
     @Test
-    fun `«как вчера» — не сразу при открытии, а когда человек ничего не делает`() = runTest(dispatcher) {
+    fun `«как вчера» — не сразу при открытии а когда человек ничего не делает`() = runTest(dispatcher) {
         ate("Овсянка", 250, harness.today - 1, MealType.BREAKFAST)
         ate("Кофе", 200, harness.today - 1, MealType.BREAKFAST)
         val vm = harness.viewModel(dispatcher)
@@ -80,7 +80,7 @@ class RepeatMealTest {
     }
 
     @Test
-    fun `«да» записывает вчерашний приём в сегодня, «нет» — ничего`() = runTest(dispatcher) {
+    fun `«да» записывает вчерашний приём в сегодня а «нет» ничего`() = runTest(dispatcher) {
         val today = harness.today
         ate("Гречка", 200, today - 1)
         ate("Кефир", 250, today - 1)

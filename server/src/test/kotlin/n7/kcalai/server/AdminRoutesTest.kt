@@ -63,7 +63,7 @@ class AdminRoutesTest {
     }
 
     @Test
-    fun `в очереди — код, число голосов и последнее название`() = app {
+    fun `в очереди — код число голосов и последнее название`() = app {
         contribute("Молоко", kcal = 59, at = 1)
         contribute("Молоко 3,2%", kcal = 60, at = 2)
 
@@ -198,7 +198,7 @@ class AdminRoutesTest {
 
     /** Короткое имя — как клетчатка: видно в голосах, предлагается последнее присланное, публикуется и уходит телефону. */
     @Test
-    fun `короткое имя видно в карточке, публикуется и отдаётся телефону`() = app {
+    fun `короткое имя видно в карточке публикуется и отдаётся телефону`() = app {
         val milk = Nutriments(59, 290, 320, 470)
         db.insertContribution(Contribution(MILK, "Молоко Простоквашино 3,2% 0,95 л", milk, null, createdAt = 1, shortName = "Молоко Простоквашино"), receivedAt = 1)
         db.insertContribution(Contribution(MILK, "Молоко Простоквашино 3,2% 0,95 л", milk, null, createdAt = 2), receivedAt = 2)
@@ -238,7 +238,7 @@ class AdminRoutesTest {
     }
 
     @Test
-    fun `отклонённый код уходит из очереди и не публикуется, голоса остаются в истории`() = app {
+    fun `отклонённый код уходит из очереди и не публикуется а голоса остаются в истории`() = app {
         contribute("Мусор", kcal = 1)
 
         assertEquals(HttpStatusCode.OK, postJson("/admin/api/gtin/$MILK/reject").status)

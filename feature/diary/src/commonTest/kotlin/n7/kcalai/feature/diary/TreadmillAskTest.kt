@@ -8,7 +8,7 @@ import kotlin.test.assertTrue
 class TreadmillAskTest {
 
     @Test
-    fun `просьба о дорожке — словами, а не еда`() {
+    fun `просьба о дорожке — словами а не еда`() {
         listOf("дорожка", "Дорожку!", "беговая дорожка", "подключи дорожку").forEach {
             assertTrue(asksForTreadmill(it), it)
         }
@@ -18,7 +18,7 @@ class TreadmillAskTest {
     }
 
     @Test
-    fun `просьба о шагах телефона — словами, а не еда`() {
+    fun `просьба о шагах телефона — словами а не еда`() {
         listOf("шаги", "Шагомер", "считай шаги", "мои шаги?").forEach { assertTrue(asksForSteps(it), it) }
         listOf("гречка", "шаги до магазина", "").forEach { assertFalse(asksForSteps(it), it) }
     }

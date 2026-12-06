@@ -23,18 +23,18 @@ class EntryPortionTest {
     }
 
     @Test
-    fun `тот же вес — те же цифры, без накопленного округления`() {
+    fun `тот же вес — те же цифры без накопленного округления`() {
         assertEquals(buckwheat.totals, buckwheat.at(200))
     }
 
     @Test
-    fun `нечётная доля округляется до ближайшего, а не вниз`() {
+    fun `нечётная доля округляется до ближайшего а не вниз`() {
         // 220 ккал * 3 / 200 = 3,3 → 3; 4260 * 3 / 200 = 63,9 → 64.
         assertEquals(NutrimentTotals(kcal = 3, protCg = 13, fatCg = 3, carbCg = 64), buckwheat.at(3))
     }
 
     @Test
-    fun `шаг веса — по десять, но не ниже грамма и не выше предела`() {
+    fun `шаг веса — по десять но не ниже грамма и не выше предела`() {
         assertEquals(160, stepGrams(150, +10))
         assertEquals(140, stepGrams(150, -10))
         assertEquals(1, stepGrams(5, -10))

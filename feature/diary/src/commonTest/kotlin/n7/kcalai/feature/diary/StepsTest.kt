@@ -89,7 +89,7 @@ class StepsTest {
     private fun DiaryViewModel.steps(): FeedItem.Steps? = state.value.feed.filterIsInstance<FeedItem.Steps>().singleOrNull()
 
     @Test
-    fun `шаги дня — плашкой после записей, цель по умолчанию`() = runTest(dispatcher) {
+    fun `шаги дня — плашкой после записей и цель по умолчанию`() = runTest(dispatcher) {
         harness.addEntry("Овсянка", grams = 60, meal = MealType.BREAKFAST)
         val vm = screen()
 
@@ -214,7 +214,7 @@ class StepsTest {
     }
 
     @Test
-    fun `тап по плашке открывает цель шагов и рост, сохранение — в профиль`() = runTest(dispatcher) {
+    fun `тап по плашке открывает цель шагов и рост а сохранение идёт в профиль`() = runTest(dispatcher) {
         harness.mascotDao.upsertProfile(MascotProfileEntity(heightCm = 170))
         val vm = screen()
 
@@ -259,7 +259,7 @@ class StepsTest {
     }
 
     @Test
-    fun `на прошлом дне огонька нет, даже если идут`() = runTest(dispatcher) {
+    fun `на прошлом дне огонька нет даже если идут`() = runTest(dispatcher) {
         live.value = going
         val vm = screen()
 
@@ -271,7 +271,7 @@ class StepsTest {
 
     /** Шит шагов — пульт прогулки: откуда шаги, заходы на дорожку за сегодня и идущий сейчас. */
     @Test
-    fun `шит шагов — источники, заходы дня и идущий сейчас`() = runTest(dispatcher) {
+    fun `шит шагов — источники заходы дня и идущий сейчас`() = runTest(dispatcher) {
         val vm = screen()
         backgroundScope.launch { vm.stepsNow.collect {} }
         runCurrent()

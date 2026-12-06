@@ -39,7 +39,7 @@ class TreadmillFeedTest {
     }
 
     @Test
-    fun `дорожка отключилась — живых чисел нет, прогулка осталась`() = runBlocking {
+    fun `дорожка отключилась — живых чисел нет а прогулка осталась`() = runBlocking {
         feed.packet(hex("8625c8000000ec0900a000000000001a12000000"))
         feed.gone()
 

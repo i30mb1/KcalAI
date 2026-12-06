@@ -124,7 +124,7 @@ class ScanRoutesTest {
 
     /** Сервер открыт в интернет: кадр с телефона — сотни килобайт, а не десятки мегабайт. */
     @Test
-    fun `слишком большой кадр — 413, и сессии не остаётся`() = app {
+    fun `слишком большой кадр — 413 и сессии не остаётся`() = app {
         val response = upload("scan-huge", "x", ByteArray(8 * 1024 * 1024 + 1))
 
         assertEquals(HttpStatusCode.PayloadTooLarge, response.status)

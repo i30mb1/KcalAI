@@ -44,7 +44,7 @@ class StepsRepositoryTest {
     private suspend fun walk() = walks.record(TreadmillSample(speedKmh = 4.0, distanceM = 2_000, kcal = 80, elapsedS = 1_800), at(18, 30))
 
     @Test
-    fun `шаги телефона и дорожки складываются, а телефон на дорожке не считается дважды`() = runBlocking {
+    fun `шаги телефона и дорожки складываются а на дорожке не считаются дважды`() = runBlocking {
         walk()
         val day = StepsRepository(walks, pocket, zone, clock).day(today)
 
@@ -84,7 +84,7 @@ class StepsRepositoryTest {
     }
 
     @Test
-    fun `неделя шагов — по дням, вместе с телефоном`() = runBlocking {
+    fun `неделя шагов — по дням вместе с телефоном`() = runBlocking {
         walk()
         val week = StepsRepository(walks, pocket, zone, clock).observeWeek(today).first()
 

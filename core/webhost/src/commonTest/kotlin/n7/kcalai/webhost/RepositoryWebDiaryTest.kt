@@ -120,7 +120,7 @@ class RepositoryWebDiaryTest {
     )
 
     @Test
-    fun `подсказки — с калориями на свою порцию, без неопознанного`() = runTest {
+    fun `подсказки — с калориями на свою порцию без неопознанного`() = runTest {
         assertEquals(
             listOf(
                 WebSuggestion("Гречка отварная", 200),
@@ -131,7 +131,7 @@ class RepositoryWebDiaryTest {
     }
 
     @Test
-    fun `перечень — все его блюда, помеченные перечнем, и каждое записывается по номеру`() = runTest {
+    fun `перечень — все его блюда помеченные перечнем и каждое записывается по номеру`() = runTest {
         val found = web.suggest("гречка, ядрица, плюмбус")
 
         assertTrue(found.several)
@@ -143,7 +143,7 @@ class RepositoryWebDiaryTest {
     }
 
     @Test
-    fun `запись — та подсказка, что была на странице, с граммами со страницы`() = runTest {
+    fun `запись — та подсказка что была на странице и граммы оттуда же`() = runTest {
         web.suggest("гречка")
 
         web.add(query = "гречка", index = 1, grams = 80, day = today, meal = null)
@@ -157,7 +157,7 @@ class RepositoryWebDiaryTest {
     }
 
     @Test
-    fun `подсказки, которой не было, не записывают`() = runTest {
+    fun `подсказки которой не было не записывают`() = runTest {
         web.add(query = "гречка", index = 2, grams = 80, day = today, meal = null)
         web.add(query = "гречка", index = 7, grams = 80, day = today, meal = null)
 
@@ -166,7 +166,7 @@ class RepositoryWebDiaryTest {
 
     /** Своё блюдо уходит на страницу с составом — там оно раскрывается так же, как в приложении. */
     @Test
-    fun `блюдо — с составом, тап по продукту доходит до дневника`() = runTest {
+    fun `блюдо — с составом и тап по продукту доходит до дневника`() = runTest {
         val dish = diaryDao.insert(entry(day = today))
         dishParts[dish] = listOf(
             DishPart("Гречка", 200, Nutriments(110, 420, 110, 2_130)),
@@ -230,7 +230,7 @@ class RepositoryWebDiaryTest {
     }
 
     @Test
-    fun `имя со страницы — тому, кто его хранит`() = runTest {
+    fun `имя со страницы — тому кто его хранит`() = runTest {
         web.setName("Женя")
 
         assertEquals(listOf("Женя"), names)
@@ -250,7 +250,7 @@ class RepositoryWebDiaryTest {
 
     /** Прогулки — со временем по часам телефона, шаги дня — их сумма, реплики о них — в ленту дня. */
     @Test
-    fun `пакеты дорожки — прогулки дня, шаги и итог Зёрнышка`() = runTest {
+    fun `пакеты дорожки — прогулки дня шаги и итог Зёрнышка`() = runTest {
         walks.record(TreadmillSample(speedKmh = 4.0, distanceM = 2_140, kcal = 90, elapsedS = 1_920), clock.now().toEpochMilliseconds())
         said.value = listOf(WebSaid(1, Mascot.GRAIN, "Прогулка в копилке", minute = 9 * 60 + 5))
 
@@ -288,7 +288,7 @@ class RepositoryWebDiaryTest {
     }
 
     @Test
-    fun `длинный товар — в ленте коротким именем, полное — рядом`() = runTest {
+    fun `длинный товар — в ленте коротким именем а полное рядом`() = runTest {
         diaryDao.insert(
             entry(day = today).copy(displayName = "Кешью жареный солёный Global Village 150 г", foodRef = "barcode:4600000000000"),
         )
@@ -315,7 +315,7 @@ class RepositoryWebDiaryTest {
 
     /** Продукт правят со страницы так же, как в приложении: название и цифры на 100 г, клетчатка остаётся прежней. */
     @Test
-    fun `правка продукта со страницы — название и цифры на 100 г, клетчатка прежняя`() = runTest {
+    fun `правка продукта со страницы — название и цифры на 100 г а клетчатка прежняя`() = runTest {
         val id = diaryDao.insert(entry(day = today).copy(fiber100 = 280))
 
         web.correct(id, "Гречка ядрица отварная", Nutriments(kcal100 = 120, prot100 = 450, fat100 = 120, carb100 = 2_200))
@@ -329,7 +329,7 @@ class RepositoryWebDiaryTest {
 
     /** У блюда своих цифр на 100 г нет — оно складывается из продуктов, и правка продукта к нему не относится. */
     @Test
-    fun `у блюда нет цифр на 100 г, и правка продукта его не трогает`() = runTest {
+    fun `у блюда нет цифр на 100 г и правка продукта его не трогает`() = runTest {
         val dish = diaryDao.insert(entry(day = today))
         dishParts[dish] = listOf(DishPart("Гречка", 200, Nutriments(110, 420, 110, 2_130)))
 

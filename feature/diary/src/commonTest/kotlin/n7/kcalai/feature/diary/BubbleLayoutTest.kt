@@ -50,7 +50,7 @@ class BubbleLayoutTest {
     }
 
     @Test
-    fun `места в последней строке нет — кнопки строкой ниже, с зазором`() {
+    fun `места в последней строке нет — кнопки строкой ниже с зазором`() {
         val placed = footerPlacement(inline = false, lastLineTop = 40, lastLineBottom = 60, bodyHeight = 60, footerHeight = 32, gapPx = 6)
 
         assertEquals(FooterPlacement(textY = 0, footerY = 66, height = 98), placed)

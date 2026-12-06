@@ -64,7 +64,7 @@ class CommandChipTest {
     }
 
     @Test
-    fun `«шаги» — чипс, тап просит шагомер и чистит строку`() = runTest(dispatcher) {
+    fun `«шаги» — чипс чей тап просит шагомер и чистит строку`() = runTest(dispatcher) {
         val vm = screen()
 
         assertEquals(ComposerRow.Steps, typed(vm, "шаги"))
@@ -82,7 +82,7 @@ class CommandChipTest {
     }
 
     @Test
-    fun `«дорожка» — чипс подключить, тап ведёт к выбору дорожки`() = runTest(dispatcher) {
+    fun `«дорожка» — чипс подключить и тап ведёт к выбору`() = runTest(dispatcher) {
         val vm = screen()
 
         assertEquals(ComposerRow.Treadmill(change = false), typed(vm, "беговая дорожка"))
@@ -109,7 +109,7 @@ class CommandChipTest {
     }
 
     @Test
-    fun `слова про ходьбу — команда шагов, но не еда с ними`() {
+    fun `слова про ходьбу — команда шагов но не еда с ними`() {
         listOf("ходьба", "ходьбу", "записывай ходьбу", "считай ходьбу").forEach { assertTrue(asksForSteps(it), it) }
         listOf("ходьба до работы", "шаги до магазина").forEach { assertFalse(asksForSteps(it), it) }
     }

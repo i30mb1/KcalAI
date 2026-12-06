@@ -10,7 +10,7 @@ class ListPartsTest {
     private fun names(text: String) = listParts(text)?.map { it.name }
 
     @Test
-    fun `запятая, плюс и новая строка перечисляют`() {
+    fun `запятая плюс и новая строка перечисляют`() {
         assertEquals(listOf("гречка", "курица", "салат"), names("гречка 200, курица 150, салат"))
         assertEquals(listOf("гречка", "курица"), names("гречка + курица"))
         assertEquals(listOf("кофе", "сырок"), names("кофе плюс сырок"))
@@ -19,7 +19,7 @@ class ListPartsTest {
     }
 
     @Test
-    fun `«и» перечисляет, только когда у каждой части свой вес`() {
+    fun `«и» перечисляет только когда у каждой части свой вес`() {
         assertEquals(listOf("гречка", "курица"), names("гречка 200 и курица 150"))
         assertNull(listParts("хлеб с маслом и сыром"))
         assertNull(listParts("гречка и курица"))

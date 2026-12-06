@@ -128,7 +128,7 @@ class DiaryWebHostTest {
      * который понимает gzip, получает её — модели мира в 3–4 раза меньше. Тип файла остаётся своим.
      */
     @Test
-    fun `сжатую копию получает браузер, который понимает gzip`() = runTest(timeout = 20.seconds) {
+    fun `сжатую копию получает браузер который понимает gzip`() = runTest(timeout = 20.seconds) {
         served { port ->
             val glb = HttpClient(CIO).get("http://127.0.0.1:$port/walk/tiles.glb") { header(HttpHeaders.AcceptEncoding, "gzip, deflate, br") }
             assertEquals("gzip", glb.headers[HttpHeaders.ContentEncoding])
@@ -149,7 +149,7 @@ class DiaryWebHostTest {
 
     /** Крупные файлы лежат в приложении только сжатыми — оригинал занимал бы место зря: gzip понимает любой браузер. */
     @Test
-    fun `файл, лежащий только сжатым, отдаётся сжатым`() = runTest(timeout = 20.seconds) {
+    fun `файл лежащий только сжатым отдаётся сжатым`() = runTest(timeout = 20.seconds) {
         served { port ->
             val world = HttpClient(CIO).get("http://127.0.0.1:$port/walk/world.js")
 
@@ -191,7 +191,7 @@ class DiaryWebHostTest {
     }
 
     @Test
-    fun `новый браузер по сокету получает код, а просьба — его подпись`() = runTest(timeout = 20.seconds) {
+    fun `новый браузер по сокету получает код а просьба — его подпись`() = runTest(timeout = 20.seconds) {
         served { port ->
             var heard: ToPage? = null
             // CIO явно: движок по умолчанию в тестах — андроидный, а он сокетов не умеет.

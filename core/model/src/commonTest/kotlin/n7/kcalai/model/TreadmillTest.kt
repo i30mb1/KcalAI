@@ -13,7 +13,7 @@ class TreadmillTest {
     private val t0 = 1_795_000_000_000L
 
     @Test
-    fun `разбирает настоящий пакет Umay-TM — скорость, дистанция, ккал, время`() {
+    fun `разбирает настоящий пакет Umay-TM — скорость дистанция ккал и время`() {
         val d = parseTreadmillData(hex("8625c8000000ec0900a000000000001a12000000"))
         assertEquals(TreadmillSample(speedKmh = 2.0, distanceM = 2540, kcal = 160, elapsedS = 4634), d)
     }
@@ -25,7 +25,7 @@ class TreadmillTest {
     }
 
     @Test
-    fun `первый пакет заводит прогулку, начавшуюся elapsed секунд назад`() {
+    fun `первый пакет заводит прогулку начавшуюся elapsed секунд назад`() {
         val w = track(null, TreadmillSample(2.0, 2540, 160, 4634), t0)!!
         assertEquals(t0 - 4634_000, w.startedAt)
         assertEquals(2540, w.distanceM)
@@ -43,7 +43,7 @@ class TreadmillTest {
     }
 
     @Test
-    fun `шаги растут вместе с дистанцией, а не пересчитываются заново`() {
+    fun `шаги растут вместе с дистанцией а не пересчитываются заново`() {
         val first = track(null, TreadmillSample(2.0, 1000, 50, 1800), t0)!!
         val next = track(first, TreadmillSample(5.0, 1100, 55, 1872), t0 + 72_000)!!
         assertTrue(abs(next.steps - first.steps - 100 / strideMeters(5.0)) < 1)
@@ -74,14 +74,14 @@ class TreadmillTest {
     }
 
     @Test
-    fun `дорожку выключали и включали, пока нас не было — новая прогулка`() {
+    fun `дорожку выключали и включали пока нас не было — новая прогулка`() {
         val first = track(null, TreadmillSample(3.0, 500, 25, 600), t0)!!
         val next = track(first, TreadmillSample(3.0, 900, 45, 1000), t0 + 3_600_000)!!
         assertTrue(next.startedAt != first.startedAt)
     }
 
     @Test
-    fun `дорожка включена, но не запущена — прогулки нет`() {
+    fun `дорожка включена но не запущена — прогулки нет`() {
         assertNull(track(null, TreadmillSample(0.0, 0, 0, 0), t0))
     }
 
@@ -101,7 +101,7 @@ class TreadmillTest {
 
     /** Идут — темп с десятой, как на экране; дорожка стоит или едва трогается — не идут. */
     @Test
-    fun `темп пока идут — с десятой, стоят — нет`() {
+    fun `темп пока идут — с десятой а стоят нет`() {
         assertEquals(3.2, TreadmillSample(speedKmh = 3.24, distanceM = 0, kcal = 0, elapsedS = 0).walkingPace())
         assertNull(TreadmillSample(speedKmh = 0.3, distanceM = 0, kcal = 0, elapsedS = 0).walkingPace())
         assertNull(TreadmillSample(speedKmh = 0.0, distanceM = 0, kcal = 0, elapsedS = 0).walkingPace())

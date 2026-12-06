@@ -33,7 +33,7 @@ class TileSpeechTest {
 
     /** Клетчатка говорит то же, что по тапу в шапке приложения, — и про себя: «я клетчатка». */
     @Test
-    fun `клетчатка — та же фраза, что в приложении, и о себе`() {
+    fun `клетчатка — та же фраза что в приложении и о себе`() {
         val fiber = FiberTotal(cg = 600, unknown = 0)
 
         assertEquals(fiberSpeech(fiber, 28), tileSpeech(WebTile.FIBER, 600, 28, fiber, tap = 0).text)
@@ -42,7 +42,7 @@ class TileSpeechTest {
 
     /** Открыт прошлый день — «сегодня» было бы неправдой. */
     @Test
-    fun `в прошлом дне — «в тот день», а не «сегодня»`() {
+    fun `в прошлом дне — «в тот день» а не «сегодня»`() {
         val egg = tileSpeech(WebTile.PROTEIN, 3_500, 120, FiberTotal.ZERO, tap = 0, past = true).text
         val fiber = tileSpeech(WebTile.FIBER, 600, 25, FiberTotal(600, 0), tap = 0, past = true).text
 
@@ -51,7 +51,7 @@ class TileSpeechTest {
     }
 
     @Test
-    fun `тапают снова — другая фраза, по кругу`() {
+    fun `тапают снова — другая фраза по кругу`() {
         WebTile.entries.forEach { tile ->
             val said = (0 until TILE_LINES).map { tileSpeech(tile, 1_000, 50, FiberTotal(1_000, 0), it).text }
             assertEquals(TILE_LINES, said.toSet().size, "$tile повторяется")

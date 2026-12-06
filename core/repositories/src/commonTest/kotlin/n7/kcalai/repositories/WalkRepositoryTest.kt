@@ -55,14 +55,14 @@ class WalkRepositoryTest {
     }
 
     @Test
-    fun `прогулка относится к дню, в который началась`() = runBlocking {
+    fun `прогулка относится к дню в который началась`() = runBlocking {
         repository.record(TreadmillSample(3.0, 2000, 80, 1800), at(26, 0, 10))
 
         assertEquals(1, repository.observeDay(today).first().size)
     }
 
     @Test
-    fun `неделя шагов — семь дней, пустой день ноль`() = runBlocking {
+    fun `неделя шагов — семь дней и пустой день ноль`() = runBlocking {
         repository.record(TreadmillSample(3.0, 1000, 40, 900), at(22, 9))
         repository.record(TreadmillSample(3.0, 1000, 40, 900), at(25, 9))
 
@@ -73,7 +73,7 @@ class WalkRepositoryTest {
     }
 
     @Test
-    fun `рассказанная прогулка остаётся рассказанной, пока идёт дальше`() = runBlocking {
+    fun `рассказанная прогулка остаётся рассказанной пока идёт дальше`() = runBlocking {
         repository.record(TreadmillSample(3.0, 1000, 40, 900), at(25, 9))
         val walk = repository.observeLast().first()!!
         repository.markTold(walk, at(25, 9, 20))

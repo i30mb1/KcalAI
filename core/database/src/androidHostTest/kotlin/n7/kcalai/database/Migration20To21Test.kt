@@ -17,7 +17,7 @@ class Migration20To21Test {
     fun close() = connection.close()
 
     @Test
-    fun `продукты и вклады на месте, короткого имени ни у кого нет`() {
+    fun `продукты и вклады на месте — короткого имени ни у кого нет`() {
         createSqlOf(20).forEach(connection::execSQL)
         connection.execSQL(
             "INSERT INTO user_food (barcode, name, kcal100, prot100, fat100, carb100, servingG, createdAt, fiber100) " +

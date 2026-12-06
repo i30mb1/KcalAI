@@ -82,7 +82,7 @@ class BrowserTest {
     }
 
     @Test
-    fun `пустить — один раз, второй тап ответ не меняет`() = runTest(dispatcher) {
+    fun `пустить — один раз и второй тап ответ не меняет`() = runTest(dispatcher) {
         val id = asks()
         val vm = screen()
 
@@ -97,7 +97,7 @@ class BrowserTest {
 
     /** Отвеченная просьба — уже просто переписка: корзинка убирает её из ленты, а доступ браузера не трогает. */
     @Test
-    fun `отвеченную просьбу браузера убирает корзинка, доступ остаётся`() = runTest(dispatcher) {
+    fun `отвеченную просьбу браузера убирает корзинка — доступ остаётся`() = runTest(dispatcher) {
         val id = asks()
         val vm = screen()
         vm.onAnswerBrowser(id, yes = true)
@@ -173,7 +173,7 @@ class BrowserTest {
 
     /** Набрал «адрес» — над строкой чипс Зёрнышка: видно, что сейчас будет, и тап называет адрес. */
     @Test
-    fun `на «адрес» в строке — чипс страницы, тап по нему называет адрес`() = runTest(dispatcher) {
+    fun `на «адрес» в строке — чипс страницы и тап по нему называет адрес`() = runTest(dispatcher) {
         harness.addEntry("Гречка отварная", grams = 200, meal = MealType.BREAKFAST, daysAgo = 1)
         val vm = screen()
 
@@ -192,7 +192,7 @@ class BrowserTest {
 
     /** Функцию предлагают, а не навязывают: сначала вопрос «рассказать?», адреса без «да» нет. */
     @Test
-    fun `о странице Зёрнышко само только предлагает — вопросом, один раз`() = runTest(dispatcher) {
+    fun `о странице Зёрнышко само только предлагает — вопросом и один раз`() = runTest(dispatcher) {
         harness.addEntry("Гречка отварная", grams = 200, meal = MealType.BREAKFAST, daysAgo = 1)
 
         screen()
@@ -227,7 +227,7 @@ class BrowserTest {
 
     /** Ссылку удобно скинуть себе в мессенджер и открыть на компьютере: у адреса — «Поделиться». */
     @Test
-    fun `у адреса страницы — ссылка, которой можно поделиться`() = runTest(dispatcher) {
+    fun `у адреса страницы — ссылка которой можно поделиться`() = runTest(dispatcher) {
         harness.addEntry("Гречка отварная", grams = 200, meal = MealType.BREAKFAST, daysAgo = 1)
         val vm = agreed()
 
@@ -238,7 +238,7 @@ class BrowserTest {
 
     /** Адрес потом ищут: удалишь — и забудешь, как открыть дневник с компьютера. Корзинки у него нет. */
     @Test
-    fun `адрес страницы не удаляется — ни корзинкой, ни в логике`() = runTest(dispatcher) {
+    fun `адрес страницы не удаляется — ни корзинкой ни в логике`() = runTest(dispatcher) {
         harness.addEntry("Гречка отварная", grams = 200, meal = MealType.BREAKFAST, daysAgo = 1)
         val vm = agreed()
         val address = vm.state.value.feed.filterIsInstance<FeedItem.Said>().single { PAGE in it.text }
@@ -252,7 +252,7 @@ class BrowserTest {
 
     /** Знакомство учит, как вернуть адрес: иначе его не найти, когда он понадобится. */
     @Test
-    fun `знакомство со страницей говорит, как спросить адрес снова`() = runTest(dispatcher) {
+    fun `знакомство со страницей говорит как спросить адрес снова`() = runTest(dispatcher) {
         harness.addEntry("Гречка отварная", grams = 200, meal = MealType.BREAKFAST, daysAgo = 1)
 
         agreed()
@@ -263,7 +263,7 @@ class BrowserTest {
 
     /** Адреса нет — телефон не в Wi-Fi. Это не еда, и «не нашлось» тут сбивает с толку: Зёрнышко объясняет. */
     @Test
-    fun `адреса нет — Зёрнышко объясняет, что сделать`() = runTest(dispatcher) {
+    fun `адреса нет — Зёрнышко объясняет что сделать`() = runTest(dispatcher) {
         harness.addEntry("Гречка отварная", grams = 200, meal = MealType.BREAKFAST, daysAgo = 1)
         val vm = harness.viewModel(dispatcher, browsers = Browsers(requests, online), peers = NoWifi()).also { vm ->
             backgroundScope.launch { vm.state.collect {} }
@@ -284,7 +284,7 @@ class BrowserTest {
     }
 
     @Test
-    fun `просьбы о странице — словами, а не еда`() {
+    fun `просьбы о странице — словами а не еда`() {
         listOf("компьютер", "Ноутбук", "с компьютера", "адрес?", "сайт", "браузер").forEach {
             assertTrue(asksForPage(it), it)
         }

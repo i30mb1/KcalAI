@@ -135,7 +135,7 @@ class MascotBrainTest {
     }
 
     @Test
-    fun `итог прошлой недели — Масло на запись новой недели, один раз`() = runTest {
+    fun `итог прошлой недели — Масло на запись новой недели и только раз`() = runTest {
         known()
         goals.upsert(DailyGoalEntity(fromDateEpochDay = 0, kcal = 220, prot = 10, fat = 5, carb = 40))
         eat("Гречка", Instant.parse("2026-11-02T13:00:00Z"))
@@ -185,7 +185,7 @@ class MascotBrainTest {
 
     /** Цель шагов — праздник без сообщения: персонажи подпрыгивают, раз в день, а лента не растёт. */
     @Test
-    fun `за цель шагов подпрыгивают раз в день, без сообщения`() = runTest {
+    fun `за цель шагов подпрыгивают раз в день без сообщения`() = runTest {
         started()
         val brain = brain()
 
@@ -209,7 +209,7 @@ class MascotBrainTest {
     }
 
     @Test
-    fun `итог недели и серия в один шаг не звучат — сначала итог, серия на следующий`() = runTest {
+    fun `итог недели и серия в один шаг не звучат — сначала итог и серия на следующий`() = runTest {
         known()
         // суббота и воскресенье: за неделю два дня, а с понедельником — третий подряд
         eat("Гречка", Instant.parse("2026-11-07T13:00:00Z"))
@@ -680,7 +680,7 @@ class MascotBrainTest {
 
     /** Рост, названный помощнику цели, второй раз не спрашивают: по нему же меряется шаг. */
     @Test
-    fun `рост из помощника цели запоминается, цель шагов не трогается`() = runTest {
+    fun `рост из помощника цели запоминается — цель шагов не трогается`() = runTest {
         brain().setSteps(goal = 6_000, heightCm = 170)
 
         brain().setHeight(158)
@@ -700,7 +700,7 @@ class MascotBrainTest {
 
     /** Итог прогулки по дорожке — одной репликой Зёрнышка в ленте: сколько прошли и сколько до цели. */
     @Test
-    fun `после прогулки Зёрнышко пишет в ленту, сколько прошли`() = runTest {
+    fun `после прогулки Зёрнышко пишет в ленту сколько прошли`() = runTest {
         started()
         val walk = Walk(startedAt = 0, seenAt = 0, distanceM = 2140, kcal = 90, elapsedS = 32 * 60, steps = 3242.4, topSpeedKmh = 4.5)
 
@@ -726,7 +726,7 @@ class MascotBrainTest {
 
     /** Функцию предлагают, а не навязывают: сначала — что она даёт и «рассказать?», без адреса. */
     @Test
-    fun `дневник с компьютера Зёрнышко предлагает вопросом, без инструкции`() = runTest {
+    fun `дневник с компьютера Зёрнышко предлагает вопросом без инструкции`() = runTest {
         started()
 
         val said = brain().offerWeb(used = { false }, clock = at(now))
@@ -753,7 +753,7 @@ class MascotBrainTest {
     }
 
     @Test
-    fun `на «нет» — без адреса, и как вернуться к этому`() = runTest {
+    fun `на «нет» — без адреса и как вернуться к этому`() = runTest {
         started()
         val brain = brain()
         brain.offerWeb(used = { false }, clock = at(now))
@@ -767,7 +767,7 @@ class MascotBrainTest {
 
     /** Не пользуются — первые пять недель напоминают раз в неделю, дальше раз в месяц; пользуются — молчат. */
     @Test
-    fun `предложение страницы — раз в неделю пять недель, дальше раз в месяц`() = runTest {
+    fun `предложение страницы — раз в неделю пять недель и дальше раз в месяц`() = runTest {
         started()
         val brain = brain()
         assertNotNull(brain.offerWeb(used = { false }, clock = at(now)))
@@ -786,7 +786,7 @@ class MascotBrainTest {
 
     /** Обмен едой с соседом — предложением Зёрнышка, когда имя есть (соседу видно, кто пишет); частота — как у страницы. */
     @Test
-    fun `обмен с соседом — вопросом, с именем, раз в неделю пять недель, дальше раз в месяц`() = runTest {
+    fun `обмен с соседом — вопросом с именем раз в неделю пять недель и дальше раз в месяц`() = runTest {
         started()
         val brain = brain()
         assertNull(brain.offerNeighbors(used = { false }, clock = at(now)), "без имени соседу не видно, кто пишет")
@@ -820,7 +820,7 @@ class MascotBrainTest {
 
     /** Своё блюдо Яйцо предлагает вопросом — «рассказать?», без инструкции, — когда в дне уже несколько продуктов. */
     @Test
-    fun `своё блюдо Яйцо предлагает вопросом, когда сегодня записано несколько продуктов`() = runTest {
+    fun `своё блюдо Яйцо предлагает вопросом на несколько продуктов за день`() = runTest {
         started()
         eat("Гречка", now - 30.minutes)
         eat("Курица", now - 29.minutes)
@@ -844,7 +844,7 @@ class MascotBrainTest {
     }
 
     @Test
-    fun `на «да» про блюдо — как его завести, второй тап ничего не запускает`() = runTest {
+    fun `на «да» про блюдо — как его завести и второй тап ничего не запускает`() = runTest {
         started()
         eat("Гречка", now - 30.minutes)
         eat("Курица", now - 29.minutes)
@@ -860,7 +860,7 @@ class MascotBrainTest {
     }
 
     @Test
-    fun `на «нет» про блюдо — без ответа, переписка не зарастает`() = runTest {
+    fun `на «нет» про блюдо — без ответа и переписка не зарастает`() = runTest {
         started()
         eat("Гречка", now - 30.minutes)
         eat("Курица", now - 29.minutes)
@@ -954,7 +954,7 @@ class MascotBrainTest {
 
     /** Корзинка убирает сообщение из переписки, но персонажи помнят, что уже говорили. */
     @Test
-    fun `скрытое сообщение уходит из переписки, но не из памяти`() = runTest {
+    fun `скрытое сообщение уходит из переписки но не из памяти`() = runTest {
         started()
         val brain = brain()
         val said = brain.stepsResult(granted = true, now)!!
@@ -988,7 +988,7 @@ class MascotBrainTest {
 
     /** Шаги — функция, и её предлагают: пока телефон их не отдаёт, раз в месяц, не чаще; отдаёт — молчат. */
     @Test
-    fun `шаги предлагают раз в месяц, пока телефон их не считает`() = runTest {
+    fun `шаги предлагают раз в месяц пока телефон их не считает`() = runTest {
         started()
         val brain = brain()
 
@@ -1019,7 +1019,7 @@ class MascotBrainTest {
     }
 
     @Test
-    fun `на «Не надо» про шаги Зёрнышко отвечает сразу, на «Считать» — после ответа телефона`() = runTest {
+    fun `на «Не надо» про шаги Зёрнышко отвечает сразу и на «Считать» — после ответа телефона`() = runTest {
         asked(MascotQuestion.STEPS)
         val brain = brain()
         brain.answerSteps(yes = false, now)
@@ -1046,7 +1046,7 @@ class MascotBrainTest {
     }
 
     @Test
-    fun `про дорожку не спрашивают, пока шаги не считаются, и в день, когда их включили`() = runTest {
+    fun `про дорожку не спрашивают пока шаги не считаются и в день когда их включили`() = runTest {
         started()
         assertNull(brain().askTreadmill(at(now)))
 
@@ -1088,7 +1088,7 @@ class MascotBrainTest {
     }
 
     @Test
-    fun `на «Не надо» про дорожку Зёрнышко отвечает сразу, на «Подключить» — после выбора дорожки`() = runTest {
+    fun `на «Не надо» про дорожку Зёрнышко отвечает сразу и на «Подключить» — после выбора`() = runTest {
         asked(MascotQuestion.TREADMILL)
         val brain = brain()
         brain.answerTreadmill(yes = false, now)
@@ -1106,7 +1106,7 @@ class MascotBrainTest {
     }
 
     @Test
-    fun `дорожку сменили — Зёрнышко называет новую и говорит, что прежнюю забыл`() = runTest {
+    fun `дорожку сменили — Зёрнышко называет новую и говорит что прежнюю забыл`() = runTest {
         val said = brain().treadmillResult(chosen = "WalkingPad-C2", now = now, before = "Umay-TM-F2AF")
         assertEquals(Topic.TREADMILL_CHANGED.name, said?.topic)
         assertTrue("WalkingPad-C2" in said!!.text, said.text)
@@ -1211,7 +1211,7 @@ class MascotBrainTest {
     }
 
     @Test
-    fun `«да» отдаёт, что и куда повторить, и только раз`() = runTest {
+    fun `«да» отдаёт что и куда повторить и только раз`() = runTest {
         lunchedYesterday()
         val brain = brain()
         brain.offerRepeat(at(noon))

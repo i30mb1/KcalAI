@@ -115,7 +115,7 @@ class WebSessionTest {
     }
 
     @Test
-    fun `вкладку закрыли до того, как пустили, — сессия кончается`() = runTest {
+    fun `вкладку закрыли до того как пустили — сессия кончается`() = runTest {
         val browser = Browser(this)
         browser.say(ToPhone.Hello(token = null))
         runCurrent()
@@ -127,7 +127,7 @@ class WebSessionTest {
     }
 
     @Test
-    fun `новый браузер получает код и ждёт, а в ленте встаёт просьба`() = runTest {
+    fun `новый браузер получает код и ждёт а в ленте встаёт просьба`() = runTest {
         val browser = Browser(this)
 
         browser.say(ToPhone.Hello(token = null))
@@ -202,7 +202,7 @@ class WebSessionTest {
     }
 
     @Test
-    fun `подсказки и запись — тем же поиском, что в приложении`() = runTest {
+    fun `подсказки и запись — тем же поиском что в приложении`() = runTest {
         val browser = admitted()
 
         browser.say(ToPhone.Search("гречка"))
@@ -317,7 +317,7 @@ class WebSessionTest {
     }
 
     @Test
-    fun `цель, имя и запас со страницы доходят до телефона`() = runTest {
+    fun `цель имя и запас со страницы доходят до телефона`() = runTest {
         val browser = admitted()
 
         browser.say(ToPhone.SetGoal(prot = 120, fat = 70, carb = 230))
@@ -332,7 +332,7 @@ class WebSessionTest {
     }
 
     @Test
-    fun `цель шагов и рост со страницы доходят до телефона, рост виден в панели`() = runTest {
+    fun `цель шагов и рост со страницы доходят до телефона — рост виден в панели`() = runTest {
         val browser = admitted()
 
         browser.say(ToPhone.SetSteps(goal = 10_000, heightCm = 182))
@@ -344,7 +344,7 @@ class WebSessionTest {
     }
 
     @Test
-    fun `пущенные браузеры видны в настройках, свой отмечен`() = runTest {
+    fun `пущенные браузеры видны в настройках и свой отмечен`() = runTest {
         Browser(this).say(ToPhone.Hello(token = null))
         runCurrent()
         admit("token-1")
@@ -456,7 +456,7 @@ class WebSessionTest {
 
     /** Идёт по дорожке и смотрит на мир прогулки, ничего не трогая, — это тоже «у страницы». */
     @Test
-    fun `пока идёт дорожка — связь держится, сошёл — отсчёт заново`() = runTest {
+    fun `пока идёт дорожка связь держится — сошёл и отсчёт заново`() = runTest {
         val browser = admitted()
         diary.live.value = TreadmillSample(speedKmh = 4.0, distanceM = 120, kcal = 6, elapsedS = 110)
         runCurrent()

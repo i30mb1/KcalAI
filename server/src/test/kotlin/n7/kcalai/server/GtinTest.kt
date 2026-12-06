@@ -18,7 +18,7 @@ class GtinTest {
     }
 
     @Test
-    fun `перепутанная цифра, буквы и чужая длина отсекаются`() {
+    fun `перепутанная цифра буквы и чужая длина отсекаются`() {
         assertFalse(Gtin.isValid("4600699500002"))
         assertFalse(Gtin.isValid("46006995000"))
         assertFalse(Gtin.isValid("abc"))

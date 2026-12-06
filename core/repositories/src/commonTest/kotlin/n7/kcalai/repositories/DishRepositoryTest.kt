@@ -99,7 +99,7 @@ class DishRepositoryTest {
     }
 
     @Test
-    fun `правка состава пересчитывает блюдо и эту запись, прошлые записи не трогает`() = runBlocking {
+    fun `правка состава пересчитывает блюдо и эту запись — прошлые не трогает`() = runBlocking {
         val id = dishes.save(
             "Гречка с курицей",
             listOf(entry("Гречка", 200, 110, createdAt = 1000), entry("Куриная грудка", 150, 165, createdAt = 2000)),
@@ -122,7 +122,7 @@ class DishRepositoryTest {
     }
 
     @Test
-    fun `ноль убирает продукт, а пустое блюдо не сохраняется`() = runBlocking {
+    fun `ноль убирает продукт а пустое блюдо не сохраняется`() = runBlocking {
         val id = dishes.save(
             "Гречка с курицей",
             listOf(entry("Гречка", 200, 110, createdAt = 1000), entry("Куриная грудка", 150, 165, createdAt = 2000)),
@@ -160,7 +160,7 @@ class DishRepositoryTest {
     }
 
     @Test
-    fun `состав записи — из блюда, на её вес`() = runBlocking {
+    fun `состав записи — из блюда на её вес`() = runBlocking {
         val dish = saved()
 
         assertEquals(listOf("Гречка" to 200, "Куриная грудка" to 150), dishes.partsOf(dish)?.map { it.name to it.grams })
@@ -170,7 +170,7 @@ class DishRepositoryTest {
     }
 
     @Test
-    fun `правка продукта меняет только эту запись, рецепт прежний`() = runBlocking {
+    fun `правка продукта меняет только эту запись — рецепт прежний`() = runBlocking {
         val dish = saved()
 
         val edited = assertNotNull(dishes.setPart(dish, index = 1, grams = 100))
@@ -193,7 +193,7 @@ class DishRepositoryTest {
     }
 
     @Test
-    fun `ноль убирает продукт — он остаётся с весом, чтобы вернуть, последний не убирается`() = runBlocking {
+    fun `ноль убирает продукт — он остаётся с весом чтобы вернуть а последний не убирается`() = runBlocking {
         val dish = saved()
 
         val edited = assertNotNull(dishes.setPart(dish, index = 1, grams = 0))
@@ -208,7 +208,7 @@ class DishRepositoryTest {
     }
 
     @Test
-    fun `тап по продукту зачёркивает и возвращает, последний не зачёркивается`() = runBlocking {
+    fun `тап по продукту зачёркивает и возвращает а последний не зачёркивается`() = runBlocking {
         val dish = saved()
 
         val struck = assertNotNull(dishes.togglePart(dish, index = 1))
@@ -274,7 +274,8 @@ internal class FakeUserFoods : UserFoodDao {
     }
 
     override suspend fun update(food: UserFoodEntity) {
-        rows.replaceAll { if (it.id == food.id) food else it }
+        // Не `replaceAll`: на Kotlin/Native он экспериментальный, а подменить строку можно и так.
+        rows.forEachIndexed { index, row -> if (row.id == food.id) rows[index] = food }
     }
 
     override suspend fun findByBarcode(barcode: String): UserFoodEntity? = rows.find { it.barcode == barcode }

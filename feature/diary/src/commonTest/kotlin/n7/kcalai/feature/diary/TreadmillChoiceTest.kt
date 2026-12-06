@@ -81,7 +81,7 @@ class TreadmillChoiceTest {
     }
 
     @Test
-    fun `забыть — платформа забывает, Зёрнышко называет забытую`() = runTest(dispatcher) {
+    fun `забыть — платформа забывает и Зёрнышко называет забытую`() = runTest(dispatcher) {
         val vm = screen()
 
         vm.onForgetTreadmill()
@@ -106,7 +106,7 @@ class TreadmillChoiceTest {
     }
 
     @Test
-    fun `сменить — выбор дорожки, после выбора Зёрнышко называет новую`() = runTest(dispatcher) {
+    fun `сменить — выбор дорожки и после него Зёрнышко называет новую`() = runTest(dispatcher) {
         val vm = screen()
 
         vm.onChooseTreadmill()

@@ -34,7 +34,7 @@ class PageStateTest {
 
     /** Пока стучимся в телефон, страница не пустая: Яйцо говорит, что происходит. */
     @Test
-    fun `подключение — Яйцо говорит, что стучится`() {
+    fun `подключение — Яйцо говорит что стучится`() {
         val line = PageState.Connecting.line()!!
         assertEquals(Mascot.EGG, line.mascot)
         assertTrue("телефон" in line.text, line.text)
@@ -56,7 +56,7 @@ class PageStateTest {
 
     /** Связь пропала до дневника — утешает Масло и объясняет, что сделать: страница переподключится сама. */
     @Test
-    fun `связь пропала — Масло говорит, что сделать`() {
+    fun `связь пропала — Масло говорит что сделать`() {
         val line = PageState.Connecting.lost().line()!!
         assertEquals(Mascot.BUTTER, line.mascot)
         assertTrue("дневник" in line.text, line.text)
@@ -68,7 +68,7 @@ class PageStateTest {
      * дневник снова живой, с теми же подсказками.
      */
     @Test
-    fun `обрыв не стирает дневник — он остаётся, но неживой`() {
+    fun `обрыв не стирает дневник — он остаётся но неживой`() {
         val found = ToPage.Suggestions("гречка", listOf(WebSuggestion("Гречка отварная", 200)))
         val open = PageState.Diary(day).after(found)
 
@@ -87,7 +87,7 @@ class PageStateTest {
      * как вернуться: не «открой дневник на телефоне», а пошевелиться у этой страницы.
      */
     @Test
-    fun `телефон отпустил страницу — Масло говорит, как разбудить`() {
+    fun `телефон отпустил страницу — Масло говорит как разбудить`() {
         val asleep = assertIs<PageState.Diary>(PageState.Diary(day).after(ToPage.Asleep))
         assertTrue(asleep.offline)
         assertEquals(day, asleep.day)
@@ -104,7 +104,7 @@ class PageStateTest {
 
     /** Отпустил до дневника — пока ждали «Пустить»: та же реплика, а разбудили — снова стучимся. */
     @Test
-    fun `отпущенная до дневника страница стучится заново, когда разбудят`() {
+    fun `отпущенная до дневника страница стучится заново когда разбудят`() {
         val asleep = PageState.Pairing("4821").after(ToPage.Asleep)
         assertEquals(Mascot.BUTTER, asleep.line()?.mascot)
         assertTrue("мыш" in asleep.line()!!.text)
@@ -122,14 +122,14 @@ class PageStateTest {
 
     /** Вышел сам — страница больше не стучится в телефон, а Яйцо говорит, как вернуться. */
     @Test
-    fun `вышедший браузер — Яйцо говорит, как вернуться`() {
+    fun `вышедший браузер — Яйцо говорит как вернуться`() {
         val line = PageState.Left.line()!!
         assertEquals(Mascot.EGG, line.mascot)
         assertTrue("обнови" in line.text, line.text)
     }
 
     @Test
-    fun `подсказки — только к тому, что сейчас в строке`() {
+    fun `подсказки — только к тому что сейчас в строке`() {
         val found = ToPage.Suggestions("гречка", listOf(WebSuggestion("Гречка отварная", 200)))
         val state = assertIs<PageState.Diary>(PageState.Diary(day).after(found))
 
@@ -163,7 +163,7 @@ class PageStateTest {
 
     /** Сегодня — как в приложении: записанное подряд одним пузырьком, пауза больше четверти часа — следующим. */
     @Test
-    fun `сегодня пузырьки делит пауза, а приём не называют`() {
+    fun `сегодня пузырьки делит пауза а приём не называют`() {
         val today = day.copy(
             date = 10,
             today = 10,

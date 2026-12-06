@@ -29,7 +29,7 @@ class TiltTest {
     }
 
     @Test
-    fun `наклонили — блик уезжает сразу, и в ту сторону`() {
+    fun `наклонили — блик уезжает сразу и в ту сторону`() {
         val filter = TiltFilter()
         filter.hold(0f, 7f, 0, 1_000)
 

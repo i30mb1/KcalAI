@@ -313,7 +313,7 @@ class AssistantTest {
     }
 
     @Test
-    fun `перечень, найденный в справочнике, записывается без нейросети`() = runTest(dispatcher) {
+    fun `перечень найденный в справочнике записывается без нейросети`() = runTest(dispatcher) {
         harness.userFoodDao.add(barcode = null, name = "Гречка", kcal100 = 110)
         harness.userFoodDao.add(barcode = null, name = "Курица", kcal100 = 190)
         harness.foodDb = n7.kcalai.repositories.FoodDbSource { emptySeed() }

@@ -41,7 +41,7 @@ class PortionNameTest {
     }
 
     @Test
-    fun `своё имя — оно в заголовке, Яйцо молчит`() {
+    fun `своё имя — оно в заголовке и Яйцо молчит`() {
         val named = entry(cocktail, shortName = "Протеин")
 
         assertEquals("Протеин", portionTitle(named))
@@ -49,7 +49,7 @@ class PortionNameTest {
     }
 
     @Test
-    fun `короткое название — как есть, Яйцо молчит`() {
+    fun `короткое название — как есть и Яйцо молчит`() {
         val cola = entry("Кола")
 
         assertEquals("Кола", portionTitle(cola))
@@ -58,7 +58,7 @@ class PortionNameTest {
 
     /** Свой продукт человек назвал сам — даже длинное имя не режем и не советуем. */
     @Test
-    fun `свой продукт — его название, Яйцо молчит`() {
+    fun `свой продукт — его название и Яйцо молчит`() {
         val own = entry(cocktail, foodRef = "user:5")
 
         assertEquals(cocktail, portionTitle(own))

@@ -10,7 +10,7 @@ import kotlin.test.assertTrue
 class CalmPageTest {
 
     @Test
-    fun `клик по миру убирает дневник, а клик по дневнику — нет`() {
+    fun `клик по миру убирает дневник а клик по дневнику нет`() {
         assertFalse(diaryAfterClick(world = true, shown = true, onDiary = false))
         assertTrue(diaryAfterClick(world = true, shown = true, onDiary = true))
     }

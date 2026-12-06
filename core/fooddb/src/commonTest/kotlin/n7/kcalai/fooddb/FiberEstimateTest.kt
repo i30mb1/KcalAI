@@ -32,7 +32,7 @@ class FiberEstimateTest {
     }
 
     @Test
-    fun `цифры не сходятся — это другой продукт, клетчатка остаётся неизвестной`() {
+    fun `цифры не сходятся — другой продукт и клетчатка остаётся неизвестной`() {
         val curd = Nutriments(kcal100 = 167, prot100 = 1480, fat100 = 820, carb100 = 850)
 
         assertEquals(null, estimate("Чернослив в твороге", curd).fiber100)
@@ -44,12 +44,12 @@ class FiberEstimateTest {
     }
 
     @Test
-    fun `нулю не верим, когда товар назван ровно как продукт с клетчаткой`() {
+    fun `нулю не верим — товар назван ровно как продукт с клетчаткой`() {
         assertEquals(710, estimate("Чернослив", packOfPrunes.copy(fiber100 = 0)).fiber100)
     }
 
     @Test
-    fun `ноль остаётся нулём, если совпало только начало названия`() {
+    fun `ноль остаётся нулём — совпало только начало названия`() {
         assertEquals(0, estimate("Чернослив без косточки", packOfPrunes.copy(fiber100 = 0)).fiber100)
     }
 

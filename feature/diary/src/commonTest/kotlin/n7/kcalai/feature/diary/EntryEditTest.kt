@@ -50,7 +50,7 @@ class EntryEditTest {
 
     /** Удаление видно: шит закрылся, продукт рассыпается — и только потом уходит из дневника. */
     @Test
-    fun `удалённое сначала рассыпается, потом уходит`() = runTest(dispatcher) {
+    fun `удалённое сначала рассыпается потом уходит`() = runTest(dispatcher) {
         val entry = harness.addEntry("Кола", grams = 50, meal = MealType.LUNCH, kcal100 = 42)
         val vm = screen()
         vm.onEditEntry(entry)
@@ -73,7 +73,7 @@ class EntryEditTest {
 
     /** Имя в шите правки — короткое имя продукта: меняется у всех его записей, и вчерашних тоже. */
     @Test
-    fun `новое имя в правке — у всех записей продукта, то же имя ничего не меняет`() = runTest(dispatcher) {
+    fun `новое имя в правке — у всех записей продукта а то же имя ничего не меняет`() = runTest(dispatcher) {
         val yesterday = harness.addEntry("Кола", grams = 330, meal = MealType.LUNCH, daysAgo = 1)
         val today = harness.addEntry("Кола", grams = 50, meal = MealType.LUNCH)
         val vm = screen()
