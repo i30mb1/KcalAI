@@ -84,4 +84,12 @@ interface WebClientDao {
      */
     @Query("SELECT count(*) FROM web_client WHERE choice IS NULL AND dateEpochDay = :dateEpochDay")
     suspend fun waitingCount(dateEpochDay: Long): Int
+
+    /**
+     * Пользуются ли страницей: есть пущенный браузер или сегодня уже просились. Считает база —
+     * самих строк для ответа «да или нет» не нужно, а `observeAdmitted().first()` останавливал
+     * поток исключением, и на Kotlin/Native каждое такое раскручивает стек через dyld.
+     */
+    @Query("SELECT EXISTS(SELECT 1 FROM web_client WHERE (choice = 'YES' AND leftAt IS NULL) OR dateEpochDay = :dateEpochDay)")
+    suspend fun used(dateEpochDay: Long): Boolean
 }

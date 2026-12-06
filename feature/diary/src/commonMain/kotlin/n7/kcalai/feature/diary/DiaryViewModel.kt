@@ -2491,10 +2491,7 @@ class DiaryViewModel(
     val stepsRequests: Flow<Unit> = stepsAsks.receiveAsFlow()
 
     /** Пользуются ли страницей: браузер пущен — или сегодня уже просился. */
-    private suspend fun webUsed(): Boolean {
-        val requests = browsers?.requests ?: return false
-        return requests.observeAdmitted().first().isNotEmpty() || requests.observeDay(today).first().isNotEmpty()
-    }
+    private suspend fun webUsed(): Boolean = browsers?.requests?.used(today) ?: false
 
     /** «Да» на предложение дневника с компьютера — инструкция с адресом; второй тап ничего не запускает. */
     fun onAnswerWeb(yes: Boolean) {

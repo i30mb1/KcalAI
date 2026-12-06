@@ -1,7 +1,6 @@
 package n7.kcalai.repositories
 
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import n7.kcalai.database.DiaryDao
 import n7.kcalai.database.DiaryEntryEntity
@@ -134,7 +133,13 @@ class DishRepository(
     /** Свои продукты, которые блюда, — потоком: их плашки в ленте под плёнкой. */
     fun observeIds(): Flow<Set<Long>> = dishDao.observeIds().map { it.toSet() }
 
-    suspend fun ids(): Set<Long> = observeIds().first()
+    /**
+     * Те же блюда разово — снимок, а не подписка: по нему решают, рассказывать ли о блюдах дальше.
+     *
+     * Не `observeIds().first()`: `first` останавливает Room-поток исключением, а на Kotlin/Native
+     * каждое исключение раскручивает стек через dyld.
+     */
+    suspend fun ids(): Set<Long> = dishDao.dishIds().toSet()
 
     /**
      * Состав записи блюда на её вес: свой, если его поправляли для этой записи, иначе — состав самого блюда.

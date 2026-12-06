@@ -74,6 +74,27 @@ class DishRepositoryTest {
     }
 
     @Test
+    fun `блюда разово — снимком и без подписки на поток`() = runBlocking {
+        assertEquals(emptySet(), dishes.ids())
+
+        dishes.save(
+            "Гречка с курицей",
+            listOf(entry("Гречка", 200, 110, createdAt = 1000), entry("Куриная грудка", 150, 165, createdAt = 2000)),
+            now = 9000,
+        )!!
+        dishes.save(
+            "Творог с мёдом",
+            listOf(entry("Творог", 200, 120, createdAt = 3000), entry("Мёд", 20, 320, createdAt = 4000)),
+            now = 9000,
+        )!!
+
+        assertEquals(userFoods.rows.map { it.id }.toSet(), dishes.ids())
+        // Разовым запросом к базе, а не остановленным исключением потоком: на Kotlin/Native
+        // каждое исключение раскручивает стек через dyld.
+        assertEquals(0, dishDao.observed, "поток для снимка не подписывался")
+    }
+
+    @Test
     fun `одно блюдо или без названия — не сохраняется`() = runBlocking {
         val buckwheat = entry("Гречка", 200, 110, createdAt = 1000)
         val chicken = entry("Куриная грудка", 150, 165, createdAt = 2000)
@@ -297,8 +318,17 @@ private class FakeDishDao : DishDao {
 
     override suspend fun any(): Boolean = rows.isNotEmpty()
 
+    /** Сколько раз подписывались на поток блюд: снимку подписка не нужна. */
+    var observed = 0
+        private set
+
     override fun observeIds(): kotlinx.coroutines.flow.Flow<List<Long>> =
-        kotlinx.coroutines.flow.flowOf(rows.map { it.dishId }.distinct())
+        kotlinx.coroutines.flow.flow {
+            observed++
+            emit(rows.map { it.dishId }.distinct())
+        }
+
+    override suspend fun dishIds(): List<Long> = rows.map { it.dishId }.distinct()
 
     private val entryRows = mutableListOf<EntryPartEntity>()
 

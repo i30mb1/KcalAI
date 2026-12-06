@@ -76,6 +76,14 @@ interface DishDao {
     @Query("SELECT DISTINCT dishId FROM dish_part")
     fun observeIds(): Flow<List<Long>>
 
+    /**
+     * То же, что [observeIds], но разово: сколько блюд уже знает человек. `observeIds().first()`
+     * останавливает поток исключением `AbortFlowException`, а на Kotlin/Native каждое исключение
+     * раскручивает стек через dyld.
+     */
+    @Query("SELECT DISTINCT dishId FROM dish_part")
+    suspend fun dishIds(): List<Long>
+
     @Insert
     suspend fun insertEntryParts(parts: List<EntryPartEntity>)
 

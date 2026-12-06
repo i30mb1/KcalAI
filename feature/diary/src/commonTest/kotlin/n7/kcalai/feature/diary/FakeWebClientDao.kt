@@ -7,6 +7,7 @@ import kotlinx.coroutines.flow.update
 import n7.kcalai.database.Choice
 import n7.kcalai.database.WebClientDao
 import n7.kcalai.database.WebClientEntity
+import n7.kcalai.database.admitted
 
 /** Та же семантика, что у SQL в [WebClientDao]: ответ — один раз, токен — свой у каждого. */
 internal class FakeWebClientDao : WebClientDao {
@@ -52,4 +53,7 @@ internal class FakeWebClientDao : WebClientDao {
 
     override suspend fun waitingCount(dateEpochDay: Long): Int =
         rows.value.count { it.choice == null && it.dateEpochDay == dateEpochDay }
+
+    override suspend fun used(dateEpochDay: Long): Boolean =
+        rows.value.any { it.admitted || it.dateEpochDay == dateEpochDay }
 }

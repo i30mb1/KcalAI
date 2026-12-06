@@ -406,6 +406,8 @@ internal class FakeDishDao : DishDao {
 
     override fun observeIds(): Flow<List<Long>> = rows.map { all -> all.map { it.dishId }.distinct() }
 
+    override suspend fun dishIds(): List<Long> = rows.value.map { it.dishId }.distinct()
+
     private val entryRows = mutableListOf<EntryPartEntity>()
 
     override suspend fun insertEntryParts(parts: List<EntryPartEntity>) {

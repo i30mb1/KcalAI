@@ -70,6 +70,14 @@
         android:roundIcon="@mipmap/ic_launcher_round"
         android:supportsRtl="true"
         android:theme="@style/Theme.KcalAI">
+        <!--
+            Профилирование release на устройстве: без этой отметки система не пускает
+            к приложению systrace и sampling-профайлер, и в трейсе нет ни кадров Compose,
+            ни пересборки. На работу приложения не влияет — только разрешает съёмку.
+            До Android 10 отметки нет вовсе, и там она просто не читается: профилируем
+            на телефонах поновее, а minSdk держим прежним.
+        -->
+        <profileable android:shell="true" tools:ignore="UnusedAttribute" />
 
         <!--
             Экран — вертикальная лента с композером: на телефоне альбомная раскладка

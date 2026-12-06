@@ -1,7 +1,6 @@
 package n7.kcalai.feature.diary
 
 import kotlinx.coroutines.flow.distinctUntilChanged
-import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.foundation.gestures.animateScrollBy
@@ -105,10 +104,7 @@ fun DiaryRoute(viewModel: DiaryViewModel, labelDebug: Boolean = false) {
     // Гаснет, как только шит поехал вниз: закрытие он сообщает, лишь доехав.
     var sheetLeaving by remember { mutableStateOf(false) }
     val onSheetLeaving = remember { { leaving: Boolean -> sheetLeaving = leaving } }
-    val behindSheet by animateDpAsState(
-        if (state.overlay != Overlay.None && !sheetLeaving) SHEET_BLUR else 0.dp,
-        tween(SHEET_BLUR_MS, easing = FastOutSlowInEasing),
-    )
+    val behindSheet = if (state.overlay != Overlay.None && !sheetLeaving) SHEET_BLUR else 0.dp
 
     // Раскрытый складной или планшет: переписка не растягивается на всю ширину,
     // а стоит колонкой по центру — строки остаются читаемой длины.
@@ -895,4 +891,3 @@ private fun Feed(
 internal val DIARY_MAX_WIDTH = 720.dp
 
 private val SHEET_BLUR = 12.dp
-private const val SHEET_BLUR_MS = 280

@@ -43,9 +43,34 @@ class WebClientSqlTest {
         assertFailsWith<Exception> { insert(id = 2, token = "a") }
     }
 
-    private fun insert(id: Long, token: String) = connection.execSQL(
+    /**
+     * Пользуются ли страницей — одним запросом: пущенный браузер или сегодняшняя просьба.
+     * Вчерашняя просьба без ответа не в счёт: её в ленте уже не видно.
+     */
+    @Test
+    fun `страницей пользуются — пущенный браузер или сегодняшняя просьба`() {
+        assertEquals(0, used(today = 20000), "ни одного браузера — не пользуются")
+
+        insert(id = 1, token = "a", dateEpochDay = 19999)
+        assertEquals(0, used(today = 20000), "вчерашняя просьба без ответа не в счёт")
+
+        insert(id = 2, token = "b", dateEpochDay = 20000)
+        assertEquals(1, used(today = 20000), "сегодня просился")
+
+        connection.execSQL("UPDATE web_client SET choice = 'YES' WHERE id = 1")
+        assertEquals(2, used(today = 20000), "вчерашний пущенный считается и сегодня")
+
+        connection.execSQL("UPDATE web_client SET leftAt = 5000 WHERE id = 1")
+        assertEquals(0, used(today = 20001), "вышедший не в счёт, а назавтра и просьба уже не сегодняшняя")
+    }
+
+    private fun used(today: Long): Int = connection
+        .prepare("SELECT count(*) FROM web_client WHERE (choice = 'YES' AND leftAt IS NULL) OR dateEpochDay = $today")
+        .use { it.step(); it.getLong(0).toInt() }
+
+    private fun insert(id: Long, token: String, dateEpochDay: Long = 20000) = connection.execSQL(
         "INSERT INTO web_client (id, token, code, label, dateEpochDay, createdAt) " +
-            "VALUES ($id, '$token', '4821', 'Chrome', 20000, 1000)"
+            "VALUES ($id, '$token', '4821', 'Chrome', $dateEpochDay, 1000)"
     )
 
     private fun update(sql: String): Int {
