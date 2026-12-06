@@ -2,9 +2,10 @@
 <html lang="ru">
 <head>
 <meta charset="utf-8">
-<title>Графика Kcal AI для Google Play</title>
+<title>Графика Kcal AI</title>
 <!--
-  Иконка 512×512 (#icon) и баннер 1024×500 (#feature).
+  Иконка 512×512 (#icon) и баннер 1024×500 (#feature) для Google Play,
+  иконка iPhone 1024×1024 (#ios).
   Знак — тот же, что у адаптивной иконки в app/src/main/res/drawable
   (холст 108 dp): все трое выглядывают из-за пузырька. Правите там — правьте здесь.
   Перерисовать: python tools/play/render_graphics.py
@@ -58,7 +59,10 @@ body { font-family: Manrope, sans-serif; }
 <div id="root"></div>
 <script>
 const root = document.getElementById('root');
-if (location.hash === '#feature') {
+if (location.hash === '#ios') {
+  // Скругление iOS срезает углы сильнее, чем маска лаунчера, поэтому поля шире, чем у #icon.
+  root.innerHTML = `<svg width="1024" height="1024" viewBox="10.7 13.35 84 84" style="display:block;background:#2C2618"><use href="#mark" x="0" y="0" width="108" height="108"></use></svg>`;
+} else if (location.hash === '#feature') {
   // В Play знак крупнее, чем в лаунчере: маски там нет, безопасная зона не нужна.
   root.innerHTML = `
     <div style="width:1024px;height:500px;position:relative;background:#2C2618">
