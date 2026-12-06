@@ -25,7 +25,8 @@ data class Utterance(val text: String, val lineIds: List<String>)
  */
 fun Voice.compose(topic: Topic, facts: Facts, recent: List<List<String>>, random: Random): Utterance? {
     val age = HashMap<String, Int>()
-    recent.flatten().forEachIndexed { index, id -> age.getOrPut(id) { index } }
+    // Первое вхождение — самое новое: `recent` идёт новыми вперёд, и перезаписывать возраст нельзя.
+    recent.flatten().forEachIndexed { index, id -> if (id !in age) age[id] = index }
     val said = recent.toHashSet()
 
     var first: Utterance? = null

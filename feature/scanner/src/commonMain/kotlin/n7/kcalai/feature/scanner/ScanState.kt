@@ -212,9 +212,9 @@ internal class ScanState(
         if (!check.valid || check.warning != null) return
 
         offerEmpty(this.kcal, kcal.toString())
-        offerEmpty(prot, numbers.prot100?.let(::formatCentigrams))
-        offerEmpty(fat, numbers.fat100?.let(::formatCentigrams))
-        offerEmpty(carb, numbers.carb100?.let(::formatCentigrams))
+        offerEmpty(prot, formatCentigrams(numbers.prot100))
+        offerEmpty(fat, formatCentigrams(numbers.fat100))
+        offerEmpty(carb, formatCentigrams(numbers.carb100))
         draft.name?.trim()?.takeIf(String::isNotEmpty)?.let { offerEmpty(name, it) }
         noteProgress()
     }
