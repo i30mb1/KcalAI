@@ -51,3 +51,6 @@ prototypes/papertrails/art-src/*/3d/*_lite.glb
 prototypes/papertrails/art-src/*/3d/*_shape.glb
 prototypes/papertrails/art-src/*/3d-src/cut/
 prototypes/papertrails/art-src/*/3d/*_lo.glb
+
+# Сценарии ручной проверки — одноразовые, в репозиторий не едут.
+manual-check-*.md

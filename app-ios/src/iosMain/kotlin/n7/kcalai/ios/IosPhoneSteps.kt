@@ -7,6 +7,7 @@ import platform.CoreMotion.CMAuthorizationStatusAuthorized
 import platform.CoreMotion.CMPedometer
 import platform.Foundation.NSDate
 import platform.Foundation.dateWithTimeIntervalSince1970
+import platform.Foundation.timeIntervalSince1970
 
 /**
  * Шагомер iPhone — Core Motion: шаги, которые телефон насчитал сам (история — до недели). Только чтение

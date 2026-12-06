@@ -1,6 +1,7 @@
 package n7.kcalai.nearby
 
 import kotlinx.cinterop.ByteVar
+import kotlinx.cinterop.CPointer
 import kotlinx.cinterop.CPointerVar
 import kotlinx.cinterop.ExperimentalForeignApi
 import kotlinx.cinterop.alloc
@@ -9,7 +10,6 @@ import kotlinx.cinterop.convert
 import kotlinx.cinterop.memScoped
 import kotlinx.cinterop.pointed
 import kotlinx.cinterop.ptr
-import kotlinx.cinterop.reinterpret
 import kotlinx.cinterop.toKString
 import kotlinx.cinterop.value
 import kotlinx.cinterop.ObjCSignatureOverride
@@ -26,9 +26,10 @@ import platform.darwin.freeifaddrs
 import platform.darwin.getifaddrs
 import platform.darwin.ifaddrs
 import platform.posix.AF_INET
-import platform.posix.INET_ADDRSTRLEN
-import platform.posix.inet_ntop
-import platform.posix.sockaddr_in
+import platform.posix.NI_MAXHOST
+import platform.posix.NI_NUMERICHOST
+import platform.posix.getnameinfo
+import platform.posix.sockaddr
 
 /**
  * Поиск соседей через Bonjour.
@@ -150,12 +151,8 @@ class BonjourDiscovery : NearbyDiscovery {
             while (cursor != null) {
                 val entry = cursor.pointed
                 val address = entry.ifa_addr
-                if (entry.ifa_name?.toKString() == WIFI_INTERFACE && address != null &&
-                    address.pointed.sa_family.toInt() == AF_INET
-                ) {
-                    val text = allocArray<ByteVar>(INET_ADDRSTRLEN)
-                    inet_ntop(AF_INET, address.reinterpret<sockaddr_in>().pointed.sin_addr.ptr, text, INET_ADDRSTRLEN.convert())
-                    return text.toKString()
+                if (entry.ifa_name?.toKString() == WIFI_INTERFACE && address != null) {
+                    addressText(address)?.let { return it }
                 }
                 cursor = entry.ifa_next
             }
@@ -179,4 +176,28 @@ class BonjourDiscovery : NearbyDiscovery {
         /** Дольше ждать соседа незачем: он либо рядом, либо уже ушёл. */
         const val RESOLVE_TIMEOUT_SECONDS = 5.0
     }
+}
+
+/**
+ * Адрес из структуры сокета — текстом, тем самым, что человек набирает в браузере.
+ * Не IPv4 — `null`: в списке интерфейсов рядом с Wi-Fi лежат и канальные адреса (`AF_LINK`),
+ * и IPv6, а страницу телефон отдаёт по IPv4.
+ *
+ * `getnameinfo`, а не `inet_ntop`: на iOS Kotlin/Native даёт только те заголовки,
+ * что перечислены в `posix.def`, и `arpa/inet.h` среди них нет — `inet_ntop` не существует.
+ */
+@OptIn(ExperimentalForeignApi::class)
+internal fun addressText(address: CPointer<sockaddr>): String? = memScoped {
+    if (address.pointed.sa_family.toInt() != AF_INET) return null
+    val text = allocArray<ByteVar>(NI_MAXHOST)
+    val failed = getnameinfo(
+        address,
+        address.pointed.sa_len.convert(),
+        text,
+        NI_MAXHOST.convert(),
+        null,
+        0u,
+        NI_NUMERICHOST,
+    ) != 0
+    if (failed) null else text.toKString()
 }
