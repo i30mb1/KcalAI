@@ -21,6 +21,8 @@ import platform.Foundation.NSNetService
 import platform.Foundation.NSNetServiceBrowser
 import platform.Foundation.NSNetServiceBrowserDelegateProtocol
 import platform.Foundation.NSNetServiceDelegateProtocol
+import platform.Foundation.NSRunLoop
+import platform.Foundation.NSRunLoopCommonModes
 import platform.darwin.NSObject
 import platform.darwin.freeifaddrs
 import platform.darwin.getifaddrs
@@ -68,6 +70,10 @@ class BonjourDiscovery : NearbyDiscovery {
             port = port.convert(),
         )
         published = service
+        // Без run loop сервис молча ничего не делает: `NSNetService` работает через него,
+        // а поиск зовётся из корутины на Dispatchers.Default, где run loop нет вовсе.
+        // Симулятор и тесты этого не ловят — на телефоне же не объявляемся и не находим никого.
+        service.scheduleInRunLoop(NSRunLoop.mainRunLoop, forMode = NSRunLoopCommonModes)
         service.publish()
     }
 
@@ -97,6 +103,8 @@ class BonjourDiscovery : NearbyDiscovery {
         }
 
         val browser = NSNetServiceBrowser()
+        // Тот же run loop, что и у объявления: без него браузер тоже молчит.
+        browser.scheduleInRunLoop(NSRunLoop.mainRunLoop, forMode = NSRunLoopCommonModes)
         browser.setDelegate(
             object : NSObject(), NSNetServiceBrowserDelegateProtocol {
                 // Найти и потерять в Objective-C разные селекторы, а в Kotlin
