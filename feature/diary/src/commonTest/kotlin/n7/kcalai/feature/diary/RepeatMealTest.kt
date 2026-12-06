@@ -100,9 +100,9 @@ class RepeatMealTest {
         vm.onAnswerRepeat(yes = true)
         advanceUntilIdle()
 
-        val copied = harness.diaryDao.day(today)
+        val copied = harness.diaryDao.entriesOn(today)
         assertEquals(listOf("Гречка" to 200, "Кефир" to 250), copied.map { it.displayName to it.grams })
         assertEquals(listOf(MealType.LUNCH, MealType.LUNCH), copied.map { it.meal })
-        assertEquals(2, harness.diaryDao.day(today - 1).size, "вчерашнее на месте")
+        assertEquals(2, harness.diaryDao.entriesOn(today - 1).size, "вчерашнее на месте")
     }
 }

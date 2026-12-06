@@ -7,6 +7,8 @@ import androidx.compose.ui.window.ComposeUIViewController
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.shareIn
 import kotlinx.coroutines.launch
 import n7.kcalai.assistant.AppleModelBridge
 import n7.kcalai.feature.diary.DiaryRoute
@@ -98,8 +100,13 @@ object KcalApp {
         }
     }
 
-    /** Наклон — для блика на плёнке блюда; датчик слушается, только пока такая плашка на экране. */
-    private val tilt = phoneTilt()
+    /**
+     * Наклон — для блика на плёнке блюда; датчик слушается, только пока такая плашка на экране.
+     *
+     * Один поток на процесс, как на Android: холодный [phoneTilt] поднимал бы свой
+     * `CMMotionManager` на 60 Гц в главной очереди на каждую видимую плашку блюда.
+     */
+    private val tilt = phoneTilt().shareIn(scope, SharingStarted.WhileSubscribed(5_000))
 
     fun viewController(): UIViewController = ComposeUIViewController {
         KcalTheme {

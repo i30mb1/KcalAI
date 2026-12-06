@@ -10,7 +10,6 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.IO
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.emitAll
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.sync.Mutex
@@ -22,7 +21,6 @@ import kotlin.time.Instant
 import n7.kcalai.assistant.DiaryTools
 import n7.kcalai.assistant.FoodAssistant
 import n7.kcalai.database.KcalDatabase
-import n7.kcalai.database.heightOrDefault
 import n7.kcalai.database.stepsGoalOrDefault
 import n7.kcalai.model.StepsSettings
 import n7.kcalai.feature.diary.Browsers
@@ -203,7 +201,7 @@ abstract class AppGraph {
 
     /** Прогулки по беговой дорожке, подключённой к телефону. */
     val walkRepository: WalkRepository by lazy {
-        WalkRepository(database.walkDao(), TimeZone.currentSystemDefault(), height = { mascotBrain.profile.first().heightOrDefault })
+        WalkRepository(database.walkDao(), TimeZone.currentSystemDefault(), height = { mascotBrain.heightCm() })
     }
 
     /** Шагомер самого телефона: Recording API / Core Motion. Без доступа — шагов телефона нет. */
@@ -242,7 +240,7 @@ abstract class AppGraph {
     val diaryTools: DiaryTools by lazy {
         DiaryTools(
             search = { query, limit -> foodRepository.search(query, limit) },
-            day = { epochDay -> diaryRepository.observeDay(epochDay).first().entries },
+            day = { epochDay -> diaryRepository.day(epochDay).entries },
             goal = { epochDay -> diaryRepository.goalFor(epochDay) },
             today = { Clock.System.todayIn(TimeZone.currentSystemDefault()).toEpochDays() },
         )

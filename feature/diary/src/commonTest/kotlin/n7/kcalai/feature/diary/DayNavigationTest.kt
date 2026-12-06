@@ -145,10 +145,10 @@ class DayNavigationTest {
         vm.onPickPrediction(harness.kefir)
         advanceUntilIdle()
 
-        val added = harness.diaryDao.day(yesterday).single()
+        val added = harness.diaryDao.entriesOn(yesterday).single()
         assertEquals(MealType.DINNER, added.meal)
         assertEquals(atLocal(yesterday, 19, 0), added.createdAt)
-        assertTrue(harness.diaryDao.day(harness.today).isEmpty())
+        assertTrue(harness.diaryDao.entriesOn(harness.today).isEmpty())
     }
 
     /** К уже записанному приёму дописанное встаёт следом, а не в его начало. */
@@ -163,7 +163,7 @@ class DayNavigationTest {
         vm.onPickPrediction(harness.kefir)
         advanceUntilIdle()
 
-        val added = harness.diaryDao.day(yesterday).last()
+        val added = harness.diaryDao.entriesOn(yesterday).last()
         assertEquals("Кефир 1%", added.displayName)
         assertEquals(lunch.createdAt + 60_000L, added.createdAt)
     }
@@ -210,7 +210,7 @@ class DayNavigationTest {
         vm.onUndoDelete(vm.state.value.feed.filterIsInstance<FeedItem.Deleted>().single())
         advanceUntilIdle()
 
-        assertEquals(listOf(lunch), harness.diaryDao.day(yesterday))
+        assertEquals(listOf(lunch), harness.diaryDao.entriesOn(yesterday))
     }
 
     /** Про вчерашний перебор «завтра это учтётся» — уже неправда: завтра наступило. */

@@ -85,7 +85,7 @@ class SendToPeerTest {
 
         assertEquals(1, peers.sent.size, "предложение обязано уйти соседу")
         assertEquals("a" to "Кефир 1%", peers.sent.single())
-        assertTrue(harness.diaryDao.day(harness.today).isEmpty(), "себе чужую еду не пишем")
+        assertTrue(harness.diaryDao.entriesOn(harness.today).isEmpty(), "себе чужую еду не пишем")
     }
 
     @Test

@@ -163,6 +163,18 @@ class DiaryRepository(
         }
 
     /**
+     * Записи дня разово — снимок для вопроса помощнику, а не подписка на изменения.
+     *
+     * Не `observeDay(date).first()`: `first` останавливает Room-поток исключением,
+     * а на Kotlin/Native каждое исключение раскручивает стек через dyld — это видно
+     * в профиле на главном потоке.
+     */
+    suspend fun day(date: Long): DayTotals {
+        val entries = diaryDao.day(date)
+        return DayTotals(entries = entries, totals = entries.sumTotals())
+    }
+
+    /**
      * Калории по дням за последние [days] суток, включая сегодня.
      *
      * Ряд всегда полной длины: день без записей это ноль, а не пропуск. «Я ничего

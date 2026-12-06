@@ -33,6 +33,7 @@ import n7.kcalai.database.MascotMessageEntity
 import n7.kcalai.database.MascotProfileEntity
 import n7.kcalai.database.WriteConsent
 import n7.kcalai.database.nutriments
+import n7.kcalai.database.heightOrDefault
 import n7.kcalai.database.stepsGoalOrDefault
 import n7.kcalai.mascot.voice.Topic
 import n7.kcalai.mascot.voice.Utterance
@@ -89,6 +90,20 @@ class MascotBrain(
 
     /** Профиль; пока его строки нет — профиль по умолчанию: ничего не спрашивали, ничего не знаем. */
     val profile: Flow<MascotProfileEntity> = dao.observeProfile().map { it ?: MascotProfileEntity() }
+
+    /**
+     * Профиль разово, без потока: шиту шагов и фоновым проверкам нужен снимок, а не подписка.
+     *
+     * Не `profile.first()`: `first` останавливает поток исключением, а на Kotlin/Native
+     * каждое исключение раскручивает стек через dyld. Для снимка это дороже запроса.
+     */
+    suspend fun profileNow(): MascotProfileEntity = dao.profile() ?: MascotProfileEntity()
+
+    /** Рост для шагомера — по тому же снимку профиля. */
+    suspend fun heightCm(): Int = profileNow().heightOrDefault
+
+    /** Цель шагов — тоже разово: фоновой реплике нужен снимок, а не поток. */
+    suspend fun stepsGoal(): Int = profileNow().stepsGoalOrDefault
 
     fun messages(dateEpochDay: Long): Flow<List<MascotMessageEntity>> =
         dao.observeDay(dateEpochDay).map { said -> said.filter { it.hiddenAt == null } }
@@ -596,7 +611,7 @@ class MascotBrain(
     private suspend fun appIsNewDue(now: Instant): Boolean {
         if (dao.lastSaid(Topic.APP_NEW.name) != null) return false
         if (!ateBefore(now)) return false
-        return dao.observeDay(now.toLocalDateTime(zone).date.toEpochDays()).first().isEmpty()
+        return dao.day(now.toLocalDateTime(zone).date.toEpochDays()).isEmpty()
     }
 
     /** Дневник уже ведут: есть записи не только за сегодня. */
@@ -787,7 +802,7 @@ class MascotBrain(
             entriesToday >= 2 && profile.asksToWrite(now) -> MascotQuestion.WRITE
             else -> return false
         }
-        if (dao.observeDay(day).first().any { it.question == question }) return false
+        if (dao.day(day).any { it.question == question }) return false
         val at = now.toEpochMilliseconds()
         dao.insert(
             MascotMessageEntity(
@@ -823,7 +838,7 @@ class MascotBrain(
             val week = facts.lastWeek(monday)?.let { withSteps(it, monday, day) }
             if (week != null) return tellProgress(Mascot.BUTTER, Topic.WEEK_SUMMARY, day, now) { it.copy(week = week) }
         }
-        if (dao.observeDay(day).first().any { it.topic == Topic.STREAK_DAY.name }) return false
+        if (dao.day(day).any { it.topic == Topic.STREAK_DAY.name }) return false
         val days = history.mapTo(HashSet()) { it.dateEpochDay } + day
         val streak = generateSequence(day) { it - 1 }.takeWhile { it in days }.count()
         if (!isStreakMilestone(streak)) return false
@@ -836,7 +851,7 @@ class MascotBrain(
      */
     private suspend fun withSteps(week: WeekFacts, monday: Long, today: Long): WeekFacts {
         if (today - monday > LAST_WEEKDAY_WITH_STEPS) return week
-        val goal = (dao.profile() ?: MascotProfileEntity()).stepsGoalOrDefault
+        val goal = stepsGoal()
         val walked = (monday - 7 until monday).map { daySteps(it) }
         return week.copy(steps = walked.sum(), stepGoalDays = walked.count { it >= goal })
     }

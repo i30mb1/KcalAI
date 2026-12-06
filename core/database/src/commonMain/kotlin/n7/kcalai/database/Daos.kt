@@ -18,6 +18,14 @@ interface DiaryDao {
     @Query("SELECT * FROM diary_entry WHERE dateEpochDay = :dateEpochDay ORDER BY createdAt, id")
     fun observeDay(dateEpochDay: Long): Flow<List<DiaryEntryEntity>>
 
+    /**
+     * То же, что [observeDay], но разово: снимок дня для вопроса помощнику и проверок
+     * персонажей. `observeDay(...).first()` останавливает поток исключением
+     * `AbortFlowException`, а на Kotlin/Native каждое исключение раскручивает стек через dyld.
+     */
+    @Query("SELECT * FROM diary_entry WHERE dateEpochDay = :dateEpochDay ORDER BY createdAt, id")
+    suspend fun day(dateEpochDay: Long): List<DiaryEntryEntity>
+
     @Query("DELETE FROM diary_entry WHERE id = :id")
     suspend fun delete(id: Long)
 

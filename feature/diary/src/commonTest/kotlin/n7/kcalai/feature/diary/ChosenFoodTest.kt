@@ -45,7 +45,7 @@ class ChosenFoodTest {
         return vm.state.value.composer
     }
 
-    private fun added() = harness.diaryDao.day(harness.today)
+    private fun added() = harness.diaryDao.entriesOn(harness.today)
 
     /** Шесть своих продуктов на запрос: выдача набирается ими, справочника здесь нет. */
     private suspend fun own(name: String, kcal100: Int) {

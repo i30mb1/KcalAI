@@ -9,10 +9,8 @@ import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.flow.first
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toLocalDateTime
-import n7.kcalai.database.stepsGoalOrDefault
 import n7.kcalai.database.MascotMessageEntity
 import n7.kcalai.mascot.voice.Topic
 import n7.kcalai.model.BackgroundModel
@@ -112,7 +110,7 @@ class MascotRoutines(
                 val today = now.toLocalDateTime(zone).date.toEpochDays()
                 // «до цели» — по шагам дня вместе: телефона и дорожки
                 val day = walks.day(last.dateEpochDay).totals().copy(steps = steps.day(last.dateEpochDay).total)
-                val goal = brain.profile.first().stepsGoalOrDefault
+                val goal = brain.stepsGoal()
                 if (last.dateEpochDay == today) brain.tellWalk(last.toWalk(), day, goal, clock)
                 // Рассказали или решили молчать — к этой прогулке больше не возвращаются.
                 walks.markTold(last, clock.now().toEpochMilliseconds())

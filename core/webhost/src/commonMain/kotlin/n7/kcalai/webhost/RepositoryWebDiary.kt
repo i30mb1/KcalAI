@@ -165,7 +165,7 @@ class RepositoryWebDiary(
      */
     override suspend fun add(query: String, index: Int, grams: Int, day: Long, meal: MealType?) {
         val candidate = (lock.withLock { shown[query] } ?: found(query)).getOrNull(index)?.candidate ?: return
-        val entries = diary.observeDay(day).first().entries
+        val entries = diary.day(day).entries
         val now = clock.now()
         val (target, at) = if (day >= today) {
             val target = meal ?: mealForHour(

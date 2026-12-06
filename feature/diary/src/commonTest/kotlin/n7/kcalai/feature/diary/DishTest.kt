@@ -67,7 +67,7 @@ class DishTest {
         advanceUntilIdle()
 
         assertEquals(Overlay.None, vm.state.value.overlay)
-        val day = harness.diaryDao.day(harness.today)
+        val day = harness.diaryDao.entriesOn(harness.today)
         assertEquals(listOf("Гречка с курицей" to 350), day.map { it.displayName to it.grams })
         assertEquals(Topic.DISH_SAVED.name, harness.mascotDao.messages.value.last().topic)
     }
@@ -79,7 +79,7 @@ class DishTest {
         val vm = screen()
         vm.onSaveDish(listOf(buckwheat, chicken), "Гречка с курицей")
         advanceUntilIdle()
-        val dish = harness.diaryDao.day(harness.today).single()
+        val dish = harness.diaryDao.entriesOn(harness.today).single()
 
         vm.onEditEntry(dish)
         advanceUntilIdle()
@@ -99,7 +99,7 @@ class DishTest {
         val vm = screen()
         vm.onSaveDish(listOf(buckwheat, chicken), "Гречка с курицей")
         advanceUntilIdle()
-        val dish = harness.diaryDao.day(harness.today).single()
+        val dish = harness.diaryDao.entriesOn(harness.today).single()
         vm.onEditEntry(dish)
         advanceUntilIdle()
 
@@ -109,7 +109,7 @@ class DishTest {
         val sheet = assertIs<Overlay.EditEntry>(vm.state.value.overlay)
         assertEquals(300, sheet.entry.grams)
         assertEquals(listOf(200, 100), sheet.dish?.parts?.map { it.grams })
-        assertEquals(300, harness.diaryDao.day(harness.today).single().grams)
+        assertEquals(300, harness.diaryDao.entriesOn(harness.today).single().grams)
     }
 
     @Test
@@ -131,7 +131,7 @@ class DishTest {
         val chicken = harness.addEntry("Куриная грудка", grams = 150, meal = MealType.LUNCH, minutesAgo = 19, kcal100 = 165)
         vm.onSaveDish(listOf(buckwheat, chicken), "Гречка с курицей")
         advanceUntilIdle()
-        return harness.diaryDao.day(harness.today).single()
+        return harness.diaryDao.entriesOn(harness.today).single()
     }
 
     @Test
@@ -185,7 +185,7 @@ class DishTest {
         runCurrent()
 
         assertEquals(listOf(200, 100), vm.opened.value?.parts?.map { it.grams })
-        val entry = harness.diaryDao.day(harness.today).single()
+        val entry = harness.diaryDao.entriesOn(harness.today).single()
         assertEquals("Гречка с курицей" to 300, entry.displayName to entry.grams)
         assertEquals(350, harness.userFoodDao.all().single().servingG, "рецепт тот же")
     }
@@ -201,12 +201,12 @@ class DishTest {
         vm.onSavePart(dish, index = 1, grams = 0)
         runCurrent()
         assertEquals(listOf(false, true), vm.opened.value?.parts?.map { it.removed })
-        assertEquals(200, harness.diaryDao.day(harness.today).single().grams)
+        assertEquals(200, harness.diaryDao.entriesOn(harness.today).single().grams)
 
-        vm.onTogglePart(harness.diaryDao.day(harness.today).single(), index = 1)
+        vm.onTogglePart(harness.diaryDao.entriesOn(harness.today).single(), index = 1)
         runCurrent()
         assertEquals(listOf(false, false), vm.opened.value?.parts?.map { it.removed })
-        assertEquals(350, harness.diaryDao.day(harness.today).single().grams)
+        assertEquals(350, harness.diaryDao.entriesOn(harness.today).single().grams)
     }
 
     @Test
@@ -222,14 +222,14 @@ class DishTest {
         assertEquals(listOf(false, true), vm.opened.value?.parts?.map { it.removed })
         assertEquals(Overlay.None, vm.state.value.overlay, "окно не открывается — тап только зачёркивает")
 
-        vm.onTogglePart(harness.diaryDao.day(harness.today).single(), index = 0)
+        vm.onTogglePart(harness.diaryDao.entriesOn(harness.today).single(), index = 0)
         runCurrent()
         assertEquals(listOf(false, true), vm.opened.value?.parts?.map { it.removed }, "последний остаётся")
 
-        vm.onTogglePart(harness.diaryDao.day(harness.today).single(), index = 1)
+        vm.onTogglePart(harness.diaryDao.entriesOn(harness.today).single(), index = 1)
         runCurrent()
         assertEquals(listOf(false, false), vm.opened.value?.parts?.map { it.removed })
-        assertEquals(350, harness.diaryDao.day(harness.today).single().grams)
+        assertEquals(350, harness.diaryDao.entriesOn(harness.today).single().grams)
     }
 
     @Test
@@ -242,7 +242,7 @@ class DishTest {
         vm.onSavePart(dish, index = 1, grams = 0)
         runCurrent()
 
-        vm.onEditPart(harness.diaryDao.day(harness.today).single(), index = 0)
+        vm.onEditPart(harness.diaryDao.entriesOn(harness.today).single(), index = 0)
         runCurrent()
 
         assertEquals(false, assertIs<Overlay.EditPart>(vm.state.value.overlay).removable)

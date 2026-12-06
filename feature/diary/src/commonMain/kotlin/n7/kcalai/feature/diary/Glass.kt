@@ -5,8 +5,17 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Canvas
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.MeshGradientPainter
+import androidx.compose.ui.graphics.drawscope.CanvasDrawScope
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import kotlin.math.roundToInt
 import n7.kcalai.ui.KcalColors
 import n7.kcalai.ui.KcalTheme
 import n7.kcalai.ui.frost
@@ -18,20 +27,44 @@ import n7.kcalai.ui.frostSupported
  * Лента идёт под обеими полосами. Где система умеет ([frostSupported]), уходящие
  * под них реплики видны размытыми; где не умеет, фон под градиентом плотный.
  *
+ * Градиент считается один раз на цвета и рисуется готовым снимком: меш на каждом
+ * кадре — это конвертации `Color` через `pow`, пересборка треугольников и аллокации,
+ * и в профиле на iPhone он занимал больше десяти процентов главного потока.
+ * Меш гладкий, поэтому растянутый снимок неотличим от пересчёта на месте.
+ *
  * @param flipped пятна макросов у нижнего края, а не у верхнего: у строки ввода
  *        цветом отмечен край экрана, как у шапки, а не граница с лентой
  */
 @Composable
 fun Modifier.meshGlass(flipped: Boolean = false): Modifier {
     val colors = KcalTheme.colors
-    val mesh = remember(colors, flipped) { glassMesh(colors, flipped) }
-    val scrimAlpha = glassScrimAlpha(frostSupported)
+    val density = LocalDensity.current
+    val glass = remember(colors, flipped, density) { glassImage(colors, flipped, density) }
     return this
         .frost(blur = FROST_BLUR, saturation = FROST_SATURATION)
         .drawBehind {
-            drawRect(colors.bg, alpha = scrimAlpha)
-            with(mesh) { draw(size, alpha = MESH_ALPHA) }
+            drawImage(glass, dstSize = IntSize(size.width.roundToInt(), size.height.roundToInt()))
         }
+}
+
+/**
+ * Снимок стекла: подложка и меш, нарисованные в bitmap один раз.
+ *
+ * Квадрат растягивается в размер полосы: меш задан долями своей площади, поэтому
+ * пятна встают в те же места, что и при рисовании на месте. [GLASS_SIDE] хватает,
+ * чтобы на глаз не было ступеней даже на широком экране.
+ */
+private fun glassImage(colors: KcalColors, flipped: Boolean, density: Density): ImageBitmap {
+    val side = GLASS_SIDE
+    val bitmap = ImageBitmap(side, side)
+    val canvas = Canvas(bitmap)
+    val size = Size(side.toFloat(), side.toFloat())
+    val mesh = glassMesh(colors, flipped)
+    CanvasDrawScope().draw(density, LayoutDirection.Ltr, canvas, size) {
+        drawRect(colors.bg, alpha = glassScrimAlpha(frostSupported))
+        with(mesh) { draw(size, alpha = MESH_ALPHA) }
+    }
+    return bitmap
 }
 
 /**
@@ -64,5 +97,9 @@ private fun glassMesh(colors: KcalColors, flipped: Boolean): MeshGradientPainter
 
 /** Насколько проступает градиент: плитки того же цвета должны остаться плитками. */
 private const val MESH_ALPHA = 0.6f
+
+/** Разрешение снимка стекла, пикселей в стороне: на глаз хватает с запасом. */
+private const val GLASS_SIDE = 512
+
 private val FROST_BLUR = 24.dp
 private const val FROST_SATURATION = 1.6f

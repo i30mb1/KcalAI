@@ -40,7 +40,7 @@ class SeveralFoodsTest {
 
     private fun DiaryViewModel.type(text: String) = onInputChange(text)
 
-    private suspend fun logged() = harness.diaryDao.day(harness.today).map { it.displayName to it.grams }
+    private suspend fun logged() = harness.diaryDao.entriesOn(harness.today).map { it.displayName to it.grams }
 
     @Test
     fun `перечень встаёт чипсами и записывается одной отправкой`() = runTest(dispatcher) {

@@ -386,6 +386,9 @@ private class FakeDiaryDao : DiaryDao {
     override fun observeDay(dateEpochDay: Long): Flow<List<DiaryEntryEntity>> =
         entries.map { list -> list.filter { it.dateEpochDay == dateEpochDay } }
 
+    override suspend fun day(dateEpochDay: Long): List<DiaryEntryEntity> =
+        entries.value.filter { it.dateEpochDay == dateEpochDay }
+
     override suspend fun delete(id: Long) = entries.update { list -> list.filterNot { it.id == id } }
 
     override suspend fun since(fromEpochDay: Long) = entries.value.filter { it.dateEpochDay >= fromEpochDay }

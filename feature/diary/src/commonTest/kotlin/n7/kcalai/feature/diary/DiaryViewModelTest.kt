@@ -292,7 +292,7 @@ class DiaryViewModelTest {
         vm.onDeleteEntry(entry)
         advanceUntilIdle()
 
-        assertTrue(harness.diaryDao.day(harness.today).isEmpty())
+        assertTrue(harness.diaryDao.entriesOn(harness.today).isEmpty())
         val deleted = vm.state.value.feed.filterIsInstance<FeedItem.Deleted>().single()
         assertEquals(listOf(entry), deleted.entries)
         assertFalse(deleted.restored)
@@ -300,7 +300,7 @@ class DiaryViewModelTest {
         vm.onUndoDelete(deleted)
         advanceUntilIdle()
 
-        assertEquals(listOf(entry), harness.diaryDao.day(harness.today))
+        assertEquals(listOf(entry), harness.diaryDao.entriesOn(harness.today))
     }
 
     /** Лента — переписка: «Удалил…» остаётся в ней, а «Вернуть» гаснет и второй раз не срабатывает. */
@@ -317,7 +317,7 @@ class DiaryViewModelTest {
         advanceUntilIdle()
 
         assertTrue(vm.state.value.feed.filterIsInstance<FeedItem.Deleted>().single().restored)
-        assertEquals(listOf(entry), harness.diaryDao.day(harness.today))
+        assertEquals(listOf(entry), harness.diaryDao.entriesOn(harness.today))
     }
 
     /** Удалил несколько подряд — одна реплика на всё, и «Вернуть» возвращает всё разом. */
@@ -337,7 +337,7 @@ class DiaryViewModelTest {
         assertEquals(listOf(buckwheat, nuts), deleted.entries)
         vm.onUndoDelete(deleted)
         advanceUntilIdle()
-        assertEquals(setOf(buckwheat, nuts), harness.diaryDao.day(harness.today).toSet())
+        assertEquals(setOf(buckwheat, nuts), harness.diaryDao.entriesOn(harness.today).toSet())
     }
 
     @Test
@@ -421,7 +421,7 @@ class DiaryViewModelTest {
         vm.onSubmit()
         advanceUntilIdle()
 
-        val added = harness.diaryDao.day(harness.today).single()
+        val added = harness.diaryDao.entriesOn(harness.today).single()
         assertEquals("Сыр", added.displayName)
         assertEquals(50, added.grams)
         assertEquals("", vm.state.value.input)
@@ -444,7 +444,7 @@ class DiaryViewModelTest {
         assertTrue(vm.onSubmit())
         advanceUntilIdle()
 
-        val added = harness.diaryDao.day(harness.today).single()
+        val added = harness.diaryDao.entriesOn(harness.today).single()
         assertEquals(first.candidate?.displayName, added.displayName)
         assertEquals(200, added.grams)
         assertEquals("", vm.state.value.input)
@@ -462,7 +462,7 @@ class DiaryViewModelTest {
         assertTrue(vm.onSubmit())
         advanceUntilIdle()
 
-        assertEquals(listOf(200), harness.diaryDao.day(harness.today).map { it.grams })
+        assertEquals(listOf(200), harness.diaryDao.entriesOn(harness.today).map { it.grams })
         assertEquals("", vm.state.value.input)
     }
 
@@ -476,7 +476,7 @@ class DiaryViewModelTest {
         vm.type("гречка 300")
         advanceUntilIdle()
 
-        assertTrue(harness.diaryDao.day(harness.today).isEmpty())
+        assertTrue(harness.diaryDao.entriesOn(harness.today).isEmpty())
         assertEquals("гречка 300", vm.state.value.input)
     }
 
@@ -491,7 +491,7 @@ class DiaryViewModelTest {
 
         assertFalse(vm.onSubmit())
         advanceUntilIdle()
-        assertTrue(harness.diaryDao.day(harness.today).isEmpty())
+        assertTrue(harness.diaryDao.entriesOn(harness.today).isEmpty())
         assertEquals("200", vm.state.value.input)
     }
 
@@ -503,7 +503,7 @@ class DiaryViewModelTest {
         advanceUntilIdle()
 
         assertFalse(vm.onSubmit())
-        assertTrue(harness.diaryDao.day(harness.today).isEmpty())
+        assertTrue(harness.diaryDao.entriesOn(harness.today).isEmpty())
         assertEquals("хрючево", vm.state.value.input)
     }
 

@@ -74,7 +74,7 @@ class PeerOfferTest {
         assertEquals("Гречка отварная", shown.food)
         assertEquals(200, shown.grams)
         assertNull(shown.choice, "ответа ещё нет — кнопки живые")
-        assertTrue(harness.diaryDao.day(harness.today).isEmpty(), "до подтверждения в дневнике пусто")
+        assertTrue(harness.diaryDao.entriesOn(harness.today).isEmpty(), "до подтверждения в дневнике пусто")
     }
 
     @Test
@@ -85,7 +85,7 @@ class PeerOfferTest {
         vm.onAnswerOffer(id, yes = true)
         advanceUntilIdle()
 
-        val entry = harness.diaryDao.day(harness.today).single()
+        val entry = harness.diaryDao.entriesOn(harness.today).single()
         assertEquals("Гречка отварная", entry.displayName)
         assertEquals(200, entry.grams)
         assertEquals(EntrySource.SHARED, entry.source)
@@ -113,7 +113,7 @@ class PeerOfferTest {
         vm.onAnswerOffer(id, yes = false)
         advanceUntilIdle()
 
-        assertTrue(harness.diaryDao.day(harness.today).isEmpty())
+        assertTrue(harness.diaryDao.entriesOn(harness.today).isEmpty())
         assertEquals(Choice.NO, vm.offers().single().choice)
     }
 
@@ -128,7 +128,7 @@ class PeerOfferTest {
         vm.onAnswerOffer(id, yes = true)
         advanceUntilIdle()
 
-        assertEquals(1, harness.diaryDao.day(harness.today).size, "запись обязана быть ровно одна")
+        assertEquals(1, harness.diaryDao.entriesOn(harness.today).size, "запись обязана быть ровно одна")
     }
 
     /** Ответ на одно предложение не трогает другое: их приходит несколько разом. */

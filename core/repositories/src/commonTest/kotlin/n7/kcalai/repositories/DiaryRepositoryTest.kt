@@ -94,6 +94,24 @@ class DiaryRepositoryTest {
         assertEquals(99, day.totals.kcal)
     }
 
+    /**
+     * Разовое чтение дня — для тех, кому нужен снимок, а не подписка: помощнику и
+     * проверкам персонажей. Такой вызов не останавливает Room-поток исключением
+     * `AbortFlowException`, которое на Kotlin/Native раскручивает стек через dyld.
+     */
+    @Test
+    fun `день разово — те же записи и итоги что и потоком`() = runBlocking {
+        add(grams = 33, date = TODAY, now = 1)
+        add(grams = 66, date = TODAY, now = 2)
+        add(grams = 100, date = TODAY - 1, meal = MealType.LUNCH)
+
+        val once = repository.day(TODAY)
+        val streamed = repository.observeDay(TODAY).first()
+
+        assertEquals(streamed, once)
+        assertEquals(listOf(33, 66), once.entries.map { it.grams })
+    }
+
     @Test
     fun `в дневник ложится снимок КБЖУ — не ссылка`() = runBlocking {
         add(grams = 200, date = TODAY)
@@ -400,6 +418,9 @@ internal class FakeDiaryDao : DiaryDao {
 
     override fun observeDay(dateEpochDay: Long): Flow<List<DiaryEntryEntity>> =
         entries.map { all -> all.filter { it.dateEpochDay == dateEpochDay }.sortedWith(ORDER) }
+
+    override suspend fun day(dateEpochDay: Long): List<DiaryEntryEntity> =
+        entries.value.filter { it.dateEpochDay == dateEpochDay }.sortedWith(ORDER)
 
     override suspend fun delete(id: Long) {
         entries.value = entries.value.filter { it.id != id }

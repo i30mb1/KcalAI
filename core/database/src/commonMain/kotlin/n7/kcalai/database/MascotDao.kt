@@ -17,6 +17,13 @@ interface MascotDao {
     @Query("SELECT * FROM mascot_message WHERE dateEpochDay = :dateEpochDay ORDER BY createdAt, id")
     fun observeDay(dateEpochDay: Long): Flow<List<MascotMessageEntity>>
 
+    /**
+     * Сообщения дня разово — проверки «уже спрашивали» и «уже говорили».
+     * Без [observeDay] и его остановки через исключение: на Kotlin/Native это дорого.
+     */
+    @Query("SELECT * FROM mascot_message WHERE dateEpochDay = :dateEpochDay ORDER BY createdAt, id")
+    suspend fun day(dateEpochDay: Long): List<MascotMessageEntity>
+
     /** Последние сообщения, новые первыми: память «не повторяться» и бюджет. */
     @Query("SELECT * FROM mascot_message ORDER BY createdAt DESC, id DESC LIMIT :limit")
     suspend fun recent(limit: Int): List<MascotMessageEntity>

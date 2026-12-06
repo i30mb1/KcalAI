@@ -38,6 +38,9 @@ internal class FakeDiaryDao : DiaryDao {
     override fun observeDay(dateEpochDay: Long): Flow<List<DiaryEntryEntity>> =
         entries.map { all -> all.filter { it.dateEpochDay == dateEpochDay }.sortedWith(ORDER) }
 
+    override suspend fun day(dateEpochDay: Long): List<DiaryEntryEntity> =
+        entries.value.filter { it.dateEpochDay == dateEpochDay }.sortedWith(ORDER)
+
     override suspend fun delete(id: Long) {
         entries.value = entries.value.filter { it.id != id }
     }
@@ -146,6 +149,9 @@ internal class FakeMascotDao : MascotDao {
 
     override fun observeDay(dateEpochDay: Long): Flow<List<MascotMessageEntity>> =
         messages.map { all -> all.filter { it.dateEpochDay == dateEpochDay }.sortedWith(compareBy({ it.createdAt }, { it.id })) }
+
+    override suspend fun day(dateEpochDay: Long): List<MascotMessageEntity> =
+        messages.value.filter { it.dateEpochDay == dateEpochDay }.sortedWith(compareBy({ it.createdAt }, { it.id }))
 
     override suspend fun recent(limit: Int): List<MascotMessageEntity> =
         messages.value.sortedWith(compareByDescending<MascotMessageEntity> { it.createdAt }.thenByDescending { it.id }).take(limit)

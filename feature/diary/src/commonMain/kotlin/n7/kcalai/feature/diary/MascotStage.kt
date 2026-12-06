@@ -72,6 +72,8 @@ import kotlin.random.Random
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import n7.kcalai.mascot.CueKind
 import n7.kcalai.mascot.MascotEvent
@@ -348,6 +350,11 @@ private fun Cues(actors: Map<Mascot, Actor>, cue: CueUi?) {
 private fun Gaze(actor: Actor, pointer: StagePointer, reach: Float) {
     LaunchedEffect(actor) {
         snapshotFlow { pointer.position?.let { finger -> actor.rect?.let { gaze(it.center, finger, reach) } } }
+            // Направление меняется раз в несколько кадров, а не на каждый: пружина
+            // взгляда не перезапускается вхолостую, и на каждый перезапуск не тратится
+            // исключение отмены — на Kotlin/Native это раскрутка стека через dyld.
+            .map { target -> target?.let(::steadyGaze) }
+            .distinctUntilChanged()
             .collectLatest { target ->
                 if (target == null) {
                     delay(LOOK_BACK_MS)
@@ -358,6 +365,17 @@ private fun Gaze(actor: Actor, pointer: StagePointer, reach: Float) {
             }
     }
 }
+
+/**
+ * Взгляд, округлённый до восьмых: мелкая дрожь пальца направление не меняет.
+ * Ошибка округления — не больше шестнадцатой, глазом не видна.
+ */
+internal fun steadyGaze(target: Offset): Offset =
+    Offset(roundToGazeStep(target.x), roundToGazeStep(target.y))
+
+private const val GAZE_STEPS = 8f
+
+private fun roundToGazeStep(value: Float): Float = (value * GAZE_STEPS).roundToInt() / GAZE_STEPS
 
 /** Моргает, пока с ним что-то происходит, — двенадцать секунд после касания, потом замирает. */
 @Composable

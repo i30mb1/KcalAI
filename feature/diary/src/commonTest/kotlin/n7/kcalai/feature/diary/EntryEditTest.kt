@@ -60,15 +60,15 @@ class EntryEditTest {
 
         assertEquals(Overlay.None, vm.state.value.overlay)
         assertEquals(entry.id, vm.state.value.vanishing)
-        assertEquals(1, harness.diaryDao.day(harness.today).size, "ещё на месте — иначе рассыпаться нечему")
+        assertEquals(1, harness.diaryDao.entriesOn(harness.today).size, "ещё на месте — иначе рассыпаться нечему")
 
         advanceTimeBy(DUST_MS + 1L)
-        assertEquals(1, harness.diaryDao.day(harness.today).size, "рассыпалось — место праха ещё схлопывается")
+        assertEquals(1, harness.diaryDao.entriesOn(harness.today).size, "рассыпалось — место праха ещё схлопывается")
 
         advanceUntilIdle()
 
         assertEquals(null, vm.state.value.vanishing)
-        assertEquals(0, harness.diaryDao.day(harness.today).size)
+        assertEquals(0, harness.diaryDao.entriesOn(harness.today).size)
     }
 
     /** Имя в шите правки — короткое имя продукта: меняется у всех его записей, и вчерашних тоже. */
@@ -147,7 +147,7 @@ class EntryEditTest {
         )
         advanceUntilIdle()
 
-        val saved = harness.diaryDao.day(harness.today).single()
+        val saved = harness.diaryDao.entriesOn(harness.today).single()
         assertEquals("Псиллиум шелуха", saved.displayName)
         assertEquals(35, saved.kcal100)
         assertEquals(8000, saved.fiber100)
@@ -189,7 +189,7 @@ class EntryEditTest {
         vm.onSaveEntry(entry, grams = 150, meal = MealType.DINNER)
         advanceUntilIdle()
 
-        val saved = harness.diaryDao.day(harness.today).single()
+        val saved = harness.diaryDao.entriesOn(harness.today).single()
         assertEquals(42, saved.kcal100)
         assertNull(saved.fiber100)
         assertEquals(MealType.DINNER, saved.meal)

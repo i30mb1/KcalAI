@@ -150,7 +150,7 @@ class AssistantTest {
         vm.onPick(first)
         advanceUntilIdle()
 
-        val logged = harness.diaryDao.day(harness.today).single()
+        val logged = harness.diaryDao.entriesOn(harness.today).single()
         assertEquals("Борщ", logged.displayName)
         assertEquals(350, logged.grams)
         assertEquals(EntrySource.LLM, logged.source)
@@ -162,7 +162,7 @@ class AssistantTest {
         vm.onPick(left.single())
         advanceUntilIdle()
 
-        assertEquals(2, harness.diaryDao.day(harness.today).size)
+        assertEquals(2, harness.diaryDao.entriesOn(harness.today).size)
         assertEquals("", vm.state.value.input)
         assertIs<ComposerRow.None>(vm.state.value.composer)
     }
@@ -302,12 +302,12 @@ class AssistantTest {
 
         assertTrue(vm.onSubmit())
         advanceUntilIdle()
-        assertEquals(listOf("Борщ"), harness.diaryDao.day(harness.today).map { it.displayName })
+        assertEquals(listOf("Борщ"), harness.diaryDao.entriesOn(harness.today).map { it.displayName })
         assertEquals("тарелка борща и стакан кефира", vm.state.value.input)
 
         assertTrue(vm.onSubmit())
         advanceUntilIdle()
-        assertEquals(listOf("Борщ", "Кефир"), harness.diaryDao.day(harness.today).map { it.displayName })
+        assertEquals(listOf("Борщ", "Кефир"), harness.diaryDao.entriesOn(harness.today).map { it.displayName })
         assertEquals("", vm.state.value.input)
         assertEquals(1, assistant.asked.size)
     }
@@ -322,7 +322,7 @@ class AssistantTest {
         vm.onSubmit()
         advanceUntilIdle()
 
-        assertEquals(listOf("Гречка", "Курица"), harness.diaryDao.day(harness.today).map { it.displayName })
+        assertEquals(listOf("Гречка", "Курица"), harness.diaryDao.entriesOn(harness.today).map { it.displayName })
         assertEquals(emptyList(), assistant.asked)
     }
 
@@ -336,12 +336,12 @@ class AssistantTest {
         vm.onSubmit()
         advanceUntilIdle()
         assertEquals(listOf("гречка 200"), assistant.asked)
-        assertTrue(harness.diaryDao.day(harness.today).isEmpty())
+        assertTrue(harness.diaryDao.entriesOn(harness.today).isEmpty())
 
         assertTrue(vm.onSubmit())
         advanceUntilIdle()
 
-        assertEquals(listOf(200), harness.diaryDao.day(harness.today).map { it.grams })
+        assertEquals(listOf(200), harness.diaryDao.entriesOn(harness.today).map { it.grams })
         assertEquals(1, assistant.asked.size)
     }
 }

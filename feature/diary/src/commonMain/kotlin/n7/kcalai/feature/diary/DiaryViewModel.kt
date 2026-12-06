@@ -2556,7 +2556,7 @@ class DiaryViewModel(
     /** Тап по плашке шагов: шит с целью шагов и ростом — с тем, что уже задано. */
     fun onOpenSteps() {
         viewModelScope.launch {
-            val profile = brain.profile.first()
+            val profile = brain.profileNow()
             overlay.value = Overlay.Steps(goal = profile.stepsGoalOrDefault, heightCm = profile.heightCm, treadmill = treadmillSeen.first())
         }
     }
