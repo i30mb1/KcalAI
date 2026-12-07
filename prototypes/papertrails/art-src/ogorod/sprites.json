@@ -107,5 +107,16 @@
   "strawstack": "big-1-9",
   "silo": "big-1-10",
   "farm_front": "big-1-11",
-  "farm_gable": "big-1-12"
+  "farm_gable": "big-1-12",
+  "bank_long": "terrain-1-1",
+  "bank_short": "terrain-1-2",
+  "bank_stone": "terrain-1-3",
+  "pond_bank": "terrain-1-4",
+  "hill_big": "terrain-1-5",
+  "hedgerow": "terrain-1-6",
+  "hill_small": "terrain-1-7",
+  "ground_lawn": "terrain-1-9",
+  "ground_mud": "terrain-1-10",
+  "ground_pondpit": "terrain-1-11",
+  "ground_tilled": "terrain-1-12"
 }

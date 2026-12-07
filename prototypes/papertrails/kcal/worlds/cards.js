@@ -113,7 +113,7 @@ function halfQuaternion(sign) {
 
 /**
  * Петля с карточкой. piece: { s: место, name, x, z, h, ry (градусы), cross, back (true — ложится назад), layer, delay,
- * flat, y, w }. flat — карточка лежит на земле (печать земли: грядка), h — её глубина, x/z — середина (мир ставит лежачую
+ * flat, y, w, crop }. flat — карточка лежит на земле (печать земли: грядка), h — её глубина, x/z — середина (мир ставит лежачую
  * карточку серединой на петлю); не складывается. y — над землёй (растения на грядке-коробе), w — ширина вместо
  * пропорции рисунка (доска растянута на длину короба).
  */
@@ -130,7 +130,11 @@ function flap(piece, world, at, material) {
   // лёжа: сначала положить лицом вверх (x), потом повернуть (y)
   if (piece.flat) hinge.rotation.set(-Math.PI / 2, THREE.MathUtils.degToRad(piece.ry || 0), 0, 'YXZ');
   else hinge.rotation.y = THREE.MathUtils.degToRad(piece.ry || 0);
-  const { geometry, width } = cardGeometry(sprite, at, piece.h, piece.w ? (u, v) => [(u - 0.5) * piece.w, v * piece.h] : undefined);
+  // crop — прямоугольник печати без каймы листа (лужайка пригорка из полос: швы без кремовой кромки)
+  const c = piece.crop, rect = c ? [[c, c], [1 - c, c], [1 - c, 1 - c], [c, 1 - c]] : undefined;
+  const span = c ? (u) => (u - c) / (1 - 2 * c) : (u) => u;
+  const map = piece.w ? (u, v) => [(span(u) - 0.5) * piece.w, span(v) * piece.h] : c ? (u, v) => [(span(u) - 0.5) * piece.h, span(v) * piece.h] : undefined;
+  const { geometry, width } = cardGeometry(sprite, at, piece.h, map, rect);
   const card = new THREE.Mesh(piece.sails ? withSails(geometry, piece, world, at) : geometry, material);
   // крылья мельницы — слой перед карточкой: мир отделяет его по имени и крутит ветром (src/world/world.js spinSplit)
   card.name = piece.name + (piece.sails ? '__mill' : '_card');

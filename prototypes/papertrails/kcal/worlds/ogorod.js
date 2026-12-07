@@ -70,6 +70,44 @@ function raised(crop, x, z, size, seed) {
   ];
 }
 
+/**
+ * Пригорок: площадка [x0, x1] × [z0, z1] поднята на H — по краям земляной откос с травой (stone — каменная кладка),
+ * сверху клеверная лужайка. hole = [hx0, hz0, hx1, hz1] — яма внутри (пруд): лужайка полосами вокруг неё, у
+ * дальнего края ямы виден внутренний берег — мокрая земля с корнями, по бокам короткие откосы. Что стоит на
+ * пригорке — с y: H (onTop).
+ */
+function plateau(x0, z0, x1, z1, H, seed, { stone = false, hole = null } = {}) {
+  const S = stone ? 'bank_stone' : 'bank_long';
+  const bank = (name, s, px, pz, ry, w, back) => ({ s, name: `bank_${seed}_${name}`, x: px, z: pz, h: H, w, ry, back, layer: 0, wall: w });
+  const lawn = (name, ax, az, bx, bz) => ({ s: 'ground_lawn', name: `lawn_${seed}_${name}`, x: (ax + bx) / 2, z: (az + bz) / 2, h: bz - az + 0.03, w: bx - ax + 0.03, flat: true, y: H, layer: 6, crop: 0.12 }); // без каймы: полосы лужайки сходятся
+  const cx = (x0 + x1) / 2, cz = (z0 + z1) / 2;
+  const out = [
+    bank('f', S, cx, z1, 0, x1 - x0, false), bank('b', S, cx, z0, 0, x1 - x0, true),
+    bank('l', S, x0, cz, 90, z1 - z0, false), bank('r', S, x1, cz, -90, z1 - z0, false),
+  ];
+  if (!hole) return [...out, lawn('top', x0, z0, x1, z1)];
+  const [hx0, hz0, hx1, hz1] = hole, hz = (hz0 + hz1) / 2;
+  return [
+    ...out,
+    lawn('n', x0, z0, x1, hz0), lawn('s', x0, hz1, x1, z1), lawn('w', x0, hz0, hx0, hz1), lawn('e', hx1, hz0, x1, hz1),
+    bank('in_b', 'pond_bank', (hx0 + hx1) / 2, hz0, 0, hx1 - hx0, false),
+    bank('in_l', 'bank_short', hx0, hz, -90, hz1 - hz0, false), bank('in_r', 'bank_short', hx1, hz, 90, hz1 - hz0, false),
+  ];
+}
+/** Вещи на пригорке высотой H. */
+const onTop = (H, pieces) => pieces.map((p) => ({ ...p, y: (p.y || 0) + H }));
+/** Мелочь россыпи (crop_fill_*) на пригорке [x0, z0, x1, z1] — поднять на H, в яме hole и на откосах — убрать. */
+function perch(pieces, [x0, z0, x1, z1], H, hole = null) {
+  const inside = (p, [a, b, c, d], m) => p.x > a - m && p.x < c + m && p.z > b - m && p.z < d + m;
+  return pieces.flatMap((p) => {
+    if (!(p.name && p.name.startsWith('crop_fill_'))) return [p];
+    if (hole && inside(p, hole, 0.06)) return [];
+    if (!inside(p, [x0, z0, x1, z1], 0.06)) return [p];
+    if (!inside(p, [x0, z0, x1, z1], -0.06)) return []; // на самом откосе
+    return [{ ...p, y: H }];
+  });
+}
+
 /** Колодец: каменный сруб из четырёх стенок и навес с воротом и ведром над ним. */
 function well(x, z, seed) {
   const s = 0.24, h = 0.13;
@@ -120,7 +158,7 @@ function orchard(seed) {
 const FLOWERS = ['dandelion', 'chamomile', 'poppy', 'cornflower', 'grass', 'strawberry'];
 
 /** Плоские печати земли (tools/ground-prints.py): длина при глубине h — по пропорции рисунка. */
-const GROUND = { planks: [0.12, 620 / 120], puddle: [0.28, 360 / 200], straw: [0.3, 420 / 200], stones: [0.13, 520 / 150], pond: [0.62, 298 / 167], bridge: [0.2, 297 / 125], clover: [0.22, 272 / 165] };
+const GROUND = { planks: [0.12, 620 / 120], puddle: [0.28, 360 / 200], straw: [0.3, 420 / 200], stones: [0.13, 520 / 150], pond: [0.62, 298 / 167], bridge: [0.2, 297 / 125], clover: [0.22, 272 / 165], lawn: [1, 280 / 271], mud: [0.36, 267 / 255], pondpit: [0.8, 273 / 270], tilled: [0.2, 310 / 124] };
 const GROUND_LEN = Object.fromEntries(Object.entries(GROUND).map(([k, [h, r]]) => ['ground_' + k, h * r]));
 /** Печать земли kind в (x, z) под углом ang: лежит под всем (слой 0). */
 const ground = (kind, x, z, ang = 0, name = '') => ({ s: 'ground_' + kind, name: 'ground_' + kind + name, x, z, h: GROUND[kind][0], ry: ang, flat: true, layer: 0 });
@@ -226,6 +264,9 @@ function grown(p) {
   return { ...p, h: p.h * GROW };
 }
 
+const POND_H = 0.12, POND_HOLE = [-0.5, -0.44, 0.5, 0.32];
+const MILL_H = 0.15, MILL_KNOLL = [-0.62, -0.82, 0.62, 0.14];
+
 const TILES = {
   // открытые грядки рядами: по ним видно, что это огород
   ogorod_beds: {
@@ -312,13 +353,17 @@ const TILES = {
   // пруд: вода печатью, мостки, камыш по берегу, фонарь и скамья — ночью у воды свет
   ogorod_pond: {
     ground: 'meadow',
-    pieces: fill([
-      ground('pond', 0, -0.05, 0), ground('bridge', 0.42, 0.42, 34),
-      { s: 'reeds', x: -0.62, z: -0.32, h: 0.24, ry: 6 }, { s: 'reeds', x: -0.4, z: -0.5, h: 0.2, ry: -8, name: 'reeds_b' },
-      { s: 'reeds', x: 0.58, z: -0.38, h: 0.22, ry: 4, name: 'reeds_c' },
-      { s: 'lantern', name: 'lantern_lamp', x: -0.72, z: 0.42, h: 0.42, ry: 0 },
-      { s: 'garden_bench', x: -0.42, z: 0.6, h: 0.15, ry: -4 }, { s: 'goose', x: 0.1, z: 0.66, h: 0.2, ry: 0 },
-    ], 2503, { n: 16 }),
+    // пруд в яме: вокруг — пригорок с откосами, вода ниже лужайки, за водой виден мокрый берег
+    pieces: perch(fill([
+      ...plateau(-0.88, -0.84, 0.88, 0.78, POND_H, 2504, { hole: POND_HOLE }),
+      { s: 'ground_pondpit', name: 'ground_pondpit', x: 0, z: -0.06, h: 0.76, w: 1.02, flat: true, layer: 0 },
+      { s: 'reeds', x: -0.42, z: -0.36, h: 0.2, ry: 6 }, { s: 'reeds', x: 0.42, z: -0.34, h: 0.18, ry: -8, name: 'reeds_b' },
+      ...onTop(POND_H, [
+        { s: 'reeds', x: -0.66, z: -0.1, h: 0.2, ry: 4, name: 'reeds_c' },
+        { s: 'lantern', name: 'lantern_lamp', x: -0.7, z: 0.52, h: 0.42, ry: 0 },
+        { s: 'garden_bench', x: -0.36, z: 0.56, h: 0.15, ry: -4 }, { s: 'goose', x: 0.28, z: 0.55, h: 0.2, ry: 0 },
+      ]),
+    ], 2503, { n: 16 }), [-0.88, -0.84, 0.88, 0.78], POND_H, POND_HOLE),
   },
   // птичий двор: курятник за плетнём, солома, гусь, у калитки фонарь
   ogorod_coop: {
@@ -402,14 +447,28 @@ const TILES = {
   // мельница на пригорке: крылья крутит ветер, у подножия мешки и стог, вокруг подсолнухи
   ogorod_mill: {
     ground: 'meadow',
+    // мельница на пригорке с откосами: видна издалека
+    pieces: perch(fill([
+      ...plateau(...MILL_KNOLL, MILL_H, 2712),
+      ...onTop(MILL_H, [
+        { s: 'mill_tower', name: 'mill', x: 0, z: -0.38, h: 1.45, ry: 0, sails: { s: 'mill_sails', h: 1.3, v: 0.82 } },
+        { s: 'seed_sack', x: 0.32, z: -0.12, h: 0.13, ry: -10 }, { s: 'seed_sack', name: 'seed_sack_2', x: 0.42, z: -0.06, h: 0.11, ry: 12 },
+      ]),
+      { s: 'strawstack', x: -0.55, z: 0.42, h: 0.28, ry: 0 }, { s: 'wheelbarrow', x: 0.3, z: 0.45, h: 0.14, ry: -20 },
+      { s: 'sunflowers', name: 'tall_sunflowers', x: -0.8, z: -0.55, h: 0.8, ry: 10, cross: true },
+      { s: 'sunflowers', name: 'tall_sunflowers_2', x: 0.82, z: -0.6, h: 0.75, ry: -12, cross: true },
+      ground('stones', 0.0, 0.32, 6),
+    ], 2711, { n: 16, only: ['grass', 'dandelion', 'chamomile', 'cornflower', 'poppy'] }), MILL_KNOLL, MILL_H),
+  },
+  // холмы на краю огорода: два бумажных силуэта и живая изгородь перед ними, у подножия — грязь и цветы
+  ogorod_hills: {
+    ground: 'meadow',
     pieces: fill([
-      { s: 'mill_tower', name: 'mill', x: 0, z: -0.3, h: 1.45, ry: 0, sails: { s: 'mill_sails', h: 1.3, v: 0.82 } },
-      { s: 'seed_sack', x: 0.32, z: -0.05, h: 0.13, ry: -10 }, { s: 'seed_sack', name: 'seed_sack_2', x: 0.42, z: 0.02, h: 0.11, ry: 12 },
-      { s: 'strawstack', x: -0.55, z: 0.25, h: 0.28, ry: 0 }, { s: 'wheelbarrow', x: 0.25, z: 0.35, h: 0.14, ry: -20 },
-      { s: 'sunflowers', name: 'tall_sunflowers', x: -0.7, z: -0.55, h: 0.8, ry: 10, cross: true },
-      { s: 'sunflowers', name: 'tall_sunflowers_2', x: 0.72, z: -0.6, h: 0.75, ry: -12, cross: true },
-      ground('stones', 0.05, 0.05, 6),
-    ], 2711, { n: 16, only: ['grass', 'dandelion', 'chamomile', 'cornflower', 'poppy'] }),
+      { s: 'hill_big', name: 'hill_a', x: -0.2, z: -0.62, h: 0.5, ry: 0 },
+      { s: 'hill_small', name: 'hill_b', x: 0.45, z: -0.22, h: 0.32, ry: -6 },
+      { s: 'hedgerow', name: 'hedgerow_a', x: -0.3, z: 0.3, h: 0.2, ry: 4 },
+      ground('mud', 0.45, 0.55, 12),
+    ], 2741, { n: 14, only: ['grass', 'dandelion', 'chamomile', 'poppy', 'cornflower', 'weeds'] }),
   },
   // старый дуб с качелями посреди лужайки: скамейка, цветы, грибы в тени
   ogorod_oak: {
