@@ -190,7 +190,7 @@ function fill(pieces, seed, { n = 26, arms = '', only = null } = {}) {
     ? { x: p.x, z: p.z, a: (p.ry || 0) * Math.PI / 180, hl: p.wall / 2 + 0.02, hd: 0.07 }
     : p.flat
     ? { x: p.x, z: p.z, a: (p.ry || 0) * Math.PI / 180, hl: (GROUND_LEN[p.s] ?? (p.s === 'soil_long' ? SOIL_LEN.long : SOIL_LEN.short)) / 2 + 0.05, hd: p.h / 2 + 0.06 }
-    : { x: p.x, z: p.z, r: p.house ? 0.5 : Math.max(0.1, p.h * (p.cross ? 0.5 : 0.35)) });
+    : { x: p.x, z: p.z, r: p.house ? Math.max(0.5, p.h * 1.15) : Math.max(0.1, p.h * (p.cross ? 0.5 : 0.35)) });
   const free = (x, z, r) => busy.every((b) => {
     if (b.r !== undefined) return Math.hypot(x - b.x, z - b.z) > b.r + r;
     const dx = x - b.x, dz = z - b.z, c = Math.cos(b.a), sn = Math.sin(b.a);
@@ -371,6 +371,54 @@ export const OGOROD_TILES = {
       { s: 'clothesline', x: 0.5, z: -0.1, h: 0.3, ry: -4 }, { s: 'firewood', x: -0.62, z: -0.12, h: 0.12, ry: 8 },
       { s: 'lantern', name: 'lantern_lamp', x: -0.3, z: 0.9, h: 0.42, ry: 0 },
     ], 2402, { n: 10, only: ['grass', 'dandelion', 'chamomile', 'weeds', 'poppy'] }),
+  },
+  // большие ориентиры огорода — их видно издалека (art-src/ogorod/big-1.jpg): по одному на округу
+  // двор с амбаром: красный амбар-коробка, силос, стог, загон из плетня с соломой
+  ogorod_barn: {
+    ground: 'meadow',
+    pieces: fill([
+      ...enclose('wattle', -0.9, -0.88, 0.9, 0.86, 'S', 2701),
+      { house: 'barn', front: 'barn_front', side: 'barn_gable', back: 'barn_back', roof: 'barn_roof', x: -0.22, z: -0.3, h: 0.5, ry: 0 },
+      { s: 'silo', x: 0.6, z: -0.55, h: 1.15, ry: -4 },
+      { s: 'strawstack', x: 0.58, z: 0.4, h: 0.42, ry: 6 },
+      ground('straw', -0.3, 0.55, 4), ground('planks', -0.22, 0.32, 0),
+      { s: 'bale', x: -0.7, z: 0.62, h: 0.14, ry: 10 }, { s: 'bucket', x: 0.15, z: 0.6, h: 0.08, ry: 0 },
+      { s: 'lantern', name: 'lantern_lamp', x: 0.25, z: 0.95, h: 0.42, ry: 0 },
+    ], 2702, { n: 8, only: ['grass', 'dandelion', 'weeds'] }),
+  },
+  // мельница на пригорке: крылья крутит ветер, у подножия мешки и стог, вокруг подсолнухи
+  ogorod_mill: {
+    ground: 'meadow',
+    pieces: fill([
+      { s: 'mill_tower', name: 'mill', x: 0, z: -0.3, h: 1.45, ry: 0, sails: { s: 'mill_sails', h: 1.3, v: 0.82 } },
+      { s: 'seed_sack', x: 0.32, z: -0.05, h: 0.13, ry: -10 }, { s: 'seed_sack', name: 'seed_sack_2', x: 0.42, z: 0.02, h: 0.11, ry: 12 },
+      { s: 'strawstack', x: -0.55, z: 0.25, h: 0.28, ry: 0 }, { s: 'wheelbarrow', x: 0.25, z: 0.35, h: 0.14, ry: -20 },
+      { s: 'sunflowers', name: 'tall_sunflowers', x: -0.7, z: -0.55, h: 0.8, ry: 10, cross: true },
+      { s: 'sunflowers', name: 'tall_sunflowers_2', x: 0.72, z: -0.6, h: 0.75, ry: -12, cross: true },
+      ground('stones', 0.05, 0.05, 6),
+    ], 2711, { n: 16, only: ['grass', 'dandelion', 'chamomile', 'cornflower', 'poppy'] }),
+  },
+  // старый дуб с качелями посреди лужайки: скамейка, цветы, грибы в тени
+  ogorod_oak: {
+    ground: 'meadow',
+    pieces: fill([
+      { s: 'oak_swing', x: 0.05, z: -0.35, h: 1.55, ry: 0 },
+      { s: 'garden_bench', x: -0.55, z: 0.3, h: 0.15, ry: 14 }, { s: 'mushroom_ring', x: 0.55, z: 0.25, h: 0.1, ry: 0 },
+      ground('clover', 0.1, 0.25, -8),
+    ], 2721, { n: 18, only: ['grass', 'dandelion', 'chamomile', 'poppy', 'strawberry'] }),
+  },
+  // усадьба: двухэтажный дом за штакетником, водонапорная башня, бельё, клумбы
+  ogorod_farm: {
+    ground: 'meadow',
+    pieces: fill([
+      ...enclose('picket', -0.9, -0.88, 0.9, 0.84, 'S', 2731, { arch: true }),
+      { house: 'farmhouse', front: 'farm_front', side: 'farm_gable', back: 'farm_front', roof: 'cottage_b_roof', x: -0.25, z: -0.38, h: 0.62, d: 0.62, rise: 0.26, ry: 0, room: 'room_kitchen' },
+      { s: 'water_tower', x: 0.62, z: -0.55, h: 1.3, ry: -6 },
+      { s: 'clothesline', x: 0.5, z: 0.3, h: 0.3, ry: -4 },
+      ...FLOWERS.slice(0, 5).map((f, k) => ({ s: f, name: 'flower_' + k, x: -0.75 + k * 0.12, z: 0.12 + (k % 2) * 0.06, h: 0.13 })),
+      ...bed('cabbage', -0.35, 0.5, 'short', 2732, 0),
+      { s: 'lantern', name: 'lantern_lamp', x: 0.3, z: 0.95, h: 0.42, ry: 0 },
+    ], 2733, { n: 8, only: ['grass', 'dandelion', 'chamomile'] }),
   },
   // луг между огородами: только цветы, трава и забытые вещи — свой набор в каждой клетке
   ogorod_meadow: { ground: 'meadow', pieces: fill([ground('puddle', 0.3, 0.2, 14), { s: 'hurdle', x: -0.45, z: -0.4, h: 0.14, ry: 6 }], 3001, { n: 34 }) },

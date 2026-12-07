@@ -84,6 +84,25 @@ export function cardGeometry(sprite, at, h, map, poly) {
   return { geometry: g, width: w };
 }
 
+/** Карточка мельницы с крыльями sails = { s, h, v } (середина крыльев — на доле v высоты башни) на 0.024 перед ней. */
+function withSails(tower, piece, world, at) {
+  const sp = world.sprites[piece.sails.s];
+  if (!sp) throw new Error('нет места ' + piece.sails.s);
+  const sails = cardGeometry(sp, at, piece.sails.h).geometry;
+  sails.translate(0, piece.sails.v * piece.h - piece.sails.h / 2, 0.024);
+  const g = new THREE.BufferGeometry();
+  const n0 = tower.getAttribute('position').count;
+  for (const name of ['position', 'normal', 'uv', 'uv1', 'color']) {
+    const a = tower.getAttribute(name), b = sails.getAttribute(name);
+    const arr = new Float32Array(a.array.length + b.array.length);
+    arr.set(a.array); arr.set(b.array, a.array.length);
+    g.setAttribute(name, new THREE.BufferAttribute(arr, a.itemSize));
+  }
+  g.setIndex([...tower.getIndex().array, ...Array.from(sails.getIndex().array, (i) => i + n0)]);
+  g.computeBoundingBox(); g.computeBoundingSphere();
+  return g;
+}
+
 const _m = new THREE.Matrix4();
 /** Половинка крестовины: местная x — вверх, y — от середины карточки вбок, z — толщина (так её складывает fold.js). */
 function halfQuaternion(sign) {
@@ -112,8 +131,9 @@ function flap(piece, world, at, material) {
   if (piece.flat) hinge.rotation.set(-Math.PI / 2, THREE.MathUtils.degToRad(piece.ry || 0), 0, 'YXZ');
   else hinge.rotation.y = THREE.MathUtils.degToRad(piece.ry || 0);
   const { geometry, width } = cardGeometry(sprite, at, piece.h, piece.w ? (u, v) => [(u - 0.5) * piece.w, v * piece.h] : undefined);
-  const card = new THREE.Mesh(geometry, material);
-  card.name = piece.name + '_card';
+  const card = new THREE.Mesh(piece.sails ? withSails(geometry, piece, world, at) : geometry, material);
+  // крылья мельницы — слой перед карточкой: мир отделяет его по имени и крутит ветром (src/world/world.js spinSplit)
+  card.name = piece.name + (piece.sails ? '__mill' : '_card');
   hinge.add(card);
   if (piece.cross) {
     for (const [sign, keep, suffix] of [[1, 1, '_xf'], [-1, -1, '_xb']]) {

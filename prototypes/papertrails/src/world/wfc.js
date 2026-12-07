@@ -72,9 +72,9 @@ const IS_FILLER = new Uint8Array(NT);
 // ровной кашей: 1 высокое (подсолнухи, кукуруза, фасоль), 2 цветочный луг, 3 дворы, 4 грядки.
 const OG_ZONE = new Uint8Array(NT);
 for (const [ids, z] of [
-  [['ogorod_patch', 'ogorod_patch_b', 'ogorod_field_sunflower', 'ogorod_field_corn', 'ogorod_orchard'], 1],
-  [['ogorod_meadow', 'ogorod_flowers', 'ogorod_pond', 'ogorod_apiary'], 2],
-  [['ogorod_yard', 'ogorod_greenhouse', 'ogorod_scarecrow', 'ogorod_cottage_a', 'ogorod_cottage_b', 'ogorod_coop'], 3],
+  [['ogorod_patch', 'ogorod_patch_b', 'ogorod_field_sunflower', 'ogorod_field_corn', 'ogorod_orchard', 'ogorod_mill'], 1],
+  [['ogorod_meadow', 'ogorod_flowers', 'ogorod_pond', 'ogorod_apiary', 'ogorod_oak'], 2],
+  [['ogorod_yard', 'ogorod_greenhouse', 'ogorod_scarecrow', 'ogorod_cottage_a', 'ogorod_cottage_b', 'ogorod_coop', 'ogorod_barn', 'ogorod_farm'], 3],
   [['ogorod_beds', 'ogorod_beds_b', 'ogorod_beds_c', 'ogorod_beds_d', 'ogorod_field_pumpkin', 'ogorod_field_potato', 'ogorod_kitchen', 'ogorod_kitchen_b'], 4],
 ]) for (const id of ids) if (T[id] !== undefined) OG_ZONE[T[id]] = z;
 // KcalAI: мини-сцены огорода (участок за оградой, двор, пруд) — одна такая не стоит рядом с такой же

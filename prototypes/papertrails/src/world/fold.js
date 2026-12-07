@@ -201,7 +201,12 @@ export function createFoldInstance(tileGroup, info = {}) {
       const f = flaps[i];
       if (f.parent !== null) continue;
       const node = f.node;
-      for (let c = 0; c < node.children.length; c++) if (node.children[c].userData && node.children[c].userData.spin) f.spin = node.children[c];
+      // крылья — у карточки петли (tiles.glb) или у карточки внутри петли (KcalAI: kcal/worlds/cards.js)
+      for (let c = 0; c < node.children.length; c++) {
+        const ch = node.children[c];
+        if (ch.userData && ch.userData.spin) f.spin = ch;
+        else if (!(ch.userData && ch.userData.hinge)) for (const gc of ch.children) if (gc.userData && gc.userData.spin) f.spin = gc;
+      }
       const keep = _q.copy(node.quaternion);
       node.quaternion.copy(f.rest);
       _box.setFromObject(node);

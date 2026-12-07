@@ -68,7 +68,8 @@ function card(name, geometry, material) {
 
 /**
  * Дом piece = { house: 'cottage_a', front, side, back, roof (места атласа), x, z (середина), h (высота стены),
- * ry (градусы), room (место атласа: пол комнаты) }: петли верхнего уровня плитки.
+ * ry (градусы), room (место атласа: пол комнаты), d (глубина), rise (высота фронтона над карнизом) }: петли верхнего
+ * уровня плитки.
  */
 export function buildHouse(piece, world, at, material, layerY) {
   const S = (n) => { const s = world.sprites[n]; if (!s) throw new Error('нет места ' + n); return s; };
@@ -76,9 +77,11 @@ export function buildHouse(piece, world, at, material, layerY) {
   const H = piece.h;
   const w = H * fs.rect[2] / fs.rect[3];
   const e = eaveShare(ss.outline);
-  const hs = H / e; // высота боковой стены до конька
-  const d = hs * ss.rect[2] / ss.rect[3];
-  const rise = hs - H;
+  // высота боковой стены до конька и глубина — по рисунку; rise и d задают их сами (двухэтажный дом: стена у
+  // карниза высокая, а фронтон рисунка — как у одноэтажного), тогда боковая стена тянется по-разному ниже и выше карниза
+  const rise = piece.rise ?? H / e - H;
+  const hs = H + rise;
+  const d = piece.d ?? hs * ss.rect[2] / ss.rect[3];
   const pitch = Math.atan2(rise, d / 2);
   const slope = Math.hypot(rise, d / 2) + OVERHANG;
   const base = piece.house;
@@ -122,7 +125,8 @@ export function buildHouse(piece, world, at, material, layerY) {
   // боковые стены с фронтонами: ложатся вбок наружу
   for (const [side, turn] of [['l', -Math.PI / 2], ['r', Math.PI / 2]]) {
     const wall = hingeOf(base + '_wall_' + side, flat, piece);
-    wall.add(card(base + '_wall_' + side + '_1', cardGeometry(ss, at, hs).geometry, material));
+    const sideMap = (u, v) => [(u - 0.5) * d, v <= e ? v / e * H : H + (v - e) / (1 - e) * rise];
+    wall.add(card(base + '_wall_' + side + '_1', cardGeometry(ss, at, hs, sideMap).geometry, material));
     place(wall, side === 'l' ? -w / 2 : w / 2, 0, turn);
   }
 
