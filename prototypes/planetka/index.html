@@ -1,0 +1,17 @@
+<!doctype html>
+<html lang="ru">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Планетка</title>
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #16173a; font: 700 15px system-ui, sans-serif; }
+  canvas { display: block; width: 100vw; height: 100vh; touch-action: none; }
+  .ui { position: fixed; left: 50%; bottom: calc(18px + env(safe-area-inset-bottom)); transform: translateX(-50%); display: flex; gap: 10px; }
+  button { border: 3px solid #3a2734; border-radius: 14px; background: #fff6e3; color: #3a2734; padding: 10px 18px;
+    font: inherit; box-shadow: 0 4px 0 #3a2734; cursor: pointer; }
+  button:active { transform: translateY(3px); box-shadow: 0 1px 0 #3a2734; }
+</style>
+<canvas id="c"></canvas>
+<div class="ui"><button id="go">Идти</button><button id="time">Вечер</button></div>
+<script src="planet.js"></script>
+</html>
