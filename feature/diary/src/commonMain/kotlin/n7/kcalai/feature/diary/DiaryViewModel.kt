@@ -1273,7 +1273,6 @@ class DiaryViewModel(
 
     private fun add(item: ResolvedItem, meal: MealType?, found: Answer? = answer.value, query: String = input.value) {
         val candidate = item.candidate ?: return
-        shareAlso(candidate, item.grams)
 
         val shown = found?.items.orEmpty()
         val several = found?.several == true
@@ -1290,6 +1289,7 @@ class DiaryViewModel(
         } else {
             answer.value = Answer(query, rest, several, found?.unknown.orEmpty())
         }
+        if (sendAway(candidate, item.grams)) return
         val before = dayKcal()
         val today = !isPast
 
@@ -1324,7 +1324,7 @@ class DiaryViewModel(
      */
     fun onPickPrediction(candidate: FoodCandidate, meal: MealType? = null, grams: Int? = candidate.servingG) {
         if (grams == null || grams <= 0) return
-        shareAlso(candidate, grams)
+        if (sendAway(candidate, grams)) return
         val before = dayKcal()
         val today = !isPast
 
@@ -2012,6 +2012,11 @@ class DiaryViewModel(
     private fun recordAll(found: Answer, items: List<ResolvedItem>) {
         input.value = found.unknown.joinToString(", ")
         answer.value = null
+        if (sendingTo.value != null) {
+            items.forEachIndexed { i, item -> item.candidate?.let { sendAway(it, item.grams, more = i < items.lastIndex) } }
+            sendingTo.value = null
+            return
+        }
         val before = dayKcal()
         val today = !isPast
 
@@ -2020,7 +2025,6 @@ class DiaryViewModel(
             var last = 0L
             for (item in items) {
                 val candidate = item.candidate ?: continue
-                shareAlso(candidate, item.grams, more = true)
                 last = diary.add(
                     candidate = candidate,
                     grams = item.grams,
@@ -2031,7 +2035,6 @@ class DiaryViewModel(
                 )
                 learn(item.sourceText, listOf(item), 0, item, candidate, context)
             }
-            sendingTo.value = null
             reactToMeal(last, before, today)
         }
     }
@@ -2379,8 +2382,8 @@ class DiaryViewModel(
     }
 
     /**
-     * Выбрал соседа: набранное записывается себе — едят чаще вместе — и уходит ему.
-     * Записать было нечего — не уходит ничего.
+     * Выбрал соседа: набранное уходит ему вместо ✓, себе не записывается — отправить не значит съесть.
+     * Отправлять было нечего — не уходит ничего.
      */
     fun onShareTo(id: String) {
         val person = shareShown?.people?.find { it.id == id } ?: return
@@ -2390,13 +2393,14 @@ class DiaryViewModel(
     }
 
     /**
-     * То, что сейчас записывается себе, — ещё и соседу, если его выбрали.
+     * Еда уходит выбранному соседу вместо записи себе.
      *
-     * @param more за этим запишется ещё еда той же фразы — сосед остаётся выбранным до конца перечня
+     * @param more за этой уйдёт ещё еда той же фразы — сосед остаётся выбранным до конца перечня
+     * @return `true` — ушла соседу, записывать себе нечего; `false` — сосед не выбран
      */
-    private fun shareAlso(candidate: FoodCandidate, grams: Int, more: Boolean = false) {
-        val source = peers ?: return
-        val person = sendingTo.value ?: return
+    private fun sendAway(candidate: FoodCandidate, grams: Int, more: Boolean = false): Boolean {
+        val source = peers ?: return false
+        val person = sendingTo.value ?: return false
         // Снимается сразу: ждать ответа сети, держа соседа выбранным, значило бы отправить ему и следующую еду.
         if (!more) sendingTo.value = null
         viewModelScope.launch {
@@ -2406,6 +2410,7 @@ class DiaryViewModel(
                 else "${person.name} — не доставлено: телефон не отозвался"
             )
         }
+        return true
     }
 
     // --- Персонажи: имя и разрешение писать ---------------------------------------------

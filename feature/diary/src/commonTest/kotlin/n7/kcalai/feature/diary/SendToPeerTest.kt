@@ -19,6 +19,7 @@ import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import n7.kcalai.database.MascotProfileEntity
 import n7.kcalai.model.Nutriments
+import n7.kcalai.repositories.FoodDbSource
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
@@ -151,7 +152,7 @@ class SendToPeerTest {
     }
 
     @Test
-    fun `выбрал соседа — еда записана себе и ушла ему`() = runTest(dispatcher) {
+    fun `выбрал соседа — еда ушла ему а себе не записана`() = runTest(dispatcher) {
         peers.around.value = listOf(NearbyPerson("a", "Аня"))
         val vm = screen()
         typed(vm)
@@ -160,12 +161,47 @@ class SendToPeerTest {
         vm.onShareTo("a")
         advanceUntilIdle()
 
-        assertEquals(listOf("a" to "Кефир"), peers.sent)
-        val entries = harness.diaryDao.entriesOn(harness.today)
-        assertEquals(listOf("Кефир"), entries.map { it.displayName }, "едят чаще вместе — себе тоже")
-        assertEquals(200, entries.single().grams)
+        assertEquals(listOf(Sent("a", "Кефир", 200)), peers.sent)
+        assertTrue(harness.diaryDao.entriesOn(harness.today).isEmpty(), "отправить — не значит съесть самому")
+        assertEquals("", vm.state.value.input, "отправленное из строки ушло")
         assertNull(vm.state.value.share)
         assertEquals(0, peers.looking)
+    }
+
+    /** Перечень уходит соседу весь, а себе — ничего. */
+    @Test
+    fun `перечень уходит соседу целиком`() = runTest(dispatcher) {
+        peers.around.value = listOf(NearbyPerson("a", "Аня"))
+        harness.userFoodDao.add(barcode = null, name = "Сыр", kcal100 = 350)
+        // Перечень ищет каждую часть и в справочнике — пустом.
+        harness.foodDb = FoodDbSource { emptySeed() }
+        val vm = screen()
+        typed(vm, "кефир 200, сыр 50")
+        shared(vm)
+
+        vm.onShareTo("a")
+        advanceUntilIdle()
+
+        assertEquals(listOf(Sent("a", "Кефир", 200), Sent("a", "Сыр", 50)), peers.sent)
+        assertTrue(harness.diaryDao.entriesOn(harness.today).isEmpty())
+    }
+
+    /** После отправки ✓ снова пишет себе: сосед выбран на одну отправку. */
+    @Test
+    fun `следующая еда пишется себе`() = runTest(dispatcher) {
+        peers.around.value = listOf(NearbyPerson("a", "Аня"))
+        val vm = screen()
+        typed(vm)
+        shared(vm)
+        vm.onShareTo("a")
+        advanceUntilIdle()
+
+        typed(vm, "кефир 150")
+        vm.onSubmit()
+        advanceUntilIdle()
+
+        assertEquals(1, peers.sent.size)
+        assertEquals(listOf(150), harness.diaryDao.entriesOn(harness.today).map { it.grams })
     }
 
     /** Сосед ушёл из сети — человеку говорят об этом, а не молчат. */
@@ -205,7 +241,7 @@ class SendToPeerTest {
 
     private class FakeNearbyPeers : NearbyPeers {
         val around = MutableStateFlow<List<NearbyPerson>>(emptyList())
-        val sent = mutableListOf<Pair<String, String>>()
+        val sent = mutableListOf<Sent>()
         var reachable = true
 
         /** Сколько раз начинали искать и сколько поисков идёт сейчас. */
@@ -218,8 +254,10 @@ class SendToPeerTest {
 
         override suspend fun send(id: String, food: String, grams: Int, nutriments: Nutriments): Boolean {
             if (!reachable) return false
-            sent += id to food
+            sent += Sent(id, food, grams)
             return true
         }
     }
+
+    private data class Sent(val id: String, val food: String, val grams: Int)
 }
