@@ -392,11 +392,12 @@ fun DiaryScreen(
      * пока анимации гонялись друг за другом. Жест человека в эту петлю
      * не входит: высота шапки на него не влияет.
      */
-    var collapsed by remember { mutableStateOf(false) }
+    val fold = remember { HeaderFold() }
+    val collapsed = fold.collapsed
     LaunchedEffect(listState) {
         snapshotFlow { listState.canScrollBackward }
             .filter { it }
-            .collect { collapsed = true }
+            .collect { fold.leftStart() }
     }
 
     // Высота шапки в обоих видах: раскрываясь, она отнимает у ленты разницу.
@@ -421,12 +422,12 @@ fun DiaryScreen(
         snapshotFlow { ime.getBottom(density) > 0 }
             .collect { shown ->
                 if (shown) {
-                    collapsed = true
-                } else if (collapsed) {
+                    fold.keyboard(shown = true)
+                } else if (fold.collapsed) {
                     // Кадр, чтобы лента приняла высоту без клавиатуры.
                     withFrameNanos { }
                     val growth = (openHeight - closedHeight).coerceAtLeast(0)
-                    if (headerFits(listState.spareHeight(), growth)) collapsed = false
+                    fold.keyboard(shown = false, fits = headerFits(listState.spareHeight(), growth))
                 }
             }
     }
@@ -441,16 +442,13 @@ fun DiaryScreen(
      * событию взяться негде.
      */
     val focus = LocalFocusManager.current
-    val expandOnPull = remember(focus) {
+    val expandOnPull = remember(focus, fold) {
         object : NestedScrollConnection {
             override fun onPostScroll(consumed: Offset, available: Offset, source: NestedScrollSource): Offset {
                 // Не потраченная лентой прокрутка вниз — значит, она уже наверху.
-                // Условие на `collapsed` держит это одним срабатыванием на жест:
-                // непотраченного хватает на каждый кадр, а фокус снимать нужно раз.
-                if (available.y > 0f && collapsed) {
-                    collapsed = false
-                    focus.clearFocus()
-                }
+                if (available.y > 0f && fold.pulled()) focus.clearFocus()
+                // Палец листает ленту дальше — раскрытая жестом шапка уходит. Инерция и пружина — не палец.
+                if (consumed.y < 0f && source == NestedScrollSource.UserInput) fold.scrolledOn()
                 return Offset.Zero
             }
         }
