@@ -186,6 +186,7 @@ const FILL_SUM = FILL.reduce((a, f) => a + f[2], 0);
  */
 function fill(pieces, seed, { n = 26, arms = '', only = null } = {}) {
   const R = rng(seed * 7 + 3);
+  n = Math.round(n * FILL_SHARE);
   const busy = pieces.map((p) => p.wall
     ? { x: p.x, z: p.z, a: (p.ry || 0) * Math.PI / 180, hl: p.wall / 2 + 0.02, hd: 0.07 }
     : p.flat
@@ -204,7 +205,7 @@ function fill(pieces, seed, { n = 26, arms = '', only = null } = {}) {
     const set = only ? FILL.filter((g) => only.includes(g[0])) : FILL;
     let t = R() * set.reduce((a, g) => a + g[2], 0), f = set[0];
     for (const g of set) { t -= g[2]; if (t <= 0) { f = g; break; } }
-    const h = f[1] * (0.85 + R() * 0.3), r = h * 0.4;
+    const h = f[1] * GROW * (0.85 + R() * 0.3), r = h * 0.4;
     if (!free(x, z, r)) continue;
     busy.push({ x, z, r: r * 0.8 });
     out.push({ s: f[0], name: 'crop_fill_' + seed + '_' + k, x, z, h, ry: (R() - 0.5) * 30 });
@@ -213,7 +214,19 @@ function fill(pieces, seed, { n = 26, arms = '', only = null } = {}) {
   return pieces.concat(out);
 }
 
-export const OGOROD_TILES = {
+// Огород крупнее рисунков: мелочь вырастает до роста героя, а россыпи меж грядок меньше — иначе поле выглядит
+// конфетти мелких карточек на ровной траве (сравнение с исходным миром, 07.12). Хаты — чуть крупнее, чтобы не
+// потеряться среди выросшей капусты; большие ориентиры (h ≥ 0.5) и ограды — как нарисованы.
+const GROW = 1.6;
+const HOUSE_GROW = 1.25;
+const FILL_SHARE = 0.45;
+function grown(p) {
+  if (p.house) return p.h < 0.45 ? { ...p, h: p.h * HOUSE_GROW } : p;
+  if (p.flat || p.wall || p.w || p.h >= 0.5 || (p.name && p.name.startsWith('crop_fill_'))) return p;
+  return { ...p, h: p.h * GROW };
+}
+
+const TILES = {
   // открытые грядки рядами: по ним видно, что это огород
   ogorod_beds: {
     ground: 'meadow',
@@ -516,3 +529,5 @@ export const OGOROD_TILES = {
     ], 2130, { arms: 'NS' }),
   },
 };
+
+export const OGOROD_TILES = Object.fromEntries(Object.entries(TILES).map(([id, t]) => [id, { ...t, pieces: t.pieces.map(grown) }]));
