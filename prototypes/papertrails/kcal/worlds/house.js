@@ -1,8 +1,7 @@
 // KcalAI: свой дом мира дня — коробка из бумажных карточек атласа мира, как раскладной домик в книжке: фасад с
 // дверью, задняя стена, боковые стены с фронтонами, два ската крыши. Каждая стена — своя петля у земли и ложится
 // наружу (фасад — к камере, задняя — назад, боковые — вбок); скаты крыши — на петлях фасада и ложатся с ним в одну
-// плоскость. Крыша — крышка кукольного домика (src/world/fold.js setLid по имени <дом>_roof_f), под ней комната
-// (art-src/ogorod/house-1.jpg), имена — как у домов tiles.glb (src/world/world.js HOUSE_RX: дом растёт целиком).
+// плоскость. Имена — как у домов tiles.glb (src/world/world.js HOUSE_RX: дом растёт целиком).
 //
 // Размеры — от рисунков: высота стены у карниза h, ширина фасада — по его пропорции, глубина и наклон крыши — по
 // боковой стене (карниз — там, где её контур перестаёт быть прямоугольным).
@@ -10,7 +9,6 @@ import * as THREE from 'three';
 import { cardGeometry } from './cards.js';
 
 const OVERHANG = 0.05; // свес крыши за стены
-const ROOM_INSET = 0.03;
 
 /** Доля высоты боковой стены до карниза: самая высокая точка контура у её левого и правого края. */
 function eaveShare(outline) {
@@ -19,36 +17,6 @@ function eaveShare(outline) {
   let e = 0;
   for (const [u, v] of outline) if (u - u0 < 0.04 || u1 - u < 0.04) e = Math.max(e, v);
   return Math.min(0.92, Math.max(0.3, e));
-}
-
-/**
- * Пол комнаты: четырёхугольник quad (вершины в системе родителя, по кругу) с печатью sprite, лицом up. swap — длинная
- * сторона печати вдоль второй стороны. Сжат в точку, пока крыша закрыта (fold.setLid).
- */
-function floorMesh(quad, up, swap, sprite, at, material) {
-  const [rx, ry, rw, rh] = sprite.rect;
-  const uvq = swap ? [[0, 0], [0, 1], [1, 1], [1, 0]] : [[0, 0], [1, 0], [1, 1], [0, 1]];
-  const pos = [], nrm = [], uv = [], uv1 = [], col = [];
-  quad.forEach((p, k) => {
-    pos.push(p.x, p.y, p.z); nrm.push(up.x, up.y, up.z); uv.push(p.x * 2.6, p.z * 2.6);
-    const [u, v] = uvq[k];
-    const e = 0.01; // край печати — кремовая кайма листа: чуть внутрь
-    uv1.push(2 + (at.x + rx + (e + u * (1 - 2 * e)) * rw) / at.W, (at.y + ry + (1 - (e + v * (1 - 2 * e))) * rh) / at.H);
-    col.push(1, 1, 1, 1);
-  });
-  const g = new THREE.BufferGeometry();
-  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-  g.setAttribute('normal', new THREE.Float32BufferAttribute(nrm, 3));
-  g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
-  g.setAttribute('uv1', new THREE.Float32BufferAttribute(uv1, 2));
-  g.setAttribute('color', new THREE.Float32BufferAttribute(col, 4));
-  // лицом вверх с обеих сторон обхода: какой бы ни вышла система петли
-  g.setIndex([0, 1, 2, 0, 2, 3, 0, 2, 1, 0, 3, 2]);
-  g.computeBoundingBox(); g.computeBoundingSphere();
-  const m = new THREE.Mesh(g, material);
-  m.receiveShadow = true;
-  m.scale.setScalar(1e-4); // крыша закрыта — пола нет (fold.setLid)
-  return m;
 }
 
 function hingeOf(name, foldAngle, piece) {
@@ -68,7 +36,7 @@ function card(name, geometry, material) {
 
 /**
  * Дом piece = { house: 'cottage_a', front, side, back, roof (места атласа), x, z (середина), h (высота стены),
- * ry (градусы), room (место атласа: пол комнаты), d (глубина), rise (высота фронтона над карнизом) }: петли верхнего
+ * ry (градусы), d (глубина), rise (высота фронтона над карнизом) }: петли верхнего
  * уровня плитки.
  */
 export function buildHouse(piece, world, at, material, layerY) {
@@ -130,15 +98,5 @@ export function buildHouse(piece, world, at, material, layerY) {
     place(wall, side === 'l' ? -w / 2 : w / 2, 0, turn);
   }
 
-  // комната под крышей — на петле фасада (в его системе: z назад от фасада), у карниза
-  const room = world.sprites[piece.room];
-  if (room) {
-    const yR = H - 0.05;
-    const x0 = -w / 2 + ROOM_INSET, x1 = w / 2 - ROOM_INSET, z0 = -ROOM_INSET, z1 = -d + ROOM_INSET;
-    const q = [new THREE.Vector3(x0, yR, z0), new THREE.Vector3(x1, yR, z0), new THREE.Vector3(x1, yR, z1), new THREE.Vector3(x0, yR, z1)];
-    const floor = floorMesh(q, new THREE.Vector3(0, 1, 0), d > w, room, at, material);
-    floor.name = base + '_room';
-    front.add(floor);
-  }
   return parts;
 }

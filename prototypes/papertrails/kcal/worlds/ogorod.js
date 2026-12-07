@@ -355,7 +355,7 @@ export const OGOROD_TILES = {
     ground: 'meadow',
     pieces: fill([
       ...enclose('picket', -0.88, -0.86, 0.88, 0.82, 'S', 2630, { arch: true }),
-      { house: 'cottage_a', front: 'cottage_a_front', side: 'cottage_a_side', back: 'cottage_a_back', roof: 'cottage_a_roof', x: 0.0, z: -0.42, h: 0.34, ry: 0, room: 'room_bed' },
+      { house: 'cottage_a', front: 'cottage_a_front', side: 'cottage_a_side', back: 'cottage_a_back', roof: 'cottage_a_roof', x: 0.0, z: -0.42, h: 0.34, ry: 0 },
       ...bed('carrot', -0.42, 0.3, 'short', 191, 0), ...bed('cabbage', 0.42, 0.3, 'short', 192, 0),
       ...FLOWERS.slice(0, 4).map((f, k) => ({ s: f, name: 'flower_' + k, x: -0.72 + k * 0.1, z: -0.12 + (k % 2) * 0.06, h: 0.13 })),
       { s: 'garden_bench', x: 0.55, z: -0.1, h: 0.15, ry: 0 },
@@ -366,7 +366,7 @@ export const OGOROD_TILES = {
     ground: 'meadow',
     pieces: fill([
       ...enclose('wattle', -0.86, -0.86, 0.86, 0.8, 'S', 2640),
-      { house: 'cottage_b', front: 'cottage_b_front', side: 'cottage_b_side', back: 'cottage_b_back', roof: 'cottage_b_roof', x: -0.05, z: -0.42, h: 0.32, ry: 0, room: 'room_kitchen' },
+      { house: 'cottage_b', front: 'cottage_b_front', side: 'cottage_b_side', back: 'cottage_b_back', roof: 'cottage_b_roof', x: -0.05, z: -0.42, h: 0.32, ry: 0 },
       ...bed('beet', -0.4, 0.3, 'short', 193, 0), ...bed('onion', 0.42, 0.3, 'short', 194, 0),
       { s: 'clothesline', x: 0.5, z: -0.1, h: 0.3, ry: -4 }, { s: 'firewood', x: -0.62, z: -0.12, h: 0.12, ry: 8 },
       { s: 'lantern', name: 'lantern_lamp', x: -0.3, z: 0.9, h: 0.42, ry: 0 },
@@ -412,7 +412,7 @@ export const OGOROD_TILES = {
     ground: 'meadow',
     pieces: fill([
       ...enclose('picket', -0.9, -0.88, 0.9, 0.84, 'S', 2731, { arch: true }),
-      { house: 'farmhouse', front: 'farm_front', side: 'farm_gable', back: 'farm_front', roof: 'cottage_b_roof', x: -0.25, z: -0.38, h: 0.62, d: 0.62, rise: 0.26, ry: 0, room: 'room_kitchen' },
+      { house: 'farmhouse', front: 'farm_front', side: 'farm_gable', back: 'farm_front', roof: 'cottage_b_roof', x: -0.25, z: -0.38, h: 0.62, d: 0.62, rise: 0.26, ry: 0 },
       { s: 'water_tower', x: 0.62, z: -0.55, h: 1.3, ry: -6 },
       { s: 'clothesline', x: 0.5, z: 0.3, h: 0.3, ry: -4 },
       ...FLOWERS.slice(0, 5).map((f, k) => ({ s: f, name: 'flower_' + k, x: -0.75 + k * 0.12, z: 0.12 + (k % 2) * 0.06, h: 0.13 })),

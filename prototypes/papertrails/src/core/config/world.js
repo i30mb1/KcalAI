@@ -142,9 +142,6 @@ export const world = {
   },
 };
 
-/** KcalAI: кукольный домик — ближе `near` клеток к герою крыша поднятого дома откидывается; open / close — 1 / с. */
-world.lid = { near: 1.3, open: 0.9, close: 1.6 };
-
 export const book = {
   /** Page thickness look: number of visible stacked page signatures and their outward step (world units). */
   pageStackLayers: 8,
