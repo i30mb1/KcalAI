@@ -57,7 +57,7 @@ export function installWorldTiles(assets, sheets, at) {
     const tiles = WORLDS[s.key].tiles;
     for (const id of Object.keys(MODELS)) {
       if (MODELS[id].kcal !== s.key) continue;
-      try { assets.setTilePrototype(id, buildTile(id, tiles[id], s.meta, at[s.key], assets)); } catch (err) { console.warn('[kcal] плитка', id, err); }
+      try { assets.setTilePrototype(id, buildTile(id, tiles[id], s.meta, at[s.key], assets, s.key)); } catch (err) { console.warn('[kcal] плитка', id, err); }
     }
     // комнаты кукольных домиков печатаются атласом огорода
   }

@@ -7,6 +7,9 @@
 // напрямую» для шейдера плиток (src/world/world.js). Торец карточки — цвет `tone` места.
 import * as THREE from 'three';
 import { buildHouse } from './house.js';
+import { buildBump } from './terrain.js';
+import { biomeTintUniforms } from '../../src/world/book.js';
+import { BIOME_INDEX } from '../../src/core/biomes.js';
 
 const T = 0.016;        // толщина карточки (как в tiles.glb)
 const FIBRE = 2.6;      // волокно бумаги: координаты uv на единицу мира
@@ -113,7 +116,7 @@ function halfQuaternion(sign) {
 
 /**
  * Петля с карточкой. piece: { s: место, name, x, z, h, ry (градусы), cross, back (true — ложится назад), layer, delay,
- * flat, y, w, crop }. flat — карточка лежит на земле (печать земли: грядка), h — её глубина, x/z — середина (мир ставит лежачую
+ * flat, y, w }. flat — карточка лежит на земле (печать земли: грядка), h — её глубина, x/z — середина (мир ставит лежачую
  * карточку серединой на петлю); не складывается. y — над землёй (растения на грядке-коробе), w — ширина вместо
  * пропорции рисунка (доска растянута на длину короба).
  */
@@ -130,11 +133,7 @@ function flap(piece, world, at, material) {
   // лёжа: сначала положить лицом вверх (x), потом повернуть (y)
   if (piece.flat) hinge.rotation.set(-Math.PI / 2, THREE.MathUtils.degToRad(piece.ry || 0), 0, 'YXZ');
   else hinge.rotation.y = THREE.MathUtils.degToRad(piece.ry || 0);
-  // crop — прямоугольник печати без каймы листа (лужайка пригорка из полос: швы без кремовой кромки)
-  const c = piece.crop, rect = c ? [[c, c], [1 - c, c], [1 - c, 1 - c], [c, 1 - c]] : undefined;
-  const span = c ? (u) => (u - c) / (1 - 2 * c) : (u) => u;
-  const map = piece.w ? (u, v) => [(span(u) - 0.5) * piece.w, span(v) * piece.h] : c ? (u, v) => [(span(u) - 0.5) * piece.h, span(v) * piece.h] : undefined;
-  const { geometry, width } = cardGeometry(sprite, at, piece.h, map, rect);
+  const { geometry, width } = cardGeometry(sprite, at, piece.h, piece.w ? (u, v) => [(u - 0.5) * piece.w, v * piece.h] : undefined);
   const card = new THREE.Mesh(piece.sails ? withSails(geometry, piece, world, at) : geometry, material);
   // крылья мельницы — слой перед карточкой: мир отделяет его по имени и крутит ветром (src/world/world.js spinSplit)
   card.name = piece.name + (piece.sails ? '__mill' : '_card');
@@ -162,7 +161,21 @@ function flap(piece, world, at, material) {
  * Прототип плитки мира: земля исходной плитки `ground` и карточки recipe.pieces.
  * @param assets загрузчик (src/assets/loader.js): земля берётся у его прототипа
  */
-export function buildTile(id, recipe, world, at, assets) {
+/**
+ * Цвет вещи, которая после перекраски вещей мира (biomeTint prop) выйдет цветом земли страницы (biomeTint ground):
+ * земля печатается страницей книги, бугор рельефа — вещь плитки, а видно их должно одним цветом.
+ */
+function groundAsProp(c, biome) {
+  const b = BIOME_INDEX[biome];
+  if (b === undefined) return c;
+  const g = biomeTintUniforms('ground').rows, p = biomeTintUniforms('prop').rows;
+  const t = [0, 1, 2].map((i) => Math.max(0, g[b * 3 + i].x * c[0] + g[b * 3 + i].y * c[1] + g[b * 3 + i].z * c[2] + g[b * 3 + i].w));
+  const P = new THREE.Matrix3().set(...[0, 1, 2].flatMap((i) => [p[b * 3 + i].x, p[b * 3 + i].y, p[b * 3 + i].z])).invert();
+  const v = new THREE.Vector3(t[0] - p[b * 3].w, t[1] - p[b * 3 + 1].w, t[2] - p[b * 3 + 2].w).applyMatrix3(P);
+  return [v.x, v.y, v.z].map((x) => Math.min(1, Math.max(0, x * 0.92))); // чуть темнее: верх бугра освещён ярче страницы
+}
+
+export function buildTile(id, recipe, world, at, assets, biome) {
   const src = assets.getTilePrototype(recipe.ground);
   const base = src.getObjectByName('base');
   const root = new THREE.Group();
@@ -172,12 +185,15 @@ export function buildTile(id, recipe, world, at, assets) {
   b.name = 'base';
   root.add(b);
   const material = assets.materials.paper;
+  // цвет земли плитки (её углы): в него — бугры рельефа (kcal/worlds/terrain.js)
+  const gc = b.geometry.getAttribute('color'), tint = groundAsProp(gc ? [gc.getX(0), gc.getY(0), gc.getZ(0)] : [0.5, 0.49, 0.25], biome);
   // раньше встают большие (delay ближе к 1), сверху в сложенном виде — мелкие (layer больше)
   const pieces = recipe.pieces.map((p, i) => ({ ...p, name: p.name || p.s + '_' + i }));
   const order = pieces.slice().sort((a, b2) => b2.h - a.h);
   order.forEach((p, i) => { p.layer = p.layer ?? i; p.delay = p.delay ?? (order.length > 1 ? 1 - i / (order.length - 1) : 1); });
   for (const p of pieces) {
-    const fs = p.house ? buildHouse(p, world, at, material, LAYER_STEP * (Math.min(p.layer, MAX_LAYER) + 1)) : [flap(p, world, at, material)];
+    const ly = LAYER_STEP * (Math.min(p.layer, MAX_LAYER) + 1);
+    const fs = p.house ? buildHouse(p, world, at, material, ly) : p.bump ? buildBump(p, material, ly, tint) : [flap(p, world, at, material)];
     for (const f of fs) {
       f.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
       root.add(f);
