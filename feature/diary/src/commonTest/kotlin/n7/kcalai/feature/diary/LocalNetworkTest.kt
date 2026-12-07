@@ -177,7 +177,7 @@ class LocalNetworkTest {
     private class Peers : NearbyPeers {
         var allowed = true
         val around = MutableStateFlow<List<NearbyPerson>>(emptyList())
-        override fun nearby(): Flow<List<NearbyPerson>> = around
+        override fun look(): Flow<List<NearbyPerson>> = around
         override fun address(): Flow<String?> = flowOf(PAGE)
         override fun networkAllowed(): Boolean = allowed
         override suspend fun send(id: String, food: String, grams: Int, nutriments: Nutriments) = false

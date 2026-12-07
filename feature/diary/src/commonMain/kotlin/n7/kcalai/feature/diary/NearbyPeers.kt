@@ -2,6 +2,7 @@ package n7.kcalai.feature.diary
 
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flowOf
+import kotlin.time.Duration.Companion.seconds
 import n7.kcalai.model.Nutriments
 import n7.kcalai.nearby.NearbyDiscovery
 
@@ -23,8 +24,17 @@ data class NearbyPerson(val id: String, val name: String)
  */
 interface NearbyPeers {
 
-    /** Кто рядом. Поиск идёт, пока на поток подписаны: в кармане искать некого. */
-    fun nearby(): Flow<List<NearbyPerson>>
+    /**
+     * Приёмник и объявление себя — пока подписаны: без них до человека не достучаться. Дёшево: соседей
+     * не ищет, Wi-Fi на приёме мультикаста не держит. Отзывается, когда поднялся.
+     */
+    fun serve(): Flow<Unit> = flowOf(Unit)
+
+    /**
+     * Кто рядом. Поиск идёт, пока подписаны, — только пока открыт ряд «кому»: он держит Wi-Fi на приёме
+     * мультикаста и ест батарею.
+     */
+    fun look(): Flow<List<NearbyPerson>>
 
     /**
      * Адрес страницы дневника для браузера в той же сети — на том же сервере, что
@@ -40,16 +50,11 @@ interface NearbyPeers {
 }
 
 /**
- * Зёрнышко зовёт записать соседу.
+ * Ряд «кому» над строкой ввода — после тапа «поделиться».
  *
- * Функцией, как [outboxOffer] и [peerOffer]: что сказано, проверяется тестом.
- * Зёрнышко — потому что рядом кто-то свой, а это его забота.
+ * @param looking поиск ещё идёт; погас — кто нашёлся, тот и есть
  */
-fun nearbyOffer(names: List<String>): String = when (names.size) {
-    0 -> ""
-    // Без «ей» и «ему»: род по имени не угадывается, а приложение говорит
-    // о человеке в роде только там, где пол известен.
-    1 -> "Рядом ${names.single()}. Отправить еду?"
-    else -> "Рядом свои: ${names.joinToString(", ")}. Кому отправить?"
-}
+data class ShareRow(val people: List<NearbyPerson>, val looking: Boolean)
 
+/** Сколько искать соседей после «поделиться»: кто рядом, находится за пару секунд, а поиск ест батарею. */
+val SHARE_LOOK = 10.seconds

@@ -29,6 +29,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.channelFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -232,6 +233,10 @@ sealed interface ComposerRow {
     data class Treadmill(val change: Boolean) : ComposerRow
 }
 
+/** В ряду набранная еда — то, что запишется: ею и можно поделиться. «Обычно в это время» — ещё не набранное. */
+internal fun ComposerRow.hasFood(): Boolean =
+    this is ComposerRow.Results || this is ComposerRow.Several || this is ComposerRow.Scanned || this is ComposerRow.Chosen
+
 /** Всё, что посчитали модели персонализации для этого дня. */
 data class PersonalState(
     /** Идея 1: что человек, скорее всего, съест сейчас. */
@@ -277,13 +282,10 @@ data class DiaryUiState(
     val todayGoal: DailyGoalEntity? = null,
     /** В какой приём пишется прошлый день. `null` — открыт сегодняшний. */
     val pastMeal: MealType? = null,
-    /**
-     * Имя соседа, которому сейчас пишут. `null` — пишут себе.
-     *
-     * Видно в подсказке строки ввода: режим, который не видно, однажды отправит
-     * чужую еду в свой дневник.
-     */
-    val sendingTo: String? = null,
+    /** В конце ряда подсказок — «поделиться»: есть что записать, человек назвался и соседи включены. */
+    val canShare: Boolean = false,
+    /** Ряд «кому» открыт: кто нашёлся рядом и идёт ли ещё поиск. `null` — ряд еды. */
+    val share: ShareRow? = null,
     /** Нужен шиту цели: расход по факту подставляется в калории одним тапом. */
     val tdee: TdeeEstimate? = null,
     /** Нужен шиту цели: помощь с целью начинается с уже записанного веса. */
@@ -588,19 +590,38 @@ class DiaryViewModel(
     /** Облачки, сигнал сцене и рассыпающееся — одним потоком: у [combine] потолок в пять. */
     private val stage = combine(speech, cue, vanishing) { lines, signal, gone -> Triple(lines, signal, gone) }
 
-    /** Кому сейчас пишут; `null` — себе. */
+    /** Кому уходит то, что сейчас запишется; `null` — только себе. */
     private val sendingTo = MutableStateFlow<NearbyPerson?>(null)
 
+    /** Открыт ли ряд «кому». */
+    private val sharing = MutableStateFlow(false)
+
+    /** Последний ряд «кому» — по нему выбирают соседа: он мог найтись и до того, как поиск погас. */
+    private var shareShown: ShareRow? = null
+
     /**
-     * Кто рядом и кому пишем — одним потоком.
-     *
-     * Поиск идёт, пока на состояние экрана подписаны: `WhileSubscribed` снимает
-     * подписку вместе с экраном, и в кармане телефон соседей не ищет.
-     *
-     * `onStart` с пустым списком обязателен: пока никого не нашли, Bonjour молчит,
-     * а `combine` не отдаёт состояние, пока не отозвался каждый поток. Без этого
-     * экран оставался пустым целиком — при живом приложении и работающем поиске.
+     * Ряд «кому», пока он открыт. Поиск — не дольше [SHARE_LOOK]: он держит Wi-Fi на приёме
+     * мультикаста, а кто рядом, находится за пару секунд. Кто нашёлся, остаётся и после.
      */
+    private val shareRow: Flow<ShareRow?> = sharing.flatMapLatest<Boolean, ShareRow?> { open ->
+        val source = peers
+        if (!open || source == null) {
+            flowOf(null)
+        } else {
+            channelFlow {
+                var found = emptyList<NearbyPerson>()
+                send(ShareRow(found, looking = true))
+                withTimeoutOrNull(SHARE_LOOK) {
+                    source.look().collect {
+                        found = it
+                        send(ShareRow(found, looking = true))
+                    }
+                }
+                send(ShareRow(found, looking = false))
+            }
+        }
+    }.onEach { shareShown = it }
+
     /**
      * Адрес страницы дневника — пока сервер поднят и телефон в Wi-Fi. Нужен сразу,
      * в момент «Отправить», поэтому держится состоянием.
@@ -608,26 +629,32 @@ class DiaryViewModel(
     private val pageAddress = (peers?.address() ?: flowOf(null))
         .stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
+    /**
+     * Что вокруг телефона — одним потоком. Приёмник соседей живёт, пока на состояние экрана подписаны.
+     *
+     * `onStart` обязателен: пока сервер не поднялся, приёмник молчит, а `combine` не отдаёт состояние,
+     * пока не отозвался каждый поток. Без этого экран оставался пустым целиком — при живом приложении.
+     */
     private val nearby = combine(
-        (peers?.nearby() ?: flowOf(emptyList())).onStart { emit(emptyList()) },
-        sendingTo,
+        (peers?.serve() ?: flowOf(Unit)).onStart { emit(Unit) },
+        shareRow,
         browsers?.online ?: flowOf(0),
         pageAddress,
-        ::Around,
-    )
+        brain.profile.map { !it.name.isNullOrBlank() }.distinctUntilChanged(),
+    ) { _, share, online, address, named -> Around(share, online, address, named) }
 
-    /** Что вокруг телефона: соседи, кому пишем, браузеры на связи и адрес страницы. */
+    /** Что вокруг телефона: ряд «кому», браузеры на связи, адрес страницы и назвался ли человек — соседу видно, кто пишет. */
     private data class Around(
-        val people: List<NearbyPerson>,
-        val writingTo: NearbyPerson?,
+        val share: ShareRow?,
         val browsersOnline: Int,
         val address: String?,
+        val named: Boolean,
     )
 
     val state = combine(typingAndReplies, shownAndAround, personalState, stage, nearby) { session, days, models, scene, near ->
         val (loaded, neighbours) = days
         val (typed, replies, pending, meal) = session
-        val (people, writingTo, browsersOnline, address) = near
+        val (share, browsersOnline, address, named) = near
         if (loaded == null) {
             return@combine DiaryUiState(input = typed.input, overlay = typed.overlay, keepScreenOn = browsersOnline > 0)
         }
@@ -644,9 +671,6 @@ class DiaryViewModel(
                 // Очередь отправки — разговор о сегодняшнем, во вчерашней переписке ей не место.
                 pending = pending.takeIf { pastMeal == null },
                 pastMeal = pastMeal,
-                // Соседи — разговор о сейчас: во вчерашней переписке им не место,
-                // как и очереди отправки.
-                nearby = people.takeIf { pastMeal == null && writingTo == null }.orEmpty(),
                 address = address,
             ),
             around = neighbours.associate { other ->
@@ -676,7 +700,8 @@ class DiaryViewModel(
             lastWeightGrams = models.lastWeightGrams,
             overlay = typed.overlay,
             pastMeal = pastMeal,
-            sendingTo = writingTo?.name,
+            canShare = peers != null && named && pastMeal == null && row.hasFood(),
+            share = share,
             speech = scene.first,
             cue = scene.second,
             vanishing = scene.third,
@@ -1023,7 +1048,6 @@ class DiaryViewModel(
         replies: List<FeedItem>,
         pending: FeedItem.Outbox?,
         pastMeal: MealType?,
-        nearby: List<NearbyPerson> = emptyList(),
         address: String? = null,
     ): List<FeedItem> {
         val now = nowMillis()
@@ -1073,7 +1097,6 @@ class DiaryViewModel(
         // Предложение отправить — тоже реплика: пока вопрос ждёт ответа, оно ждёт с ним.
         pending?.takeUnless { waiting }?.let { feed += it }
         // Соседи ждут вместе с остальными: персонажи говорят по одному.
-        if (!waiting && nearby.isNotEmpty()) feed += FeedItem.Nearby(nearby)
 
         // Перебор вытесняет остаток, а не дополняет его: это один и тот же ответ
         // на один и тот же вопрос, и показывать оба значило бы спорить с собой.
@@ -1250,7 +1273,7 @@ class DiaryViewModel(
 
     private fun add(item: ResolvedItem, meal: MealType?, found: Answer? = answer.value, query: String = input.value) {
         val candidate = item.candidate ?: return
-        if (sendToPeerInstead(candidate, item.grams)) return
+        shareAlso(candidate, item.grams)
 
         val shown = found?.items.orEmpty()
         val several = found?.several == true
@@ -1301,9 +1324,7 @@ class DiaryViewModel(
      */
     fun onPickPrediction(candidate: FoodCandidate, meal: MealType? = null, grams: Int? = candidate.servingG) {
         if (grams == null || grams <= 0) return
-        // В режиме отправки еда уходит соседу, а в свой дневник не попадает:
-        // отправитель её не ел.
-        if (sendToPeerInstead(candidate, grams)) return
+        shareAlso(candidate, grams)
         val before = dayKcal()
         val today = !isPast
 
@@ -1983,8 +2004,7 @@ class DiaryViewModel(
     private fun record(found: Answer): Boolean {
         val ready = found.items.filter { it.candidate != null && it.grams > 0 }
         val first = ready.firstOrNull() ?: return false
-        // Соседу уходит по одному блюду за раз — как и тапом.
-        if (found.several && sendingTo.value == null) recordAll(found, ready) else add(first, meal = null, found = found, query = found.query)
+        if (found.several) recordAll(found, ready) else add(first, meal = null, found = found, query = found.query)
         return true
     }
 
@@ -2000,6 +2020,7 @@ class DiaryViewModel(
             var last = 0L
             for (item in items) {
                 val candidate = item.candidate ?: continue
+                shareAlso(candidate, item.grams, more = true)
                 last = diary.add(
                     candidate = candidate,
                     grams = item.grams,
@@ -2010,6 +2031,7 @@ class DiaryViewModel(
                 )
                 learn(item.sourceText, listOf(item), 0, item, candidate, context)
             }
+            sendingTo.value = null
             reactToMeal(last, before, today)
         }
     }
@@ -2332,44 +2354,51 @@ class DiaryViewModel(
                 !allowed -> brain.answerNoLocalNetwork(clock.now())
                 purpose == NetworkFor.PAGE -> pageAddress.value?.let { brain.answerWebAddress(it, clock.now()) }
                     ?: brain.answerNoWifi(clock.now())
-                else -> Unit
+                // Разрешили ради «поделиться» — ряд «кому» открывается, как и хотели.
+                else -> sharing.value = true
             }
         }
     }
 
     /**
-     * Дальше человек пишет не себе, а соседу.
-     *
-     * Режим виден в подсказке строки ввода: невидимый однажды отправил бы чужую
-     * еду в свой дневник.
+     * «Поделиться» в конце ряда подсказок: ряд становится «кому», и только теперь ищут соседей.
+     * Без разрешения на домашнюю сеть сначала спрашивают его: ответ откроет ряд сам.
      */
-    fun onSendToPeer(id: String) {
-        val source = peers ?: return
+    fun onShare() {
+        if (peers == null) return
         if (!refreshNetwork()) {
             askNetwork(NetworkFor.PEERS)
             return
         }
-        viewModelScope.launch {
-            sendingTo.value = source.nearby().first().find { it.id == id }
-        }
+        sharing.value = true
     }
 
-    /** Передумал: дальше снова пишет себе. */
-    fun onCancelSendToPeer() {
-        sendingTo.value = null
+    /** Передумал: ряд снова с едой, поиск гаснет. */
+    fun onCancelShare() {
+        sharing.value = false
     }
 
     /**
-     * Отправить еду соседу вместо записи себе.
-     *
-     * @return взяли ли на себя: `false` — режима нет, и запись идёт обычным путём
+     * Выбрал соседа: набранное записывается себе — едят чаще вместе — и уходит ему.
+     * Записать было нечего — не уходит ничего.
      */
-    private fun sendToPeerInstead(candidate: FoodCandidate, grams: Int): Boolean {
-        val source = peers ?: return false
-        val person = sendingTo.value ?: return false
-        // Режим снимается сразу: ждать ответа сети, держа человека в чужом
-        // режиме, значило бы записать следующую еду не туда.
-        sendingTo.value = null
+    fun onShareTo(id: String) {
+        val person = shareShown?.people?.find { it.id == id } ?: return
+        sharing.value = false
+        sendingTo.value = person
+        if (!onSubmit()) sendingTo.value = null
+    }
+
+    /**
+     * То, что сейчас записывается себе, — ещё и соседу, если его выбрали.
+     *
+     * @param more за этим запишется ещё еда той же фразы — сосед остаётся выбранным до конца перечня
+     */
+    private fun shareAlso(candidate: FoodCandidate, grams: Int, more: Boolean = false) {
+        val source = peers ?: return
+        val person = sendingTo.value ?: return
+        // Снимается сразу: ждать ответа сети, держа соседа выбранным, значило бы отправить ему и следующую еду.
+        if (!more) sendingTo.value = null
         viewModelScope.launch {
             val sent = source.send(person.id, candidate.displayName, grams, candidate.nutriments)
             reply(
@@ -2377,7 +2406,6 @@ class DiaryViewModel(
                 else "${person.name} — не доставлено: телефон не отозвался"
             )
         }
-        return true
     }
 
     // --- Персонажи: имя и разрешение писать ---------------------------------------------

@@ -157,7 +157,9 @@ fun DiaryRoute(viewModel: DiaryViewModel, labelDebug: Boolean = false) {
             },
             onAnswerOffer = viewModel::onAnswerOffer,
             onAnswerBrowser = viewModel::onAnswerBrowser,
-            onSendToPeer = viewModel::onSendToPeer,
+            onShare = viewModel::onShare,
+            onCancelShare = viewModel::onCancelShare,
+            onShareTo = viewModel::onShareTo,
             onHideMessage = viewModel::onHideMessage,
             onHideOffer = viewModel::onHideOffer,
             onHideBrowser = viewModel::onHideBrowser,
@@ -341,7 +343,10 @@ fun DiaryScreen(
     onAnswerAsk: (MascotQuestion, Boolean) -> Unit,
     onAnswerOffer: (Long, Boolean) -> Unit,
     onAnswerBrowser: (Long, Boolean) -> Unit,
-    onSendToPeer: (String) -> Unit,
+    /** «Поделиться» в конце ряда подсказок, «кому» после него и выбранный сосед. */
+    onShare: () -> Unit = {},
+    onCancelShare: () -> Unit = {},
+    onShareTo: (String) -> Unit = {},
     /** Корзинка у сообщения персонажа. */
     onHideMessage: (Long) -> Unit = {},
     onHideOffer: (Long) -> Unit = {},
@@ -523,7 +528,6 @@ fun DiaryScreen(
                     onAnswerAsk = onAnswerAsk,
                     onAnswerOffer = onAnswerOffer,
                     onAnswerBrowser = onAnswerBrowser,
-                    onSendToPeer = onSendToPeer,
                     vanishing = state.vanishing,
                     onHideMessage = onHideMessage,
                     onHideOffer = onHideOffer,
@@ -566,7 +570,11 @@ fun DiaryScreen(
             row = row,
             action = state.action,
             pastMeal = state.pastMeal,
-            sendingTo = state.sendingTo,
+            canShare = state.canShare,
+            share = state.share,
+            onShare = onShare,
+            onCancelShare = onCancelShare,
+            onShareTo = onShareTo,
             onPickMeal = onPickMeal,
             onInputChange = onInputChange,
             onPick = onPick,
@@ -678,7 +686,6 @@ private fun Feed(
     onAnswerAsk: (MascotQuestion, Boolean) -> Unit,
     onAnswerOffer: (Long, Boolean) -> Unit,
     onAnswerBrowser: (Long, Boolean) -> Unit,
-    onSendToPeer: (String) -> Unit,
     onHideMessage: (Long) -> Unit = {},
     onHideOffer: (Long) -> Unit = {},
     onHideBrowser: (Long) -> Unit = {},
@@ -863,7 +870,6 @@ private fun Feed(
                             onHide = hide,
                         )
                     }
-                    is FeedItem.Nearby -> NearbyBubble(item, onSendToPeer)
                     is FeedItem.Offer -> Crumbling(onHide = { onHideOffer(item.id) }.takeIf { item.choice != null }) { hide ->
                         OfferBubble(
                             item = item,

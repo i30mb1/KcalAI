@@ -459,12 +459,12 @@ private fun PartCard(part: DishCard, progress: () -> Float, background: Color, l
 /**
  * Плёнка блюда — голограмма: тонкая радужная полоса едет по плашке за наклоном, по краю светлый кант. Плашка
  * обрезается по своей форме, поэтому блик не выходит за скруглённые углы. Наклон читается только при рисовании:
- * повернули — плашка перерисовывается, а не пересобирается.
+ * повернули — плашка перерисовывается, а не пересобирается. Та же плёнка — на «поделиться» у строки ввода.
  *
  * @param blend как полоса ложится на плашку: на тёмной — светлит, на светлой — красит
  * @param glint от 0 до 1 — по плёнке пробегает блик: полоса проезжает и ярче, а в конце — там же, где была
  */
-private fun Modifier.dishFilm(tilt: State<Tilt>, shape: Shape, rim: Color, blend: BlendMode, strength: Float, glint: () -> Float): Modifier =
+fun Modifier.dishFilm(tilt: State<Tilt>, shape: Shape, rim: Color, blend: BlendMode, strength: Float = 1f, glint: () -> Float = { 0f }): Modifier =
     this
         .clip(shape)
         .drawWithContent {
@@ -546,7 +546,8 @@ private val PEN_SIZE = 30.dp
 /** Смещение плашек стопки — на шаг вправо и вниз. */
 private val STACK_STEP = 4.dp
 private val STACK_DROP = 3.dp
-private const val RIM_ALPHA = 0.16f
+/** Кант плёнки — светлым по краю, едва заметно. */
+const val RIM_ALPHA = 0.16f
 
 /** Направление полосы плёнки — вниз-вправо, как блик от света сверху. */
 private val BAND = Offset(0.883f, 0.469f)

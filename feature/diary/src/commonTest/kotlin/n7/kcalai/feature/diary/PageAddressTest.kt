@@ -46,9 +46,15 @@ class PageAddressTest {
         }
 
         var searches = 0
+        var active = 0
         override fun peers(): Flow<List<Peer>> = flow {
             searches++
-            awaitCancellation()
+            active++
+            try {
+                awaitCancellation()
+            } finally {
+                active--
+            }
         }
         override fun localAddress(): String? = local
         override fun stop() = Unit
@@ -71,7 +77,7 @@ class PageAddressTest {
 
         // Сокет настоящий: ждём его на настоящих потоках, а не на виртуальном времени теста.
         val address = withContext(Dispatchers.Default) {
-            val running = launch { lan.nearby().collect {} }
+            val running = launch { lan.serve().collect {} }
             lan.address().filterNotNull().first().also { running.cancelAndJoin() }
         }
 
@@ -95,7 +101,7 @@ class PageAddressTest {
         )
 
         withContext(Dispatchers.Default) {
-            val screen = launch { lan.nearby().collect {} }
+            val screen = launch { lan.serve().collect {} }
             lan.address().filterNotNull().first()
             screen.cancelAndJoin()
 
@@ -116,7 +122,7 @@ class PageAddressTest {
         val lan = NearbyPeersOverLan(discovery, OfferReceiver(NoOffers), myName = MutableStateFlow(null), scope = lanScope)
 
         val address = withContext(Dispatchers.Default) {
-            val running = launch { lan.nearby().collect {} }
+            val running = launch { lan.serve().collect {} }
             lan.address().filterNotNull().first().also { running.cancelAndJoin() }
         }
 
@@ -134,7 +140,7 @@ class PageAddressTest {
         val lan = NearbyPeersOverLan(discovery, OfferReceiver(NoOffers), myName = MutableStateFlow("Женя"), scope = lanScope)
 
         withContext(Dispatchers.Default) {
-            val running = launch { lan.nearby().collect {} }
+            val running = launch { lan.serve().collect {} }
             lan.address().filterNotNull().first()
             delay(200)
             assertTrue(discovery.advertised.isEmpty(), "без разрешения — ни объявления, ни поиска")
@@ -159,7 +165,7 @@ class PageAddressTest {
         val lan = NearbyPeersOverLan(discovery, OfferReceiver(NoOffers), myName = name, scope = lanScope)
 
         val (before, after) = withContext(Dispatchers.Default) {
-            val running = launch { lan.nearby().collect {} }
+            val running = launch { lan.serve().collect {} }
             val first = lan.address().filterNotNull().first()
             // Адрес поднимается раньше объявления: ждём первое имя, иначе сменим его до того, как оно прозвучало.
             while (discovery.advertised.isEmpty()) kotlinx.coroutines.delay(10)
@@ -190,7 +196,7 @@ class PageAddressTest {
         )
 
         val address = withContext(Dispatchers.Default) {
-            val running = launch { lan.nearby().collect {} }
+            val running = launch { lan.serve().collect {} }
             lan.address().filterNotNull().first().also {
                 delay(200)
                 running.cancelAndJoin()
@@ -202,12 +208,47 @@ class PageAddressTest {
         assertEquals(0, discovery.searches, "соседи выключены — не ищем")
     }
 
+    /**
+     * Приёмник и объявление себя — пока открыт дневник: без них до тебя не достучатся. А поиск соседей держит
+     * Wi-Fi на приёме мультикаста и ест батарею — его приёмник не запускает.
+     */
+    @Test
+    fun `приёмник объявляет себя но соседей не ищет`() = runTest {
+        val discovery = Discovery("192.168.1.5")
+        val lan = NearbyPeersOverLan(discovery, OfferReceiver(NoOffers), myName = MutableStateFlow("Женя"), scope = lanScope)
+
+        withContext(Dispatchers.Default) {
+            val running = launch { lan.serve().collect {} }
+            withTimeout(5_000) { while (discovery.advertised.isEmpty()) delay(20) }
+            delay(200)
+            running.cancelAndJoin()
+        }
+
+        assertEquals(listOf("Женя"), discovery.advertised)
+        assertEquals(0, discovery.searches, "искать — только по просьбе человека")
+    }
+
+    @Test
+    fun `соседей ищут пока на поиск подписаны`() = runTest {
+        val discovery = Discovery("192.168.1.5")
+        val lan = NearbyPeersOverLan(discovery, OfferReceiver(NoOffers), myName = MutableStateFlow("Женя"), scope = lanScope)
+
+        withContext(Dispatchers.Default) {
+            val look = launch { lan.look().collect {} }
+            withTimeout(5_000) { while (discovery.searches == 0) delay(20) }
+            look.cancelAndJoin()
+        }
+
+        assertEquals(1, discovery.searches)
+        assertEquals(0, discovery.active, "отписались — поиск погас")
+    }
+
     /** Не в Wi-Fi — адреса, по которому браузер достучался бы, нет: молчим, а не врём. */
     @Test
     fun `не в Wi-Fi адреса нет`() = runTest {
         val lan = NearbyPeersOverLan(Discovery(null), OfferReceiver(NoOffers), myName = MutableStateFlow("Женя"), scope = lanScope)
 
-        val running = launch { lan.nearby().collect {} }
+        val running = launch { lan.serve().collect {} }
         yield()
         val address = lan.address().first()
         running.cancel()

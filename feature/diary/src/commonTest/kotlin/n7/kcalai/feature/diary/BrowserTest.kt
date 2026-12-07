@@ -294,13 +294,13 @@ class BrowserTest {
     }
 
     private class PagePeers : NearbyPeers {
-        override fun nearby(): Flow<List<NearbyPerson>> = flowOf(emptyList())
+        override fun look(): Flow<List<NearbyPerson>> = flowOf(emptyList())
         override fun address(): Flow<String?> = flowOf(PAGE)
         override suspend fun send(id: String, food: String, grams: Int, nutriments: Nutriments) = false
     }
 
     private class NoWifi : NearbyPeers {
-        override fun nearby(): Flow<List<NearbyPerson>> = flowOf(emptyList())
+        override fun look(): Flow<List<NearbyPerson>> = flowOf(emptyList())
         override suspend fun send(id: String, food: String, grams: Int, nutriments: Nutriments) = false
     }
 

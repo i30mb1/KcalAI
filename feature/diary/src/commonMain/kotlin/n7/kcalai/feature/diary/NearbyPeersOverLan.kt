@@ -15,6 +15,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.SharedFlow
+import kotlinx.coroutines.flow.onCompletion
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.shareIn
 import kotlin.time.Duration
@@ -33,13 +34,16 @@ import n7.kcalai.nearby.pageUrl
  * Одна реализация на обе платформы: своё у них только обнаружение
  * ([NearbyDiscovery]), а приёмник, отправка и правила — общие.
  *
- * Жизнь приёмника привязана к подписке на [nearby], но живёт он в области приложения
+ * Жизнь приёмника привязана к подписке на [serve], но живёт он в области приложения
  * ([scope]): экран подписан — телефон слушает и объявляет себя; экран ушёл — сервер
  * держится ещё [grace] и гаснет, а вернулся раньше — продолжается без перезапуска.
  * Мельком заблокировал телефон — страница в браузере не заметит. Отдельно заводить
  * и гасить его никому не нужно, и забыть выключить нельзя. Дольше запаса платформы
  * сами не дают: на Android фоновая служба намеренно исключена, а iOS приостанавливает
  * приложение через десятки секунд после ухода.
+ *
+ * Соседей ищет только [look] — пока на него подписаны: поиск держит Wi-Fi на приёме мультикаста
+ * и ест батарею, поэтому он идёт по просьбе человека, а не всё время, что открыт дневник.
  *
  * Пока человек не назвал имя, соседи молчат: соседу нужно видеть, кто ему пишет,
  * а «кто-то» в ленте — не предложение. Имя спрашивает Яйцо, и до ответа
@@ -85,7 +89,7 @@ class NearbyPeersOverLan(
     override fun networkAllowed(): Boolean = discovery.localNetworkAllowed().also { allowed.value = it }
 
     /** Сервер и соседи — одни на всех, кто смотрит: экран и запас после него. */
-    private val running: SharedFlow<List<Peer>> = flow {
+    private val running: SharedFlow<Unit> = flow {
         // Сервер — на всё время экрана, а не на имя: смена имени (в том числе со страницы)
         // не должна обрывать страницу, с которой его и меняли.
         val port = receiver.start()
@@ -103,26 +107,35 @@ class NearbyPeersOverLan(
             )
         } finally {
             page.value = null
-            around.value = emptyList()
             discovery.stop()
             receiver.stop()
         }
-    }.onEach { peers ->
-        known = peers.associateBy { it.key }
-        around.value = peers
     }.shareIn(scope, graceStarted(grace), replay = 1)
 
-    override fun nearby(): Flow<List<NearbyPerson>> =
-        running.map { peers -> peers.map { NearbyPerson(id = it.key, name = it.name) } }
+    override fun serve(): Flow<Unit> = running
 
-    /** @param name как объявиться соседям; `null` — назваться нечем: ни объявляемся, ни ищем */
-    private fun announced(name: String?, port: Int): Flow<List<Peer>> =
+    /** Ищем, только когда есть чем назваться и сеть разрешена: иначе соседу не ответить, а поиск встал бы окном. */
+    override fun look(): Flow<List<NearbyPerson>> =
+        myName
+            .map { it?.takeIf(String::isNotBlank) != null }
+            .combine(allowed) { named, network -> named && network && neighbours }
+            .distinctUntilChanged()
+            .flatMapLatest { can -> if (can) discovery.peers() else flowOf(emptyList()) }
+            .onEach { peers ->
+                known = peers.associateBy { it.key }
+                around.value = peers
+            }
+            .onCompletion { around.value = emptyList() }
+            .map { peers -> peers.map { NearbyPerson(id = it.key, name = it.name) } }
+
+    /** @param name как объявиться соседям; `null` — назваться нечем: не объявляемся */
+    private fun announced(name: String?, port: Int): Flow<Unit> =
         if (name == null) {
-            flowOf(emptyList())
+            flowOf(Unit)
         } else {
             flow {
                 discovery.advertise(name, port)
-                emitAll(discovery.peers())
+                emit(Unit)
             }
         }
 

@@ -1,5 +1,23 @@
 package n7.kcalai.feature.diary
 
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.lazy.items
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Share
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.luminance
+import n7.kcalai.ui.RIM_ALPHA
+import n7.kcalai.ui.dishFilm
 import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.ui.platform.LocalDensity
@@ -106,8 +124,13 @@ fun Composer(
     /** Чем сейчас стала кнопка у строки ввода: сканером или ✓. */
     action: ComposerAction,
     pastMeal: MealType?,
-    /** Кому сейчас пишут; `null` — себе. Видно в подсказке поля. */
-    sendingTo: String?,
+    /** В конце ряда подсказок — «поделиться». См. [DiaryUiState.canShare]. */
+    canShare: Boolean = false,
+    /** Ряд «кому» вместо ряда еды; `null` — ряд еды. */
+    share: ShareRow? = null,
+    onShare: () -> Unit = {},
+    onCancelShare: () -> Unit = {},
+    onShareTo: (String) -> Unit = {},
     onPickMeal: (MealType) -> Unit,
     onInputChange: (String) -> Unit,
     onPick: (ResolvedItem) -> Unit,
@@ -150,7 +173,10 @@ fun Composer(
         HorizontalDivider(color = colors.line)
         Spacer(Modifier.height(10.dp))
         // Пока открыта клавиатура, место под чипсы занято заранее: набор не двигает ни строку, ни ленту.
-        HintRow(row, input, WindowInsets.ime.getBottom(LocalDensity.current) > 0, onPick, onPickScanned, onPickCandidate, onLogWeight, onCommand)
+        HintRow(
+            row, input, WindowInsets.ime.getBottom(LocalDensity.current) > 0, onPick, onPickScanned, onPickCandidate, onLogWeight, onCommand,
+            canShare = canShare, share = share, onShare = onShare, onCancelShare = onCancelShare, onShareTo = onShareTo,
+        )
 
         if (pastMeal != null) {
             MealPicker(pastMeal, onPickMeal)
@@ -188,10 +214,7 @@ fun Composer(
                 )
                 if (input.isEmpty()) {
                     Text(
-                        // Режим отправки обязан быть виден: невидимый однажды
-                        // отправит чужую еду в свой дневник. Это реплика, а не
-                        // подпись, — поэтому вместо подсказки, а не рядом с ней.
-                        if (sendingTo != null) "Что съела $sendingTo…" else "Написать, что съели…",
+                        "Написать, что съели…",
                         style = KcalTheme.type.input,
                         color = colors.text3,
                     )
@@ -249,21 +272,43 @@ private fun HintRow(
     onPickCandidate: (FoodCandidate) -> Unit,
     onLogWeight: () -> Unit,
     onCommand: (ComposerRow) -> Unit,
+    canShare: Boolean,
+    share: ShareRow?,
+    onShare: () -> Unit,
+    onCancelShare: () -> Unit,
+    onShareTo: (String) -> Unit,
 ) {
     // Ряд разворачивается и сворачивается, а не выскакивает: иначе композер
     // меняет высоту скачком, и лента над ним дёргается на каждую подсказку.
     // Сворачиваться должны чипсы, а не пустое место: уходящий ряд показан
     // последним кадром, хотя подсказок в состоянии уже нет.
     CapturedAnimatedVisibility(
-        visible = typing || row !is ComposerRow.None,
+        visible = typing || row !is ComposerRow.None || share != null,
         enter = expandVertically(PopSpring.forInt()) + fadeIn(),
         exit = shrinkVertically() + fadeOut(),
     ) {
-        Box {
+        // «Поделиться» — редкое: маленький кружок в конце ряда, а еда уходит под него, затухая.
+        val button = canShare || share != null
+        Box(Modifier.fillMaxWidth()) {
             // Невидимый ряд держит высоту, пока показывать нечего: чипсы проявляются на готовом месте.
             HintPlaceholder()
-            CapturedAnimatedVisibility(visible = row !is ComposerRow.None, enter = fadeIn(), exit = fadeOut()) {
-                HintChips(row, input, onPick, onPickScanned, onPickCandidate, onLogWeight, onCommand)
+            CapturedAnimatedVisibility(visible = row !is ComposerRow.None && share == null, enter = fadeIn(), exit = fadeOut()) {
+                HintChips(row, input, onPick, onPickScanned, onPickCandidate, onLogWeight, onCommand, shareRoom = button)
+            }
+            CapturedAnimatedVisibility(visible = share != null, enter = fadeIn(), exit = fadeOut()) {
+                // Уходящий ряд показан последним кадром: в состоянии его уже нет.
+                var shown by remember { mutableStateOf(share) }
+                if (share != null) shown = share
+                shown?.let { ShareChips(it, onShareTo) }
+            }
+            CapturedAnimatedVisibility(
+                visible = button,
+                enter = fadeIn(),
+                exit = fadeOut(),
+                // По центру чипса: он ниже ряда на свой отступ снизу.
+                modifier = Modifier.align(Alignment.BottomEnd).padding(end = ROW_PADDING, bottom = SHARE_BOTTOM),
+            ) {
+                ShareButton(open = share != null, onClick = if (share != null) onCancelShare else onShare)
             }
         }
     }
@@ -432,6 +477,7 @@ private fun HintChips(
     onPickCandidate: (FoodCandidate) -> Unit,
     onLogWeight: () -> Unit,
     onCommand: (ComposerRow) -> Unit,
+    shareRoom: Boolean = false,
 ) {
     val caption = when (row) {
         is ComposerRow.Weight -> "похоже на вес"
@@ -461,9 +507,10 @@ private fun HintChips(
         // продукт может стоять в ряду дважды («молоко и молоко»), поэтому
         // ключ без позиции падал бы на дубликате.
         LazyRow(
-            contentPadding = PaddingValues(horizontal = ROW_PADDING),
+            // Под кружком «поделиться» — место: последний чипс докручивается из-под него целиком.
+            contentPadding = PaddingValues(start = ROW_PADDING, end = if (shareRoom) ROW_PADDING + SHARE_ROOM else ROW_PADDING),
             horizontalArrangement = Arrangement.spacedBy(7.dp),
-            modifier = Modifier.padding(bottom = 10.dp),
+            modifier = Modifier.padding(bottom = 10.dp).then(if (shareRoom) Modifier.fadeUnderShare() else Modifier),
         ) {
             when (row) {
                 is ComposerRow.Weight -> item(key = "weight") {
@@ -663,3 +710,85 @@ private fun PredictionChip(candidate: FoodCandidate, onClick: () -> Unit) {
 
 /** Самое длинное название на чипе подсказки: дальше — многоточие, чтобы один чип не занимал всю ленту. */
 private const val NAME_MAX_DP = 220
+
+/** Кружок «поделиться» и зазор перед ним. */
+private val SHARE_SIZE = 30.dp
+private val SHARE_ROOM = SHARE_SIZE + 7.dp
+private val SHARE_BOTTOM = 16.dp
+
+/** Еда в ряду гаснет к кружку «поделиться», а не обрывается о него. */
+private fun Modifier.fadeUnderShare(): Modifier =
+    graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
+        .drawWithContent {
+            drawContent()
+            val end = size.width - (ROW_PADDING + SHARE_SIZE / 2).toPx()
+            drawRect(
+                Brush.horizontalGradient(0f to Color.Transparent, 1f to Color.Black, startX = end - (SHARE_ROOM + 24.dp).toPx(), endX = end),
+                blendMode = BlendMode.DstOut,
+            )
+        }
+
+/**
+ * «Поделиться» — маленький кружок под той же плёнкой-голограммой, что плашка блюда: дневник для себя,
+ * делятся редко, и кружок не зовёт, но видно, что вещь особая. Появился — по нему один раз пробегает
+ * блик, дальше полоса едет только за наклоном. Открыт ряд «кому» — кружок стал ✕: вернуться к еде.
+ */
+@Composable
+private fun ShareButton(open: Boolean, onClick: () -> Unit) {
+    val colors = KcalTheme.colors
+    val glint = remember { Animatable(0f) }
+    LaunchedEffect(Unit) { glint.animateTo(1f, tween(SHARE_GLINT_MS, delayMillis = SHARE_GLINT_DELAY, easing = LinearEasing)) }
+    Box(
+        Modifier
+            .size(SHARE_SIZE)
+            .clip(CircleShape)
+            .background(colors.chip)
+            .dishFilm(
+                tilt = rememberTilt(),
+                shape = CircleShape,
+                rim = colors.text.copy(alpha = RIM_ALPHA),
+                blend = if (colors.chip.luminance() < 0.5f) BlendMode.Screen else BlendMode.Multiply,
+                glint = { glint.value },
+            )
+            .clickable(onClick = onClick)
+            .semantics { contentDescription = if (open) "Не делиться" else "Поделиться" },
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(
+            if (open) Icons.Filled.Close else Icons.Filled.Share,
+            contentDescription = null,
+            tint = colors.text,
+            modifier = Modifier.size(16.dp),
+        )
+    }
+}
+
+/** Ряд «кому»: кто нашёлся рядом. Пока ищем — так и сказано; никого — тоже. */
+@Composable
+private fun ShareChips(share: ShareRow, onShareTo: (String) -> Unit) {
+    val colors = KcalTheme.colors
+    Column {
+        CapsLabel(
+            when {
+                share.people.isNotEmpty() -> "кому"
+                share.looking -> "ищу рядом…"
+                else -> "рядом никого"
+            },
+            Modifier.padding(start = ROW_PADDING, bottom = 8.dp),
+        )
+        LazyRow(
+            contentPadding = PaddingValues(start = ROW_PADDING, end = ROW_PADDING + SHARE_ROOM),
+            horizontalArrangement = Arrangement.spacedBy(7.dp),
+            modifier = Modifier.padding(bottom = 10.dp),
+        ) {
+            items(share.people, key = { it.id }) { person ->
+                KcalChip(onClick = { onShareTo(person.id) }, background = colors.chip) {
+                    Text(person.name, style = KcalTheme.type.chip, color = colors.text, maxLines = 1)
+                }
+            }
+        }
+    }
+}
+
+private const val SHARE_GLINT_MS = 900
+private const val SHARE_GLINT_DELAY = 250
