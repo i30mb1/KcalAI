@@ -11,6 +11,7 @@ import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import n7.kcalai.model.Log
 import n7.kcalai.repositories.TreadmillFeed
 import n7.kcalai.repositories.TreadmillPairing
 import platform.CoreBluetooth.CBCentralManager
@@ -18,6 +19,8 @@ import platform.CoreBluetooth.CBCentralManagerDelegateProtocol
 import platform.CoreBluetooth.CBCentralManagerOptionRestoreIdentifierKey
 import platform.CoreBluetooth.CBCharacteristic
 import platform.CoreBluetooth.CBManagerStatePoweredOn
+import platform.CoreBluetooth.CBManagerStateResetting
+import platform.CoreBluetooth.CBManagerStateUnknown
 import platform.CoreBluetooth.CBPeripheral
 import platform.CoreBluetooth.CBPeripheralDelegateProtocol
 import platform.CoreBluetooth.CBService
@@ -70,8 +73,12 @@ class IosTreadmill(private val feed: TreadmillFeed, private val scope: Coroutine
     suspend fun choose(): Boolean {
         val found = CompletableDeferred<Boolean>()
         choosing = found
-        whenOn { central?.scanForPeripheralsWithServices(listOf(CBUUID.UUIDWithString(FTMS)), null) }
+        whenOn {
+            Log.i(TAG, "ищу дорожку рядом")
+            central?.scanForPeripheralsWithServices(listOf(CBUUID.UUIDWithString(FTMS)), null)
+        }
         val chosen = withTimeoutOrNull(CHOOSE_MS) { found.await() } ?: false
+        if (!chosen) Log.w(TAG, "дорожка не нашлась за ${CHOOSE_MS / 1000} с — состояние Bluetooth ${central?.state}")
         central?.stopScan()
         choosing = null
         return chosen
@@ -83,9 +90,30 @@ class IosTreadmill(private val feed: TreadmillFeed, private val scope: Coroutine
         whenOn(::reconnect)
     }
 
+    /**
+     * Сделать, когда Bluetooth включится.
+     *
+     * Менеджер поднимается на главной очереди: `null` у `queue` — это она же, но
+     * к тому времени делегат уже должен быть на месте, а разговор с ним идёт
+     * именно оттуда.
+     *
+     * Состояние спрашивается не сразу: только что созданный менеджер всегда
+     * `Unknown`, питание он узнаёт у системы и сообщает делегату отдельно. Поэтому
+     * действие в этот момент откладывается всегда, а зовёт его
+     * [Delegate.centralManagerDidUpdateState] — первый же его вызов.
+     */
     private fun whenOn(action: () -> Unit) {
-        val manager = central ?: CBCentralManager(delegate, null, mapOf(CBCentralManagerOptionRestoreIdentifierKey to RESTORE_ID)).also { central = it }
-        if (manager.state == CBManagerStatePoweredOn) action() else pending = action
+        val manager = central
+        if (manager == null) {
+            // Первый заход: пока состояние не пришло, делать нечего — ждём делегата.
+            pending = action
+            central = CBCentralManager(delegate, null, mapOf(CBCentralManagerOptionRestoreIdentifierKey to RESTORE_ID))
+            return
+        }
+        if (manager.state == CBManagerStatePoweredOn) action() else {
+            Log.w(TAG, "Bluetooth не включён (состояние ${manager.state}) — ждём")
+            pending = action
+        }
     }
 
     private fun reconnect() {
@@ -105,7 +133,16 @@ class IosTreadmill(private val feed: TreadmillFeed, private val scope: Coroutine
     private inner class Delegate : NSObject(), CBCentralManagerDelegateProtocol, CBPeripheralDelegateProtocol {
 
         override fun centralManagerDidUpdateState(central: CBCentralManager) {
-            if (central.state != CBManagerStatePoweredOn) return
+            Log.i(TAG, "Bluetooth: состояние ${central.state}")
+            if (central.state != CBManagerStatePoweredOn) {
+                // Выключен, запрещён или не поддержан: ждать нечего — отпускаем того,
+                // кто ждёт ответа, иначе «+ дорожка» молча висела бы все тридцать секунд.
+                if (central.state != CBManagerStateUnknown && central.state != CBManagerStateResetting) {
+                    pending = null
+                    choosing?.complete(false)
+                }
+                return
+            }
             pending?.invoke()
             pending = null
         }
@@ -121,6 +158,7 @@ class IosTreadmill(private val feed: TreadmillFeed, private val scope: Coroutine
             advertisementData: Map<Any?, *>,
             RSSI: NSNumber,
         ) {
+            Log.i(TAG, "нашлась дорожка ${didDiscoverPeripheral.name ?: UNNAMED}")
             central.stopScan()
             // Новая дорожка вместо прежней: прежнюю (из зала) больше не ждать.
             peripheral?.takeIf { it.identifier != didDiscoverPeripheral.identifier }?.let { central.cancelPeripheralConnection(it) }
@@ -167,6 +205,7 @@ class IosTreadmill(private val feed: TreadmillFeed, private val scope: Coroutine
     }
 
     private companion object {
+        const val TAG = "IosTreadmill"
         const val FTMS = "1826"
         const val DATA = "2ACD"
         const val KEY_ID = "treadmill.peripheral"
