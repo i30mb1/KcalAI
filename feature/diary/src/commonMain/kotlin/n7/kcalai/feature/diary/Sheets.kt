@@ -41,6 +41,7 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
@@ -467,17 +468,27 @@ private fun MacroField(
             modifier = Modifier
                 .weight(1f)
                 .onFocusChanged { onFocus(macro, it.isFocused) }
-                .semantics { contentDescription = "${macro.tileLabel.lowercase()}, граммы" },
+                .semantics { contentDescription = "${macro.tileLabel.lowercase()} — граммы" },
         )
-        Text("г", style = KcalTheme.type.macro, color = palette.text)
+        // «г» у поля нет: граммы здесь и так единственная мера, а рядом с персонажем
+        // буква мешала слову встать на его место.
         // Дом персонажа в поле: сам он рисуется сценой шита поверх. Ушёл к реплике —
-        // на пустом месте буква макроса, как подпись пустого домика в шапке.
+        // на пустом месте слово макроса, как подпись пустого домика в шапке.
         Box(
             Modifier.padding(start = 4.dp).size(width = 30.dp, height = 25.dp).mascotAnchor(homeAnchor(macro.mascot)),
             contentAlignment = Alignment.CenterEnd,
         ) {
             androidx.compose.animation.AnimatedVisibility(visible = !mascotShown, enter = fadeIn(), exit = fadeOut()) {
-                Text(macro.letter, style = KcalTheme.type.capsTile, color = palette.text)
+                Text(
+                    macro.tileLabel,
+                    style = KcalTheme.type.capsTile,
+                    color = palette.text,
+                    maxLines = 1,
+                    softWrap = false,
+                    // Слово шире домика: оно выходит влево, в зазор у числа, а не
+                    // переносится и не режется — так же, как в плитке шапки.
+                    modifier = Modifier.wrapContentWidth(align = Alignment.End, unbounded = true),
+                )
             }
         }
     }

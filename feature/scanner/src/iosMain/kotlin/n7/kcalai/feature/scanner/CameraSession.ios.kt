@@ -6,6 +6,8 @@ import n7.kcalai.repositories.BarcodeValidator
 import platform.AVFoundation.AVCaptureConnection
 import platform.AVFoundation.AVCaptureDevice
 import platform.AVFoundation.AVCaptureDeviceInput
+import platform.AVFoundation.AVCaptureDevicePositionBack
+import platform.AVFoundation.AVCaptureDeviceTypeBuiltInWideAngleCamera
 import platform.AVFoundation.AVCaptureMetadataOutput
 import platform.AVFoundation.AVCaptureMetadataOutputObjectsDelegateProtocol
 import platform.AVFoundation.AVCaptureOutput
@@ -14,11 +16,11 @@ import platform.AVFoundation.AVCaptureSessionPresetHigh
 import platform.AVFoundation.AVCaptureVideoDataOutput
 import platform.AVFoundation.AVCaptureVideoDataOutputSampleBufferDelegateProtocol
 import platform.AVFoundation.AVMediaTypeVideo
+import platform.AVFoundation.defaultDeviceWithDeviceType
 import platform.AVFoundation.AVMetadataMachineReadableCodeObject
 import platform.AVFoundation.AVMetadataObjectTypeEAN13Code
 import platform.AVFoundation.AVMetadataObjectTypeEAN8Code
 import platform.AVFoundation.AVMetadataObjectTypeUPCECode
-import platform.AVFoundation.position
 import platform.AVFoundation.videoZoomFactor
 import platform.CoreMedia.CMSampleBufferGetImageBuffer
 import platform.CoreMedia.CMSampleBufferRef
@@ -77,10 +79,14 @@ internal class CameraSession(
 
     /** @return удалось ли открыть камеру. `false` — остаётся ручной ввод, а не тупик. */
     fun start(): Boolean {
-        val camera = AVCaptureDevice.devicesWithMediaType(AVMediaTypeVideo)
-            .filterIsInstance<AVCaptureDevice>()
-            .firstOrNull { it.position == platform.AVFoundation.AVCaptureDevicePositionBack }
-            ?: return false
+        // Камера спрашивается по типу, а не перебором `devicesWithMediaType`: тот список
+        // с iOS 10 неполный — составные камеры новых айфонов в него не попадают вовсе,
+        // и на телефоне он возвращал пустоту там, где в симуляторе всё находилось.
+        val camera = AVCaptureDevice.defaultDeviceWithDeviceType(
+            deviceType = AVCaptureDeviceTypeBuiltInWideAngleCamera,
+            mediaType = AVMediaTypeVideo,
+            position = AVCaptureDevicePositionBack,
+        ) ?: return false
         device = camera
 
         val input = AVCaptureDeviceInput.deviceInputWithDevice(camera, null) ?: return false
