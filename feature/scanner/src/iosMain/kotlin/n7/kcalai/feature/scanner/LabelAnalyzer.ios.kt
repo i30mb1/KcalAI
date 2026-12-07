@@ -21,6 +21,8 @@ import platform.CoreVideo.CVPixelBufferGetWidth
 import platform.CoreVideo.CVPixelBufferGetWidthOfPlane
 import platform.CoreVideo.CVPixelBufferLockBaseAddress
 import platform.CoreVideo.CVPixelBufferRef
+import platform.CoreVideo.CVPixelBufferRelease
+import platform.CoreVideo.CVPixelBufferRetain
 import platform.CoreVideo.CVPixelBufferUnlockBaseAddress
 import platform.CoreVideo.kCVPixelBufferLock_ReadOnly
 import platform.Foundation.NSDate
@@ -57,6 +59,13 @@ internal class LabelAnalyzer(
 
         // Резкость — здесь, на очереди камеры: буфер жив, пока не вернулся делегат.
         val sharpness = sharpnessOf(frame)
+
+        // Кадр живёт ровно до возврата делегата: дальше камера кладёт в тот же буфер
+        // следующий. Распознавание идёт уже за пределами делегата, на своей корутине,
+        // и до него доезжал освобождённый указатель — Vision хваталась за него и роняла
+        // приложение на `CFRetain`. Поэтому кадр удерживается здесь и отпускается,
+        // когда разбор кончился, чем бы он ни кончился.
+        CVPixelBufferRetain(frame)
         scope.launch {
             val started = NSDate().timeIntervalSince1970
             fun elapsed() = ((NSDate().timeIntervalSince1970 - started) * MILLIS_PER_SECOND).toLong()
@@ -77,6 +86,7 @@ internal class LabelAnalyzer(
                 // Один плохой кадр — не повод закрывать камеру: следующий придёт через тридцать миллисекунд.
                 Log.w(TAG, "кадр не разобран", error)
             } finally {
+                CVPixelBufferRelease(frame)
                 busy.value = false
             }
         }
