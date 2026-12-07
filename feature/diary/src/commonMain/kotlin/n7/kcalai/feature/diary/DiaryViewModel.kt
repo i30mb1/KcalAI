@@ -44,6 +44,8 @@ import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toLocalDateTime
@@ -2430,7 +2432,7 @@ class DiaryViewModel(
                 is ShareTarget.Person -> packets.forEach { packet -> sendNearby(target.person, packet) }
                 ShareTarget.Link -> {
                     shareTextOut.send(packets.joinToString("\n\n") { "${it.food}, ${it.grams} г\n${offerLink(it)}" })
-                    reply("Ссылкой: ${packets.joinToString(", ") { it.food }}")
+                    reply("Дал ссылку на ${packets.quoted()} — кому отправишь, тот запишет себе. Тебе не записал.")
                 }
             }
         }
@@ -2439,11 +2441,15 @@ class DiaryViewModel(
 
     private suspend fun sendNearby(person: NearbyPerson, packet: OfferPacket) {
         val sent = peers?.send(person.id, packet.food, packet.grams, packet.nutriments, packet.parts) == true
+        val food = listOf(packet).quoted()
         reply(
-            if (sent) "${person.name} — отправлено: ${packet.food}"
-            else "${person.name} — не доставлено: телефон не отозвался"
+            if (sent) "Отправил $food — ${person.name} запишет себе, если согласится. Тебе не записал."
+            else "Не отправил $food: ${person.name} сейчас не на связи — телефон далеко или приложение закрыто."
         )
     }
+
+    /** Названия в «ёлочках»: имя продукта не склоняется, а в кавычках так и читается. */
+    private fun List<OfferPacket>.quoted(): String = joinToString(", ") { "«${it.food}»" }
 
     private val shareTextOut = Channel<String>(Channel.BUFFERED)
 
@@ -2458,11 +2464,16 @@ class DiaryViewModel(
         val packet = parseOfferLink(url) ?: return
         val dao = peerOffers ?: return
         viewModelScope.launch {
-            val day = clock.todayIn(zone).toEpochDays()
-            if (dao.countSame(day, packet.from, packet.food, packet.grams) > 0) return@launch
-            dao.insert(packet.toOffer(now = clock.now().toEpochMilliseconds(), day = day))
+            // Telegram открывает ссылку двумя запусками разом: проверка и запись — под одним замком.
+            openingLink.withLock {
+                val day = clock.todayIn(zone).toEpochDays()
+                if (dao.countSame(day, packet.from, packet.food, packet.grams) > 0) return@withLock
+                dao.insert(packet.toOffer(now = clock.now().toEpochMilliseconds(), day = day))
+            }
         }
     }
+
+    private val openingLink = Mutex()
 
     // --- Персонажи: имя и разрешение писать ---------------------------------------------
 

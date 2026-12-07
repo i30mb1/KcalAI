@@ -240,7 +240,26 @@ class SendToPeerTest {
         vm.onShareTo("a")
         advanceUntilIdle()
 
-        assertTrue(vm.state.value.feed.any { it is FeedItem.Reply }, "о неудаче сказано в ленте")
+        assertEquals(
+            "Не отправил «Кефир»: Аня сейчас не на связи — телефон далеко или приложение закрыто.",
+            vm.state.value.feed.filterIsInstance<FeedItem.Reply>().single().text,
+        )
+    }
+
+    @Test
+    fun `ушло соседу — ответ говорит кому и что себе не записано`() = runTest(dispatcher) {
+        peers.around.value = listOf(NearbyPerson("a", "Аня"))
+        val vm = screen()
+        typed(vm)
+        shared(vm)
+
+        vm.onShareTo("a")
+        advanceUntilIdle()
+
+        assertEquals(
+            "Отправил «Кефир» — Аня запишет себе, если согласится. Тебе не записал.",
+            vm.state.value.feed.filterIsInstance<FeedItem.Reply>().single().text,
+        )
     }
 
     /**

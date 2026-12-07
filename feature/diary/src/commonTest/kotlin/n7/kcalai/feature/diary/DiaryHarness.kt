@@ -4,6 +4,7 @@ import kotlin.time.Clock
 import kotlin.time.Instant
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.yield
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.combine
@@ -498,8 +499,12 @@ internal class FakePeerOfferDao : PeerOfferDao {
 
     override suspend fun findById(id: Long): PeerOfferEntity? = offers.value.find { it.id == id }
 
-    override suspend fun countSame(day: Long, from: String, food: String, grams: Int): Int =
-        offers.value.count { it.dateEpochDay == day && it.fromName == from && it.displayName == food && it.grams == grams }
+    // Настоящий запрос уходит в поток базы — пока он идёт, успевает начаться следующий.
+    override suspend fun countSame(day: Long, from: String, food: String, grams: Int): Int {
+        val same = offers.value.count { it.dateEpochDay == day && it.fromName == from && it.displayName == food && it.grams == grams }
+        yield()
+        return same
+    }
 
     override suspend fun hide(id: Long, at: Long) {
         offers.value = offers.value.map { if (it.id == id && it.choice != null) it.copy(hiddenAt = at) else it }
