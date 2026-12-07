@@ -2432,7 +2432,7 @@ class DiaryViewModel(
                 is ShareTarget.Person -> packets.forEach { packet -> sendNearby(target.person, packet) }
                 ShareTarget.Link -> {
                     shareTextOut.send(packets.joinToString("\n\n") { "${it.food}, ${it.grams} г\n${offerLink(it)}" })
-                    reply("Дал ссылку на ${packets.quoted()} — кому отправишь, тот запишет себе. Тебе не записал.")
+                    reply("Дал ссылку на ${packets.quoted()} — кому отправишь, тот запишет себе.")
                 }
             }
         }
@@ -2443,7 +2443,7 @@ class DiaryViewModel(
         val sent = peers?.send(person.id, packet.food, packet.grams, packet.nutriments, packet.parts) == true
         val food = listOf(packet).quoted()
         reply(
-            if (sent) "Отправил $food — ${person.name} запишет себе, если согласится. Тебе не записал."
+            if (sent) "Отправил $food — ${person.name} запишет себе, если согласится."
             else "Не отправил $food: ${person.name} сейчас не на связи — телефон далеко или приложение закрыто."
         )
     }

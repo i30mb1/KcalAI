@@ -128,9 +128,9 @@ class ShareLinkTest {
         assertEquals(1, vm.state.value.feed.filterIsInstance<FeedItem.Offer>().size)
     }
 
-    /** Ответ говорит, что ссылка даёт другу и что себе ничего не записано, — а не «Ссылкой: Кефир». */
+    /** Ответ говорит, что ссылка даёт другу, — а не «Ссылкой: Кефир». */
     @Test
-    fun `ответ на ссылку понятен — кому она и что себе не записано`() = runTest(dispatcher) {
+    fun `ответ на ссылку понятен — кому она`() = runTest(dispatcher) {
         val vm = screen()
         vm.onInputChange("кефир 200")
         advanceUntilIdle()
@@ -141,7 +141,7 @@ class ShareLinkTest {
         advanceUntilIdle()
 
         val said = vm.state.value.feed.filterIsInstance<FeedItem.Reply>().single().text
-        assertEquals("Дал ссылку на «Кефир» — кому отправишь, тот запишет себе. Тебе не записал.", said)
+        assertEquals("Дал ссылку на «Кефир» — кому отправишь, тот запишет себе.", said)
     }
 
     @Test

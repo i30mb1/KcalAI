@@ -247,7 +247,7 @@ class SendToPeerTest {
     }
 
     @Test
-    fun `ушло соседу — ответ говорит кому и что себе не записано`() = runTest(dispatcher) {
+    fun `ушло соседу — ответ говорит кому`() = runTest(dispatcher) {
         peers.around.value = listOf(NearbyPerson("a", "Аня"))
         val vm = screen()
         typed(vm)
@@ -257,7 +257,7 @@ class SendToPeerTest {
         advanceUntilIdle()
 
         assertEquals(
-            "Отправил «Кефир» — Аня запишет себе, если согласится. Тебе не записал.",
+            "Отправил «Кефир» — Аня запишет себе, если согласится.",
             vm.state.value.feed.filterIsInstance<FeedItem.Reply>().single().text,
         )
     }
