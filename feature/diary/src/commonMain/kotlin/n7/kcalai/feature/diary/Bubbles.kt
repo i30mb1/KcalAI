@@ -1057,20 +1057,25 @@ private fun ShareButton(onClick: () -> Unit) {
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun AskBubble(item: FeedItem.Ask, onYes: () -> Unit, onNo: () -> Unit, onHide: (() -> Unit)? = null) {
-    val (yes, no) = when (item.question) {
-        // Кнопки — слова человека в переписке: «Скажу», а не безличное «Сказать».
-        MascotQuestion.NAME -> "Скажу" to "Не скажу"
-        MascotQuestion.WRITE -> "Пишите" to "Не надо"
-        MascotQuestion.TREADMILL -> "Подключить" to "Не надо"
-        MascotQuestion.STEPS -> "Считать" to "Не надо"
-        MascotQuestion.REPEAT -> "Как вчера" to "Нет"
-        MascotQuestion.WEB -> "Расскажи" to "Не сейчас"
-        MascotQuestion.NEIGHBORS -> "Включить" to "Не сейчас"
-        MascotQuestion.DISH -> "Расскажи" to "Не сейчас"
-    }
+    val (yes, no) = askAnswers(item.question)
     IncomingBubble(item, onHide = onHide, hideLater = true) {
         Answerable(item.choice, yes, no, onYes, onNo, item.text, item.time)
     }
+}
+
+/**
+ * Кнопки «да» и «нет» под вопросом — слова человека в переписке: «Скажу», а не безличное «Сказать».
+ * Отвечают на сам вопрос: на «Ходишь по дорожке?» — «Нет дорожки», а не «Не надо».
+ */
+internal fun askAnswers(question: MascotQuestion): Pair<String, String> = when (question) {
+    MascotQuestion.NAME -> "Скажу" to "Не скажу"
+    MascotQuestion.WRITE -> "Пишите" to "Не надо"
+    MascotQuestion.TREADMILL -> "Хожу — подключи" to "Нет дорожки"
+    MascotQuestion.STEPS -> "Считать" to "Не надо"
+    MascotQuestion.REPEAT -> "Как вчера" to "Нет"
+    MascotQuestion.WEB -> "Расскажи" to "Не сейчас"
+    MascotQuestion.NEIGHBORS -> "Включить" to "Не сейчас"
+    MascotQuestion.DISH -> "Расскажи" to "Не сейчас"
 }
 
 /**
