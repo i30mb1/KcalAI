@@ -77,6 +77,9 @@ for (const [ids, z] of [
   [['ogorod_yard', 'ogorod_greenhouse', 'ogorod_scarecrow', 'ogorod_cottage_a', 'ogorod_cottage_b', 'ogorod_coop'], 3],
   [['ogorod_beds', 'ogorod_beds_b', 'ogorod_beds_c', 'ogorod_beds_d', 'ogorod_field_pumpkin', 'ogorod_field_potato', 'ogorod_kitchen', 'ogorod_kitchen_b'], 4],
 ]) for (const id of ids) if (T[id] !== undefined) OG_ZONE[T[id]] = z;
+// KcalAI: мини-сцены огорода (участок за оградой, двор, пруд) — одна такая не стоит рядом с такой же
+const OG_SCENE = new Uint8Array(NT);
+for (const id of ['ogorod_kitchen', 'ogorod_kitchen_b', 'ogorod_cottage_a', 'ogorod_cottage_b', 'ogorod_coop', 'ogorod_apiary', 'ogorod_pond', 'ogorod_greenhouse']) if (T[id] !== undefined) OG_SCENE[T[id]] = 1;
 for (const o of OPTIONS) if (o.sig.every((s) => s === G)) IS_FILLER[o.t] = 1;
 // fixer (biome pass): the biome-pass fillers follow the same low-frequency fields as the old ones, so trees mass into
 // groves and open tiles into clearings instead of an even scatter. 1 = dense trees, 2 = open ground, 3 = dunes / relief.
@@ -1003,6 +1006,7 @@ export function createWFC({ seed = 1, _weights = null, _fault = 0 } = {}) {
         if (IS_MASS[t] && nbT[t] >= 1) w *= t === T.deep_pines ? (nbT[t] >= 3 ? 0.25 : nbT[t] === 2 ? 0.5 : 1) : NEW_KIND[t] === 3 ? (nbT[t] >= 2 ? 0.2 : 0.55) : nbT[t] >= 2 ? 0.25 : 1;
         if (IS_OPEN[t] || t === T.grove || t === T.rocks) { const hb = T.hills !== undefined ? nbT[T.hills] : 0; if (hb >= 2 && t !== T.rocks) w *= 1 + 0.9 * hb; }
         // integrator: one-layout settlement tiles do not repeat side by side (hamlet | hamlet, camp | camp, camp | market)
+        if (OG_SCENE[t] && nbT[t]) w *= 0.08;
         if (t === T.snow_hamlet || t === T.desert_camp || t === T.desert_market) { if (nbT[t] || (t === T.desert_camp && nbT[T.desert_market]) || (t === T.desert_market && nbT[T.desert_camp])) w *= 0.06; }
         // a village is a short street: never more than two 'village' tiles in a straight run; integrator (round 3): the hamlet
         // family (village / village_b / village_green) may make a run of three, and its variants do not repeat side by side

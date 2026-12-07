@@ -107,7 +107,7 @@ export const MODELS = {
   ogorod_patch_b: { sockets: S(g, g, g, g), tags: ['blocker'], biomes: { ogorod: 0.9 }, rotations: [0, 2], kcal: 'ogorod' },
   ogorod_yard: { sockets: S(g, g, g, g), tags: ['blocker'], biomes: { ogorod: 0.55 }, rotations: [0, 2], kcal: 'ogorod' },
   ogorod_scarecrow: { sockets: S(g, g, g, g), tags: ['blocker'], biomes: { ogorod: 1.0 }, rotations: [0, 2], kcal: 'ogorod' },
-  ogorod_greenhouse: { sockets: S(g, g, g, g), tags: ['blocker'], biomes: { ogorod: 0.8 }, rotations: [0, 2], kcal: 'ogorod' },
+  ogorod_greenhouse: { sockets: S(g, g, g, g), tags: ['blocker'], biomes: { ogorod: 1.4 }, rotations: [0, 2], kcal: 'ogorod' },
   ogorod_meadow: { sockets: S(g, g, g, g), tags: ['open'], biomes: { ogorod: 0.9 }, rotations: [0, 2], kcal: 'ogorod' }, // луг огорода: цветы, трава, забытые вещи
   // дорожные плитки огорода (свои вещи у дороги): почти всегда вместо общих path_* — те в огороде без вещей
   ogorod_path_corner: { sockets: S(p, p, g, g), tags: ['path'], biomes: { ogorod: 3 }, kcal: 'ogorod' },
@@ -120,11 +120,11 @@ export const MODELS = {
   ogorod_field_potato: { sockets: S(g, g, g, g), tags: ['open'], biomes: { ogorod: 0.6 }, rotations: [0, 2], kcal: 'ogorod' },
   ogorod_flowers: { sockets: S(g, g, g, g), tags: ['open'], biomes: { ogorod: 1.0 }, rotations: [0, 2], kcal: 'ogorod' },
   ogorod_orchard: { sockets: S(g, g, g, g), tags: ['blocker'], biomes: { ogorod: 1.2 }, rotations: [0, 2], kcal: 'ogorod' },
-  ogorod_pond: { sockets: S(g, g, g, g), tags: ['blocker'], biomes: { ogorod: 1.0 }, rotations: [0, 2], kcal: 'ogorod' },
+  ogorod_pond: { sockets: S(g, g, g, g), tags: ['blocker'], biomes: { ogorod: 0.45 }, rotations: [0, 2], kcal: 'ogorod' },
   ogorod_coop: { sockets: S(g, g, g, g), tags: ['blocker'], biomes: { ogorod: 0.8 }, rotations: [0], kcal: 'ogorod' },
   ogorod_apiary: { sockets: S(g, g, g, g), tags: ['blocker'], biomes: { ogorod: 0.8 }, rotations: [0], kcal: 'ogorod' },
-  ogorod_kitchen: { sockets: S(g, g, g, g), tags: ['blocker'], biomes: { ogorod: 0.6 }, rotations: [0], kcal: 'ogorod' },
-  ogorod_kitchen_b: { sockets: S(g, g, g, g), tags: ['blocker'], biomes: { ogorod: 0.6 }, rotations: [0], kcal: 'ogorod' },
+  ogorod_kitchen: { sockets: S(g, g, g, g), tags: ['blocker'], biomes: { ogorod: 0.25 }, rotations: [0], kcal: 'ogorod' },
+  ogorod_kitchen_b: { sockets: S(g, g, g, g), tags: ['blocker'], biomes: { ogorod: 0.25 }, rotations: [0], kcal: 'ogorod' },
   ogorod_cottage_a: { sockets: S(g, g, g, g), tags: ['blocker', 'house'], biomes: { ogorod: 2.2 }, rotations: [0], kcal: 'ogorod' },
   ogorod_cottage_b: { sockets: S(g, g, g, g), tags: ['blocker', 'house'], biomes: { ogorod: 2.2 }, rotations: [0], kcal: 'ogorod' },
   ogorod_lane: { sockets: S(p, g, p, g), tags: ['path'], biomes: { ogorod: 2.0 }, rotations: [0, 2], kcal: 'ogorod' },

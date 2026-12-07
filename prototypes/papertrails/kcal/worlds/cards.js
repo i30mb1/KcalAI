@@ -94,8 +94,9 @@ function halfQuaternion(sign) {
 
 /**
  * Петля с карточкой. piece: { s: место, name, x, z, h, ry (градусы), cross, back (true — ложится назад), layer, delay,
- * flat }. flat — карточка лежит на земле (печать земли: грядка), h — её глубина, x/z — середина (мир ставит лежачую
- * карточку серединой на петлю); не складывается.
+ * flat, y, w }. flat — карточка лежит на земле (печать земли: грядка), h — её глубина, x/z — середина (мир ставит лежачую
+ * карточку серединой на петлю); не складывается. y — над землёй (растения на грядке-коробе), w — ширина вместо
+ * пропорции рисунка (доска растянута на длину короба).
  */
 function flap(piece, world, at, material) {
   const sprite = world.sprites[piece.s];
@@ -106,11 +107,11 @@ function flap(piece, world, at, material) {
   hinge.userData = { hinge: true, foldAngle: piece.flat ? 0 : lay * (Math.PI / 2 - 0.012), delay: piece.delay, layer: piece.layer };
   // слои сложенных карточек: выше — мельче. Слоёв в плитке огорода десятки, а петля стоящей карточки на высоте слоя —
   // без потолка мелочь повисла бы над землёй (50 слоёв * 0.004 = 0.2); лёжа мелкие карточки почти не перекрываются.
-  hinge.position.set(piece.x, LAYER_STEP * (Math.min(piece.layer, MAX_LAYER) + 1), piece.z);
+  hinge.position.set(piece.x, LAYER_STEP * (Math.min(piece.layer, MAX_LAYER) + 1) + (piece.y || 0), piece.z);
   // лёжа: сначала положить лицом вверх (x), потом повернуть (y)
   if (piece.flat) hinge.rotation.set(-Math.PI / 2, THREE.MathUtils.degToRad(piece.ry || 0), 0, 'YXZ');
   else hinge.rotation.y = THREE.MathUtils.degToRad(piece.ry || 0);
-  const { geometry, width } = cardGeometry(sprite, at, piece.h);
+  const { geometry, width } = cardGeometry(sprite, at, piece.h, piece.w ? (u, v) => [(u - 0.5) * piece.w, v * piece.h] : undefined);
   const card = new THREE.Mesh(geometry, material);
   card.name = piece.name + '_card';
   hinge.add(card);
