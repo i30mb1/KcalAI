@@ -1,9 +1,11 @@
 package n7.kcalai.nearby
 
+import n7.kcalai.model.DishPart
 import n7.kcalai.model.Nutriments
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
+import kotlin.test.assertFalse
 import kotlin.test.assertNull
 
 /**
@@ -105,5 +107,46 @@ class OfferPacketTest {
         val future = encodeOffer(OfferPacket("Аня", "Гречка", 200, buckwheat)).replace("\"v\":$OFFER_VERSION", "\"v\":99")
 
         assertNull(parseOffer(future))
+    }
+
+    private val chicken = Nutriments(kcal100 = 190, prot100 = 2_300, fat100 = 1_000, carb100 = 0, fiber100 = null)
+    private val dish = listOf(DishPart("Гречка", 150, buckwheat), DishPart("Курица", 100, chicken))
+
+    /** Своё блюдо едет с составом — у соседа оно раскроется в продукты. */
+    @Test
+    fun `блюдо едет с составом`() {
+        val sent = OfferPacket("Аня", "Гречка с курицей", 250, buckwheat, parts = dish)
+
+        val got = assertNotNull(parseOffer(encodeOffer(sent)))
+
+        assertEquals(dish, got.parts)
+    }
+
+    @Test
+    fun `обычная еда едет без состава`() {
+        val body = encodeOffer(OfferPacket("Аня", "Гречка", 200, buckwheat))
+
+        assertFalse("parts" in body)
+        assertNull(assertNotNull(parseOffer(body)).parts)
+    }
+
+    /** Состав — довесок: из-за ерунды в нём еду целиком не теряем, она запишется одной строкой. */
+    @Test
+    fun `битый состав не мешает принять еду`() {
+        val absurd = Nutriments(kcal100 = 5_000, prot100 = 0, fat100 = 0, carb100 = 0)
+        val sent = OfferPacket("Аня", "Гречка с курицей", 250, buckwheat, parts = listOf(DishPart("Гречка", 150, absurd)))
+
+        val got = assertNotNull(parseOffer(encodeOffer(sent)))
+
+        assertNull(got.parts)
+        assertEquals("Гречка с курицей", got.food)
+    }
+
+    /** Предложение ждёт ответа в базе — состав ждёт вместе с ним. */
+    @Test
+    fun `состав доживает до ответа`() {
+        val offer = OfferPacket("Аня", "Гречка с курицей", 250, buckwheat, parts = dish).toOffer(now = 1, day = 2)
+
+        assertEquals(dish, offerParts(offer))
     }
 }

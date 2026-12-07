@@ -180,7 +180,7 @@ class LocalNetworkTest {
         override fun look(): Flow<List<NearbyPerson>> = around
         override fun address(): Flow<String?> = flowOf(PAGE)
         override fun networkAllowed(): Boolean = allowed
-        override suspend fun send(id: String, food: String, grams: Int, nutriments: Nutriments) = false
+        override suspend fun send(id: String, food: String, grams: Int, nutriments: Nutriments, parts: List<n7.kcalai.model.DishPart>?) = false
     }
 
     private companion object {

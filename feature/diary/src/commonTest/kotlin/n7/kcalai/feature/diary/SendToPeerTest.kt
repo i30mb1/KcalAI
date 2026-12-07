@@ -18,6 +18,8 @@ import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import n7.kcalai.database.MascotProfileEntity
+import n7.kcalai.model.DishPart
+import n7.kcalai.model.MealType
 import n7.kcalai.model.Nutriments
 import n7.kcalai.repositories.FoodDbSource
 import kotlin.test.AfterTest
@@ -186,6 +188,28 @@ class SendToPeerTest {
         assertTrue(harness.diaryDao.entriesOn(harness.today).isEmpty())
     }
 
+    /** Своё блюдо уходит с составом — на отправленный вес: у соседа оно раскроется в продукты. */
+    @Test
+    fun `блюдо уходит с составом`() = runTest(dispatcher) {
+        peers.around.value = listOf(NearbyPerson("a", "Аня"))
+        val vm = screen()
+        val buckwheat = harness.addEntry("Гречка", grams = 200, meal = MealType.LUNCH, minutesAgo = 20)
+        val chicken = harness.addEntry("Куриная грудка", grams = 150, meal = MealType.LUNCH, minutesAgo = 19, kcal100 = 165)
+        vm.onSaveDish(listOf(buckwheat, chicken), "Гречка с курицей")
+        advanceUntilIdle()
+        // Выдача набирается своими продуктами, справочника здесь нет.
+        repeat(5) { i -> harness.userFoodDao.add(barcode = null, name = "Гречка с курицей и грибами $i", kcal100 = 150) }
+        typed(vm, "гречка с курицей 175")
+        shared(vm)
+
+        vm.onShareTo("a")
+        advanceUntilIdle()
+
+        val sent = peers.sent.single()
+        assertEquals(Sent("a", "Гречка с курицей", 175), sent.copy(parts = null))
+        assertEquals(listOf("Гречка" to 100, "Куриная грудка" to 75), assertNotNull(sent.parts).map { it.name to it.grams })
+    }
+
     /** После отправки ✓ снова пишет себе: сосед выбран на одну отправку. */
     @Test
     fun `следующая еда пишется себе`() = runTest(dispatcher) {
@@ -228,7 +252,7 @@ class SendToPeerTest {
         val silent = object : NearbyPeers {
             override fun serve(): Flow<Unit> = flow { awaitCancellation() }
             override fun look(): Flow<List<NearbyPerson>> = flow { awaitCancellation() }
-            override suspend fun send(id: String, food: String, grams: Int, nutriments: Nutriments) = false
+            override suspend fun send(id: String, food: String, grams: Int, nutriments: Nutriments, parts: List<DishPart>?) = false
         }
 
         val vm = harness.viewModel(dispatcher, peers = silent).also { vm ->
@@ -252,12 +276,12 @@ class SendToPeerTest {
             .onStart { looks++; looking++ }
             .onCompletion { looking-- }
 
-        override suspend fun send(id: String, food: String, grams: Int, nutriments: Nutriments): Boolean {
+        override suspend fun send(id: String, food: String, grams: Int, nutriments: Nutriments, parts: List<DishPart>?): Boolean {
             if (!reachable) return false
-            sent += Sent(id, food, grams)
+            sent += Sent(id, food, grams, parts)
             return true
         }
     }
 
-    private data class Sent(val id: String, val food: String, val grams: Int)
+    private data class Sent(val id: String, val food: String, val grams: Int, val parts: List<DishPart>? = null)
 }

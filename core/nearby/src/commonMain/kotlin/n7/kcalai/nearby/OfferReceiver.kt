@@ -144,23 +144,3 @@ class OfferReceiver(
         const val STOP_TIMEOUT_MS = 500L
     }
 }
-
-/**
- * Пакет из сети -> строка для базы.
- *
- * День и время ставит получатель, а не отправитель: часы у телефонов расходятся,
- * а предложение обязано встать в сегодняшнюю переписку получателя.
- */
-internal fun OfferPacket.toOffer(now: Long, day: Long) = PeerOfferEntity(
-    fromName = from,
-    displayName = food,
-    grams = grams,
-    kcal100 = nutriments.kcal100,
-    prot100 = nutriments.prot100,
-    fat100 = nutriments.fat100,
-    carb100 = nutriments.carb100,
-    fiber100 = nutriments.fiber100,
-    gtin = gtin,
-    dateEpochDay = day,
-    createdAt = now,
-)

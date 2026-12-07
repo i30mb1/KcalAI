@@ -19,6 +19,7 @@ import kotlinx.coroutines.flow.onCompletion
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.shareIn
 import kotlin.time.Duration
+import n7.kcalai.model.DishPart
 import n7.kcalai.model.Nutriments
 import n7.kcalai.nearby.NearbyDiscovery
 import n7.kcalai.nearby.OfferPacket
@@ -139,13 +140,13 @@ class NearbyPeersOverLan(
             }
         }
 
-    override suspend fun send(id: String, food: String, grams: Int, nutriments: Nutriments): Boolean {
+    override suspend fun send(id: String, food: String, grams: Int, nutriments: Nutriments, parts: List<DishPart>?): Boolean {
         val peer = known[id] ?: return false
         val from = myName.first() ?: return false
         return sender.send(
             host = peer.host,
             port = peer.port,
-            packet = OfferPacket(from = from, food = food, grams = grams, nutriments = nutriments),
+            packet = OfferPacket(from = from, food = food, grams = grams, nutriments = nutriments, parts = parts),
         )
     }
 }

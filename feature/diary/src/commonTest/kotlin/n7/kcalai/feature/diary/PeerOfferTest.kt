@@ -13,11 +13,15 @@ import n7.kcalai.database.Choice
 import n7.kcalai.database.DailyGoalEntity
 import n7.kcalai.database.PeerOfferEntity
 import n7.kcalai.model.EntrySource
+import n7.kcalai.model.FoodRef
+import n7.kcalai.model.parseFoodRef
 import n7.kcalai.model.MealType
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertIs
+import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
@@ -45,7 +49,7 @@ class PeerOfferTest {
             advanceUntilIdle()
         }
 
-    private suspend fun offer(food: String, grams: Int = 200, from: String = "Аня"): Long =
+    private suspend fun offer(food: String, grams: Int = 200, from: String = "Аня", parts: String? = null): Long =
         harness.peerOfferDao.insert(
             PeerOfferEntity(
                 fromName = from,
@@ -56,6 +60,7 @@ class PeerOfferTest {
                 fat100 = 110,
                 carb100 = 2_130,
                 fiber100 = 280,
+                parts = parts,
                 dateEpochDay = harness.today,
                 createdAt = harness.clock.now().toEpochMilliseconds() - 60_000L,
             )
@@ -176,5 +181,44 @@ class PeerOfferTest {
         }
 
         assertTrue(vm.state.value.feed.none { it is FeedItem.Offer })
+    }
+
+    /** Как приходит состав блюда в пакете соседа. */
+    private val dishParts = """[{"name":"Гречка","grams":150,"kcal100":110,"prot100":420,"fat100":110,"carb100":2130,"fiber100":280},""" +
+        """{"name":"Курица","grams":100,"kcal100":190,"prot100":2300,"fat100":1000,"carb100":0,"fiber100":null}]"""
+
+    /** Блюдо соседа ложится блюдом: плашка под плёнкой, раскрывается в продукты. */
+    @Test
+    fun `принятое блюдо записано с составом`() = runTest(dispatcher) {
+        val id = offer("Гречка с курицей", grams = 250, parts = dishParts)
+        val vm = screen()
+
+        vm.onAnswerOffer(id, yes = true)
+        advanceUntilIdle()
+
+        val entry = harness.diaryDao.entriesOn(harness.today).single()
+        assertEquals("Гречка с курицей" to 250, entry.displayName to entry.grams)
+        val food = assertIs<FoodRef.User>(parseFoodRef(entry.foodRef))
+        assertTrue(food.id in vm.dishIds.value, "запись — блюдо, у неё плашка")
+        vm.onEditEntry(entry)
+        advanceUntilIdle()
+        val sheet = assertIs<Overlay.EditEntry>(vm.state.value.overlay)
+        assertEquals(listOf("Гречка" to 150, "Курица" to 100), assertNotNull(sheet.dish).parts.map { it.name to it.grams })
+    }
+
+    /** Второе такое же блюдо от соседа — не второе блюдо в своих продуктах. */
+    @Test
+    fun `то же блюдо второй раз не плодит своих продуктов`() = runTest(dispatcher) {
+        val first = offer("Гречка с курицей", grams = 250, parts = dishParts)
+        val second = offer("Гречка с курицей", grams = 250, parts = dishParts)
+        val vm = screen()
+
+        vm.onAnswerOffer(first, yes = true)
+        advanceUntilIdle()
+        vm.onAnswerOffer(second, yes = true)
+        advanceUntilIdle()
+
+        assertEquals(1, harness.userFoodDao.all().count { it.name == "Гречка с курицей" })
+        assertEquals(2, harness.diaryDao.entriesOn(harness.today).size)
     }
 }

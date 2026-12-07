@@ -39,6 +39,8 @@ data class PeerOfferEntity(
     /** `null` — на пачке клетчатки не было. Это не ноль: ноль занизил бы недобор. */
     val fiber100: Int? = null,
     val gtin: String? = null,
+    /** Состав своего блюда отправителя — JSON-массивом, как пришёл в пакете; `null` — не блюдо. */
+    val parts: String? = null,
     val dateEpochDay: Long,
     val createdAt: Long,
     val choice: Choice? = null,

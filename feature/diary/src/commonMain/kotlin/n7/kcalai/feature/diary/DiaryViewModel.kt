@@ -88,6 +88,7 @@ import n7.kcalai.model.Dish
 import n7.kcalai.model.DishPart
 import n7.kcalai.model.FoodRef
 import n7.kcalai.model.serialize
+import n7.kcalai.nearby.offerParts
 import n7.kcalai.personal.ConfirmedPick
 import n7.kcalai.personal.DayOutline
 import n7.kcalai.personal.DayPlan
@@ -2208,6 +2209,10 @@ class DiaryViewModel(
             // Приём пищи — по своим часам: завтрак соседа и завтрак человека
             // приходятся на разное время, а поправить его можно и после.
             val meal = context().meal
+            val now = entryTime(meal)
+            // Своё блюдо соседа — блюдом и у человека; ссылку на продукт соседа не кладём: на этом телефоне она о другой еде.
+            val parts = dishes?.let { offerParts(offer) }
+            val dish = parts?.let { dishes?.adopt(offer.displayName, it, now) }
             val entryId = diary.addSnapshot(
                 displayName = offer.displayName,
                 nutriments = Nutriments(
@@ -2221,9 +2226,10 @@ class DiaryViewModel(
                 meal = meal,
                 date = shownDate.toEpochDays(),
                 source = EntrySource.SHARED,
-                now = entryTime(meal),
+                now = now,
+                foodRef = dish?.let { FoodRef.User(it).serialize() },
             )
-            // Ссылку на продукт не кладём: на чужом телефоне она указывает на другую еду.
+            if (parts != null) dishes?.fit(entryId, parts)
             reactToMeal(entryId, before, today)
         }
     }
@@ -2404,7 +2410,8 @@ class DiaryViewModel(
         // Снимается сразу: ждать ответа сети, держа соседа выбранным, значило бы отправить ему и следующую еду.
         if (!more) sendingTo.value = null
         viewModelScope.launch {
-            val sent = source.send(person.id, candidate.displayName, grams, candidate.nutriments)
+            val parts = dishes?.partsFor(candidate.ref, grams)
+            val sent = source.send(person.id, candidate.displayName, grams, candidate.nutriments, parts)
             reply(
                 if (sent) "${person.name} — отправлено: ${candidate.displayName}"
                 else "${person.name} — не доставлено: телефон не отозвался"

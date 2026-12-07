@@ -44,21 +44,7 @@ class DishRepository(
         val ordered = entries.sortedWith(compareBy({ it.createdAt }, { it.id }))
         val dish = Dish(id = 0, name = title, parts = ordered.map { DishPart(it.displayName, it.grams, it.nutriments()) })
         val per100 = dish.nutriments
-
-        val id = userFoodDao.insert(
-            UserFoodEntity(
-                barcode = null,
-                name = title,
-                kcal100 = per100.kcal100,
-                prot100 = per100.prot100,
-                fat100 = per100.fat100,
-                carb100 = per100.carb100,
-                servingG = dish.grams,
-                createdAt = now,
-                fiber100 = per100.fiber100,
-            )
-        )
-        dishDao.insert(dish.parts.toRows(id))
+        val id = create(dish, now)
 
         val first = ordered.first()
         ordered.forEach { diaryDao.delete(it.id) }
@@ -76,6 +62,63 @@ class DishRepository(
                 foodRef = FoodRef.User(id).serialize(),
             )
         )
+    }
+
+    /** Своё блюдо — продукт с КБЖУ на 100 г из состава и составом рядом. @return id продукта */
+    private suspend fun create(dish: Dish, now: Long): Long {
+        val per100 = dish.nutriments
+        val id = userFoodDao.insert(
+            UserFoodEntity(
+                barcode = null,
+                name = dish.name,
+                kcal100 = per100.kcal100,
+                prot100 = per100.prot100,
+                fat100 = per100.fat100,
+                carb100 = per100.carb100,
+                servingG = dish.grams,
+                createdAt = now,
+                fiber100 = per100.fiber100,
+            )
+        )
+        dishDao.insert(dish.parts.toRows(id))
+        return id
+    }
+
+    /**
+     * Блюдо, которое прислали, — своим блюдом: так его запись под плёнкой и раскрывается в продукты, а в следующий
+     * раз оно найдётся поиском. Такое же блюдо уже есть (то же название и те же продукты) — второго не заводим.
+     *
+     * @return id своего продукта-блюда
+     */
+    suspend fun adopt(name: String, parts: List<DishPart>, now: Long): Long {
+        val title = name.trim()
+        val names = parts.map { it.name }
+        for (id in dishDao.dishIds()) {
+            val food = userFoodDao.findById(id) ?: continue
+            if (food.name == title && dishDao.parts(id).map { it.name } == names) return id
+        }
+        return create(Dish(id = 0, name = title, parts = parts), now)
+    }
+
+    /**
+     * Состав записи блюда — ровно такой, как прислали: блюдо своё, но в этот раз продукты могли лечь иначе.
+     * Совпадает с составом блюда — запись берёт его, своих строк ей не нужно.
+     */
+    suspend fun fit(entryId: Long, parts: List<DishPart>) {
+        val entry = diaryDao.findById(entryId) ?: return
+        if (partsOf(entry) == parts) return
+        keep(entry, parts)
+    }
+
+    /**
+     * Состав своего блюда на [grams] — что уходит соседу вместе с едой.
+     *
+     * @return `null` — продукт не блюдо
+     */
+    suspend fun partsFor(food: FoodRef, grams: Int): List<DishPart>? {
+        val id = (food as? FoodRef.User)?.id ?: return null
+        val parts = dishDao.parts(id).map { DishPart(it.name, it.grams, it.nutriments()) }.ifEmpty { return null }
+        return parts.scaled(grams)
     }
 
     /** Блюдо записи; `null` — запись не блюдо. */
@@ -151,12 +194,7 @@ class DishRepository(
         val own = dishDao.entryParts(entry.id, entry.createdAt).map { DishPart(it.name, it.grams, it.nutriments(), it.removed) }
         val parts = own.ifEmpty { dishOf(entry)?.parts ?: return null }
         if (own.isEmpty() && parseFoodRef(entry.foodRef) !is FoodRef.User) return null
-        // Убранное в вес записи не входит и с ним не растягивается: вернут — с тем весом, что был.
-        val total = parts.filterNot { it.removed }.sumOf { it.grams }
-        if (total <= 0 || total == entry.grams) return parts
-        return parts.map { part ->
-            if (part.removed) part else part.copy(grams = ((part.grams.toLong() * entry.grams + total / 2) / total).toInt().coerceAtLeast(1))
-        }
+        return parts.scaled(entry.grams)
     }
 
     /**
@@ -227,6 +265,15 @@ class DishRepository(
             grams = parts.filterNot { it.removed }.sumOf { it.grams },
         )
         return diaryDao.findById(entry.id)
+    }
+}
+
+/** Состав на другой вес — продукты той же долей. Убранное в вес не входит и с ним не растягивается: вернут — с тем весом, что был. */
+private fun List<DishPart>.scaled(grams: Int): List<DishPart> {
+    val total = filterNot { it.removed }.sumOf { it.grams }
+    if (total <= 0 || total == grams) return this
+    return map { part ->
+        if (part.removed) part else part.copy(grams = ((part.grams.toLong() * grams + total / 2) / total).toInt().coerceAtLeast(1))
     }
 }
 

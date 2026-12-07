@@ -74,6 +74,8 @@ import kotlinx.coroutines.IO
         AutoMigration(from = 21, to = 22),
         // Фольгу откатили — её таблица уходит; блюда и дневник не трогаются.
         AutoMigration(from = 22, to = 23, spec = DropDishLook::class),
+        // Состав блюда в предложении соседа — новый столбец, у прежних предложений его нет.
+        AutoMigration(from = 23, to = 24),
     ],
 )
 @ConstructedBy(KcalDatabaseConstructor::class)
@@ -94,7 +96,7 @@ abstract class KcalDatabase : RoomDatabase() {
 }
 
 /** Версия схемы базы. Константой — её читают тесты обновления и выгрузки схемы. */
-const val KCAL_DB_VERSION = 23
+const val KCAL_DB_VERSION = 24
 
 /** Реализацию для каждой платформы генерирует Room. */
 @Suppress("KotlinNoActualForExpect")
