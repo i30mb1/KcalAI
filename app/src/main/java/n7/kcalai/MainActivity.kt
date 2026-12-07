@@ -139,7 +139,7 @@ class MainActivity : ComponentActivity() {
             }
         }
         // При пересоздании активности тот же intent приходит снова — это не новый тап.
-        if (savedInstanceState == null) openedFromNotification(intent)
+        if (savedInstanceState == null) opened(intent)
 
         // Наклон — для блика на плёнке блюда; датчик слушается, только пока такая плашка на экране,
         // и один на все плашки: без общего потока каждая заводила бы свой.
@@ -177,7 +177,13 @@ class MainActivity : ComponentActivity() {
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
+        opened(intent)
+    }
+
+    private fun opened(intent: Intent) {
         openedFromNotification(intent)
+        // Еда ссылкой: предложение встанет в ленту. Разбирает и проверяет общий код.
+        intent.dataString?.let(diary::onOpenLink)
     }
 
     override fun onResume() {

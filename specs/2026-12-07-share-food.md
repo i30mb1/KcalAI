@@ -28,8 +28,9 @@
 
 - `https://i30mb1.github.io/kcalai/e#<данные>`: всё о еде во фрагменте после `#` — до сайта не доходит,
   сервер не нужен. Тот же `OfferPacket`, что по сети, в base64url.
-- Android: App Link (`intent-filter autoVerify`), `.well-known/assetlinks.json` на сайте — дописать
-  запись `n7.kcalai` к существующей `n7.ad2` (отпечаток ключа подписи из Play Console).
+- Android: App Link (`intent-filter autoVerify`), `.well-known/assetlinks.json` на сайте — запись `n7.kcalai`
+  с отпечатком ключа подписи Play (из `generatedApks` Play Developer API). Сборки с другим ключом (debug)
+  ссылку не перехватывают — открывается страничка.
 - iOS: Universal Links, `apple-app-site-association` и Associated Domains — проверить на Маке.
 - Открыли ссылку — в ленте карточка Зёрнышка «X делится. Записать?», как от соседа
   (`PeerOfferEntity`, тот же `onAnswerOffer`).
@@ -49,7 +50,9 @@
 1. ✓ Поиск по требованию в `NearbyPeersOverLan`, убрать `FeedItem.Nearby`, режим `sendingTo`,
    `nearbyOffer`; ряд «кому» и кружок в `Composer`; отправка соседу вместо записи себе.
 2. ✓ Состав блюда в пакете и при приёме.
-3. Ссылка: кодирование, приём по App Link на Android, платформенное «Поделиться» за интерфейсом,
+3. ✓ Ссылка: кодирование, приём по App Link на Android, платформенное «Поделиться» за интерфейсом,
    страничка и `assetlinks.json` на сайте.
-4. iOS: Universal Links и `UIActivityViewController`.
+4. iOS: «Поделиться» и приём ссылки в оболочке уже есть (`onContinueUserActivity`, `onOpenURL`). На Маке:
+   Associated Domains `applinks:i30mb1.github.io` в entitlements и `.well-known/apple-app-site-association`
+   на сайте с Team ID (в проекте его нет) — без них ссылка открывает страничку, а не приложение.
 5. Прогнать на двух телефонах; включить соседей насовсем.

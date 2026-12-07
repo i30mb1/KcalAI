@@ -65,6 +65,12 @@ object KcalApp {
     /** Беговая дорожка у iPhone — одна на процесс, в графе: её имя видит общий код. */
     private val treadmill get() = container.treadmill
 
+    /**
+     * Открыли ссылку с едой — Universal Link из оболочки. Предложение встанет в ленту; разбирает и проверяет
+     * общий код, тот же, что на Android.
+     */
+    fun onOpenLink(url: String) = diary.onOpenLink(url)
+
     /** Человек открыл приложение: написанное теперь стоит в ленте, шторку пора освободить. */
     fun onForeground() {
         container.notifier.cancelAll()

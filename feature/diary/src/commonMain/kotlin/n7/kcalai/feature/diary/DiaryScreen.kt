@@ -86,6 +86,10 @@ fun DiaryRoute(viewModel: DiaryViewModel, labelDebug: Boolean = false) {
     val dishes by viewModel.dishIds.collectAsStateWithLifecycle()
     val opened by viewModel.opened.collectAsStateWithLifecycle()
 
+    // Еда ссылкой — через системное «Поделиться»: окно показывает платформа.
+    val shareText = LocalShareText.current
+    LaunchedEffect(Unit) { viewModel.shareTexts.collect(shareText::share) }
+
     // Экран мог пролежать в фоне через полночь — дата пересматривается на каждом возврате.
     LifecycleResumeEffect(Unit) {
         viewModel.onResume()
@@ -160,6 +164,7 @@ fun DiaryRoute(viewModel: DiaryViewModel, labelDebug: Boolean = false) {
             onShare = viewModel::onShare,
             onCancelShare = viewModel::onCancelShare,
             onShareTo = viewModel::onShareTo,
+            onShareByLink = viewModel::onShareByLink,
             onHideMessage = viewModel::onHideMessage,
             onHideOffer = viewModel::onHideOffer,
             onHideBrowser = viewModel::onHideBrowser,
@@ -347,6 +352,7 @@ fun DiaryScreen(
     onShare: () -> Unit = {},
     onCancelShare: () -> Unit = {},
     onShareTo: (String) -> Unit = {},
+    onShareByLink: () -> Unit = {},
     /** Корзинка у сообщения персонажа. */
     onHideMessage: (Long) -> Unit = {},
     onHideOffer: (Long) -> Unit = {},
@@ -575,6 +581,7 @@ fun DiaryScreen(
             onShare = onShare,
             onCancelShare = onCancelShare,
             onShareTo = onShareTo,
+            onShareByLink = onShareByLink,
             onPickMeal = onPickMeal,
             onInputChange = onInputChange,
             onPick = onPick,

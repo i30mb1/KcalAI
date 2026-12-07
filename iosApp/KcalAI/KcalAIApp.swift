@@ -21,6 +21,11 @@ struct KcalAIApp: App {
                 // Строка ввода следит за клавиатурой сама, как на Android, —
                 // иначе содержимое подвинулось бы дважды.
                 .ignoresSafeArea(.keyboard)
+                // Еда ссылкой: Universal Link приходит как веб-переход, а не как открытие адреса.
+                .onContinueUserActivity(NSUserActivityTypeBrowsingWeb) { activity in
+                    if let url = activity.webpageURL { KcalApp.shared.onOpenLink(url: url.absoluteString) }
+                }
+                .onOpenURL { url in KcalApp.shared.onOpenLink(url: url.absoluteString) }
         }
         // Одним параметром, а не двумя: вариант с «было и стало» появился в iOS 17,
         // а приложение живёт с 16-й.

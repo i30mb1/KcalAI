@@ -88,7 +88,11 @@ import n7.kcalai.model.Dish
 import n7.kcalai.model.DishPart
 import n7.kcalai.model.FoodRef
 import n7.kcalai.model.serialize
+import n7.kcalai.nearby.OfferPacket
+import n7.kcalai.nearby.offerLink
 import n7.kcalai.nearby.offerParts
+import n7.kcalai.nearby.parseOfferLink
+import n7.kcalai.nearby.toOffer
 import n7.kcalai.personal.ConfirmedPick
 import n7.kcalai.personal.DayOutline
 import n7.kcalai.personal.DayPlan
@@ -592,7 +596,7 @@ class DiaryViewModel(
     private val stage = combine(speech, cue, vanishing) { lines, signal, gone -> Triple(lines, signal, gone) }
 
     /** Кому уходит то, что сейчас запишется; `null` — только себе. */
-    private val sendingTo = MutableStateFlow<NearbyPerson?>(null)
+    private val sendingTo = MutableStateFlow<ShareTarget?>(null)
 
     /** Открыт ли ряд «кому». */
     private val sharing = MutableStateFlow(false)
@@ -1290,7 +1294,7 @@ class DiaryViewModel(
         } else {
             answer.value = Answer(query, rest, several, found?.unknown.orEmpty())
         }
-        if (sendAway(candidate, item.grams)) return
+        if (sendAway(listOf(candidate to item.grams))) return
         val before = dayKcal()
         val today = !isPast
 
@@ -1325,7 +1329,7 @@ class DiaryViewModel(
      */
     fun onPickPrediction(candidate: FoodCandidate, meal: MealType? = null, grams: Int? = candidate.servingG) {
         if (grams == null || grams <= 0) return
-        if (sendAway(candidate, grams)) return
+        if (sendAway(listOf(candidate to grams))) return
         val before = dayKcal()
         val today = !isPast
 
@@ -2013,11 +2017,7 @@ class DiaryViewModel(
     private fun recordAll(found: Answer, items: List<ResolvedItem>) {
         input.value = found.unknown.joinToString(", ")
         answer.value = null
-        if (sendingTo.value != null) {
-            items.forEachIndexed { i, item -> item.candidate?.let { sendAway(it, item.grams, more = i < items.lastIndex) } }
-            sendingTo.value = null
-            return
-        }
+        if (sendAway(items.mapNotNull { item -> item.candidate?.let { it to item.grams } })) return
         val before = dayKcal()
         val today = !isPast
 
@@ -2393,31 +2393,75 @@ class DiaryViewModel(
      */
     fun onShareTo(id: String) {
         val person = shareShown?.people?.find { it.id == id } ?: return
+        shareTo(ShareTarget.Person(person))
+    }
+
+    /** «ссылкой» в ряду «кому»: набранное уходит через системное «Поделиться» — тем, кто не рядом. */
+    fun onShareByLink() {
+        shareTo(ShareTarget.Link)
+    }
+
+    private fun shareTo(target: ShareTarget) {
         sharing.value = false
-        sendingTo.value = person
+        sendingTo.value = target
         if (!onSubmit()) sendingTo.value = null
     }
 
     /**
-     * Еда уходит выбранному соседу вместо записи себе.
+     * Еда уходит выбранному вместо записи себе — вся фраза разом.
      *
-     * @param more за этой уйдёт ещё еда той же фразы — сосед остаётся выбранным до конца перечня
-     * @return `true` — ушла соседу, записывать себе нечего; `false` — сосед не выбран
+     * @return `true` — ушла, записывать себе нечего; `false` — никого не выбрали
      */
-    private fun sendAway(candidate: FoodCandidate, grams: Int, more: Boolean = false): Boolean {
-        val source = peers ?: return false
-        val person = sendingTo.value ?: return false
-        // Снимается сразу: ждать ответа сети, держа соседа выбранным, значило бы отправить ему и следующую еду.
-        if (!more) sendingTo.value = null
+    private fun sendAway(foods: List<Pair<FoodCandidate, Int>>): Boolean {
+        val target = sendingTo.value ?: return false
+        // Снимается сразу: следующая еда снова пишется себе, хоть отправка ещё идёт.
+        sendingTo.value = null
         viewModelScope.launch {
-            val parts = dishes?.partsFor(candidate.ref, grams)
-            val sent = source.send(person.id, candidate.displayName, grams, candidate.nutriments, parts)
-            reply(
-                if (sent) "${person.name} — отправлено: ${candidate.displayName}"
-                else "${person.name} — не доставлено: телефон не отозвался"
-            )
+            val packets = foods.map { (food, grams) ->
+                OfferPacket(
+                    from = brain.profileNow().name.orEmpty(),
+                    food = food.displayName,
+                    grams = grams,
+                    nutriments = food.nutriments,
+                    parts = dishes?.partsFor(food.ref, grams),
+                )
+            }
+            when (target) {
+                is ShareTarget.Person -> packets.forEach { packet -> sendNearby(target.person, packet) }
+                ShareTarget.Link -> {
+                    shareTextOut.send(packets.joinToString("\n\n") { "${it.food}, ${it.grams} г\n${offerLink(it)}" })
+                    reply("Ссылкой: ${packets.joinToString(", ") { it.food }}")
+                }
+            }
         }
         return true
+    }
+
+    private suspend fun sendNearby(person: NearbyPerson, packet: OfferPacket) {
+        val sent = peers?.send(person.id, packet.food, packet.grams, packet.nutriments, packet.parts) == true
+        reply(
+            if (sent) "${person.name} — отправлено: ${packet.food}"
+            else "${person.name} — не доставлено: телефон не отозвался"
+        )
+    }
+
+    private val shareTextOut = Channel<String>(Channel.BUFFERED)
+
+    /** Текст для системного «Поделиться»: еда ссылкой. Показывает платформа — см. [ShareText]. */
+    val shareTexts: Flow<String> = shareTextOut.receiveAsFlow()
+
+    /**
+     * Открыли ссылку с едой: предложение встаёт в сегодняшнюю ленту, как от соседа, и ждёт ответа.
+     * Та же ссылка второй раз — второго предложения нет: ссылку в чате открывают и повторно.
+     */
+    fun onOpenLink(url: String) {
+        val packet = parseOfferLink(url) ?: return
+        val dao = peerOffers ?: return
+        viewModelScope.launch {
+            val day = clock.todayIn(zone).toEpochDays()
+            if (dao.countSame(day, packet.from, packet.food, packet.grams) > 0) return@launch
+            dao.insert(packet.toOffer(now = clock.now().toEpochMilliseconds(), day = day))
+        }
     }
 
     // --- Персонажи: имя и разрешение писать ---------------------------------------------

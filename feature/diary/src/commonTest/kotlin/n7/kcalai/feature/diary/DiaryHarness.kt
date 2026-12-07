@@ -498,6 +498,9 @@ internal class FakePeerOfferDao : PeerOfferDao {
 
     override suspend fun findById(id: Long): PeerOfferEntity? = offers.value.find { it.id == id }
 
+    override suspend fun countSame(day: Long, from: String, food: String, grams: Int): Int =
+        offers.value.count { it.dateEpochDay == day && it.fromName == from && it.displayName == food && it.grams == grams }
+
     override suspend fun hide(id: Long, at: Long) {
         offers.value = offers.value.map { if (it.id == id && it.choice != null) it.copy(hiddenAt = at) else it }
     }

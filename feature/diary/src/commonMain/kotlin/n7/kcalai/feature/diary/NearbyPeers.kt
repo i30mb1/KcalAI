@@ -62,3 +62,12 @@ data class ShareRow(val people: List<NearbyPerson>, val looking: Boolean)
 
 /** Сколько искать соседей после «поделиться»: кто рядом, находится за пару секунд, а поиск ест батарею. */
 val SHARE_LOOK = 10.seconds
+
+/** Кому уходит набранное вместо записи себе. */
+sealed interface ShareTarget {
+    /** Соседу рядом — напрямую по домашней сети. */
+    data class Person(val person: NearbyPerson) : ShareTarget
+
+    /** Ссылкой через системное «Поделиться» — тем, кто не рядом. */
+    data object Link : ShareTarget
+}

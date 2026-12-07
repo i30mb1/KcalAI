@@ -131,6 +131,7 @@ fun Composer(
     onShare: () -> Unit = {},
     onCancelShare: () -> Unit = {},
     onShareTo: (String) -> Unit = {},
+    onShareByLink: () -> Unit = {},
     onPickMeal: (MealType) -> Unit,
     onInputChange: (String) -> Unit,
     onPick: (ResolvedItem) -> Unit,
@@ -176,6 +177,7 @@ fun Composer(
         HintRow(
             row, input, WindowInsets.ime.getBottom(LocalDensity.current) > 0, onPick, onPickScanned, onPickCandidate, onLogWeight, onCommand,
             canShare = canShare, share = share, onShare = onShare, onCancelShare = onCancelShare, onShareTo = onShareTo,
+            onShareByLink = onShareByLink,
         )
 
         if (pastMeal != null) {
@@ -277,6 +279,7 @@ private fun HintRow(
     onShare: () -> Unit,
     onCancelShare: () -> Unit,
     onShareTo: (String) -> Unit,
+    onShareByLink: () -> Unit,
 ) {
     // Ряд разворачивается и сворачивается, а не выскакивает: иначе композер
     // меняет высоту скачком, и лента над ним дёргается на каждую подсказку.
@@ -299,7 +302,7 @@ private fun HintRow(
                 // Уходящий ряд показан последним кадром: в состоянии его уже нет.
                 var shown by remember { mutableStateOf(share) }
                 if (share != null) shown = share
-                shown?.let { ShareChips(it, onShareTo) }
+                shown?.let { ShareChips(it, onShareTo, onShareByLink) }
             }
             CapturedAnimatedVisibility(
                 visible = button,
@@ -765,15 +768,11 @@ private fun ShareButton(open: Boolean, onClick: () -> Unit) {
 
 /** Ряд «кому»: кто нашёлся рядом. Пока ищем — так и сказано; никого — тоже. */
 @Composable
-private fun ShareChips(share: ShareRow, onShareTo: (String) -> Unit) {
+private fun ShareChips(share: ShareRow, onShareTo: (String) -> Unit, onShareByLink: () -> Unit) {
     val colors = KcalTheme.colors
     Column {
         CapsLabel(
-            when {
-                share.people.isNotEmpty() -> "кому"
-                share.looking -> "ищу рядом…"
-                else -> "рядом никого"
-            },
+            if (share.looking) "кому — ищу рядом…" else "кому",
             Modifier.padding(start = ROW_PADDING, bottom = 8.dp),
         )
         LazyRow(
@@ -784,6 +783,12 @@ private fun ShareChips(share: ShareRow, onShareTo: (String) -> Unit) {
             items(share.people, key = { it.id }) { person ->
                 KcalChip(onClick = { onShareTo(person.id) }, background = colors.chip) {
                     Text(person.name, style = KcalTheme.type.chip, color = colors.text, maxLines = 1)
+                }
+            }
+            // Ссылкой — всегда: тем, кто не рядом, и когда рядом никого не нашлось.
+            item(key = "link") {
+                KcalChip(onClick = onShareByLink, background = colors.chip) {
+                    Text("ссылкой", style = KcalTheme.type.chip, color = colors.text, maxLines = 1)
                 }
             }
         }

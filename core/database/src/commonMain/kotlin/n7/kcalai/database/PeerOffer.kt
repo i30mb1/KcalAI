@@ -61,6 +61,10 @@ interface PeerOfferDao {
     @Query("SELECT * FROM peer_offer WHERE id = :id")
     suspend fun findById(id: Long): PeerOfferEntity?
 
+    /** Сколько за день пришло такой же еды от того же человека — ссылку в чате открывают и повторно. */
+    @Query("SELECT count(*) FROM peer_offer WHERE dateEpochDay = :day AND fromName = :from AND displayName = :food AND grams = :grams")
+    suspend fun countSame(day: Long, from: String, food: String, grams: Int): Int
+
     /**
      * Ответ — по id, а не по теме: предложений бывает несколько разных сразу,
      * и ответ на гречку не должен накрывать творог.
