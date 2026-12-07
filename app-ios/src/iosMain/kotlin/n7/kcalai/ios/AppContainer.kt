@@ -15,6 +15,7 @@ import n7.kcalai.fooddb.installSeed
 import n7.kcalai.graph.AppGraph
 import n7.kcalai.mascot.MascotShade
 import n7.kcalai.nearby.BonjourDiscovery
+import n7.kcalai.nearby.IosBleLink
 import n7.kcalai.nearby.NearbyDiscovery
 import platform.Foundation.NSBundle
 
@@ -45,6 +46,8 @@ class AppContainer : AppGraph() {
     override val userAgent = "KcalAI/1.0 (iOS; n7.kcalai)"
 
     override fun discovery(): NearbyDiscovery = BonjourDiscovery()
+
+    override val bleLink by lazy { IosBleLink() }
     override fun shade(): MascotShade = notifier
     override fun outboxMemory(): OutboxMemory = DefaultsOutboxMemory()
 

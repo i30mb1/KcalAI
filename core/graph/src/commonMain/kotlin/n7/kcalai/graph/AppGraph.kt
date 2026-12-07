@@ -27,6 +27,8 @@ import n7.kcalai.feature.diary.Browsers
 import n7.kcalai.feature.diary.DiaryOutbox
 import n7.kcalai.feature.diary.DiaryViewModel
 import n7.kcalai.feature.diary.NearbyPeers
+import n7.kcalai.feature.diary.NearbyPeersBoth
+import n7.kcalai.feature.diary.NearbyPeersOverBle
 import n7.kcalai.feature.diary.NearbyPeersOverLan
 import n7.kcalai.feature.diary.OutboxMemory
 import n7.kcalai.feature.diary.ScanQueue
@@ -38,6 +40,8 @@ import n7.kcalai.mascot.MascotBrain
 import n7.kcalai.mascot.MascotRoutines
 import n7.kcalai.mascot.MascotShade
 import n7.kcalai.mascot.voice.Topic
+import n7.kcalai.nearby.BleLink
+import n7.kcalai.nearby.BleOffers
 import n7.kcalai.nearby.DatabaseOfferInbox
 import n7.kcalai.nearby.LAN_PORT
 import n7.kcalai.nearby.pageUrl
@@ -103,6 +107,9 @@ abstract class AppGraph {
 
     /** Поиск соседей в общей сети: NSD на Android, Bonjour на iOS. */
     protected abstract fun discovery(): NearbyDiscovery
+
+    /** Соседи по Bluetooth LE — когда общей сети нет. Одна на процесс: её спрашивают и о разрешении. */
+    abstract val bleLink: BleLink
 
     /** Шторка: как выглядит сообщение персонажа. */
     protected abstract fun shade(): MascotShade
@@ -302,7 +309,17 @@ abstract class AppGraph {
     /** Где живёт сервер страницы дневника: дольше экрана — на выбранный запас. */
     private val lanScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
-    private val nearbyPeers: NearbyPeers get() = lan
+    /** Соседи двумя путями сразу: по общей сети и по Bluetooth — кто нашёлся первым. */
+    private val nearbyPeers: NearbyPeers by lazy {
+        NearbyPeersBoth(
+            lan = lan,
+            ble = NearbyPeersOverBle(
+                link = bleLink,
+                offers = BleOffers(DatabaseOfferInbox(database.peerOfferDao())),
+                myName = mascotBrain.profile.map { it.name },
+            ),
+        )
+    }
 
     /** Сколько пущенных браузеров на связи со страницей дневника. */
     private val webPresence = WebPresence()

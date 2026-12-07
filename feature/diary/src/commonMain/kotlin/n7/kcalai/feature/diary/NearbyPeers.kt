@@ -2,7 +2,7 @@ package n7.kcalai.feature.diary
 
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flowOf
-import kotlin.time.Duration.Companion.seconds
+import kotlin.time.Duration.Companion.minutes
 import n7.kcalai.model.DishPart
 import n7.kcalai.model.Nutriments
 import n7.kcalai.nearby.NearbyDiscovery
@@ -60,8 +60,11 @@ interface NearbyPeers {
  */
 data class ShareRow(val people: List<NearbyPerson>, val looking: Boolean)
 
-/** Сколько искать соседей после «поделиться»: кто рядом, находится за пару секунд, а поиск ест батарею. */
-val SHARE_LOOK = 10.seconds
+/**
+ * Сколько искать соседей, пока открыт ряд «кому». Не пару секунд, а минуту: позвал друга «открой приложение» —
+ * он успеет. Дольше не держим: поиск держит радио, а ряд закрыли — гаснет и раньше.
+ */
+val SHARE_LOOK = 1.minutes
 
 /** Кому уходит набранное вместо записи себе. */
 sealed interface ShareTarget {

@@ -92,8 +92,15 @@ class MainActivity : ComponentActivity() {
     }
 
     /** Домашняя сеть (Android 17): страница дневника и обмен едой с соседом. Ответ — в дневник. */
-    private val askLocalNetwork = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
-        diary.onLocalNetworkResult(granted)
+    /** Домашняя сеть и Bluetooth для соседей — одним окном «Устройства поблизости»: в ответ — можно ли хоть одним путём. */
+    private val askLocalNetwork = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { results ->
+        diary.onLocalNetworkResult(results.values.any { it } || container.bleLink.allowed())
+    }
+
+    private fun requestNearby() {
+        val ble = container.bleLink.permissionsToAsk()
+        if (ble.isNotEmpty()) container.bleLink.markAsked()
+        askLocalNetwork.launch((listOf(LOCAL_NETWORK_PERMISSION) + ble).toTypedArray())
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -117,7 +124,7 @@ class MainActivity : ComponentActivity() {
         }
         lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.STARTED) {
-                diary.localNetworkRequests.collect { askLocalNetwork.launch(LOCAL_NETWORK_PERMISSION) }
+                diary.localNetworkRequests.collect { requestNearby() }
             }
         }
         lifecycleScope.launch {

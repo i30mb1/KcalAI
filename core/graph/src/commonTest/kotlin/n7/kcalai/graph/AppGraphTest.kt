@@ -10,6 +10,7 @@ import n7.kcalai.feature.diary.OutboxMemory
 import n7.kcalai.mascot.MascotShade
 import n7.kcalai.mascot.ShadeReply
 import n7.kcalai.mascot.Written
+import n7.kcalai.nearby.BleLink
 import n7.kcalai.nearby.NearbyDiscovery
 
 /**
@@ -25,6 +26,7 @@ class AppGraphTest {
         override fun openDatabase(): KcalDatabase = error("база в этом тесте не открывается")
         override fun seedPath(): String = error("справочник в этом тесте не открывается")
         override fun discovery(): NearbyDiscovery = error("соседи в этом тесте не ищутся")
+        override val bleLink: BleLink get() = error("соседи в этом тесте не ищутся")
         override fun shade(): MascotShade = object : MascotShade {
             override suspend fun canPost() = false
             override suspend fun post(written: Written) = Unit

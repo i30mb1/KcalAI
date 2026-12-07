@@ -605,8 +605,8 @@ class DiaryViewModel(
     private var shareShown: ShareRow? = null
 
     /**
-     * Ряд «кому», пока он открыт. Поиск — не дольше [SHARE_LOOK]: он держит Wi-Fi на приёме
-     * мультикаста, а кто рядом, находится за пару секунд. Кто нашёлся, остаётся и после.
+     * Ряд «кому», пока он открыт. Поиск — по Wi-Fi и Bluetooth, не дольше [SHARE_LOOK]: он держит радио.
+     * Кто нашёлся, остаётся и после.
      */
     private val shareRow: Flow<ShareRow?> = sharing.flatMapLatest<Boolean, ShareRow?> { open ->
         val source = peers

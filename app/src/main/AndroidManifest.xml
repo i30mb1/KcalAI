@@ -44,6 +44,16 @@
     <uses-feature android:name="android.hardware.wifi" android:required="false" />
     <uses-permission android:name="android.permission.BLUETOOTH" android:maxSdkVersion="30" />
     <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />
+    <!--
+        Еда соседу по Bluetooth, когда общего Wi-Fi нет: объявить себя, найти соседа, записать ему пакет.
+        Поиск — только по UUID своего сервиса и не для местоположения. Спрашивается вместе с домашней сетью —
+        на «поделиться» или «Включить» Зёрнышку, один раз (specs/2026-12-07-share-food.md).
+    -->
+    <uses-permission
+        android:name="android.permission.BLUETOOTH_SCAN"
+        android:usesPermissionFlags="neverForLocation"
+        tools:targetApi="s" />
+    <uses-permission android:name="android.permission.BLUETOOTH_ADVERTISE" />
     <uses-permission android:name="android.permission.REQUEST_OBSERVE_COMPANION_DEVICE_PRESENCE" />
     <uses-permission android:name="android.permission.REQUEST_COMPANION_RUN_IN_BACKGROUND" />
 

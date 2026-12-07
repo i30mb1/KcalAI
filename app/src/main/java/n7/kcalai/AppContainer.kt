@@ -19,6 +19,7 @@ import n7.kcalai.graph.AppGraph
 import n7.kcalai.mascot.MascotShade
 import n7.kcalai.model.BackgroundModel
 import n7.kcalai.nearby.NearbyDiscovery
+import n7.kcalai.nearby.AndroidBleLink
 import n7.kcalai.nearby.NsdDiscovery
 import n7.kcalai.notify.MascotNotifier
 import n7.kcalai.semantic.EmbeddingModelInfo
@@ -50,6 +51,8 @@ class AppContainer(context: Context) : AppGraph() {
     override val userAgent = "KcalAI/1.0 (Android; n7.kcalai)"
 
     override fun discovery(): NearbyDiscovery = NsdDiscovery(appContext)
+
+    override val bleLink by lazy { AndroidBleLink(appContext) }
 
     /** Шагомер телефона — своя запись шагов; без сервисов Google или разрешения шагов телефона нет. */
     val recordedSteps by lazy { RecordedSteps(appContext) }

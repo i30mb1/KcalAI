@@ -131,9 +131,12 @@ object KcalApp {
                 diary.stepsRequests.collect { diary.onStepsResult(container.iosSteps.request()) }
             }
             // Домашняя сеть: отдельного разрешения в коде у iOS нет — она спрашивает сама при первом обращении
-            // (NSLocalNetworkUsageDescription), поэтому сразу «можно».
+            // (NSLocalNetworkUsageDescription), поэтому «можно». Bluetooth для соседа без общей сети — окном iOS, один раз.
             LaunchedEffect(Unit) {
-                diary.localNetworkRequests.collect { diary.onLocalNetworkResult(true) }
+                diary.localNetworkRequests.collect {
+                    container.bleLink.request()
+                    diary.onLocalNetworkResult(true)
+                }
             }
             // «Подключить» Зёрнышку или «дорожка»: ищем дорожку рядом, итог — обратно в дневник.
             LaunchedEffect(Unit) {
