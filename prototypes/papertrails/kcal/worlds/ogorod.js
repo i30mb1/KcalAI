@@ -373,7 +373,7 @@ export const OGOROD_TILES = {
     ], 2402, { n: 10, only: ['grass', 'dandelion', 'chamomile', 'weeds', 'poppy'] }),
   },
   // луг между огородами: только цветы, трава и забытые вещи — свой набор в каждой клетке
-  ogorod_meadow: { ground: 'meadow', pieces: fill([ground('puddle', 0.3, 0.2, 14)], 3001, { n: 34 }) },
+  ogorod_meadow: { ground: 'meadow', pieces: fill([ground('puddle', 0.3, 0.2, 14), { s: 'hurdle', x: -0.45, z: -0.4, h: 0.14, ry: 6 }], 3001, { n: 34 }) },
   // дорога между грядками: дорога север-юг по середине (x = 0), короткие грядки по сторонам поперёк взгляда
   ogorod_lane: {
     ground: 'path_straight',
@@ -386,7 +386,7 @@ export const OGOROD_TILES = {
     ground: 'path_straight',
     pieces: fill([
       { s: 'sunflowers', name: 'tall_sunflowers', x: -0.66, z: -0.45, h: 0.9, ry: 14, cross: true },
-      ...bed('potato', 0.66, -0.4, 'short', 71, 6),
+      { s: 'jam_stall', x: 0.55, z: -0.42, h: 0.32, ry: -8 }, // прилавок с вареньем у дороги
       ...bed('beet', -0.66, 0.42, 'short', 72, -6), ...bed('pumpkin', 0.66, 0.45, 'short', 73, 6),
     ], 2078, { arms: 'NS' }),
   },
