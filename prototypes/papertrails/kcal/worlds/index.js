@@ -6,9 +6,10 @@ import { BIOMES } from '../../src/core/biomes.js';
 import { buildTile } from './cards.js';
 import { OGOROD_TILES } from './ogorod.js';
 import { DESERT_TILES } from './desert.js';
+import { SNOW_TILES } from './snow.js';
 
 /** Мир по зоне (src/core/biomes.js): плитки — по MODELS[id].kcal. */
-export const WORLDS = { ogorod: { tiles: OGOROD_TILES }, desert: { tiles: DESERT_TILES } };
+export const WORLDS = { ogorod: { tiles: OGOROD_TILES }, desert: { tiles: DESERT_TILES }, snow: { tiles: SNOW_TILES } };
 
 const base = new URL('../../public/textures/art/worlds/', import.meta.url);
 

@@ -142,6 +142,11 @@ export const MODELS = {
   sands_yard: { sockets: S(g, g, g, g), tags: ['blocker', 'house'], biomes: { desert: 1.3 }, rotations: [0], kcal: 'desert' },
   sands_caravan: { sockets: S(g, g, g, g), tags: ['landmark', 'blocker'], biomes: { desert: 0.7 }, rotations: [0], kcal: 'desert' },
   sands_garden: { sockets: S(g, g, g, g), tags: ['forest', 'blocker'], biomes: { desert: 1.1 }, rotations: [0, 2], kcal: 'desert' },
+  // --- KcalAI: свои вещи Молочного края (зона снега, kcal/worlds/snow.js).
+  milk_dairy: { sockets: S(g, g, g, g), tags: ['blocker', 'house'], biomes: { snow: 1.0 }, rotations: [0], kcal: 'snow' },
+  milk_pasture: { sockets: S(g, g, g, g), tags: ['blocker'], biomes: { snow: 0.45 }, rotations: [0], kcal: 'snow' },
+  milk_rink: { sockets: S(g, g, g, g), tags: ['water', 'blocker'], biomes: { snow: 0.5 }, rotations: [0], kcal: 'snow' },
+  milk_market: { sockets: S(g, g, g, g), tags: ['blocker'], biomes: { snow: 1.0 }, rotations: [0], kcal: 'snow' },
 };
 
 export const MODEL_IDS = Object.keys(MODELS);

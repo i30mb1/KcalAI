@@ -1,6 +1,10 @@
 """Вырезает предметы из листа Gemini (фетровые предметы на кремовом фоне) в отдельные PNG с прозрачностью.
 
     python tools/cut-sheet.py art-src/ogorod/sheet-6.jpg
+    python tools/cut-sheet.py art-src/desert/oasis-2.jpg --open 2,6
+
+--open N,M — у этих предметов большие дыры цвета фона (спицы колеса, просвет между столбами) снова прозрачны. Не у
+всех: белое в рисунке (бока коровы) почти цвета фона, и его бы проело.
 
 Пишет art-src/<мир>/cut/<лист>-<N>.png (N — по порядку: сверху вниз, слева направо) и <лист>-index.png — лист с
 номерами поверх, чтобы назвать предметы в art-src/<мир>/sprites.json.
@@ -17,9 +21,10 @@ from PIL import Image, ImageDraw
 
 DIFF = 9          # отличие от фона (макс. по каналам), с которого пиксель — предмет
 MIN_AREA = 2500   # меньше — пылинка, не предмет
+HOLE_AREA = 900   # дыра внутри предмета больше этого и цвета фона — просвет, а не шум
 
 
-def cut(path):
+def cut(path, open_items=()):
     path = Path(path)
     rgb = np.asarray(Image.open(path).convert('RGB')).astype(np.int16)
     h, w, _ = rgb.shape
@@ -55,6 +60,11 @@ def cut(path):
         outside = m.copy()
         cv2.floodFill(outside, ff, (0, 0), 2)
         m = np.where(outside == 2, 0, 1).astype(np.uint8)
+        # большая дыра цвета фона (между ногами коровы, между столбами) — настоящий просвет: снова прозрачна
+        hn, hlab, hst, _ = cv2.connectedComponentsWithStats(((m == 1) & (lab != i)).astype(np.uint8), 4)
+        for j in range(1, hn if k in open_items else 1):
+            if hst[j, cv2.CC_STAT_AREA] >= HOLE_AREA and diff[hlab == j].mean() < DIFF:
+                m[hlab == j] = 0
         # мягкий край: альфа из размытого края маски, внутри — непрозрачно
         a = cv2.GaussianBlur(m.astype(np.float32), (3, 3), 0.8)
         a = np.clip((a - 0.15) / 0.7, 0, 1)
@@ -69,5 +79,11 @@ def cut(path):
 
 
 if __name__ == '__main__':
-    for p in sys.argv[1:]:
-        cut(p)
+    args = sys.argv[1:]
+    opened = ()
+    if '--open' in args:
+        i = args.index('--open')
+        opened = tuple(int(n) for n in args[i + 1].split(','))
+        args = args[:i] + args[i + 2:]
+    for p in args:
+        cut(p, opened)
