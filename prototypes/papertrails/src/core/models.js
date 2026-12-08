@@ -147,6 +147,12 @@ export const MODELS = {
   milk_pasture: { sockets: S(g, g, g, g), tags: ['blocker'], biomes: { snow: 0.45 }, rotations: [0], kcal: 'snow' },
   milk_rink: { sockets: S(g, g, g, g), tags: ['water', 'blocker'], biomes: { snow: 0.5 }, rotations: [0], kcal: 'snow' },
   milk_market: { sockets: S(g, g, g, g), tags: ['blocker'], biomes: { snow: 1.0 }, rotations: [0], kcal: 'snow' },
+  // --- KcalAI: свои вещи Поля Зёрнышка (kcal/worlds/heartland.js). skin: 1 — только в сцене этого вида (Осенние поля —
+  // та же зона, но свой вид печати 0; отбор — src/world/wfc.js SKIN_T).
+  grain_bakery: { sockets: S(g, g, g, g), tags: ['blocker'], biomes: { heartland: 1.0 }, skin: 1, rotations: [0], kcal: 'heartland' },
+  grain_stooks: { sockets: S(g, g, g, g), tags: ['open'], biomes: { heartland: 1.2 }, skin: 1, rotations: [0, 2], kcal: 'heartland' },
+  grain_granary: { sockets: S(g, g, g, g), tags: ['landmark', 'blocker'], biomes: { heartland: 0.7 }, skin: 1, rotations: [0], kcal: 'heartland' },
+  grain_scarecrow: { sockets: S(g, g, g, g), tags: ['blocker'], biomes: { heartland: 0.8 }, skin: 1, rotations: [0], kcal: 'heartland' },
 };
 
 export const MODEL_IDS = Object.keys(MODELS);

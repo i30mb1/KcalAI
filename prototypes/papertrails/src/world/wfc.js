@@ -27,7 +27,8 @@
 import { CONFIG } from '../core/config.js';
 import { hash2 } from '../core/rng.js';
 import { TILES, FALLBACK_TILE, getTile, socketsOf, OPTIONS, biomeMultiplier } from './tiles.js';
-import { BIOMES, biomeIndexAt, biomeAt } from '../core/biomes.js';
+import { BIOMES, biomeIndexAt, biomeAt, skinAt } from '../core/biomes.js';
+import { MODELS } from '../core/models.js';
 import { chunkLane } from '../../kcal/lane.js';
 
 const N = 8; // chunk edge (cells)
@@ -79,7 +80,7 @@ for (const [ids, z] of [
 ]) for (const id of ids) if (T[id] !== undefined) OG_ZONE[T[id]] = z;
 // KcalAI: мини-сцены огорода (участок за оградой, двор, пруд) — одна такая не стоит рядом с такой же
 const OG_SCENE = new Uint8Array(NT);
-for (const id of ['ogorod_kitchen', 'ogorod_kitchen_b', 'ogorod_cottage_a', 'ogorod_cottage_b', 'ogorod_coop', 'ogorod_apiary', 'ogorod_pond', 'ogorod_greenhouse', 'ogorod_barn', 'ogorod_farm', 'ogorod_mill', 'ogorod_oak', 'ogorod_hills', 'sands_oasis', 'sands_bazaar', 'sands_yard', 'sands_caravan', 'milk_dairy', 'milk_pasture', 'milk_rink', 'milk_market']) if (T[id] !== undefined) OG_SCENE[T[id]] = 1;
+for (const id of ['ogorod_kitchen', 'ogorod_kitchen_b', 'ogorod_cottage_a', 'ogorod_cottage_b', 'ogorod_coop', 'ogorod_apiary', 'ogorod_pond', 'ogorod_greenhouse', 'ogorod_barn', 'ogorod_farm', 'ogorod_mill', 'ogorod_oak', 'ogorod_hills', 'sands_oasis', 'sands_bazaar', 'sands_yard', 'sands_caravan', 'milk_dairy', 'milk_pasture', 'milk_rink', 'milk_market', 'grain_bakery', 'grain_granary', 'grain_scarecrow']) if (T[id] !== undefined) OG_SCENE[T[id]] = 1;
 for (const o of OPTIONS) if (o.sig.every((s) => s === G)) IS_FILLER[o.t] = 1;
 // fixer (biome pass): the biome-pass fillers follow the same low-frequency fields as the old ones, so trees mass into
 // groves and open tiles into clearings instead of an even scatter. 1 = dense trees, 2 = open ground, 3 = dunes / relief.
@@ -166,9 +167,12 @@ const fHill = new Float32Array(NN);
 const fFlower = new Float32Array(NN);
 const fSettle = new Float32Array(NN);
 const cBiome = new Uint8Array(NN); // biome index (core/biomes.js) per cell of the chunk being generated
+// KcalAI: вид печати сцены клетки (Поле Зёрнышка и Осенние поля — одна зона): плитка с MODELS[id].skin — только в своём
+const cSkin = new Uint8Array(NN);
 // biome pass: weight multiplier per (biome, tile) from MODELS[id].biomes (schema: top of core/models.js)
 const BMUL = new Float32Array(BIOMES.length * NT);
 for (let b = 0; b < BIOMES.length; b++) for (let t = 0; t < NT; t++) BMUL[b * NT + t] = biomeMultiplier(TILES[t], BIOMES[b]);
+const SKIN_T = Int8Array.from(TILES, (tile) => { const s = MODELS[tile.model] && MODELS[tile.model].skin; return s === undefined ? -1 : s; });
 const bfs = new Int16Array(NN);
 const seen = new Uint8Array(NN);
 // router
@@ -788,6 +792,7 @@ export function createWFC({ seed = 1, _weights = null, _fault = 0 } = {}) {
       fFlower[i] = smooth(0.45, 0.7, field(x, z, cfg.flowerPeriod, 969));
       fSettle[i] = smooth(0.42, 0.62, field(x, z, cfg.settlePeriod, 973));
       cBiome[i] = biomeIndexAt(seed, x, z);
+      cSkin[i] = skinAt(seed, x, z);
     }
   }
 
@@ -824,6 +829,7 @@ export function createWFC({ seed = 1, _weights = null, _fault = 0 } = {}) {
       for (let o = 0; o < NO; o++) {
         const t = OPT_T[o];
         let w = BW[t] * BMUL[bm + t];
+        if (SKIN_T[t] >= 0 && SKIN_T[t] !== cSkin[i]) w = 0;
         if (laneChunk && lane[i] === 1 && !LANE_OK[t]) w = 0;
         if (IS_FILLER[t]) {
           const open = 1 - Math.max(F, H);
