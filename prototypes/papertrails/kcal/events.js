@@ -1,6 +1,6 @@
 // KcalAI: случайные события прогулки — чтобы каждый раз было что-то новое. Когда и что — events-math.js; здесь,
 // как это выглядит: посылка на тропе, ягоды, стая птиц, воздушный шар, танец друзей — бумажными карточками атласа
-// событий (kcal/event-art.js). Каждое — с короткой
+// событий (kcal/event-art.js); свои события мира дня — объёмные (kcal/world-events.js). Каждое — с короткой
 // табличкой слева внизу. Ничего не копится и в дневник не пишется: это только мир.
 import * as THREE from 'three';
 import { milestone, offscreen, pause, pickEvent, upcoming } from './events-math.js';
@@ -8,6 +8,11 @@ import { laneX } from './lane.js';
 import { goalArt, milestoneArt } from './signs.js';
 import { eventArtReady, eventCard, hasEventArt, loadEventArt } from './event-art.js';
 import { paperBalloon } from './paper3d.js';
+import { worldHappenings } from './world-events.js';
+import { WORLD_EVENTS } from './events-math.js';
+import { SCENES } from './scenes.js';
+import { BIOMES, biomeIndexAt, skinAt } from '../src/core/biomes.js';
+import { TILE_SIZE } from '../src/core/config.js';
 
 const FINDS = ['баранка', 'горсть семечек', 'кусочек сыра', 'яблоко', 'пирожок', 'орешек', 'ложка мёда', 'сушка', 'морковка', 'ягодный пряник'];
 const PAPER = ['#d95b4a', '#f4c95a', '#4c8f5a', '#86bfe0', '#e8759c', '#fdf8ea'];
@@ -18,6 +23,8 @@ const pick = (list) => list[Math.floor(Math.random() * list.length)];
 const ART = {
   gift: ['gift'], berries: ['berries'], birds: ['bird'], balloon: [], rainbow: ['rainbow'],
   butterflies: ['butterfly'], ducks: ['duck', 'duckling'], kite: ['kite'], rain: ['cloud', 'drop'], dance: [],
+  // свои события миров — объёмные, рисунков не нужно (kcal/world-events.js)
+  ...Object.fromEntries(Object.values(WORLD_EVENTS).flat().map((e) => [e, []])),
 };
 
 /** Табличка о событии — поверх мира, мимо кликов, сама гаснет. Одна: новая сменяет прошлую, а не ложится сверху. */
@@ -281,6 +288,16 @@ function start(pt, materials) {
       window.KcalFriends && window.KcalFriends.dance(3.5);
       banner(pick(['Масло пустилось в пляс!', 'Яйцо пританцовывает!', 'Друзья устроили танцы!']));
     },
+    ...worldHappenings({ pt, mesh, run, edge, banner, hero: () => pt.traveller.model.getWorldPosition(new THREE.Vector3()) }),
+  };
+
+  /** Мир, по которому сейчас идёт герой (id сцены kcal/scenes.js): зона и вид печати клетки под ним. */
+  const worldHere = () => {
+    pt.traveller.model.getWorldPosition(at);
+    const cx = Math.round(at.x / TILE_SIZE), cz = Math.round(at.z / TILE_SIZE);
+    const biome = BIOMES[biomeIndexAt(pt.wfc.seed, cx, cz)], skin = skinAt(pt.wfc.seed, cx, cz);
+    const sc = SCENES.find((s) => s.biome === biome && s.skin === skin);
+    return sc ? sc.id : null;
   };
 
   /** Картонная фигурка с рисунком [art] стоит на земле: тот же бумажный материал, что и у всего мира. */
@@ -398,8 +415,9 @@ function start(pt, materials) {
     const walking = (window.KcalWalk && window.KcalWalk.vis > 0.3) || false;
     if (!eventArtReady()) return; // рисунки событий ещё грузятся
     // только события, чьи рисунки есть в атласе
-    let next = pickEvent(previous);
-    for (let k = 0; k < 12 && !hasEventArt(...(ART[next] || [])); k++) next = pickEvent(next);
+    const world = worldHere();
+    let next = pickEvent(previous, Math.random, world);
+    for (let k = 0; k < 12 && !hasEventArt(...(ART[next] || [])); k++) next = pickEvent(next, Math.random, world);
     if (!hasEventArt(...(ART[next] || []))) { wait = 5; return; }
     previous = next;
     happenings[previous](walking);

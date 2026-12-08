@@ -1,9 +1,22 @@
-/** Что случается по дороге (kcal/events.js): посылка, ягоды, птицы, шар, танцы, радуга, бабочки, утята, змей, дождик. */
+/** Что случается по дороге в любом мире (kcal/events.js): посылка, ягоды, птицы, шар, танцы, радуга, бабочки, утята, змей, дождик. */
 export const EVENTS = ['gift', 'berries', 'birds', 'balloon', 'dance', 'rainbow', 'butterflies', 'ducks', 'kite', 'rain'];
 
-/** Следующее событие — любое, кроме только что бывшего. */
-export function pickEvent(last, rand = Math.random) {
-  const pool = EVENTS.filter((e) => e !== last);
+/**
+ * Свои события мира дня (id сцены kcal/scenes.js): Поле — колобок; Молоко — отвязалась корова, зефирный снегопад;
+ * Сад — пчёлы, лепестковый ветер; Пустыня — песчаный вихрь; Лес — светлячки (днём — шишки); Огород — кроты; Осень —
+ * листопад, журавли.
+ */
+export const WORLD_EVENTS = {
+  field: ['loaf'], dairy: ['cow', 'snowfall'], blossom: ['bees', 'petals'], desert: ['whirl'],
+  pinewood: ['fireflies'], ogorod: ['moles'], autumn: ['leaves', 'cranes'],
+};
+/** Своё событие мира выпадает во столько раз чаще общего. */
+const OWN = 3;
+
+/** Следующее событие — любое, кроме только что бывшего; в мире [world] — и его свои, чаще общих. */
+export function pickEvent(last, rand = Math.random, world = null) {
+  const own = WORLD_EVENTS[world] || [];
+  const pool = [...EVENTS, ...own.flatMap((e) => Array(OWN).fill(e))].filter((e) => e !== last);
   return pool[Math.min(pool.length - 1, Math.floor(rand() * pool.length))];
 }
 
