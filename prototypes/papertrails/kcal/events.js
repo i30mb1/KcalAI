@@ -7,7 +7,7 @@ import { milestone, offscreen, pause, pickEvent, upcoming } from './events-math.
 import { laneX } from './lane.js';
 import { goalArt, milestoneArt } from './signs.js';
 import { eventArtReady, eventCard, hasEventArt, loadEventArt } from './event-art.js';
-import { paperBalloon } from './paper3d.js';
+import { paperBalloon, paperCloud, paperKite } from './paper3d.js';
 import { worldHappenings } from './world-events.js';
 import { REACT_TO } from './react-math.js';
 import { WORLD_EVENTS } from './events-math.js';
@@ -23,7 +23,7 @@ const pick = (list) => list[Math.floor(Math.random() * list.length)];
 /** Рисунки атласа событий (kcal/event-art.js), без которых событие не случается. */
 const ART = {
   gift: ['gift'], berries: ['berries'], birds: ['bird'], balloon: [], rainbow: ['rainbow'],
-  butterflies: ['butterfly'], ducks: ['duck', 'duckling'], kite: ['kite'], rain: ['cloud', 'drop'], dance: [],
+  butterflies: ['butterfly'], ducks: ['duck', 'duckling'], kite: [], rain: [], dance: [],
   // свои события миров — объёмные, рисунков не нужно (kcal/world-events.js)
   ...Object.fromEntries(Object.values(WORLD_EVENTS).flat().map((e) => [e, []])),
 };
@@ -238,8 +238,7 @@ function start(pt, materials) {
       });
     },
     kite() {
-      const kite = cardOf('kite', 0.7, { lean: 0.1, shadow: false });
-      kite.open(1);
+      const kite = paperKite(materials);
       const string = mesh(new THREE.BoxGeometry(0.006, 1, 0.006), '#fdf8ea');
       const group = new THREE.Group();
       group.add(kite.group, string);
@@ -250,7 +249,8 @@ function start(pt, materials) {
         pt.traveller.model.getWorldPosition(at);
         const rise = Math.min(1, t / 2);
         kite.group.position.set(at.x + 1.1 + Math.sin(t * 1.4) * 0.35, at.y + 0.2 + rise * 1.5 + Math.sin(t * 2.3) * 0.12, at.z - 0.6);
-        kite.card.rotation.z = Math.sin(t * 1.9) * 0.25;
+        kite.group.rotation.set(-0.25, Math.sin(t * 1.1) * 0.25, Math.sin(t * 1.9) * 0.25);
+        kite.wave(t);
         to.set(at.x + 0.2, at.y + 0.35, at.z).sub(kite.group.position);
         string.scale.y = to.length();
         string.position.copy(kite.group.position).addScaledVector(to, 0.5);
@@ -259,16 +259,13 @@ function start(pt, materials) {
       });
     },
     rain() {
-      const cloud = new THREE.Group();
-      const puff = cardOf('cloud', 0.8, { lean: 0.35, shadow: false });
-      puff.open(1);
-      cloud.add(puff.group);
-      const drops = Array.from({ length: 16 }, () => {
-        const d = cardOf('drop', 0.1, { lean: 0.35, shadow: false });
-        d.open(1);
-        d.group.position.set((Math.random() - 0.5) * 1.1, -Math.random() * 1.6, (Math.random() - 0.5) * 0.4);
-        cloud.add(d.group);
-        return d.group;
+      const tucha = paperCloud(materials);
+      const cloud = tucha.group;
+      const drops = Array.from({ length: 20 }, () => {
+        const d = tucha.drop();
+        d.position.set((Math.random() - 0.5) * 0.8, -Math.random() * 1.6, (Math.random() - 0.5) * 0.3);
+        cloud.add(d);
+        return d;
       });
       const from = edge(1, 2, 0.2) + 1;
       const to = edge(-1, 2, 0.2) + 1;
@@ -281,7 +278,7 @@ function start(pt, materials) {
         cloud.position.set(at.x + away, at.y + 1.6 + Math.sin(t * 1.5) * 0.05, at.z + 0.2);
         for (const drop of drops) {
           drop.position.y -= 2.2 * dt;
-          if (drop.position.y < -1.5) drop.position.y = 0.05;
+          if (drop.position.y < -1.5) drop.position.y = -0.1;
         }
         return t < 13;
       });

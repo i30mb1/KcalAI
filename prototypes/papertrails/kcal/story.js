@@ -8,6 +8,7 @@ import { biomeAt } from '../src/core/biomes.js';
 import { banner } from './events.js';
 import { eventCard, hasEventArt } from './event-art.js';
 import { gait } from './friends.js';
+import { paperPicnic } from './paper3d.js';
 import { laneX } from './lane.js';
 
 const TREATS = ['с пирожком', 'с баранками', 'с банкой мёда', 'с горстью орехов', 'с куском пирога', 'с яблоком'];
@@ -366,22 +367,18 @@ function start(pt, materials, friends) {
       return true;
     },
     picnic() {
-      if (!hasEventArt('picnic_blanket', 'picnic_basket', 'pie', 'teapot')) return false;
-      // плед лежит печатью, на нём встают корзинка, пирог и чайник — бумажные карточки атласа событий
+      if (!hasEventArt('picnic_blanket')) return false;
+      // плед лежит печатью атласа событий, на нём встают объёмные корзинка, пирог и чайник (kcal/paper3d.js)
       const spread = new THREE.Group();
       const cloth = eventCard(materials, 'picnic_blanket', 0.8, { flat: true, shadow: false });
       cloth.group.position.y = 0.004;
       spread.add(cloth.group);
-      const things = [['picnic_basket', 0.28, -0.22, -0.14], ['pie', 0.15, 0.06, 0.04], ['teapot', 0.21, 0.26, -0.1]].map(([name, h, x, z]) => {
-        const c = eventCard(materials, name, h);
-        c.group.position.set(x, 0.006, z);
-        spread.add(c.group);
-        return c;
-      });
+      const food = paperPicnic(materials);
+      spread.add(food.group);
       spread.position.copy(behind(0.95, 0.1)); // сбоку от дороги, рядом с героем — не под лентой внизу экрана
       banner('Пикник!');
       scenelet(12, spread, (f, i, dt, t) => {
-        if (i === 0) for (const c of things) c.open(Math.min(1, Math.max(0, (t - 0.3) / 0.6)) * Math.min(1, Math.max(0, (11.6 - t) / 0.4)));
+        if (i === 0) food.open(Math.min(1, Math.max(0, (t - 0.3) / 0.6)) * Math.min(1, Math.max(0, (11.6 - t) / 0.4)));
         const side = i ? 1 : -1;
         ease(f, new THREE.Vector3(spread.position.x + side * 0.55, spread.position.y, spread.position.z), dt, -side * 0.55);
         f.body.position.y = SEAT + Math.abs(Math.sin(t * 5 + i * 2)) * 0.012;
