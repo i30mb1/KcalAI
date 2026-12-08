@@ -9,9 +9,9 @@ import { banner } from './events.js';
 import { eventCard, hasEventArt } from './event-art.js';
 import { gait } from './friends.js';
 import { paperPicnic } from './paper3d.js';
-import { laneX } from './lane.js';
+import { STEP_UNITS, laneX } from './lane.js';
 import { clearSpot } from './friends-math.js';
-import { TTT_STEPS, movesDue, pickMove, winner } from './ttt-math.js';
+import { TTT_STEPS, matchAt, movesDue, pickMove, playedToday, winner } from './ttt-math.js';
 
 const TREATS = ['с пирожком', 'с баранками', 'с банкой мёда', 'с горстью орехов', 'с куском пирога', 'с яблоком'];
 const NAMES = ['Масло', 'Яйцо'];
@@ -293,26 +293,146 @@ function start(pt, materials, friends) {
     });
   };
 
-  // ---- крестики-нолики: партия идёт по ходу на каждые TTT_STEPS шагов (kcal/ttt-math.js) ----
+  // ---- крестики-нолики раз в день (kcal/ttt-math.js): на полпути к цели у дороги стоит поле, подходят — все
+  // сворачивают к нему, друзья садятся играть, ход через каждые TTT_STEPS шагов; партия кончилась — идут дальше ----
   /** Клетка поля: крупно — на телефоне значки должно быть видно издалека. */
   const CELL3 = 0.23;
-  /** Между партиями — передышка шагов (~250 м), чтобы игра не шла без конца. */
-  const TTT_REST = 350;
-  const game = {
-    board: Array(9).fill(null), turn: 'x', start: null, made: 0,
-    reset() { this.over = true; },
-    over: false,
-  };
-  /** Шаги дня: следующий ход положен? Партия кончилась — новая через передышку. */
-  const tttDue = (walking) => {
-    const steps = window.KcalWalk && window.KcalWalk.steps;
-    if (!walking || !Number.isFinite(steps)) return false;
-    if (game.start === null || steps < game.start - TTT_REST) game.start = steps; // первый раз — или день сменился
-    if (game.over) {
-      Object.assign(game, { board: Array(9).fill(null), turn: Math.random() < 0.5 ? 'x' : 'o', made: 0, over: false, start: steps + TTT_REST });
-      return false;
+  /** Издалека ли видно поле, пока подходишь (единиц мира). */
+  const MATCH_SEEN = 14;
+  /** Сколько длится ход: встать, подойти к клетке, поставить, вернуться. И сколько радуются в конце. */
+  const MOVE_SECONDS = 3;
+  const CHEER_SECONDS = 4.5;
+  const today = () => { const d = new Date(); return `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`; };
+  /** Поле у дороги и партия на нём; null — сегодня ещё не близко (или уже сыграли). */
+  let match = null;
+  /** Место сегодня уже искали (не нашли — не искать каждый кадр). */
+  let tried = false;
+  /**
+   * Поставить поле у дороги около z: на полянку сбоку (ищет чуть впереди и позади, где просторно), а нет её — прямо
+   * на дороге. Друзья садятся за полем лицом к камере, Зёрнышко встаёт перед полем спиной к ней.
+   */
+  const placeMatch = (z) => {
+    // поле, места друзей позади и место Зёрнышка впереди — на сухом и свободном (clearance <= 0 — вода, стена)
+    const C = pt.world.clearance;
+    // Зёрнышко — сбоку перед полем, по диагонали: прямо перед ним заслонял бы клетки
+    const heroAt = (x, zz) => [0.5, -0.5].map((dx) => ({ x: x + dx, z: zz + 0.4 })).find((h) => C(h.x, h.z) >= 0.15);
+    const fits = (x, zz, r) => C(x, zz) >= r && C(x - 0.24, zz - 0.5) >= 0.12 && C(x + 0.24, zz - 0.5) >= 0.12 && heroAt(x, zz);
+    let spot = null;
+    for (const [sides, r] of [[Math.random() < 0.5 ? [-1, 1] : [1, -1], 0.6], [[0], 0.05]]) { // сбоку, иначе — на дороге
+      for (const dz of [0, -1, -2, 1, -3, 2, -4, -5]) {
+        const zz = z + dz;
+        for (const sd of sides) {
+          const x = laneX(zz, pt.wfc.seed) + sd * 1.15;
+          if (!spot && fits(x, zz, r)) spot = { x, z: zz };
+        }
+      }
     }
-    return movesDue(game.start, steps, TTT_STEPS) > game.made;
+    if (!spot) return; // ни полянки, ни сухой дороги рядом — сегодня без игры здесь
+    const y = pt.traveller.position.y;
+    const board = tttBoard([]);
+    board.group.position.set(spot.x, y, spot.z);
+    scene.add(board.group);
+    const seat = (i) => new THREE.Vector3(spot.x + (i ? 0.24 : -0.24), y, spot.z - 0.5);
+    match = {
+      board, spot, z: spot.z, cells: Array(9).fill(null), turn: Math.random() < 0.5 ? 'x' : 'o',
+      on: false, start: 0, made: 0, move: null, result: null, cheer: 0, seat,
+      cellAt: (i) => new THREE.Vector3(spot.x + ((i % 3) - 1) * CELL3, y, spot.z + (Math.floor(i / 3) - 1) * CELL3),
+      hold: heroAt(spot.x, spot.z),
+    };
+  };
+  const dropMatch = () => {
+    if (match) scene.remove(match.board.group);
+    match = null;
+  };
+  /** Друг за полем: сидит на своём месте или (чей ход) — к клетке, ставит значок и назад. */
+  const matchFriend = (i) => (dt) => {
+    const f = friends[i];
+    const m = match;
+    if (!m) return;
+    const mine = m.move && m.move.who === i;
+    const k = mine ? m.move.t / MOVE_SECONDS : 0;
+    const seat = m.seat(i);
+    const goal = mine && k > 0.1 && k < 0.75 ? m.cellAt(m.move.cell).add(new THREE.Vector3(0, 0, -0.17)) : seat;
+    const faceBoard = 0; // лицом к камере (она на юге), поле — перед ними
+    const p = f.root.position;
+    const near = p.distanceTo(goal) < 0.04;
+    p.lerp(goal, 1 - Math.exp(-6 * dt));
+    f.root.rotation.y += (faceBoard - f.root.rotation.y) * (1 - Math.exp(-6 * dt));
+    const won = m.result && m.result !== 'draw' && (m.result.mark === 'x' ? 0 : 1) === i;
+    const lost = m.result && m.result !== 'draw' && !won;
+    const seated = !mine && near && !won;
+    if (seated) {
+      f.body.position.y = SEAT + Math.sin(clock * 2 + i * 2) * 0.006;
+      tuck(f);
+    } else {
+      stand(f);
+      f.body.position.y = won ? Math.abs(Math.sin(clock * 9)) * 0.1 : near ? 0 : Math.abs(Math.sin(clock * 14 + i)) * 0.03;
+      if (!near) gait(f, clock * 14 + i, 1);
+    }
+    // ставит значок — наклоняется к полю; проиграл — вешает голову; ход соперника — тянется посмотреть
+    f.body.rotation.x = mine && k > 0.35 && k < 0.6 ? 0.45 : lost ? 0.35 : 0;
+    f.body.rotation.z = seated && m.move && !mine ? Math.sin(clock * 3) * 0.08 : 0;
+  };
+  /** Каждый кадр: поставить поле на подходе, начать партию, вести ходы по шагам, отпустить всех дальше. */
+  const matchTick = (dt, walking) => {
+    const S = window.KcalWalk;
+    const steps = S && S.steps;
+    if (!Number.isFinite(steps)) return;
+    pt.traveller.model.getWorldPosition(at);
+    if (!match) {
+      if (playedToday(localStorage, today())) return;
+      const z = -matchAt(S.goal) * STEP_UNITS;
+      if (at.z > z && at.z - z < MATCH_SEEN && !tried) { tried = true; placeMatch(z); }
+      return;
+    }
+    const m = match;
+    if (m.done) { if (at.z < m.z - MATCH_SEEN) dropMatch(); return; } // поле с партией остаётся позади, пока видно
+    if (!m.on) {
+      if (at.z < m.z - 3) { dropMatch(); return; } // прошли мимо (открыли прогулку уже за полем)
+      if (!walking || at.z > m.z + 1.1 || story || visit !== null) return;
+      // подошли: все сворачивают к полю
+      m.on = true;
+      m.start = steps;
+      window.KcalHold = m.hold;
+      story = () => {}; // занято: другие сценки ждут, привал не начинается
+      friends.forEach((f, i) => { f.script = matchFriend(i); });
+      banner('Масло и Яйцо зовут сыграть в крестики-нолики!');
+      if (pt.traveller.react) pt.traveller.react('wave');
+      return;
+    }
+    m.board.pop(dt);
+    if (m.result) {
+      m.cheer += dt;
+      if (m.cheer > CHEER_SECONDS) {
+        playedToday(localStorage, today(), true);
+        window.KcalHold = null;
+        story = null;
+        friends.forEach((f) => { f.script = null; f.body.rotation.x = 0; stand(f); });
+        banner('Пошли дальше!');
+        m.done = true;
+      }
+      return;
+    }
+    if (!m.move && movesDue(m.start, steps, TTT_STEPS) > m.made) {
+      m.move = { who: m.turn === 'x' ? 0 : 1, mark: m.turn, cell: pickMove(m.cells, m.turn), t: 0, put: false };
+    }
+    if (!m.move) return;
+    m.move.t += dt;
+    if (!m.move.put && m.move.t > MOVE_SECONDS * 0.45) {
+      const { cell, mark } = m.move;
+      m.move.put = true;
+      m.cells[cell] = mark;
+      m.made++;
+      m.turn = mark === 'x' ? 'o' : 'x';
+      m.board.put(cell, mark, true);
+      m.result = winner(m.cells);
+      if (m.result) {
+        banner(m.result === 'draw' ? 'Ничья! Хорошо сыграли.' : `${NAMES[m.result.mark === 'x' ? 0 : 1]} выиграло!`);
+        if (m.result !== 'draw') m.board.line(m.result.line);
+        if (pt.traveller.react) pt.traveller.react(m.result === 'draw' ? 'spin' : 'jump');
+      }
+    }
+    if (m.move.t > MOVE_SECONDS) m.move = null;
   };
   /** Бумажное поле 3×3 с ходами [board]: put — поставить значок (с прыжком), line — зачеркнуть победную тройку. */
   const tttBoard = (cells) => {
@@ -456,61 +576,13 @@ function start(pt, materials, friends) {
       }, 'Вкусно посидели.');
       return true;
     },
-    /**
-     * Ход в крестики-нолики: у дороги впереди встаёт бумажное поле со всеми прошлыми ходами, тот, чей ход, бежит к нему
-     * и ставит свой значок (Масло — ✕, Яйцо — ○), второй смотрит рядом; потом оба догоняют героя, поле ложится.
-     */
+    /** Для проверки: поле — прямо сейчас впереди, игра начнётся, когда герой до него дойдёт. */
     ttt() {
-      const mark = game.turn;
-      const index = mark === 'x' ? 0 : 1;
-      const cell = pickMove(game.board, mark);
-      if (game.made === 0) banner('Масло и Яйцо играют в крестики-нолики!');
-      const board = tttBoard(game.board);
+      dropMatch();
+      tried = true;
       pt.traveller.model.getWorldPosition(at);
-      // поле — на ту обочину, где просторнее (меньше пришлось сдвигать к тропе)
-      const AHEAD = 3.2; // герой подходит к полю, как раз когда ставят значок
-      const mid = laneX(at.z - AHEAD, pt.wfc.seed);
-      const [side, spot] = [-1, 1].map((sd) => [sd, freeAt(mid + sd * 1.05, at.z - AHEAD, 0.5)])
-        .sort((a, b) => Math.abs(b[1].x - mid) - Math.abs(a[1].x - mid) || Math.random() - 0.5)[0];
-      board.group.position.set(spot.x, at.y, spot.z);
-      const cellAt = (i) => new THREE.Vector3(spot.x + ((i % 3) - 1) * CELL3, at.y, spot.z + (Math.floor(i / 3) - 1) * CELL3);
-      let placed = false;
-      let result = null;
-      scenelet(7, board.group, (f, i, dt, t) => {
-        if (i === 0) {
-          board.group.scale.y = Math.min(1, t / 0.4) * Math.min(1, Math.max(0.01, (7 - t) / 0.5));
-          if (!placed && t > 2.6) {
-            placed = true;
-            game.board[cell] = mark;
-            game.made++;
-            game.turn = mark === 'x' ? 'o' : 'x';
-            board.put(cell, mark, true);
-            result = winner(game.board);
-            if (result) {
-              banner(result === 'draw' ? 'Ничья! Ещё партию?' : `${NAMES[mark === 'x' ? 0 : 1]} выиграло!`);
-              if (result !== 'draw') board.line(result.line);
-              game.reset();
-            }
-          }
-          board.pop(dt);
-        }
-        const mover = i === index;
-        // к полю: тот, чей ход, — к своей клетке, второй — сбоку, смотреть; с 4.4 с — назад к герою
-        const there = t < 4.4;
-        const near = mover ? cellAt(cell).add(new THREE.Vector3(0, 0, 0.28)) : new THREE.Vector3(spot.x - side * 0.55, at.y, spot.z + 0.15);
-        const ok = freeAt(near.x, near.z, 0.1);
-        const goal = there ? new THREE.Vector3(ok.x, at.y, ok.z) : behind((i ? 1 : -1) * 0.25, 0.6);
-        ease(f, goal, dt, there ? Math.PI + (mover ? 0 : side * 0.6) : 0);
-        const won = result && result !== 'draw' && (result.mark === 'x' ? 0 : 1) === i;
-        const lost = result && result !== 'draw' && !won;
-        const moving = f.root.position.distanceTo(goal) > 0.05;
-        f.body.position.y = moving ? Math.abs(Math.sin(t * 14 + i)) * 0.03
-          : won ? Math.abs(Math.sin(t * 9)) * 0.1
-          : mover && t > 2.3 && t < 2.9 ? Math.sin(((t - 2.3) / 0.6) * Math.PI) * 0.06 : 0;
-        f.body.rotation.x = lost && t > 2.8 && t < 4.4 ? 0.35 : mover && t > 2.3 && t < 2.9 ? 0.4 : 0;
-        if (moving) gait(f, t * 14 + i, 1);
-      }, '');
-      return true;
+      placeMatch(at.z - 2.5);
+      return false;
     },
     scare() {
       banner('Ой! Что там в лесу?');
@@ -623,7 +695,8 @@ function start(pt, materials, friends) {
     const walking = speed > 0.3;
     stopped = walking ? 0 : stopped + dt;
     if (walking) forced = null;
-    enter(forced || stage(walking, stopped));
+    matchTick(dt, walking);
+    if (!(match && match.on && !match.done)) enter(forced || stage(walking, stopped));
     heroPose(dt, walking);
 
     flames.forEach(({ flame, h }, i) => {
@@ -647,7 +720,6 @@ function start(pt, materials, friends) {
     });
 
     if (story || visit !== null || now === 'doze') return;
-    if (tttDue(walking)) { play('ttt'); return; }
     nextStory -= dt;
     if (nextStory <= 0) nextStory = play(pickStory(here(walking), lastStory)) ? STORY_PAUSE : 10;
   };

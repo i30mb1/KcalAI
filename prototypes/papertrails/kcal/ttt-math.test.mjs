@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { TTT_STEPS, movesDue, pickMove, winner } from './ttt-math.js';
+import { TTT_STEPS, matchAt, movesDue, pickMove, playedToday, winner } from './ttt-math.js';
 
 const B = (s) => [...s].map((c) => (c === '.' ? null : c));
 
@@ -43,4 +43,23 @@ test('ход через каждые 50 метров шагов от начал�
   assert.equal(movesDue(1000, 1000 + TTT_STEPS), 1);
   assert.equal(movesDue(1000, 1000 + 3 * TTT_STEPS + 5), 3);
   assert.equal(movesDue(1000, 900), 0);
+});
+
+test('партия раз в день — на полпути к цели шагов', () => {
+  assert.equal(matchAt(8000), 4000);
+  assert.equal(matchAt(10000), 5000);
+});
+
+test('маленькая цель — игра всё равно не у самого старта', () => {
+  assert.ok(matchAt(1000) >= 1000);
+  assert.ok(matchAt(0) >= 1000);
+});
+
+test('сыграли сегодня — сегодня больше не играют, завтра снова', () => {
+  const store = new Map();
+  const mem = { getItem: (k) => store.get(k) ?? null, setItem: (k, v) => store.set(k, v) };
+  assert.equal(playedToday(mem, '2026-12-08'), false);
+  playedToday(mem, '2026-12-08', true);
+  assert.equal(playedToday(mem, '2026-12-08'), true);
+  assert.equal(playedToday(mem, '2026-12-09'), false);
 });

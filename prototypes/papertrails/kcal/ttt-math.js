@@ -1,5 +1,6 @@
-// KcalAI: крестики-нолики по дороге (kcal/story.js) — Масло (✕) и Яйцо (○) играют между собой, ход через каждые
-// ~50 м шагов: у дороги встаёт поле, тот, чей ход, ставит значок, и идут дальше. Мультик — человек только смотрит.
+// KcalAI: крестики-нолики раз в день (kcal/story.js) — на полпути к цели шагов у дороги стоит поле: все сворачивают
+// к нему, Масло (✕) и Яйцо (○) играют между собой, ход через каждые ~50 м твоих шагов, а партия — метров 300–600;
+// потом идут дальше. Мультик — человек только смотрит.
 
 /** Шагов между ходами: ~50 м при шаге около 0.7 м. */
 export const TTT_STEPS = 70;
@@ -47,4 +48,19 @@ export function pickMove(board, mark, rand = Math.random) {
 /** Сколько ходов уже положено: по одному на каждые TTT_STEPS шагов с начала партии ([start] шагов). */
 export function movesDue(start, steps, every = TTT_STEPS) {
   return Math.max(0, Math.floor((steps - start) / every));
+}
+
+/** Ближе к старту дня игры не бывает: шагов. */
+const MATCH_MIN = 1000;
+
+/** На каком шаге дня стоит поле: на полпути к цели [goal]. */
+export function matchAt(goal) {
+  return Math.max(MATCH_MIN, Math.round((goal || 0) / 2));
+}
+
+/** Сыграли ли уже в день [day] (хранилище [store] — localStorage); [mark] — отметить, что сыграли. */
+export function playedToday(store, day, mark = false) {
+  const key = 'kcal-ttt';
+  if (mark) store.setItem(key, day);
+  return store.getItem(key) === day;
 }

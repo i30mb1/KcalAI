@@ -38,3 +38,6 @@ export function laneX(z, seed) {
   const at = Math.max(0, Math.min(1, (jog + EASE - (row - cz * CHUNK)) / (2 * EASE)));
   return (south + (north - south) * at * at * (3 - 2 * at)) * CELL;
 }
+
+/** Дороги на шаг: столько герой проходит за шаг на ходу; шаг дня [n] — это z = -n * STEP_UNITS (kcal/autopilot.js). */
+export const STEP_UNITS = 0.7;

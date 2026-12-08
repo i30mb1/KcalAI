@@ -1,7 +1,7 @@
 // KcalAI: герой papertrails идёт сам — на север по петляющей дороге прогулки (kcal/lane.js, её прокладывает
 // src/world/wfc.js), в темпе беговой дорожки со страницы дневника. Камера не вращается: север всегда вверху.
 // Читает window.KcalWalk (скорость S.vis км/ч), отдаёт направление через window.__ptInput (см. src/main.js).
-import { laneX } from './lane.js';
+import { STEP_UNITS, laneX } from './lane.js';
 const out = { x: 0, z: 0, ghost: true }; // ghost — ни во что не упираться (src/player/traveller.js)
 /** Насколько герой отходит от середины тропы, виляя. */
 const SWAY = 0.28;
@@ -42,6 +42,13 @@ window.__ptInput = () => {
   const kmh = window.KcalTune.speed ?? S.vis;
   if (kmh <= 0.05) return out;                          // дорожка стоит — стоит и герой
   pt.state.speedMul = Math.min(1.8, Math.max(0.35, kmh / 4));   // 4 км/ч — его обычный шаг
+  // Свернул с дороги к месту (window.KcalHold = { x, z }: игра у дороги, kcal/story.js) — идёт туда и стоит там.
+  const hold = window.KcalHold;
+  if (hold) {
+    const dx = hold.x - pt.traveller.position.x, dz = hold.z - pt.traveller.position.z, d = Math.hypot(dx, dz);
+    if (d > 0.06) { out.x = dx / d; out.z = dz / d; }
+    return out;
+  }
   // на север, мягко подтягиваясь к середине дороги чуть впереди (обходя карточки и прохожих, может с неё сойти)
   // Идут не по струнке, а змейкой по ширине тропы.
   const z = pt.traveller.position.z - 0.7;
@@ -72,7 +79,6 @@ const waitWorld = setInterval(() => {
  * 4 км/ч — 1,15 единицы в секунду, а это ~1,6 шага), так что на ходу шаги и путь героя не расходятся.
  * Ставится один раз за загрузку — как только телефон назвал шаги дня; дальше герой идёт сам.
  */
-const STEP_UNITS = 0.7;
 function placeByProgress() {
   const wait = setInterval(() => {
     const pt = window.__pt, S = window.KcalWalk;
