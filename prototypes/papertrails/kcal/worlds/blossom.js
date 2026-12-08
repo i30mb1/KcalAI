@@ -19,7 +19,7 @@ const TILES = {
     ground: 'meadow',
     pieces: garden([
       { s: 'p3_gazebo', name: 'tall_gazebo', x: -0.25, z: -0.3, h: 1.0, ry: 6 },
-      { s: 'tea_table', name: 'tall_tea_table', x: 0.35, z: 0.4, h: 0.48, ry: -10 },
+      { s: 'p3_teatable', name: 'tall_tea_table', x: 0.35, z: 0.4, h: 0.48, ry: -10 },
       { s: 'cherry_blossom', name: 'tall_cherry', x: 0.62, z: -0.5, h: 0.8, ry: -8 },
     ], 7101),
   },
@@ -48,7 +48,7 @@ const TILES = {
     pieces: garden([
       { s: 'garden_swing', name: 'tall_garden_swing', x: -0.3, z: -0.35, h: 0.62, ry: 8 },
       { s: 'cherry_blossom', name: 'tall_cherry', x: 0.5, z: -0.55, h: 0.8, ry: -10 },
-      { s: 'tea_table', name: 'tall_tea_table', x: 0.4, z: 0.35, h: 0.46, ry: -6 },
+      { s: 'p3_teatable', name: 'tall_tea_table', x: 0.4, z: 0.35, h: 0.46, ry: -6 },
     ], 7131),
   },
   // вишнёвая роща

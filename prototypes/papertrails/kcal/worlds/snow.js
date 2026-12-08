@@ -9,7 +9,7 @@ const flat = (s, x, z, ry = 0) => ({ s, name: s, x, z, h: FLAT[s][0], ry, flat: 
 const flatLen = (p) => p.h * FLAT[p.s][1];
 
 /** Мелочь двора: бидоны и маслобойки в снегу. */
-const YARD = [['p3_milkcan', 0.28, 2], ['p3_churn', 0.32, 1]];
+const YARD = [['p3_milkcan', 0.28, 2], ['p3_churn', 0.32, 1], ['p3_snowman', 0.42, 1]];
 const yard = (pieces, seed, opts = {}) => scatter(pieces, seed, YARD, { n: 4, flatLen, ...opts });
 
 const TILES = {

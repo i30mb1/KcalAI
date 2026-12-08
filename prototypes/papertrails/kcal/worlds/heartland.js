@@ -12,7 +12,7 @@ const flat = (s, x, z, ry = 0) => ({ s, name: s, x, z, h: FLAT[s][0], ry, flat: 
 const flatLen = (p) => p.h * FLAT[p.s][1];
 
 /** Мелочь поля: снопы. */
-const SHEAVES = [['wheat_sheaf', 0.3, 2], ['p3_bale', 0.16, 1]];
+const SHEAVES = [['p3_stook', 0.3, 2], ['p3_bale', 0.16, 1]];
 const sheaves = (pieces, seed, opts = {}) => scatter(pieces, seed, SHEAVES, { n: 4, flatLen, ...opts });
 
 const TILES = {
@@ -30,7 +30,7 @@ const TILES = {
     ground: 'meadow',
     pieces: sheaves([
       ...[-0.6, -0.1].flatMap((z, row) => [-0.6, -0.1, 0.4].map((x, k) => ({
-        s: 'wheat_sheaf', name: `tall_sheaf_${row}_${k}`, x: x + row * 0.15, z, h: 0.36 + ((row + k) % 3) * 0.04, ry: ((row + k) % 2 ? 1 : -1) * 8,
+        s: 'p3_stook', name: `tall_sheaf_${row}_${k}`, x: x + row * 0.15, z, h: 0.36 + ((row + k) % 3) * 0.04, ry: ((row + k) % 2 ? 1 : -1) * 8,
       }))),
       { s: 'grain_cart', name: 'tall_grain_cart', x: 0.25, z: 0.5, h: 0.42, ry: -6 },
       { s: 'p3_sacks', name: 'sacks', x: -0.45, z: 0.5, h: 0.18, ry: 15 },
@@ -52,8 +52,8 @@ const TILES = {
     ground: 'meadow',
     pieces: sheaves([
       { s: 'bread_scarecrow', name: 'tall_bread_scarecrow', x: 0, z: -0.2, h: 0.72, ry: 0 },
-      { s: 'wheat_sheaf', name: 'tall_sheaf', x: -0.55, z: 0.25, h: 0.38, ry: 10 },
-      { s: 'wheat_sheaf', name: 'tall_sheaf_b', x: 0.55, z: 0.35, h: 0.36, ry: -8 },
+      { s: 'p3_stook', name: 'tall_sheaf', x: -0.55, z: 0.25, h: 0.38, ry: 10 },
+      { s: 'p3_stook', name: 'tall_sheaf_b', x: 0.55, z: 0.35, h: 0.36, ry: -8 },
     ], 6131, { n: 3 }),
   },
   // --- Осенние поля (вид печати 0): объёмные поделки, атлас не нужен
@@ -77,6 +77,20 @@ const TILES = {
       { s: 'p3_bale', name: 'bale', x: -0.45, z: 0.45, h: 0.16, ry: 25 },
       { s: 'p3_bale', name: 'bale_b', x: -0.15, z: 0.6, h: 0.15, ry: -15 },
       { s: 'p3_haystack', name: 'tall_haystack', x: 0.55, z: -0.5, h: 0.36, ry: 0 },
+      { s: 'p3_leafpile', name: 'leafpile', x: 0.1, z: 0.55, h: 0.12, ry: 0, seed: 1 },
+    ],
+  },
+  // сбор урожая: ящики яблок, вороха листьев, тыквы
+  fall_harvest: {
+    ground: 'meadow',
+    pieces: [
+      { s: 'p3_applebox', name: 'apple_box', x: -0.35, z: -0.35, h: 0.2, ry: 12 },
+      { s: 'p3_applebox', name: 'apple_box_b', x: -0.55, z: 0.0, h: 0.18, ry: 40 },
+      { s: 'p3_applebox', name: 'apple_box_c', x: 0.15, z: -0.4, h: 0.19, ry: -10 },
+      { s: 'p3_leafpile', name: 'leafpile', x: 0.45, z: 0.2, h: 0.14, ry: 0, seed: 2 },
+      { s: 'p3_leafpile', name: 'leafpile_b', x: -0.4, z: 0.45, h: 0.12, ry: 0, seed: 5 },
+      { s: 'p3_pumpkin', name: 'pumpkin', x: 0.05, z: 0.15, h: 0.15, ry: 30 },
+      { s: 'p3_pumpkin', name: 'pumpkin_b', x: 0.6, z: -0.45, h: 0.12, ry: 80 },
     ],
   },
 };

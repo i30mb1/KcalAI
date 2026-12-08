@@ -11,6 +11,7 @@ import { buildBump } from './terrain.js';
 import { buildSolid, isSolid } from './solids.js';
 import { biomeTintUniforms } from '../../src/world/book.js';
 import { BIOME_INDEX } from '../../src/core/biomes.js';
+import { MODELS } from '../../src/core/models.js';
 
 const T = 0.016;        // толщина карточки (как в tiles.glb)
 const FIBRE = 2.6;      // волокно бумаги: координаты uv на единицу мира
@@ -167,12 +168,13 @@ function flap(piece, world, at, material) {
  * должно цветом земли; зональный тон на бугор не ложится (метка в terrain.js), поэтому цвет — сразу готовый.
  */
 // Бугор без печати светлее земли, у которой печать травы темнит цвет: на травяных страницах темнее, чем на песке и
-// снегу (подобрано по скриншотам 08.12).
-const BUMP_SHADE = { heartland: 0.8, blossom: 0.78, pinewood: 0.82 };
-function groundColor(c, biome) {
+// снегу (подобрано по скриншотам 08.12). Плитка только одного вида печати (MODELS[id].skin) — по виду: печать Осенних
+// полей (heartland, вид 0) темнее Поля.
+const BUMP_SHADE = { heartland: 0.8, 'heartland:0': 0.56, blossom: 0.78, pinewood: 0.82 };
+function groundColor(c, biome, skin) {
   const b = BIOME_INDEX[biome];
   if (b === undefined) return c;
-  const g = biomeTintUniforms('ground').rows, k = BUMP_SHADE[biome] ?? 0.9; // чуть темнее: верх бугра освещён ярче страницы
+  const g = biomeTintUniforms('ground').rows, k = BUMP_SHADE[`${biome}:${skin}`] ?? BUMP_SHADE[biome] ?? 0.9; // чуть темнее: верх бугра освещён ярче страницы
   return [0, 1, 2].map((i) => Math.min(1, Math.max(0, (g[b * 3 + i].x * c[0] + g[b * 3 + i].y * c[1] + g[b * 3 + i].z * c[2] + g[b * 3 + i].w) * k)));
 }
 
@@ -187,7 +189,7 @@ export function buildTile(id, recipe, world, at, assets, biome) {
   root.add(b);
   const material = assets.materials.paper;
   // цвет земли плитки (её углы): в него — бугры рельефа (kcal/worlds/terrain.js)
-  const gc = b.geometry.getAttribute('color'), tint = groundColor(gc ? [gc.getX(0), gc.getY(0), gc.getZ(0)] : [0.5, 0.49, 0.25], biome);
+  const gc = b.geometry.getAttribute('color'), tint = groundColor(gc ? [gc.getX(0), gc.getY(0), gc.getZ(0)] : [0.5, 0.49, 0.25], biome, MODELS[id] && MODELS[id].skin);
   // раньше встают большие (delay ближе к 1), сверху в сложенном виде — мелкие (layer больше)
   const pieces = recipe.pieces.map((p, i) => ({ ...p, name: p.name || p.s + '_' + i }));
   const order = pieces.slice().sort((a, b2) => b2.h - a.h);

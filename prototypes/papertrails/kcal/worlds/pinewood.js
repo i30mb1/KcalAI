@@ -1,6 +1,6 @@
 // KcalAI: Хвойный лес — свои вещи поверх исходных плиток зоны (ели, грибная поляна, вышка остаются): избушка лесника,
-// лагерь с шатром и костром, бобровый пруд с плотиной, водопад, лось у муравейника, пожарная вышка. Шатёр, костёр и
-// мухоморы — объёмные (kcal/worlds/solids.js). Атлас: public/textures/art/worlds/pinewood.* из листа ChatGPT
+// лагерь с шатром и костром, бобровый пруд с плотиной, водопад, лось у муравейника, пожарная вышка. Шатёр, костёр,
+// бревно, муравейник и мухоморы — объёмные (kcal/worlds/solids.js). Атлас: public/textures/art/worlds/pinewood.* из листа ChatGPT
 // art-src/pinewood/pine-1 (tools/cut-sheet.py, tools/pack-world.py).
 import { scatter, finishTiles } from './kit.js';
 
@@ -18,7 +18,7 @@ const TILES = {
     ground: 'meadow',
     pieces: forest([
       { s: 'forest_cabin', name: 'tall_forest_cabin', x: -0.2, z: -0.4, h: 0.8, ry: 6 },
-      { s: 'mossy_log', name: 'mossy_log', x: 0.4, z: 0.4, h: 0.3, ry: -14 },
+      { s: 'p3_mossylog', name: 'mossy_log', x: 0.4, z: 0.4, h: 0.2, ry: -14 },
     ], 8101),
   },
   // лагерь: шатёр, костёр в кольце камней, бревно-скамья
@@ -27,7 +27,7 @@ const TILES = {
     pieces: forest([
       { s: 'p3_tent', name: 'tall_tent', x: -0.35, z: -0.35, h: 0.6, ry: 20 },
       { s: 'p3_campfire', name: 'campfire', x: 0.2, z: 0.15, h: 0.32, ry: 0 },
-      { s: 'mossy_log', name: 'mossy_log', x: 0.35, z: 0.6, h: 0.32, ry: 4 },
+      { s: 'p3_mossylog', name: 'mossy_log', x: 0.35, z: 0.6, h: 0.2, ry: 4 },
     ], 8111, { n: 2 }),
   },
   // бобровый пруд: хатка в воде, плотина у края
@@ -50,7 +50,7 @@ const TILES = {
     ground: 'meadow',
     pieces: forest([
       { s: 'moose', name: 'tall_moose', x: -0.2, z: -0.15, h: 0.62, ry: 8 },
-      { s: 'anthill', name: 'anthill', x: 0.45, z: 0.35, h: 0.3, ry: -10 },
+      { s: 'p3_anthill', name: 'anthill', x: 0.45, z: 0.35, h: 0.2, ry: -10 },
     ], 8141),
   },
   // пожарная вышка над лесом
@@ -58,7 +58,7 @@ const TILES = {
     ground: 'meadow',
     pieces: forest([
       { s: 'fire_lookout', name: 'tall_fire_lookout', x: 0, z: -0.3, h: 1.3, ry: 0 },
-      { s: 'anthill', name: 'anthill', x: -0.5, z: 0.45, h: 0.26, ry: 12 },
+      { s: 'p3_anthill', name: 'anthill', x: -0.5, z: 0.45, h: 0.18, ry: 12 },
     ], 8151),
   },
 };

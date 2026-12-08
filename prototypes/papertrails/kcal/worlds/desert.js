@@ -10,7 +10,7 @@ const flat = (s, x, z, ry = 0, scale = 1) => ({ s, name: s, x, z, h: FLAT[s][0] 
 const flatLen = (p) => p.h * FLAT[p.s][1];
 
 /** Мелочь песка: корзины дынь, кустики бахчи. */
-const SAND = [['melon_basket', 0.2, 1], ['melon_patch', 0.16, 2], ['p3_watermelon', 0.15, 2], ['p3_melon', 0.11, 1]];
+const SAND = [['melon_basket', 0.2, 1], ['melon_patch', 0.16, 2], ['p3_watermelon', 0.15, 2], ['p3_melon', 0.11, 1], ['p3_jug', 0.2, 1]];
 const sand = (pieces, seed, opts = {}) => scatter(pieces, seed, SAND, { n: 6, flatLen, ...opts });
 
 const TILES = {
