@@ -7,6 +7,7 @@ import { milestone, offscreen, pause, pickEvent, upcoming } from './events-math.
 import { laneX } from './lane.js';
 import { goalArt, milestoneArt } from './signs.js';
 import { eventArtReady, eventCard, hasEventArt, loadEventArt } from './event-art.js';
+import { paperBalloon } from './paper3d.js';
 
 const FINDS = ['баранка', 'горсть семечек', 'кусочек сыра', 'яблоко', 'пирожок', 'орешек', 'ложка мёда', 'сушка', 'морковка', 'ягодный пряник'];
 const PAPER = ['#d95b4a', '#f4c95a', '#4c8f5a', '#86bfe0', '#e8759c', '#fdf8ea'];
@@ -15,7 +16,7 @@ const pick = (list) => list[Math.floor(Math.random() * list.length)];
 
 /** Рисунки атласа событий (kcal/event-art.js), без которых событие не случается. */
 const ART = {
-  gift: ['gift'], berries: ['berries'], birds: ['bird'], balloon: ['balloon'], rainbow: ['rainbow'],
+  gift: ['gift'], berries: ['berries'], birds: ['bird'], balloon: [], rainbow: ['rainbow'],
   butterflies: ['butterfly'], ducks: ['duck', 'duckling'], kite: ['kite'], rain: ['cloud', 'drop'], dance: [],
 };
 
@@ -158,17 +159,19 @@ function start(pt, materials) {
     },
     balloon() {
       pt.traveller.model.getWorldPosition(at);
-      const ball = cardOf('balloon', 1.5, { lean: 0.2 });
-      ball.open(1);
-      const from = edge(1, 1.8, -2.4) + 0.7;
-      const to = -edge(-1, 1.8, -2.4) - 0.7;
-      ball.group.position.set(at.x + from, at.y + 0.6, at.z - 2.4);
+      const ball = paperBalloon(materials);
+      const from = edge(1, 1.8, -2.4) + 0.9;
+      const to = -edge(-1, 1.8, -2.4) - 0.9;
+      ball.group.position.set(at.x + from, at.y + 1.2, at.z - 2.4);
       banner('Кто-то летит на воздушном шаре!');
       run(ball.group, (dt, t) => {
         pt.traveller.model.getWorldPosition(at);
         const x = from - 0.9 * t;
-        ball.group.position.set(at.x + x, at.y + 0.6 + Math.sin(t * 1.3) * 0.18, at.z - 2.4);
-        ball.card.rotation.z = Math.sin(t * 0.9) * 0.05;
+        // Плывёт, чуть покачиваясь и поворачиваясь; горелка время от времени пыхает — шар подскакивает.
+        const puff = Math.max(0, Math.sin(t * 0.9)) ** 8;
+        ball.flame(puff);
+        ball.group.position.set(at.x + x, at.y + 1.2 + Math.sin(t * 0.9 - 0.6) * 0.2, at.z - 2.4);
+        ball.group.rotation.set(Math.sin(t * 0.7) * 0.04, t * 0.25, Math.sin(t * 0.9) * 0.05);
         return x > to;
       });
     },
