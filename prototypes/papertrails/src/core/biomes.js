@@ -2,7 +2,7 @@
 // lookups shared by the WFC (tile choice), the world, weather / ambient life and the grade.
 //
 // Layout (KcalAI): bands across the walk to the north, BIOME_BAND tiles each, with a gently wobbling border.
-// Which band comes first is decided by the day (kcal/scenes.js); see setScenes() below.
+// Which world the day walks is decided by the weekday (kcal/scenes.js); see setScenes() below.
 //
 //   heartland  the original warm autumn farmland            (leaves drifting, clear)
 //   desert     sand, dunes, cacti, tents, oasis              (heat haze, dust motes, hard sun)
@@ -21,8 +21,8 @@ function h2(seed, x, y, k) {
 }
 
 // KcalAI: сцены прогулки — полосами поперёк пути на север. Сцена — зона (BIOMES) и вид её печати (skin: 0 — исходный
-// атлас, 1 — Поле Зёрнышка, kcal/field-prints.js). Какие сцены идут, выбирает человек, с какой начинается день —
-// календарь (kcal/scenes.js): цель шагов делится между ними поровну, дальше они идут по кругу. Та же раскладка —
+// атлас, 1 — Поле Зёрнышка, kcal/field-prints.js). Обычно сцена одна — мир дня недели (kcal/scenes.js); в демо их
+// несколько: цель шагов делится между ними поровну, дальше они идут по кругу. Та же раскладка —
 // на тропе дня (kcal/trail-math.js). Граница волнистая, но всегда поперёк дороги: идти вдоль шва нельзя.
 /** Клеток дороги на шаг: шаг — 0,7 единицы мира, клетка — 2. */
 const TILES_PER_STEP = 0.35;
@@ -70,7 +70,7 @@ function distances(seed, x, z) {
   }
 }
 
-/** Сцена клетки: индекс в выбранных (kcal/scenes.js). */
+/** Сцена клетки: индекс в сценах дня (kcal/scenes.js). */
 export function sceneIndexAt(seed, cx, cz) { return bandScene(bandAt(seed, cx, cz).k); }
 
 /** Вид печати клетки: 0 — исходный атлас, 1 — Поле Зёрнышка. */

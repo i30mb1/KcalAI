@@ -49,7 +49,7 @@ async function boot() {
   const materials = createMaterials({ quality });
   const assets = await loadAssets({ materials, renderer, quality });
   materials.setTextures(assets.textures);
-  // KcalAI: сцены прогулки, отмеченные в панели вида (kcal/scenes.js), и лист перепечатанных мест их видов (kcal/skins.js).
+  // KcalAI: мир дня (kcal/scenes.js), и лист перепечатанных мест их видов (kcal/skins.js).
   const scenes = todayScenes();
   const goal = dayGoal();
   setScenes(scenes.map((sc) => ({ biome: sc.biomeIndex, skin: sc.skin })), goal);
