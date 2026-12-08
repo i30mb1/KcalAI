@@ -23,3 +23,21 @@ test('дорога повернула — «на тропе» считается
   assert.deepEqual(followPoint([], { x: 2, z: -10 }, 1, lane), { x: 2, z: -9 });
   assert.equal(followPoint([], { x: 0, z: -10 }, 1, lane).x, 2 - ROAD_HALF);
 });
+
+test('место свободно — друг встаёт туда же', async () => {
+  const { clearSpot } = await import('./friends-math.js');
+  assert.deepEqual(clearSpot({ x: 0.8, z: -3 }, () => 0, () => 2, 0.15), { x: 0.8, z: -3 });
+});
+
+test('место занято кустом — сдвигается к середине тропы до первого свободного', async () => {
+  const { clearSpot } = await import('./friends-math.js');
+  // куст справа: всё, что дальше 0.5 от середины тропы, занято
+  const p = clearSpot({ x: 1.2, z: -3 }, () => 0, (x) => (x > 0.5 ? 0 : 1), 0.15);
+  assert.ok(p.x <= 0.5 && p.x > 0.3, `x = ${p.x}`);
+  assert.equal(p.z, -3);
+});
+
+test('занято всё до тропы — встаёт на середину тропы', async () => {
+  const { clearSpot } = await import('./friends-math.js');
+  assert.deepEqual(clearSpot({ x: 1.2, z: -3 }, () => 0.4, () => 0, 0.15), { x: 0.4, z: -3 });
+});

@@ -10,6 +10,8 @@ import { eventCard, hasEventArt } from './event-art.js';
 import { gait } from './friends.js';
 import { paperPicnic } from './paper3d.js';
 import { laneX } from './lane.js';
+import { clearSpot } from './friends-math.js';
+import { TTT_STEPS, movesDue, pickMove, winner } from './ttt-math.js';
 
 const TREATS = ['с пирожком', 'с баранками', 'с банкой мёда', 'с горстью орехов', 'с куском пирога', 'с яблоком'];
 const NAMES = ['Масло', 'Яйцо'];
@@ -167,10 +169,13 @@ function start(pt, materials, friends) {
       leg.position.y = 0.1;
     }
   };
-  /** Точка рядом с героем, на тропе позади: туда ставят сценки на двоих. */
-  const behind = (dx, dz) => {
+  /** Свободное место для [r] у точки (x, z): в кусте или заборе — сдвинуто к середине тропы (friends-math.js). */
+  const freeAt = (x, z, r) => clearSpot({ x, z }, (zz) => laneX(zz, pt.wfc.seed), pt.world.clearance, r);
+  /** Точка рядом с героем, на тропе позади: туда ставят сценки на двоих. Никогда не внутри вещи. */
+  const behind = (dx, dz, r = 0.12) => {
     pt.traveller.model.getWorldPosition(at);
-    return new THREE.Vector3(laneX(at.z + dz, pt.wfc.seed) + dx, at.y, at.z + dz);
+    const p = freeAt(laneX(at.z + dz, pt.wfc.seed) + dx, at.z + dz, r);
+    return new THREE.Vector3(p.x, at.y, p.z);
   };
   const ease = (f, target, dt, turn) => {
     f.root.position.lerp(target, 1 - Math.exp(-4 * dt));
@@ -282,10 +287,74 @@ function start(pt, materials, friends) {
         play(f, i, dt, t);
         if (i === friends.length - 1 && t > seconds) {
           stop();
-          banner(ending);
+          if (ending) banner(ending);
         }
       };
     });
+  };
+
+  // ---- крестики-нолики: партия идёт по ходу на каждые TTT_STEPS шагов (kcal/ttt-math.js) ----
+  /** Клетка поля: крупно — на телефоне значки должно быть видно издалека. */
+  const CELL3 = 0.23;
+  /** Между партиями — передышка шагов (~250 м), чтобы игра не шла без конца. */
+  const TTT_REST = 350;
+  const game = {
+    board: Array(9).fill(null), turn: 'x', start: null, made: 0,
+    reset() { this.over = true; },
+    over: false,
+  };
+  /** Шаги дня: следующий ход положен? Партия кончилась — новая через передышку. */
+  const tttDue = (walking) => {
+    const steps = window.KcalWalk && window.KcalWalk.steps;
+    if (!walking || !Number.isFinite(steps)) return false;
+    if (game.start === null || steps < game.start - TTT_REST) game.start = steps; // первый раз — или день сменился
+    if (game.over) {
+      Object.assign(game, { board: Array(9).fill(null), turn: Math.random() < 0.5 ? 'x' : 'o', made: 0, over: false, start: steps + TTT_REST });
+      return false;
+    }
+    return movesDue(game.start, steps, TTT_STEPS) > game.made;
+  };
+  /** Бумажное поле 3×3 с ходами [board]: put — поставить значок (с прыжком), line — зачеркнуть победную тройку. */
+  const tttBoard = (cells) => {
+    const group = new THREE.Group();
+    const S = CELL3 / 0.17; // нарисовано под клетку 0.17
+    group.scale.set(S, 1, S);
+    group.add(mesh(new THREE.BoxGeometry(0.56, 0.012, 0.56), '#f5ecd8', 0, 0.006, 0));
+    for (const k of [-1, 1]) {
+      group.add(mesh(new THREE.BoxGeometry(0.014, 0.016, 0.5), '#6f4a2c', k * 0.085, 0.012, 0));
+      group.add(mesh(new THREE.BoxGeometry(0.5, 0.016, 0.014), '#6f4a2c', 0, 0.012, k * 0.085));
+    }
+    const popping = [];
+    const at3 = (i) => [((i % 3) - 1) * 0.17, (Math.floor(i / 3) - 1) * 0.17];
+    const put = (i, mark, jump) => {
+      const [x, z] = at3(i);
+      const g = new THREE.Group();
+      if (mark === 'x') {
+        for (const a of [0.785, -0.785]) { const bar = mesh(new THREE.BoxGeometry(0.12, 0.035, 0.03), '#d95b4a'); bar.rotation.y = a; g.add(bar); }
+      } else {
+        const ring = mesh(new THREE.TorusGeometry(0.045, 0.016, 6, 14), '#4f86c0');
+        ring.rotation.x = Math.PI / 2;
+        g.add(ring);
+      }
+      g.position.set(x, 0.03, z);
+      group.add(g);
+      if (jump) { g.scale.setScalar(0.01); popping.push({ g, t: 0 }); }
+    };
+    cells.forEach((m, i) => { if (m) put(i, m, false); });
+    const pop = (dt) => {
+      for (const p of popping) {
+        p.t = Math.min(1, p.t + dt * 3);
+        p.g.scale.setScalar(Math.max(0.01, p.t) * (1 + Math.sin(p.t * Math.PI) * 0.4));
+        p.g.position.y = 0.03 + Math.sin(p.t * Math.PI) * 0.12;
+      }
+    };
+    const line = ([a, , c]) => {
+      const [x0, z0] = at3(a), [x1, z1] = at3(c);
+      const bar = mesh(new THREE.BoxGeometry(Math.hypot(x1 - x0, z1 - z0) + 0.12, 0.012, 0.02), '#3a2a1a', (x0 + x1) / 2, 0.06, (z0 + z1) / 2);
+      bar.rotation.y = -Math.atan2(z1 - z0, x1 - x0);
+      group.add(bar);
+    };
+    return { group, put, pop, line };
   };
 
   const STORIES = {
@@ -375,7 +444,7 @@ function start(pt, materials, friends) {
       spread.add(cloth.group);
       const food = paperPicnic(materials);
       spread.add(food.group);
-      spread.position.copy(behind(0.95, 0.1)); // сбоку от дороги, рядом с героем — не под лентой внизу экрана
+      spread.position.copy(behind(0.95, 0.1, 0.5)); // сбоку от дороги, рядом с героем — не под лентой внизу экрана; плед — не в кустах
       banner('Пикник!');
       scenelet(12, spread, (f, i, dt, t) => {
         if (i === 0) food.open(Math.min(1, Math.max(0, (t - 0.3) / 0.6)) * Math.min(1, Math.max(0, (11.6 - t) / 0.4)));
@@ -385,6 +454,62 @@ function start(pt, materials, friends) {
         f.body.rotation.z = Math.sin(t * 1.3 + i * 3) * 0.07;
         tuck(f);
       }, 'Вкусно посидели.');
+      return true;
+    },
+    /**
+     * Ход в крестики-нолики: у дороги впереди встаёт бумажное поле со всеми прошлыми ходами, тот, чей ход, бежит к нему
+     * и ставит свой значок (Масло — ✕, Яйцо — ○), второй смотрит рядом; потом оба догоняют героя, поле ложится.
+     */
+    ttt() {
+      const mark = game.turn;
+      const index = mark === 'x' ? 0 : 1;
+      const cell = pickMove(game.board, mark);
+      if (game.made === 0) banner('Масло и Яйцо играют в крестики-нолики!');
+      const board = tttBoard(game.board);
+      pt.traveller.model.getWorldPosition(at);
+      // поле — на ту обочину, где просторнее (меньше пришлось сдвигать к тропе)
+      const AHEAD = 3.2; // герой подходит к полю, как раз когда ставят значок
+      const mid = laneX(at.z - AHEAD, pt.wfc.seed);
+      const [side, spot] = [-1, 1].map((sd) => [sd, freeAt(mid + sd * 1.05, at.z - AHEAD, 0.5)])
+        .sort((a, b) => Math.abs(b[1].x - mid) - Math.abs(a[1].x - mid) || Math.random() - 0.5)[0];
+      board.group.position.set(spot.x, at.y, spot.z);
+      const cellAt = (i) => new THREE.Vector3(spot.x + ((i % 3) - 1) * CELL3, at.y, spot.z + (Math.floor(i / 3) - 1) * CELL3);
+      let placed = false;
+      let result = null;
+      scenelet(7, board.group, (f, i, dt, t) => {
+        if (i === 0) {
+          board.group.scale.y = Math.min(1, t / 0.4) * Math.min(1, Math.max(0.01, (7 - t) / 0.5));
+          if (!placed && t > 2.6) {
+            placed = true;
+            game.board[cell] = mark;
+            game.made++;
+            game.turn = mark === 'x' ? 'o' : 'x';
+            board.put(cell, mark, true);
+            result = winner(game.board);
+            if (result) {
+              banner(result === 'draw' ? 'Ничья! Ещё партию?' : `${NAMES[mark === 'x' ? 0 : 1]} выиграло!`);
+              if (result !== 'draw') board.line(result.line);
+              game.reset();
+            }
+          }
+          board.pop(dt);
+        }
+        const mover = i === index;
+        // к полю: тот, чей ход, — к своей клетке, второй — сбоку, смотреть; с 4.4 с — назад к герою
+        const there = t < 4.4;
+        const near = mover ? cellAt(cell).add(new THREE.Vector3(0, 0, 0.28)) : new THREE.Vector3(spot.x - side * 0.55, at.y, spot.z + 0.15);
+        const ok = freeAt(near.x, near.z, 0.1);
+        const goal = there ? new THREE.Vector3(ok.x, at.y, ok.z) : behind((i ? 1 : -1) * 0.25, 0.6);
+        ease(f, goal, dt, there ? Math.PI + (mover ? 0 : side * 0.6) : 0);
+        const won = result && result !== 'draw' && (result.mark === 'x' ? 0 : 1) === i;
+        const lost = result && result !== 'draw' && !won;
+        const moving = f.root.position.distanceTo(goal) > 0.05;
+        f.body.position.y = moving ? Math.abs(Math.sin(t * 14 + i)) * 0.03
+          : won ? Math.abs(Math.sin(t * 9)) * 0.1
+          : mover && t > 2.3 && t < 2.9 ? Math.sin(((t - 2.3) / 0.6) * Math.PI) * 0.06 : 0;
+        f.body.rotation.x = lost && t > 2.8 && t < 4.4 ? 0.35 : mover && t > 2.3 && t < 2.9 ? 0.4 : 0;
+        if (moving) gait(f, t * 14 + i, 1);
+      }, '');
       return true;
     },
     scare() {
@@ -522,6 +647,7 @@ function start(pt, materials, friends) {
     });
 
     if (story || visit !== null || now === 'doze') return;
+    if (tttDue(walking)) { play('ttt'); return; }
     nextStory -= dt;
     if (nextStory <= 0) nextStory = play(pickStory(here(walking), lastStory)) ? STORY_PAUSE : 10;
   };

@@ -3,6 +3,9 @@
 // Мир их не знает: они сами берут героя из window.__pt и встают в ту же сцену тем же бумажным материалом.
 import * as THREE from 'three';
 import { followPoint } from './friends-math.js';
+
+/** Радиус фигурки друга: ближе к кусту и забору не подходит. */
+const BODY = 0.1;
 import { laneX } from './lane.js';
 
 const INK = '#2c2618';
@@ -147,6 +150,8 @@ function start(pt, materials) {
       const k = 1 - Math.exp(-3 * dt);
       p.x += dx * k;
       p.z += dz * k;
+      // Догоняя, на повороте срезал бы угол сквозь куст: там, где тесно, — прямо в след героя (он свободен).
+      if (pt.world.clearance(p.x, p.z) < BODY) { p.x = tx; p.z = tz; }
       p.y = at.y;
       const speed = Math.hypot(dx, dz) * 3;
       const going = Math.min(1, speed / 0.8);
