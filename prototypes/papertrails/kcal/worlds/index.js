@@ -9,9 +9,10 @@ import { DESERT_TILES } from './desert.js';
 import { SNOW_TILES } from './snow.js';
 import { HEARTLAND_TILES } from './heartland.js';
 import { BLOSSOM_TILES } from './blossom.js';
+import { PINEWOOD_TILES } from './pinewood.js';
 
 /** Мир по зоне (src/core/biomes.js): плитки — по MODELS[id].kcal. */
-export const WORLDS = { ogorod: { tiles: OGOROD_TILES }, desert: { tiles: DESERT_TILES }, snow: { tiles: SNOW_TILES }, heartland: { tiles: HEARTLAND_TILES }, blossom: { tiles: BLOSSOM_TILES } };
+export const WORLDS = { ogorod: { tiles: OGOROD_TILES }, desert: { tiles: DESERT_TILES }, snow: { tiles: SNOW_TILES }, heartland: { tiles: HEARTLAND_TILES }, blossom: { tiles: BLOSSOM_TILES }, pinewood: { tiles: PINEWOOD_TILES } };
 
 const base = new URL('../../public/textures/art/worlds/', import.meta.url);
 

@@ -156,6 +156,13 @@ export const MODELS = {
   // Осенние поля (вид 0) — объёмные поделки kcal/worlds/solids.js
   fall_pumpkins: { sockets: S(g, g, g, g), tags: ['open'], biomes: { heartland: 1.0 }, skin: 0, rotations: [0, 2], kcal: 'heartland' },
   fall_well: { sockets: S(g, g, g, g), tags: ['blocker'], biomes: { heartland: 0.8 }, skin: 0, rotations: [0], kcal: 'heartland' },
+  // --- KcalAI: свои вещи Хвойного леса (kcal/worlds/pinewood.js)
+  pine_forester: { sockets: S(g, g, g, g), tags: ['blocker', 'house'], biomes: { pinewood: 1.0 }, rotations: [0], kcal: 'pinewood' },
+  pine_camp: { sockets: S(g, g, g, g), tags: ['blocker'], biomes: { pinewood: 0.9 }, rotations: [0], kcal: 'pinewood' },
+  pine_beaver: { sockets: S(g, g, g, g), tags: ['water', 'blocker'], biomes: { pinewood: 0.7 }, rotations: [0], kcal: 'pinewood' },
+  pine_falls: { sockets: S(g, g, g, g), tags: ['landmark', 'blocker'], biomes: { pinewood: 0.6 }, rotations: [0], kcal: 'pinewood' },
+  pine_moose: { sockets: S(g, g, g, g), tags: ['blocker'], biomes: { pinewood: 0.8 }, rotations: [0], kcal: 'pinewood' },
+  pine_lookout: { sockets: S(g, g, g, g), tags: ['landmark', 'blocker'], biomes: { pinewood: 0.4 }, rotations: [0], kcal: 'pinewood' },
   // --- KcalAI: свои вещи Цветущего сада (kcal/worlds/blossom.js)
   bloom_gazebo: { sockets: S(g, g, g, g), tags: ['landmark', 'blocker'], biomes: { blossom: 0.8 }, rotations: [0], kcal: 'blossom' },
   bloom_fountain: { sockets: S(g, g, g, g), tags: ['landmark', 'blocker'], biomes: { blossom: 0.7 }, rotations: [0], kcal: 'blossom' },

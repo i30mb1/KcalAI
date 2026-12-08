@@ -82,7 +82,9 @@ function bumpsOf(id, t, tall) {
   for (let k = 0, tries = 0; k < n && tries < 30; tries++) {
     const big = R();
     const b = { x: (R() - 0.5) * 1.1, z: (R() - 0.5) * 1.1, rx: 0.3 + big * 0.5, rz: 0.22 + R() * 0.3 + big * 0.1, a: (R() - 0.5) * 1.4, height: (0.1 + big * 0.22 + R() * 0.06) * tall };
-    if (flats.some((p) => bumpHeight(b, p.x, p.z) > 0.005)) continue;
+    // печать — не только середина: край тоже (пруд под бугром виден одной кромкой, 08.12)
+    if (flats.some((p) => [[0, 0], ...Array.from({ length: 12 }, (_, i) => [Math.cos(i * Math.PI / 6), Math.sin(i * Math.PI / 6)])]
+      .some(([u, v]) => bumpHeight(b, p.x + u * p.h * 0.75, p.z + v * p.h * 0.6) > 0.005))) continue;
     out.push(b); k++;
   }
   return out;
