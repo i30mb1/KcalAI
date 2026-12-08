@@ -80,7 +80,7 @@ for (const [ids, z] of [
 ]) for (const id of ids) if (T[id] !== undefined) OG_ZONE[T[id]] = z;
 // KcalAI: мини-сцены огорода (участок за оградой, двор, пруд) — одна такая не стоит рядом с такой же
 const OG_SCENE = new Uint8Array(NT);
-for (const id of ['ogorod_kitchen', 'ogorod_kitchen_b', 'ogorod_cottage_a', 'ogorod_cottage_b', 'ogorod_coop', 'ogorod_apiary', 'ogorod_pond', 'ogorod_greenhouse', 'ogorod_barn', 'ogorod_farm', 'ogorod_mill', 'ogorod_oak', 'ogorod_hills', 'sands_oasis', 'sands_bazaar', 'sands_yard', 'sands_caravan', 'milk_dairy', 'milk_pasture', 'milk_rink', 'milk_market', 'grain_bakery', 'grain_granary', 'grain_scarecrow']) if (T[id] !== undefined) OG_SCENE[T[id]] = 1;
+for (const id of ['ogorod_kitchen', 'ogorod_kitchen_b', 'ogorod_cottage_a', 'ogorod_cottage_b', 'ogorod_coop', 'ogorod_apiary', 'ogorod_pond', 'ogorod_greenhouse', 'ogorod_barn', 'ogorod_farm', 'ogorod_mill', 'ogorod_oak', 'ogorod_hills', 'sands_oasis', 'sands_bazaar', 'sands_yard', 'sands_caravan', 'milk_dairy', 'milk_pasture', 'milk_rink', 'milk_market', 'grain_bakery', 'grain_granary', 'grain_scarecrow', 'fall_well', 'bloom_gazebo', 'bloom_fountain', 'bloom_pond', 'bloom_swing']) if (T[id] !== undefined) OG_SCENE[T[id]] = 1;
 for (const o of OPTIONS) if (o.sig.every((s) => s === G)) IS_FILLER[o.t] = 1;
 // fixer (biome pass): the biome-pass fillers follow the same low-frequency fields as the old ones, so trees mass into
 // groves and open tiles into clearings instead of an even scatter. 1 = dense trees, 2 = open ground, 3 = dunes / relief.

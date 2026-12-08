@@ -153,6 +153,15 @@ export const MODELS = {
   grain_stooks: { sockets: S(g, g, g, g), tags: ['open'], biomes: { heartland: 1.2 }, skin: 1, rotations: [0, 2], kcal: 'heartland' },
   grain_granary: { sockets: S(g, g, g, g), tags: ['landmark', 'blocker'], biomes: { heartland: 0.7 }, skin: 1, rotations: [0], kcal: 'heartland' },
   grain_scarecrow: { sockets: S(g, g, g, g), tags: ['blocker'], biomes: { heartland: 0.8 }, skin: 1, rotations: [0], kcal: 'heartland' },
+  // Осенние поля (вид 0) — объёмные поделки kcal/worlds/solids.js
+  fall_pumpkins: { sockets: S(g, g, g, g), tags: ['open'], biomes: { heartland: 1.0 }, skin: 0, rotations: [0, 2], kcal: 'heartland' },
+  fall_well: { sockets: S(g, g, g, g), tags: ['blocker'], biomes: { heartland: 0.8 }, skin: 0, rotations: [0], kcal: 'heartland' },
+  // --- KcalAI: свои вещи Цветущего сада (kcal/worlds/blossom.js)
+  bloom_gazebo: { sockets: S(g, g, g, g), tags: ['landmark', 'blocker'], biomes: { blossom: 0.8 }, rotations: [0], kcal: 'blossom' },
+  bloom_fountain: { sockets: S(g, g, g, g), tags: ['landmark', 'blocker'], biomes: { blossom: 0.7 }, rotations: [0], kcal: 'blossom' },
+  bloom_pond: { sockets: S(g, g, g, g), tags: ['water', 'blocker'], biomes: { blossom: 0.7 }, rotations: [0], kcal: 'blossom' },
+  bloom_swing: { sockets: S(g, g, g, g), tags: ['blocker'], biomes: { blossom: 0.9 }, rotations: [0], kcal: 'blossom' },
+  bloom_cherries: { sockets: S(g, g, g, g), tags: ['forest', 'blocker'], biomes: { blossom: 1.1 }, rotations: [0, 2], kcal: 'blossom' },
 };
 
 export const MODEL_IDS = Object.keys(MODELS);

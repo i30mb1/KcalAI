@@ -8,6 +8,7 @@
 import * as THREE from 'three';
 import { buildHouse } from './house.js';
 import { buildBump } from './terrain.js';
+import { buildSolid, isSolid } from './solids.js';
 import { biomeTintUniforms } from '../../src/world/book.js';
 import { BIOME_INDEX } from '../../src/core/biomes.js';
 
@@ -165,11 +166,14 @@ function flap(piece, world, at, material) {
  * Цвет земли страницы зоны biome (biomeTint ground) для вершинного цвета c: бугор рельефа — вещь плитки, а видно его
  * должно цветом земли; зональный тон на бугор не ложится (метка в terrain.js), поэтому цвет — сразу готовый.
  */
+// Бугор без печати светлее земли, у которой печать травы темнит цвет: на травяных страницах темнее, чем на песке и
+// снегу (подобрано по скриншотам 08.12).
+const BUMP_SHADE = { heartland: 0.8, blossom: 0.78, pinewood: 0.82 };
 function groundColor(c, biome) {
   const b = BIOME_INDEX[biome];
   if (b === undefined) return c;
-  const g = biomeTintUniforms('ground').rows;
-  return [0, 1, 2].map((i) => Math.min(1, Math.max(0, (g[b * 3 + i].x * c[0] + g[b * 3 + i].y * c[1] + g[b * 3 + i].z * c[2] + g[b * 3 + i].w) * 0.9))); // чуть темнее: верх бугра освещён ярче страницы
+  const g = biomeTintUniforms('ground').rows, k = BUMP_SHADE[biome] ?? 0.9; // чуть темнее: верх бугра освещён ярче страницы
+  return [0, 1, 2].map((i) => Math.min(1, Math.max(0, (g[b * 3 + i].x * c[0] + g[b * 3 + i].y * c[1] + g[b * 3 + i].z * c[2] + g[b * 3 + i].w) * k)));
 }
 
 export function buildTile(id, recipe, world, at, assets, biome) {
@@ -190,7 +194,8 @@ export function buildTile(id, recipe, world, at, assets, biome) {
   order.forEach((p, i) => { p.layer = p.layer ?? i; p.delay = p.delay ?? (order.length > 1 ? 1 - i / (order.length - 1) : 1); });
   for (const p of pieces) {
     const ly = LAYER_STEP * (Math.min(p.layer, MAX_LAYER) + 1);
-    const fs = p.house ? buildHouse(p, world, at, material, ly) : p.bump ? buildBump(p, material, ly, tint) : [flap(p, world, at, material)];
+    const fs = p.house ? buildHouse(p, world, at, material, ly) : p.bump ? buildBump(p, material, ly, tint)
+      : isSolid(p.s) ? buildSolid(p, material, ly) : [flap(p, world, at, material)];
     for (const f of fs) {
       f.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
       root.add(f);

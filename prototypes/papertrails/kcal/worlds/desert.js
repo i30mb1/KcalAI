@@ -1,6 +1,6 @@
 // KcalAI: Пустыня — свои вещи поверх исходных плиток зоны (кактусы, шатры, колодцы атласа остаются): оазис с прудом,
 // пальмами и водяным колесом, базар с чайханой и специями, бахча с арбузами и дынями, двор глиняного дома с тандыром,
-// караван верблюдов, сад инжира и граната. Песок — мягкими барханами (бугры kit.js выше травяных).
+// караван верблюдов, сад инжира и граната. Тандыр, арбузы и дыни — объёмные (kcal/worlds/solids.js). Песок — мягкими барханами (бугры kit.js выше травяных).
 // Атлас: public/textures/art/worlds/desert.* из листов art-src/desert/ (tools/cut-sheet.py, tools/pack-world.py).
 import { scatter, finishTiles } from './kit.js';
 
@@ -10,7 +10,7 @@ const flat = (s, x, z, ry = 0, scale = 1) => ({ s, name: s, x, z, h: FLAT[s][0] 
 const flatLen = (p) => p.h * FLAT[p.s][1];
 
 /** Мелочь песка: корзины дынь, кустики бахчи. */
-const SAND = [['melon_basket', 0.2, 2], ['melon_patch', 0.16, 3]];
+const SAND = [['melon_basket', 0.2, 1], ['melon_patch', 0.16, 2], ['p3_watermelon', 0.15, 2], ['p3_melon', 0.11, 1]];
 const sand = (pieces, seed, opts = {}) => scatter(pieces, seed, SAND, { n: 6, flatLen, ...opts });
 
 const TILES = {
@@ -35,7 +35,7 @@ const TILES = {
       { s: 'flag_line', name: 'tall_flag_line', x: 0, z: -0.75, h: 0.55, ry: 0 },
       flat('ground_carpet', -0.1, 0.35, 8),
       { s: 'melon_basket', name: 'melon_basket', x: 0.6, z: 0.45, h: 0.22, ry: -14 },
-      { s: 'tandoor', name: 'tandoor', x: -0.65, z: 0.5, h: 0.32, ry: 12 },
+      { s: 'p3_tandoor', name: 'tandoor', x: -0.65, z: 0.5, h: 0.42, ry: 12 },
     ], 4111),
   },
   // бахча: ряды арбузов и дынь, сушилка кураги на краю
@@ -45,6 +45,9 @@ const TILES = {
       ...[-0.6, -0.15, 0.35].flatMap((z, row) => [-0.62, -0.05, 0.55].map((x, k) => ({
         s: 'melon_patch', name: `crop_melon_${row}_${k}`, x: x + (row % 2) * 0.12, z, h: 0.2 + ((row * 3 + k) % 3) * 0.04, ry: ((row + k) % 2 ? 1 : -1) * 10,
       }))),
+      { s: 'p3_watermelon', name: 'watermelon', x: -0.32, z: -0.38, h: 0.16, ry: 20 },
+      { s: 'p3_watermelon', name: 'watermelon_b', x: 0.28, z: 0.1, h: 0.15, ry: -30 },
+      { s: 'p3_melon', name: 'melon', x: -0.3, z: 0.12, h: 0.12, ry: 50 },
       { s: 'apricot_rack', name: 'tall_apricot_rack', x: 0.55, z: 0.68, h: 0.38, ry: -8 },
       { s: 'melon_basket', name: 'melon_basket', x: -0.5, z: 0.7, h: 0.2, ry: 10 },
     ], 4121, { n: 3 }),
@@ -54,7 +57,7 @@ const TILES = {
     ground: 'meadow',
     pieces: sand([
       { s: 'adobe', name: 'tall_adobe', x: -0.25, z: -0.4, h: 0.72, ry: 6 },
-      { s: 'tandoor', name: 'tandoor', x: 0.55, z: -0.1, h: 0.32, ry: -14 },
+      { s: 'p3_tandoor', name: 'tandoor', x: 0.55, z: -0.1, h: 0.42, ry: -14 },
       { s: 'pomegranate', name: 'tall_pomegranate', x: 0.6, z: -0.62, h: 0.62, ry: -6 },
       { s: 'apricot_rack', name: 'tall_apricot_rack', x: -0.55, z: 0.45, h: 0.36, ry: 12 },
     ], 4131),
