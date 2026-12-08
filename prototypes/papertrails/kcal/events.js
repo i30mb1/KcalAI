@@ -9,6 +9,7 @@ import { goalArt, milestoneArt } from './signs.js';
 import { eventArtReady, eventCard, hasEventArt, loadEventArt } from './event-art.js';
 import { paperBalloon } from './paper3d.js';
 import { worldHappenings } from './world-events.js';
+import { REACT_TO } from './react-math.js';
 import { WORLD_EVENTS } from './events-math.js';
 import { SCENES } from './scenes.js';
 import { BIOMES, biomeIndexAt, skinAt } from '../src/core/biomes.js';
@@ -121,6 +122,7 @@ function start(pt, materials) {
       waiting(box, () => {
         confetti(box.group.position.x, box.group.position.y + 0.3, box.group.position.z);
         banner(`В посылке — ${pick(FINDS)}!`);
+        react('jump');
         window.KcalFriends && window.KcalFriends.dance(1.6);
       });
     },
@@ -137,7 +139,7 @@ function start(pt, materials) {
         waiting(berry, () => {
           confetti(berry.group.position.x, berry.group.position.y, berry.group.position.z);
           got += 1;
-          if (got === total) banner('Все ягоды собраны!');
+          if (got === total) { banner('Все ягоды собраны!'); react('jump'); }
         });
       }
     },
@@ -291,6 +293,15 @@ function start(pt, materials) {
     ...worldHappenings({ pt, mesh, run, edge, banner, hero: () => pt.traveller.model.getWorldPosition(new THREE.Vector3()) }),
   };
 
+  /** Зёрнышко отзывается (kcal/react-math.js). */
+  function react(kind) { if (pt.traveller.react) pt.traveller.react(kind); }
+  /** Событие [name] и реакция героя на него — когда оно подойдёт (REACT_TO) или какую вернуло само. */
+  const fire = (name, walking) => {
+    const out = happenings[name](walking);
+    const r = (out && out.react) || REACT_TO[name];
+    if (r) setTimeout(() => react(r[0]), r[1] * 1000);
+  };
+
   /** Мир, по которому сейчас идёт герой (id сцены kcal/scenes.js): зона и вид печати клетки под ним. */
   const worldHere = () => {
     pt.traveller.model.getWorldPosition(at);
@@ -420,12 +431,12 @@ function start(pt, materials) {
     for (let k = 0; k < 12 && !hasEventArt(...(ART[next] || [])); k++) next = pickEvent(next, Math.random, world);
     if (!hasEventArt(...(ART[next] || []))) { wait = 5; return; }
     previous = next;
-    happenings[previous](walking);
+    fire(previous, walking);
     wait = pause(walking);
   };
   requestAnimationFrame(frame);
   /** Для проверки: вызвать событие сразу. */
-  window.KcalEvents = { cheer, happen: (name) => happenings[name](window.KcalWalk && window.KcalWalk.vis > 0.3) };
+  window.KcalEvents = { cheer, happen: (name) => fire(name, window.KcalWalk && window.KcalWalk.vis > 0.3) };
 }
 
 const wait = setInterval(() => {

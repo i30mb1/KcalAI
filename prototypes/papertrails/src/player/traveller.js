@@ -16,6 +16,7 @@ import * as THREE from 'three';
 import { CONFIG } from '../core/config.js';
 import { bus } from '../core/events.js';
 import { state } from '../core/state.js';
+import { reactPose } from '../../kcal/react-math.js';
 // integration: V8's Math.hypot allocates (rest-argument array) on every call; this 2-argument form is allocation-free.
 const hypot2 = (a, b) => Math.sqrt(a * a + b * b);
 
@@ -166,6 +167,9 @@ export function createTraveller({ scene, assets, world, materials }) {
   let phase = 0; // gait phase in [0, 2PI): a foot lands at 0 (left) and PI (right)
   let gait = 0; // 0 idle .. 1 walking (pose blend)
   let clock = 0; // local animation clock (sum of dt)
+  // KcalAI: реакция на событие прогулки (kcal/react-math.js) — поверх шага
+  let reaction = null;
+  let reactAt = 0;
   let lean = 0; // rad, forward lean (under-damped spring)
   let leanVel = 0;
   let roll = 0; // rad, roll into turns
@@ -316,9 +320,11 @@ export function createTraveller({ scene, assets, world, materials }) {
     const breathe2 = Math.sin(clock * TWO_PI * C.idleHz * 0.63 + 1.3);
     const idleSway = C.idleSwayDeg * DEG * idle;
 
-    rig.position.y = C.hopHeight * gait * Math.abs(sinP);
+    const R = reactPose(reaction, clock - reactAt);
+    rig.position.y = C.hopHeight * gait * Math.abs(sinP) + R.hop;
+    rig.scale.set(1 / Math.sqrt(R.squash), R.squash, 1 / Math.sqrt(R.squash));
     rig.rotation.set(
-      lean + idleSway * 0.5 * breathe2,
+      lean + R.lean + idleSway * 0.5 * breathe2,
       C.twistDeg * DEG * gait * sinP,
       roll + C.waddleDeg * DEG * gait * sinP + idleSway * breathe,
     );
@@ -328,8 +334,8 @@ export function createTraveller({ scene, assets, world, materials }) {
     setHinge(legR, leg);
     const arm = C.armSwingDeg * DEG * gait * cosP;
     const armIdle = idleSway * 1.5 * breathe2;
-    setHinge(armL, arm * armLFactor + armIdle);
-    setHinge(armR, -arm * armRFactor - armIdle);
+    setHinge(armL, arm * armLFactor + armIdle + R.armL);
+    setHinge(armR, -arm * armRFactor - armIdle + R.armR);
     // secondary motion: the torso (pack) rocks back as each hop takes off and catches up on landing,
     // the head / hat follows about one frame later
     const lag = C.secondaryLag ?? 1.2;
@@ -340,7 +346,7 @@ export function createTraveller({ scene, assets, world, materials }) {
       _q2.setFromAxisAngle(lantern.axisZ, lanZ);
       lantern.pivot.quaternion.multiplyQuaternions(_q, _q2);
     }
-    group.rotation.y = heading;
+    group.rotation.y = heading + R.yaw;
   }
 
   function resetPose() {
@@ -356,6 +362,8 @@ export function createTraveller({ scene, assets, world, materials }) {
     group,
     model,
     rig,
+    /** KcalAI: отозваться на событие — 'wave' | 'jump' | 'duck' | 'spin' (kcal/react-math.js). */
+    react(kind) { reaction = kind; reactAt = clock; },
     /** Named parts that were found and are animated: { leg_l: {part, pivot}, ... } */
     parts,
     /** World position (feet). Same object as group.position. */

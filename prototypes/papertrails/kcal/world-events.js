@@ -260,8 +260,8 @@ export function worldHappenings({ pt, mesh, run, edge, hero, banner }) {
       // светлячков видно только в темноте; днём в лесу с елей сыплются шишки
       if (!(pt.daynight && pt.daynight.night)) {
         banner('С ёлок посыпались шишки!');
-        fallFrom(26, (i) => { const c = mesh(new THREE.ConeGeometry(0.05, 0.13, 6), i % 3 ? '#8a5a2e' : '#a8703c', 0, 0, 0); return c; }, 9, { fall: 1.4, spin: 2.5, w: 4, d: 3, top: 2.6 });
-        return;
+        fallFrom(26, (i) => mesh(new THREE.ConeGeometry(0.05, 0.13, 6), i % 3 ? '#8a5a2e' : '#a8703c', 0, 0, 0), 9, { fall: 1.4, spin: 2.5, w: 4, d: 3, top: 2.6 });
+        return { react: ['duck', 1] }; // от шишек прячутся, а светлячкам машут
       }
       banner('Светлячки зажглись!');
       swarm(22, () => glow(0.022, '#fff1a0'), 14, { r0: 0.6, r1: 2.2, h0: 0.2, h1: 1.5, speed: 0.4, wobble: (m, t, i) => { m.material.opacity = 0.35 + 0.65 * Math.max(0, Math.sin(t * 2.2 + i * 1.7)); } });
