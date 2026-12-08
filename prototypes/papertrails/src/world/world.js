@@ -233,7 +233,9 @@ export function createWorld({ scene, assets, wfc, materials, quality }) {
     } }
   #endif
   // KcalAI: карточки миров дня (kcal/worlds/cards.js) печатаются из листа видов напрямую: метка — u + 2
-  if ( uv1.x > 1.5 ) { vPaperArtUv = uv1 - vec2( 2.0, 0.0 ); vSkin = 1.0; }`;
+  if ( uv1.x > 1.5 ) { vPaperArtUv = uv1 - vec2( 2.0, 0.0 ); vSkin = 1.0; }
+  // KcalAI: бугры рельефа (kcal/worlds/terrain.js) — без печати, уже в цвете земли зоны: метка — u = -2
+  if ( uv1.x < -1.5 ) vSkin = 1.0;`;
       let vs = shader.vertexShader;
       if (!vs.includes(stock)) vs = vs.replace('#include <color_vertex>', THREE.ShaderChunk.color_vertex);
       if (!vs.includes(stock)) { console.warn('[world] biome tint hook not applied (unexpected shader)'); return; }

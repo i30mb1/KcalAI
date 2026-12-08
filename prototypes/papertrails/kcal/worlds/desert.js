@@ -1,0 +1,84 @@
+// KcalAI: Пустыня — свои вещи поверх исходных плиток зоны (кактусы, шатры, колодцы атласа остаются): оазис с прудом,
+// пальмами и водяным колесом, базар с чайханой и специями, бахча с арбузами и дынями, двор глиняного дома с тандыром,
+// караван верблюдов, сад инжира и граната. Песок — мягкими барханами (бугры kit.js выше травяных).
+// Атлас: public/textures/art/worlds/desert.* из листов art-src/desert/ (tools/cut-sheet.py, tools/pack-world.py).
+import { scatter, finishTiles } from './kit.js';
+
+/** Высота и ширина/высота лежачих печатей. */
+const FLAT = { ground_oasis: [0.9, 1.207], ground_carpet: [0.5, 1.466] };
+const flat = (s, x, z, ry = 0, scale = 1) => ({ s, name: s, x, z, h: FLAT[s][0] * scale, ry, flat: true, layer: 0 });
+const flatLen = (p) => p.h * FLAT[p.s][1];
+
+/** Мелочь песка: корзины дынь, кустики бахчи. */
+const SAND = [['melon_basket', 0.2, 2], ['melon_patch', 0.16, 3]];
+const sand = (pieces, seed, opts = {}) => scatter(pieces, seed, SAND, { n: 6, flatLen, ...opts });
+
+const TILES = {
+  // оазис: пруд в низине, пальмы над водой, водяное колесо черпает воду
+  sands_oasis: {
+    ground: 'meadow',
+    bumps: [{ x: 0, z: 0.05, rx: 0.95, rz: 0.78, height: 0.16, inner: 0.62 }],
+    pieces: sand([
+      flat('ground_oasis', 0, 0.05),
+      { s: 'date_palm', name: 'tall_date_palm', x: -0.55, z: -0.45, h: 1.15, ry: 8 },
+      { s: 'date_palm', name: 'tall_date_palm_b', x: 0.62, z: -0.3, h: 0.95, ry: -12 },
+      { s: 'water_wheel', name: 'tall_water_wheel', x: 0.55, z: 0.55, h: 0.62, ry: -18 },
+      { s: 'fig_tree', name: 'tall_fig', x: -0.7, z: 0.6, h: 0.6, ry: 14 },
+    ], 4101, { keepOut: [0, 0.05, 0.62, 0.5] }),
+  },
+  // базар: чайхана и лавка специй, ковёр с подушками перед ними, флажки над головой
+  sands_bazaar: {
+    ground: 'meadow',
+    pieces: sand([
+      { s: 'tea_stall', name: 'tea_stall', x: -0.5, z: -0.35, h: 0.62, ry: 10 },
+      { s: 'spice_stall', name: 'spice_stall', x: 0.5, z: -0.3, h: 0.6, ry: -10 },
+      { s: 'flag_line', name: 'tall_flag_line', x: 0, z: -0.75, h: 0.55, ry: 0 },
+      flat('ground_carpet', -0.1, 0.35, 8),
+      { s: 'melon_basket', name: 'melon_basket', x: 0.6, z: 0.45, h: 0.22, ry: -14 },
+      { s: 'tandoor', name: 'tandoor', x: -0.65, z: 0.5, h: 0.32, ry: 12 },
+    ], 4111),
+  },
+  // бахча: ряды арбузов и дынь, сушилка кураги на краю
+  sands_bakhcha: {
+    ground: 'meadow',
+    pieces: sand([
+      ...[-0.6, -0.15, 0.35].flatMap((z, row) => [-0.62, -0.05, 0.55].map((x, k) => ({
+        s: 'melon_patch', name: `crop_melon_${row}_${k}`, x: x + (row % 2) * 0.12, z, h: 0.2 + ((row * 3 + k) % 3) * 0.04, ry: ((row + k) % 2 ? 1 : -1) * 10,
+      }))),
+      { s: 'apricot_rack', name: 'tall_apricot_rack', x: 0.55, z: 0.68, h: 0.38, ry: -8 },
+      { s: 'melon_basket', name: 'melon_basket', x: -0.5, z: 0.7, h: 0.2, ry: 10 },
+    ], 4121, { n: 3 }),
+  },
+  // двор глиняного дома: тандыр с лепёшками, гранат, сушилка
+  sands_yard: {
+    ground: 'meadow',
+    pieces: sand([
+      { s: 'adobe', name: 'tall_adobe', x: -0.25, z: -0.4, h: 0.72, ry: 6 },
+      { s: 'tandoor', name: 'tandoor', x: 0.55, z: -0.1, h: 0.32, ry: -14 },
+      { s: 'pomegranate', name: 'tall_pomegranate', x: 0.6, z: -0.62, h: 0.62, ry: -6 },
+      { s: 'apricot_rack', name: 'tall_apricot_rack', x: -0.55, z: 0.45, h: 0.36, ry: 12 },
+    ], 4131),
+  },
+  // караван: верблюды друг за другом идут к воротам
+  sands_caravan: {
+    ground: 'meadow',
+    pieces: sand([
+      { s: 'sand_gate', name: 'tall_sand_gate', x: 0.5, z: -0.5, h: 0.95, ry: -10 },
+      { s: 'caravan_camel', name: 'tall_camel', x: -0.1, z: -0.05, h: 0.48, ry: 4 },
+      { s: 'caravan_camel', name: 'tall_camel_b', x: -0.62, z: 0.2, h: 0.44, ry: 8 },
+      { s: 'caravan_camel', name: 'tall_camel_c', x: 0.45, z: 0.4, h: 0.46, ry: -4 },
+    ], 4141),
+  },
+  // сад: финики, инжир и гранат
+  sands_garden: {
+    ground: 'meadow',
+    pieces: sand([
+      { s: 'date_palm', name: 'tall_date_palm', x: -0.5, z: -0.5, h: 1.05, ry: 6 },
+      { s: 'fig_tree', name: 'tall_fig', x: 0.45, z: -0.45, h: 0.62, ry: -8 },
+      { s: 'pomegranate', name: 'tall_pomegranate', x: -0.4, z: 0.4, h: 0.6, ry: 10 },
+      { s: 'date_palm', name: 'tall_date_palm_b', x: 0.55, z: 0.5, h: 0.9, ry: -14 },
+    ], 4151),
+  },
+};
+
+export const DESERT_TILES = finishTiles(TILES, { tall: 1.5 });

@@ -135,6 +135,13 @@ export const MODELS = {
   ogorod_lane: { sockets: S(p, g, p, g), tags: ['path'], biomes: { ogorod: 2.0 }, rotations: [0, 2], kcal: 'ogorod' },
   ogorod_lane_b: { sockets: S(p, g, p, g), tags: ['path'], biomes: { ogorod: 1.5 }, rotations: [0, 2], kcal: 'ogorod' },
   ogorod_lane_c: { sockets: S(p, g, p, g), tags: ['path'], biomes: { ogorod: 1.5 }, rotations: [0, 2], kcal: 'ogorod' },
+  // --- KcalAI: свои вещи Пустыни (kcal/worlds/desert.js) — рядом с исходными плитками зоны.
+  sands_oasis: { sockets: S(g, g, g, g), tags: ['landmark', 'water', 'blocker'], biomes: { desert: 0.5 }, rotations: [0], kcal: 'desert' },
+  sands_bazaar: { sockets: S(g, g, g, g), tags: ['blocker'], biomes: { desert: 1.1 }, rotations: [0], kcal: 'desert' },
+  sands_bakhcha: { sockets: S(g, g, g, g), tags: ['open'], biomes: { desert: 1.2 }, rotations: [0, 2], kcal: 'desert' },
+  sands_yard: { sockets: S(g, g, g, g), tags: ['blocker', 'house'], biomes: { desert: 1.3 }, rotations: [0], kcal: 'desert' },
+  sands_caravan: { sockets: S(g, g, g, g), tags: ['landmark', 'blocker'], biomes: { desert: 0.7 }, rotations: [0], kcal: 'desert' },
+  sands_garden: { sockets: S(g, g, g, g), tags: ['forest', 'blocker'], biomes: { desert: 1.1 }, rotations: [0, 2], kcal: 'desert' },
 };
 
 export const MODEL_IDS = Object.keys(MODELS);

@@ -162,17 +162,14 @@ function flap(piece, world, at, material) {
  * @param assets загрузчик (src/assets/loader.js): земля берётся у его прототипа
  */
 /**
- * Цвет вещи, которая после перекраски вещей мира (biomeTint prop) выйдет цветом земли страницы (biomeTint ground):
- * земля печатается страницей книги, бугор рельефа — вещь плитки, а видно их должно одним цветом.
+ * Цвет земли страницы зоны biome (biomeTint ground) для вершинного цвета c: бугор рельефа — вещь плитки, а видно его
+ * должно цветом земли; зональный тон на бугор не ложится (метка в terrain.js), поэтому цвет — сразу готовый.
  */
-function groundAsProp(c, biome) {
+function groundColor(c, biome) {
   const b = BIOME_INDEX[biome];
   if (b === undefined) return c;
-  const g = biomeTintUniforms('ground').rows, p = biomeTintUniforms('prop').rows;
-  const t = [0, 1, 2].map((i) => Math.max(0, g[b * 3 + i].x * c[0] + g[b * 3 + i].y * c[1] + g[b * 3 + i].z * c[2] + g[b * 3 + i].w));
-  const P = new THREE.Matrix3().set(...[0, 1, 2].flatMap((i) => [p[b * 3 + i].x, p[b * 3 + i].y, p[b * 3 + i].z])).invert();
-  const v = new THREE.Vector3(t[0] - p[b * 3].w, t[1] - p[b * 3 + 1].w, t[2] - p[b * 3 + 2].w).applyMatrix3(P);
-  return [v.x, v.y, v.z].map((x) => Math.min(1, Math.max(0, x * 0.92))); // чуть темнее: верх бугра освещён ярче страницы
+  const g = biomeTintUniforms('ground').rows;
+  return [0, 1, 2].map((i) => Math.min(1, Math.max(0, (g[b * 3 + i].x * c[0] + g[b * 3 + i].y * c[1] + g[b * 3 + i].z * c[2] + g[b * 3 + i].w) * 0.9))); // чуть темнее: верх бугра освещён ярче страницы
 }
 
 export function buildTile(id, recipe, world, at, assets, biome) {
@@ -186,7 +183,7 @@ export function buildTile(id, recipe, world, at, assets, biome) {
   root.add(b);
   const material = assets.materials.paper;
   // цвет земли плитки (её углы): в него — бугры рельефа (kcal/worlds/terrain.js)
-  const gc = b.geometry.getAttribute('color'), tint = groundAsProp(gc ? [gc.getX(0), gc.getY(0), gc.getZ(0)] : [0.5, 0.49, 0.25], biome);
+  const gc = b.geometry.getAttribute('color'), tint = groundColor(gc ? [gc.getX(0), gc.getY(0), gc.getZ(0)] : [0.5, 0.49, 0.25], biome);
   // раньше встают большие (delay ближе к 1), сверху в сложенном виде — мелкие (layer больше)
   const pieces = recipe.pieces.map((p, i) => ({ ...p, name: p.name || p.s + '_' + i }));
   const order = pieces.slice().sort((a, b2) => b2.h - a.h);

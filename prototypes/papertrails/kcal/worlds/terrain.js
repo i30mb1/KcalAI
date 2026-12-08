@@ -1,8 +1,8 @@
 // KcalAI: рельеф мира дня — бугры земли, как папье-маше: сетка-подушка цвета земли плитки, края плавно сходят в
-// землю (kcal/worlds/ogorod.js bumpHeight — форма; вещи на бугре стоят на его высоте). С inner — вал-кольцо вокруг
+// землю (kcal/worlds/kit.js bumpHeight — форма; вещи на бугре стоят на его высоте). С inner — вал-кольцо вокруг
 // пруда: вода остаётся внизу, в низине. Бугор не складывается: встаёт с плиткой, как лежачие печати.
 import * as THREE from 'three';
-import { bumpHeight } from './ogorod.js';
+import { bumpHeight } from './kit.js';
 
 const RINGS = 14, SEG = 40;
 
@@ -19,7 +19,7 @@ export function buildBump(piece, material, layerY, tint) {
   const put = (ex, ez) => {
     const x = ex * c + ez * s, z = -ex * s + ez * c; // эллипс в своих осях -> плитка
     pos.push(x, bumpHeight(B, x, z) + 0.002, z);
-    uv.push(ox + x * 2.6, oy + z * 2.6); uv1.push(-1, -1);
+    uv.push(ox + x * 2.6, oy + z * 2.6); uv1.push(-2, -1); // -2: без печати и без перекраски зоны (src/world/world.js)
     col.push(tint[0], tint[1], tint[2], 1);
   };
   // кольца от inner (или от вершины) до края
