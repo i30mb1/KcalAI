@@ -217,6 +217,51 @@ class AdminRoutesTest {
         assertEquals("Молоко 3,2%", json("/admin/api/products").jsonArray.single().jsonObject["shortName"]!!.jsonPrimitive.content)
     }
 
+    /**
+     * Голос пришёл без клетчатки и порции, разработчик вписал их и опубликовал. Новых голосов нет —
+     * карточка предлагает опубликованное, а не старые голоса: иначе вписанное пропадает из формы,
+     * и следующее «Обновить» стирает его.
+     */
+    @Test
+    fun `карточка опубликованного без новых голосов предлагает опубликованное`() = app {
+        db.insertContribution(Contribution(MILK, "Протеиновый напиток", Nutriments(60, 1200, 0, 250), null, createdAt = 1), receivedAt = 1)
+        postJson(
+            "/admin/api/gtin/$MILK/publish",
+            """{"name":"Протеиновый напиток","shortName":"Протеин","kcal100":60,"prot100":1200,"fat100":0,"carb100":250,"fiber100":150,"servingG":250}""",
+        )
+
+        val suggestion = json("/admin/api/gtin/$MILK").jsonObject["suggestion"]!!.jsonObject
+
+        assertEquals(150, suggestion["fiber100"]!!.jsonPrimitive.int)
+        assertEquals(250, suggestion["servingG"]!!.jsonPrimitive.int)
+        assertEquals("Протеин", suggestion.str("shortName"))
+    }
+
+    /** Новый голос без клетчатки и порции не стирает их: чего голоса не знают, берётся из опубликованного, а нет его — из справочника. */
+    @Test
+    fun `чего нет в новых голосах — предложено из опубликованного и справочника`() = app {
+        seed(MILK, "Псиллиум", kcal = 42, fiber = 1200, serving = 5)
+        db.upsertProduct(Product(MILK, "Псиллиум", null, Nutriments(42, 290, 10, 730), servingG = null, fiber100 = 8500), now = 1)
+        db.insertContribution(Contribution(MILK, "Псиллиум", Nutriments(42, 290, 10, 730), null, createdAt = 2), receivedAt = 2)
+
+        val suggestion = json("/admin/api/gtin/$MILK").jsonObject["suggestion"]!!.jsonObject
+
+        assertEquals(8500, suggestion["fiber100"]!!.jsonPrimitive.int)
+        assertEquals(5, suggestion["servingG"]!!.jsonPrimitive.int)
+    }
+
+    /** Клетчатка за пределами не выбрасывается молча — публикация отказывает, как с абсурдным КБЖУ. */
+    @Test
+    fun `клетчатка больше 100 г не публикуется`() = app {
+        val response = postJson(
+            "/admin/api/gtin/$MILK/publish",
+            """{"name":"Псиллиум","kcal100":42,"prot100":290,"fat100":10,"carb100":730,"fiber100":15000}""",
+        )
+
+        assertEquals(HttpStatusCode.BadRequest, response.status)
+        assertEquals(HttpStatusCode.NotFound, client.get("/v1/products/$MILK").status)
+    }
+
     @Test
     fun `клетчатка справочника видна в карточке для сверки`() = app {
         seed(MILK, "Псиллиум", kcal = 42, fiber = 1200)
@@ -291,7 +336,7 @@ class AdminRoutesTest {
         assertEquals(HttpStatusCode.NotFound, client.get("/admin/scans/scan-1/..%2F..%2Fkcal-server.db").status)
     }
 
-    private fun seed(gtin: String, name: String, kcal: Int, fiber: Int? = null) {
+    private fun seed(gtin: String, name: String, kcal: Int, fiber: Int? = null, serving: Int? = null) {
         val dir = File(dataDir, "seed").apply { mkdirs() }
         DriverManager.getConnection("jdbc:sqlite:${File(dir, "seed.db").path}").use { c ->
             c.createStatement().use {
@@ -300,7 +345,7 @@ class AdminRoutesTest {
                         "prot100 INTEGER NOT NULL, fat100 INTEGER NOT NULL, carb100 INTEGER NOT NULL, fiber100 INTEGER, serving_g INTEGER, " +
                         "popularity INTEGER NOT NULL DEFAULT 0)"
                 )
-                it.executeUpdate("INSERT INTO product_seed VALUES ('$gtin', '$name', NULL, $kcal, 290, 320, 470, ${fiber ?: "NULL"}, NULL, 0)")
+                it.executeUpdate("INSERT INTO product_seed VALUES ('$gtin', '$name', NULL, $kcal, 290, 320, 470, ${fiber ?: "NULL"}, ${serving ?: "NULL"}, 0)")
             }
         }
     }

@@ -98,7 +98,7 @@ fun Route.adminRoutes(
                             put("decidedAt", it.decidedAt)
                         }
                     } ?: JsonNull)
-                    put("suggestion", suggest(votes, brand = product?.brand ?: seedProduct?.brand)?.toJson() ?: JsonNull)
+                    put("suggestion", suggest(votes, product, seedProduct)?.toJson() ?: JsonNull)
                 }
                 call.respondJson(body)
             }
@@ -112,7 +112,7 @@ fun Route.adminRoutes(
                 val sent = call.parameters["gtin"].orEmpty()
                 val product = call.receiveProduct(sent)
                 if (product == null || !Gtin.isValid(product.gtin) || !product.nutriments.isPlausible()) {
-                    call.respondText("нужны название, КБЖУ в пределах и верный код", status = HttpStatusCode.BadRequest)
+                    call.respondText("нужны название, КБЖУ и клетчатка в пределах и верный код", status = HttpStatusCode.BadRequest)
                     return@local
                 }
                 db.upsertProduct(product, now())
@@ -183,24 +183,29 @@ fun fromThisComputer(call: ApplicationCall): Boolean =
     runCatching { InetAddress.getByName(call.request.local.remoteAddress).isLoopbackAddress }.getOrDefault(false)
 
 /**
- * Что предложить к публикации: медиана голосов после последнего решения (а если их нет — всех),
- * название — последнее присланное. Медиана, а не среднее: один лишний разряд не сдвигает её.
+ * Что предложить к публикации. Новых голосов нет, а товар опубликован — его же: разработчик
+ * мог вписать то, чего голоса не знают (клетчатку, порцию), и форма не должна это терять.
+ * Иначе медиана голосов после последнего решения (а если их нет — всех), название — последнее
+ * присланное. Медиана, а не среднее: один лишний разряд не сдвигает её. Чего голоса не знают,
+ * берётся из опубликованного, а нет его — из справочника.
  */
-private fun suggest(votes: List<Vote>, brand: String?): Product? {
-    val basis = votes.filter { it.pending }.ifEmpty { votes }.map { it.contribution }
+private fun suggest(votes: List<Vote>, product: Product?, seed: Product?): Product? {
+    val pending = votes.filter { it.pending }
+    if (pending.isEmpty() && product != null) return product
+    val basis = pending.ifEmpty { votes }.map { it.contribution }
     if (basis.isEmpty()) return null
     fun median(pick: (Nutriments) -> Int) = basis.map { pick(it.nutriments) }.sorted().let { it[(it.size - 1) / 2] }
-    // Клетчатку присылают не все: медиана тех, кто прислал, а без неё — неизвестна.
+    // Клетчатку присылают не все: медиана тех, кто прислал.
     val fibers = basis.mapNotNull { it.fiber100 }.sorted()
     return Product(
         gtin = basis.last().gtin,
         name = basis.last().name,
-        brand = brand,
+        brand = product?.brand ?: seed?.brand,
         nutriments = Nutriments(median { it.kcal100 }, median { it.prot100 }, median { it.fat100 }, median { it.carb100 }),
-        servingG = basis.lastOrNull { it.servingG != null }?.servingG,
-        fiber100 = fibers.getOrNull((fibers.size - 1) / 2),
-        // Короткое имя — последнее присланное, как и название; не присылали — нет.
-        shortName = basis.lastOrNull { it.shortName != null }?.shortName,
+        servingG = basis.lastOrNull { it.servingG != null }?.servingG ?: product?.servingG ?: seed?.servingG,
+        fiber100 = fibers.getOrNull((fibers.size - 1) / 2) ?: product?.fiber100 ?: seed?.fiber100,
+        // Короткое имя — последнее присланное, как и название.
+        shortName = basis.lastOrNull { it.shortName != null }?.shortName ?: product?.shortName,
     )
 }
 
@@ -213,13 +218,16 @@ private suspend fun ApplicationCall.receiveProduct(gtin: String): Product? {
     } ?: return null
     fun int(key: String) = (body[key] as? JsonPrimitive)?.intOrNull
     fun text(key: String) = (body[key] as? JsonPrimitive)?.contentOrNull?.trim()?.takeIf { it.isNotEmpty() }
+    // Клетчатка вне пределов — ошибка в форме, а не «неизвестна»: молча не выбрасываем.
+    val fiber100 = int("fiber100")
+    if (fiber100 != null && fiber100 !in 0..MAX_FIBER_CG) return null
     return Product(
         gtin = text("gtin") ?: gtin,
         name = text("name") ?: return null,
         brand = text("brand"),
         nutriments = Nutriments(int("kcal100") ?: return null, int("prot100") ?: return null, int("fat100") ?: return null, int("carb100") ?: return null),
         servingG = int("servingG")?.takeIf { it > 0 },
-        fiber100 = int("fiber100")?.takeIf { it in 0..MAX_FIBER_CG },
+        fiber100 = fiber100,
         shortName = text("shortName"),
     )
 }
