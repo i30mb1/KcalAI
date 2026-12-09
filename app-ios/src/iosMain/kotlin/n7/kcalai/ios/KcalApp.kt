@@ -76,8 +76,6 @@ object KcalApp {
         container.notifier.cancelAll()
         // Шаги предлагают на глазах у человека — тот же общий код, что на Android.
         scope.launch { container.mascotRoutines.offerSteps(container.iosSteps.available) }
-        // Про дорожку — тоже на глазах, у того, кто считает шаги. CoreBluetooth есть у любого iPhone.
-        scope.launch { container.mascotRoutines.askTreadmill(available = true) }
     }
 
     /**
@@ -126,7 +124,7 @@ object KcalApp {
                     diary.onNotificationsResult(container.notifier.requestPermission())
                 }
             }
-            // «Считать» Зёрнышку или «шаги»: системный вопрос «Движение и фитнес», ответ — обратно в дневник.
+            // «Считай» Зёрнышку или «шаги»: системный вопрос «Движение и фитнес», ответ — обратно в дневник.
             LaunchedEffect(Unit) {
                 diary.stepsRequests.collect { diary.onStepsResult(container.iosSteps.request()) }
             }

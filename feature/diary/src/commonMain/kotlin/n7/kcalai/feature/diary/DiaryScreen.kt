@@ -151,7 +151,6 @@ fun DiaryRoute(viewModel: DiaryViewModel, labelDebug: Boolean = false) {
                 when (question) {
                     MascotQuestion.NAME -> if (yes) viewModel.onAskName() else viewModel.onAnswerName(null)
                     MascotQuestion.WRITE -> viewModel.onAnswerWrite(yes)
-                    MascotQuestion.TREADMILL -> viewModel.onAnswerTreadmill(yes)
                     MascotQuestion.STEPS -> viewModel.onAnswerSteps(yes)
                     MascotQuestion.REPEAT -> viewModel.onAnswerRepeat(yes)
                     MascotQuestion.WEB -> viewModel.onAnswerWeb(yes)

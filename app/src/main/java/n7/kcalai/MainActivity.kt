@@ -134,12 +134,6 @@ class MainActivity : ComponentActivity() {
             }
         }
         lifecycleScope.launch {
-            // Про дорожку — тоже на глазах, у того, кто считает шаги.
-            repeatOnLifecycle(Lifecycle.State.RESUMED) {
-                container.mascotRoutines.askTreadmill(treadmill.supported)
-            }
-        }
-        lifecycleScope.launch {
             // Тряску ловим, только пока дневник на экране: в кармане она — не игра.
             repeatOnLifecycle(Lifecycle.State.RESUMED) {
                 phoneShakes(this@MainActivity).collect { diary.onPhoneShaken() }
@@ -206,7 +200,7 @@ class MainActivity : ComponentActivity() {
         intent.removeExtra(MascotNotifier.EXTRA_MESSAGE_ID)
     }
 
-    /** «Считать» Зёрнышку или слово «шаги»: спросить «Физическую активность». Нет шагомера — шагов не будет. */
+    /** «Считай» Зёрнышку или слово «шаги»: спросить «Физическую активность». Нет шагомера — шагов не будет. */
     private fun requestSteps() {
         val recorded = container.recordedSteps
         if (recorded.available && !recorded.permitted) askActivity.launch(RecordedSteps.PERMISSION) else diary.onStepsResult(recorded.available)

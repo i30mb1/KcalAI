@@ -1065,13 +1065,12 @@ fun AskBubble(item: FeedItem.Ask, onYes: () -> Unit, onNo: () -> Unit, onHide: (
 
 /**
  * Кнопки «да» и «нет» под вопросом — слова человека в переписке: «Скажу», а не безличное «Сказать».
- * Отвечают на сам вопрос: на «Ходишь по дорожке?» — «Нет дорожки», а не «Не надо».
+ * Отвечают на сам вопрос: на «Считать шаги телефона?» — «Считай», просьбой Зёрнышку.
  */
 internal fun askAnswers(question: MascotQuestion): Pair<String, String> = when (question) {
     MascotQuestion.NAME -> "Скажу" to "Не скажу"
     MascotQuestion.WRITE -> "Пишите" to "Не надо"
-    MascotQuestion.TREADMILL -> "Хожу — подключи" to "Нет дорожки"
-    MascotQuestion.STEPS -> "Считать" to "Не надо"
+    MascotQuestion.STEPS -> "Считай" to "Не надо"
     MascotQuestion.REPEAT -> "Как вчера" to "Нет"
     MascotQuestion.WEB -> "Расскажи" to "Не сейчас"
     MascotQuestion.NEIGHBORS -> "Включить" to "Не сейчас"

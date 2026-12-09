@@ -979,7 +979,7 @@ class MascotBrainTest {
 
     @Test
     fun `вопрос без ответа корзинкой не скрывается`() = runTest {
-        val id = asked(MascotQuestion.TREADMILL)
+        val id = asked(MascotQuestion.STEPS)
 
         brain().hide(id, now)
 
@@ -1019,7 +1019,7 @@ class MascotBrainTest {
     }
 
     @Test
-    fun `на «Не надо» про шаги Зёрнышко отвечает сразу и на «Считать» — после ответа телефона`() = runTest {
+    fun `на «Не надо» про шаги Зёрнышко отвечает сразу и на «Считай» — после ответа телефона`() = runTest {
         asked(MascotQuestion.STEPS)
         val brain = brain()
         brain.answerSteps(yes = false, now)
@@ -1030,69 +1030,37 @@ class MascotBrainTest {
     }
 
     /**
-     * Про дорожку Зёрнышко спрашивает само один раз — вопросом в ленте, в свою очередь. Кто считает шаги, тому
-     * и дорожка интересна: спрашивают на следующий день после того, как шаги пошли.
+     * Лента спрашивает только про шаги телефона. Дорожку человек подключает сам — в окошке шагов: вопрос о ней
+     * в ленте открывал поиск Bluetooth у того, кто хотел просто считать шаги.
      */
     @Test
-    fun `про беговую дорожку спрашивают один раз`() = runTest {
-        started()
-        stepsOn(now - 1.days)
-
-        val asked = brain().askTreadmill(at(now))
-
-        assertEquals(MascotQuestion.TREADMILL.topic, asked?.topic)
-        assertEquals(Mascot.GRAIN, asked?.mascot)
-        assertNull(brain().askTreadmill(at(now + 3.days)))
+    fun `о беговой дорожке лента не спрашивает — её подключают в окошке шагов`() {
+        assertEquals(emptyList(), MascotQuestion.entries.filter { "дорожк" in it.text.lowercase() })
     }
 
-    @Test
-    fun `про дорожку не спрашивают пока шаги не считаются и в день когда их включили`() = runTest {
-        started()
-        assertNull(brain().askTreadmill(at(now)))
-
-        stepsOn(now - 1.minutes)
-        assertNull(brain().askTreadmill(at(now)))
-        assertEquals(MascotQuestion.TREADMILL, brain().askTreadmill(at(now + 1.days))?.question)
-    }
-
-    /** И про дорожку, и про шаги пора спросить в одну секунду: говорят всё равно по одному. */
+    /** И про шаги, и про компьютер пора спросить в одну секунду: говорят всё равно по одному. */
     @Test
     fun `два вопроса разом не задаются — второй ждёт ответа на первый`() = runTest {
         started()
-        stepsOn(now - 1.days)
         val brain = brain()
 
-        val treadmill = async { brain.askTreadmill(at(now)) }
+        val web = async { brain.offerWeb(used = { false }, clock = at(now)) }
         val steps = async { brain.offerSteps(used = { false }, clock = at(now)) }
         advanceUntilIdle()
 
-        assertEquals(listOf(MascotQuestion.TREADMILL), mascots.messages.value.mapNotNull { it.question })
+        assertEquals(listOf(MascotQuestion.WEB), mascots.messages.value.mapNotNull { it.question })
         assertFalse(steps.isCompleted)
 
-        brain.answerTreadmill(false, now + 1.minutes)
+        brain.answerWeb(yes = false, address = null, now = now + 1.minutes)
         advanceUntilIdle()
 
         assertEquals(MascotQuestion.STEPS, steps.await()?.question)
-        assertEquals(MascotQuestion.TREADMILL, treadmill.await()?.question)
-    }
-
-    /** Повторный тап по «Подключить» не открывает выбор дорожки второй раз. */
-    @Test
-    fun `на отвеченный вопрос про дорожку второй ответ не принимается`() = runTest {
-        asked(MascotQuestion.TREADMILL)
-        val brain = brain()
-
-        assertTrue(brain.answerTreadmill(yes = true, now))
-        assertFalse(brain.answerTreadmill(yes = false, now + 1.minutes))
-        assertEquals(Choice.YES, mascots.messages.value.single().choice)
+        assertEquals(MascotQuestion.WEB, web.await()?.question)
     }
 
     @Test
-    fun `на «Не надо» про дорожку Зёрнышко отвечает сразу и на «Подключить» — после выбора`() = runTest {
-        asked(MascotQuestion.TREADMILL)
+    fun `выбор дорожки в окошке шагов Зёрнышко подтверждает`() = runTest {
         val brain = brain()
-        brain.answerTreadmill(yes = false, now)
-        assertEquals(Topic.TREADMILL_NO.name, mascots.messages.value.last().topic)
 
         assertEquals(Topic.TREADMILL_YES.name, brain.treadmillResult(chosen = "Umay-TM-F2AF", now = now)?.topic)
         assertEquals(Topic.TREADMILL_FAILED.name, brain.treadmillResult(chosen = null, now = now)?.topic)
@@ -1251,21 +1219,6 @@ class MascotBrainTest {
     /** Человек уже ведёт дневник: вчера была запись, и знакомство позади. */
     private suspend fun started() {
         eat("Гречка", now - 1.days)
-    }
-
-    /** Телефон дал читать шаги — Зёрнышко это сказало. */
-    private suspend fun stepsOn(at: Instant) {
-        mascots.insert(
-            MascotMessageEntity(
-                mascot = Mascot.GRAIN,
-                topic = Topic.STEPS_YES.name,
-                text = "Считаю шаги!",
-                lineIds = "",
-                delivery = Delivery.FEED,
-                dateEpochDay = at.toLocalDateTime(zone).date.toEpochDays(),
-                createdAt = at.toEpochMilliseconds(),
-            )
-        )
     }
 
     /** Вопрос, заданный минуту назад и ждущий ответа. */

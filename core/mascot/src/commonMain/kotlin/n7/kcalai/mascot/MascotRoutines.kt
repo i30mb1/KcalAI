@@ -133,17 +133,6 @@ class MascotRoutines(
     }
 
     /**
-     * Спросить про беговую дорожку — у того, кто считает шаги, на следующий день, см. [MascotBrain.askTreadmill].
-     * Зовётся, пока дневник на экране: вопрос задаётся на глазах.
-     *
-     * @param available телефон умеет подключать дорожки
-     */
-    suspend fun askTreadmill(available: Boolean) {
-        if (!available) return
-        guarded("не удалось спросить про дорожку") { brain.askTreadmill(clock) }
-    }
-
-    /**
      * Предложить считать шаги телефона — всем, у кого есть шагомер ([available]), пока телефон их не отдаёт,
      * см. [MascotBrain.offerSteps]. Зовётся, пока дневник на экране: вопрос задаётся на глазах.
      */

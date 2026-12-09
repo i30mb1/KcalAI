@@ -8,7 +8,7 @@ import kotlin.test.assertEquals
 class AskAnswersTest {
 
     @Test
-    fun `на «ходишь по дорожке» отвечают «хожу» или «нет дорожки» — а не отказом от подключения`() {
-        assertEquals("Хожу — подключи" to "Нет дорожки", askAnswers(MascotQuestion.TREADMILL))
+    fun `на «считать шаги телефона» отвечают «считай» — просьбой Зёрнышку а не безличным действием`() {
+        assertEquals("Считай" to "Не надо", askAnswers(MascotQuestion.STEPS))
     }
 }

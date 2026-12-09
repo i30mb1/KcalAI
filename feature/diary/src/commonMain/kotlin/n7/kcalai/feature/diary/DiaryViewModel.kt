@@ -2534,7 +2534,7 @@ class DiaryViewModel(
     }
 
     /**
-     * Просьбы подключить беговую дорожку: на «Подключить» Зёрнышку и на слово «дорожка». Выбирает её
+     * Просьбы подключить беговую дорожку: «+ дорожка» в шите шагов и слово «дорожка». Выбирает её
      * телефон — системным окном, — поэтому событием, как разрешение на уведомления. Ответ — [onTreadmillResult].
      */
     private val treadmillAsks = Channel<Unit>(Channel.BUFFERED)
@@ -2553,13 +2553,6 @@ class DiaryViewModel(
     private fun askTreadmill() {
         treadmillBefore = treadmill?.chosen?.value
         treadmillAsks.trySend(Unit)
-    }
-
-    /** «Подключить» или «Не надо» про дорожку; повторный тап ничего не запускает. */
-    fun onAnswerTreadmill(yes: Boolean) {
-        viewModelScope.launch {
-            if (brain.answerTreadmill(yes, clock.now()) && yes) askTreadmill()
-        }
     }
 
     /**
@@ -2581,7 +2574,7 @@ class DiaryViewModel(
         viewModelScope.launch { brain.answerTreadmillForgot(name, clock.now()) }
     }
 
-    /** Просьбы дать читать шагомер телефона: на «Считать» Зёрнышку и на слово «шаги». Ответ — [onStepsResult]. */
+    /** Просьбы дать читать шагомер телефона: на «Считай» Зёрнышку и на слово «шаги». Ответ — [onStepsResult]. */
     private val stepsAsks = Channel<Unit>(Channel.BUFFERED)
     val stepsRequests: Flow<Unit> = stepsAsks.receiveAsFlow()
 
@@ -2608,7 +2601,7 @@ class DiaryViewModel(
         }
     }
 
-    /** «Считать» или «Не надо» про шаги телефона; повторный тап ничего не запускает. */
+    /** «Считай» или «Не надо» про шаги телефона; повторный тап ничего не запускает. */
     fun onAnswerSteps(yes: Boolean) {
         viewModelScope.launch {
             if (brain.answerSteps(yes, clock.now()) && yes) stepsAsks.send(Unit)

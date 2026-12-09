@@ -249,28 +249,6 @@ class MascotBrain(
         return true
     }
 
-    /**
-     * Спросить про беговую дорожку — один раз за всю жизнь, в свою очередь, см. [inTurn], и только у того,
-     * кто считает шаги, — не раньше следующего дня. Дальше подключение — по слову «дорожка» и в окошке шагов.
-     *
-     * @return заданный вопрос; `null` — уже спрашивали, шаги не считаются или включены сегодня
-     */
-    suspend fun askTreadmill(clock: Clock = Clock.System): MascotMessageEntity? {
-        // Кто считает шаги, тому и дорожка интересна. Не в тот же день: шаги только что включили, хватит на сегодня.
-        val stepsOn = dao.lastSaid(Topic.STEPS_YES.name) ?: return null
-        val today = clock.now().toLocalDateTime(zone).date.toEpochDays()
-        if (Instant.fromEpochMilliseconds(stepsOn).toLocalDateTime(zone).date.toEpochDays() >= today) return null
-        return askOnce(MascotQuestion.TREADMILL, clock)
-    }
-
-    /** Задать вопрос один раз за всю жизнь — в свою очередь, как новости. */
-    private suspend fun askOnce(question: MascotQuestion, clock: Clock): MascotMessageEntity? {
-        if (dao.lastSaid(question.topic) != null) return null
-        return inTurn(clock) {
-            if (dao.lastSaid(question.topic) != null) null else insertQuestion(question, clock.now())
-        }
-    }
-
     /** Вопрос — в ленту, сообщением своего персонажа. */
     private suspend fun insertQuestion(
         question: MascotQuestion,
@@ -337,20 +315,7 @@ class MascotBrain(
     }
 
     /**
-     * «Подключить» или «Не надо» на вопрос про дорожку. Ответ ложится в вопрос и второй раз не
-     * принимается. На «Не надо» Зёрнышко отвечает сразу, на «Подключить» — когда телефон выберет
-     * дорожку, см. [treadmillResult].
-     *
-     * @return принят ли ответ
-     */
-    suspend fun answerTreadmill(yes: Boolean, now: Instant): Boolean {
-        if (dao.answer(MascotQuestion.TREADMILL.topic, if (yes) Choice.YES else Choice.NO) == 0) return false
-        if (!yes) answer(Topic.TREADMILL_NO, Mascot.GRAIN, now)
-        return true
-    }
-
-    /**
-     * Телефон выбрал дорожку — или нет. Выбранную называют по имени: подключили не ту, из зала, — видно сразу.
+     * Телефон выбрал дорожку — в окошке шагов или по слову «дорожка» — или нет. Выбранную называют по имени: подключили не ту, из зала, — видно сразу.
      *
      * @param chosen имя выбранной дорожки; `null` — не выбрали или нет Bluetooth
      * @param before какая дорожка была выбрана до этого: другая — значит, дорожку сменили
@@ -397,7 +362,7 @@ class MascotBrain(
         return offerMonthly(MascotQuestion.STEPS, used, clock)
     }
 
-    /** «Считать» или «Не надо» про шаги телефона; второй ответ не принимается. На «Считать» отвечают после телефона. */
+    /** «Считай» или «Не надо» про шаги телефона; второй ответ не принимается. На «Считай» отвечают после телефона. */
     suspend fun answerSteps(yes: Boolean, now: Instant): Boolean {
         if (dao.answer(MascotQuestion.STEPS.topic, if (yes) Choice.YES else Choice.NO) == 0) return false
         if (!yes) answer(Topic.STEPS_NO, Mascot.GRAIN, now)

@@ -58,7 +58,6 @@ class VoicesTest {
         put(Topic.WALK_DONE, setOf(GRAIN))
         put(Topic.WALK_GOAL, setOf(GRAIN))
         put(Topic.TREADMILL_YES, setOf(GRAIN))
-        put(Topic.TREADMILL_NO, setOf(GRAIN))
         put(Topic.TREADMILL_FAILED, setOf(GRAIN))
         put(Topic.TREADMILL_CHANGED, setOf(GRAIN))
         put(Topic.TREADMILL_FORGOT, setOf(GRAIN))
