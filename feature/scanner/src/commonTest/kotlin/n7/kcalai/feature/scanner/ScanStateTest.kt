@@ -136,6 +136,32 @@ class ScanStateTest {
         assertEquals(listOf("белки", "жиры", "углеводы"), state.missing)
     }
 
+    /** Клетчатка с пачки уходит в продукт вместе с КБЖУ — и в общую базу под его кодом. */
+    @Test
+    fun `вписанная клетчатка уходит в продукт`() {
+        val state = filled()
+
+        state.input(state.fiber, "4,5")
+
+        assertEquals(450, state.nutriments?.fiber100)
+        assertTrue("Кл: 4,5 (руками)" in state.outcome(saved = true), state.outcome(saved = true))
+    }
+
+    /** На многих пачках клетчатки нет вовсе: пустое поле — «неизвестно», а не ноль, и сохранить не мешает. */
+    @Test
+    fun `пустая клетчатка — неизвестна и сохранить не мешает`() {
+        val state = filled()
+
+        assertNull(state.nutriments?.fiber100)
+        assertTrue(state.canSave)
+        assertEquals(5, state.filledFields)
+    }
+
+    @Test
+    fun `вписанная клетчатка — уже работа`() {
+        assertTrue(ScanState(GTIN).apply { input(fiber, "3") }.hasDraft)
+    }
+
     /** Ноль, вписанный руками, — это ответ: у масла белков действительно нет. */
     @Test
     fun `вписанный руками ноль — заполненное поле`() {

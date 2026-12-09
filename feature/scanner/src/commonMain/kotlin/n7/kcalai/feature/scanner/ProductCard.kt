@@ -59,6 +59,7 @@ import androidx.compose.ui.unit.sp
 import n7.kcalai.model.FoodCandidate
 import n7.kcalai.model.Nutriments
 import n7.kcalai.ui.CapsLabel
+import n7.kcalai.ui.SproutIcon
 import n7.kcalai.ui.ChipNumbers
 import n7.kcalai.ui.KcalChip
 import n7.kcalai.ui.KcalShapes
@@ -120,6 +121,7 @@ internal fun ProductCard(
             if (typing == null || typing === state.barcode) BarcodeLine(state)
             Spacer(Modifier.height(12.dp))
             FieldCards(state)
+            if (typing == null || typing === state.fiber) FiberLine(state)
             if (typing == null || typing === state.name) {
                 state.match?.let { MatchChoice(it, onPick = { state.askPick(it) }) }
             }
@@ -341,6 +343,47 @@ private fun BarcodeLine(state: ScanState) {
             imeAction = ImeAction.Done,
             modifier = Modifier.weight(1f),
         )
+    }
+}
+
+/**
+ * Клетчатка — строкой под числами, как штрихкод под названием: необязательна, на многих
+ * пачках её нет. Пустая — «неизвестно», а не ноль.
+ */
+@Composable
+private fun FiberLine(state: ScanState) {
+    val colors = KcalTheme.colors
+    val keyboard = LocalSoftwareKeyboardController.current
+    val typing = state.typing === state.fiber
+
+    Row(
+        modifier = Modifier
+            .padding(top = 8.dp)
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(8.dp))
+            .clickable {
+                state.startTyping(state.fiber)
+                keyboard?.show()
+            }
+            .padding(vertical = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        SproutIcon(colors.fiber.fill, size = 12.dp)
+        Spacer(Modifier.size(5.dp))
+        CapsLabel("клетчатка", color = colors.fiber.text)
+        Spacer(Modifier.size(8.dp))
+        FieldInput(
+            state = state,
+            field = state.fiber,
+            style = KcalTheme.type.number.copy(fontSize = 13.sp, color = colors.text),
+            cursor = colors.fiber.fill,
+            placeholder = if (typing) "" else "необязательно — нажмите, чтобы вписать",
+            placeholderStyle = KcalTheme.type.time.copy(color = colors.text3),
+            imeAction = ImeAction.Done,
+            // Пустое — подсказка во всю строку; вписанное — по ширине числа, и «г» встаёт за ним.
+            modifier = if (state.fiber.filled || typing) Modifier.width(IntrinsicSize.Min) else Modifier.weight(1f),
+        )
+        if (state.fiber.filled) Text(" г", style = KcalTheme.type.time, color = colors.text3)
     }
 }
 

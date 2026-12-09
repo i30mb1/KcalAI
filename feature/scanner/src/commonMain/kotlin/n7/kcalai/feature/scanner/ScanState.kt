@@ -118,6 +118,13 @@ internal class ScanState(
     val carb = ScanField()
 
     /**
+     * Клетчатка — необязательная: на многих пачках её строки нет. Пустое поле — «неизвестно»,
+     * а не ноль; камера её не читает, вписывает человек. Поэтому её нет ни в [numberFields],
+     * ни в [missing]: просьбы вписать и «дальше» её не ждут.
+     */
+    val fiber = ScanField()
+
+    /**
      * Код, с промаха которого пришли, считается введённым человеком: он его
      * отсканировал сам, и подменять его случайно пойманным в кадре чужим кодом
      * с соседней пачки нельзя.
@@ -270,7 +277,7 @@ internal class ScanState(
     fun numberKind(field: ScanField): NumberKind? = when (field) {
         kcal -> NumberKind.KCAL
         barcode -> NumberKind.CODE
-        prot, fat, carb -> NumberKind.GRAMS
+        prot, fat, carb, fiber -> NumberKind.GRAMS
         else -> null
     }
 
@@ -482,6 +489,7 @@ internal class ScanState(
                 prot100 = parseCentigrams(prot.text) ?: 0,
                 fat100 = parseCentigrams(fat.text) ?: 0,
                 carb100 = parseCentigrams(carb.text) ?: 0,
+                fiber100 = parseCentigrams(fiber.text),
             )
         }
 
@@ -545,7 +553,7 @@ internal class ScanState(
      * не прочла. Пока всё это есть, закрытие сначала спрашивает.
      */
     val hasDraft: Boolean
-        get() = listOf(kcal, prot, fat, carb).any { it.filled } ||
+        get() = listOf(kcal, prot, fat, carb, fiber).any { it.filled } ||
             (name.filled && name.text != initialName) ||
             (barcode.filled && barcode.text != initialBarcode)
 
@@ -575,6 +583,7 @@ internal class ScanState(
         line("Б", prot)
         line("Ж", fat)
         line("У", carb)
+        line("Кл", fiber)
         line("код", barcode)
     }
 
@@ -630,7 +639,7 @@ private val ScanStateSaver: Saver<ScanState, Any> = listSaver(
         listOf(
             state.name.text, state.kcal.text, state.prot.text,
             state.fat.text, state.carb.text, state.barcode.text,
-            state.initialName.orEmpty(),
+            state.initialName.orEmpty(), state.fiber.text,
         )
     },
     restore = { saved ->
@@ -645,6 +654,7 @@ private val ScanStateSaver: Saver<ScanState, Any> = listSaver(
             prot.type(saved[2])
             fat.type(saved[3])
             carb.type(saved[4])
+            fiber.type(saved.getOrNull(7).orEmpty())
         }
     },
 )
