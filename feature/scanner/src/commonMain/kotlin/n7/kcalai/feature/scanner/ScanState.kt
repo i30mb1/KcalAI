@@ -365,14 +365,33 @@ internal class ScanState(
      * можно только целиком, тапом, — и тогда сохраняется не новый продукт, а запись
      * справочного. Пока таблица не дочитана: числа с самой пачки вернее любых похожих.
      * Ответ про прежнее название не показывается — он уже не о той пачке.
+     *
+     * У пачки с кодом похожего нет вовсе: её дописывают до конца, и в базе появятся её код и числа.
+     * Похожий увёл бы одним касанием, и они пропали бы.
      */
     val match: FoodCandidate?
-        get() = matched?.takeIf { (query, _) -> query == nameQuery && missing.isNotEmpty() }?.second
+        get() = matched?.takeIf { (query, _) -> gtin == null && query == nameQuery && missing.isNotEmpty() }?.second
+
+    /**
+     * Похожий, который просят взять, — ждёт подтверждения: он заменит карточку, и без вопроса
+     * она пропадала бы непонятно куда. `null` — ничего не спрашивают.
+     */
+    var confirming by mutableStateOf<FoodCandidate?>(null)
+        private set
+
+    fun askPick(candidate: FoodCandidate) {
+        confirming = candidate
+    }
+
+    fun cancelPick() {
+        confirming = null
+    }
 
     /** Взятый вместо заведения похожий — свой исход съёмки, см. [outcome]. */
     private var picked by mutableStateOf<FoodCandidate?>(null)
 
     fun onPicked(candidate: FoodCandidate) {
+        confirming = null
         picked = candidate
     }
 

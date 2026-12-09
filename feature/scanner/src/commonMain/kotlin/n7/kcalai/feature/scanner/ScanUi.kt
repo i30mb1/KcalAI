@@ -44,6 +44,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import n7.kcalai.model.FoodCandidate
 import n7.kcalai.ui.CapsLabel
 import n7.kcalai.ui.KcalShapes
 import n7.kcalai.ui.KcalTheme
@@ -204,6 +205,39 @@ fun DiscardDraftDialog(onDiscard: () -> Unit, onKeep: () -> Unit) {
         dismissButton = {
             TextButton(onClick = onKeep) {
                 Text("Остаться", style = KcalTheme.type.input, color = colors.text)
+            }
+        },
+        containerColor = colors.bg,
+        titleContentColor = colors.text,
+        textContentColor = colors.text2,
+    )
+}
+
+/**
+ * Взять похожий из справочника вместо карточки — с вопросом: карточка закроется, а записан будет
+ * он, со своими цифрами. Без вопроса она пропадала от одного касания, и было не понять, что вышло.
+ */
+@Composable
+fun PickMatchDialog(candidate: FoodCandidate, onPick: () -> Unit, onKeep: () -> Unit) {
+    val colors = KcalTheme.colors
+
+    AlertDialog(
+        onDismissRequest = onKeep,
+        title = { Text("Записать «${candidate.displayName}»?", style = KcalTheme.type.title) },
+        text = {
+            Text(
+                "Вместо карточки — продукт из справочника, ${candidate.nutriments.kcal100} ккал на 100 г.",
+                style = KcalTheme.type.body,
+            )
+        },
+        confirmButton = {
+            TextButton(onClick = onPick) {
+                Text("Записать", style = KcalTheme.type.input, color = colors.text)
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onKeep) {
+                Text("Дописать свой", style = KcalTheme.type.input, color = colors.text2)
             }
         },
         containerColor = colors.bg,

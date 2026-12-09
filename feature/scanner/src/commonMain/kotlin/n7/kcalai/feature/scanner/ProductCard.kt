@@ -87,7 +87,7 @@ internal fun ProductCard(
     state: ScanState,
     hint: String?,
     onSave: (Nutriments) -> Unit,
-    /** Тап по похожему из справочника — взять его вместо того, чтобы заводить продукт. */
+    /** Похожий из справочника взят — подтверждён, см. [ScanState.confirming]: он вместо нового продукта. */
     onPickMatch: (FoodCandidate) -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -121,7 +121,7 @@ internal fun ProductCard(
             Spacer(Modifier.height(12.dp))
             FieldCards(state)
             if (typing == null || typing === state.name) {
-                state.match?.let { MatchChoice(it, onPick = { onPickMatch(it) }) }
+                state.match?.let { MatchChoice(it, onPick = { state.askPick(it) }) }
             }
 
             // Ошибка прячет кнопку, замечание — нет. Расходящиеся цифры бывают
@@ -147,6 +147,10 @@ internal fun ProductCard(
             )
         }
 
+    }
+
+    state.confirming?.let { candidate ->
+        PickMatchDialog(candidate, onPick = { onPickMatch(candidate) }, onKeep = state::cancelPick)
     }
 }
 

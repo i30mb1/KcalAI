@@ -726,9 +726,36 @@ class ScanStateTest {
         assertNull(ScanState(GTIN).nameQuery)
     }
 
+    /**
+     * У пачки есть код — её дописывают до конца: так в базе появятся её код и числа. Похожий из
+     * справочника увёл бы одним касанием, и код с цифрами пропали бы.
+     */
+    @Test
+    fun `с кодом похожий не предлагается — пачку дописывают до конца`() {
+        val state = ScanState(GTIN).apply { name.type("Творог 5%") }
+
+        state.onMatch("Творог 5%", curdReference)
+
+        assertNull(state.match)
+    }
+
+    /** Взять похожий — заменить им карточку: сначала спрашивают, иначе она пропадает непонятно куда. */
+    @Test
+    fun `похожий берётся только после подтверждения`() {
+        val state = ScanState(null).apply { name.type("Творог 5%") }
+        state.onMatch("Творог 5%", curdReference)
+
+        state.askPick(curdReference)
+        assertSame(curdReference, state.confirming)
+
+        state.cancelPick()
+        assertNull(state.confirming)
+        assertSame(curdReference, state.match, "передумал — карточка и подсказка на месте")
+    }
+
     @Test
     fun `похожий продукт предлагается пока таблица не дочитана`() {
-        val state = ScanState(GTIN).apply { name.type("Творог 5%") }
+        val state = ScanState(null).apply { name.type("Творог 5%") }
 
         state.onMatch("Творог 5%", curdReference)
         assertSame(curdReference, state.match)
@@ -741,7 +768,7 @@ class ScanStateTest {
     /** Название сменилось — ответ про прежнее уже не о той пачке. */
     @Test
     fun `ответ про прежнее название не предлагается`() {
-        val state = ScanState(GTIN).apply { name.type("Творог 5%") }
+        val state = ScanState(null).apply { name.type("Творог 5%") }
         state.onMatch("Творог 5%", curdReference)
 
         state.name.type("Кефир 1%")
@@ -751,7 +778,7 @@ class ScanStateTest {
 
     @Test
     fun `справочник ничего не нашёл — и предлагать нечего`() {
-        val state = ScanState(GTIN).apply { name.type("Творог 5%") }
+        val state = ScanState(null).apply { name.type("Творог 5%") }
         state.onMatch("Творог 5%", curdReference)
 
         state.onMatch("Творог 5%", null)
