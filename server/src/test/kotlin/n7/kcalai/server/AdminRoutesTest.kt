@@ -31,10 +31,13 @@ class AdminRoutesTest {
     private val db = Db.inMemory()
     private val dataDir = File(System.getProperty("java.io.tmpdir"), "kcal-test-${System.nanoTime()}").apply { mkdirs() }
 
-    private fun app(local: Boolean = true, block: suspend ApplicationTestBuilder.() -> Unit) = testApplication {
-        application { kcalServer(db, dataDir, isLocal = { local }) }
+    private fun app(local: Boolean = true, seedBuild: SeedBuildJob? = null, block: suspend ApplicationTestBuilder.() -> Unit) = testApplication {
+        application { kcalServer(db, dataDir, isLocal = { local }, seedBuild = seedBuild) }
         block()
     }
+
+    /** Сборка справочника, которая идёт сразу, в том же потоке. */
+    private fun seedBuild(result: () -> String) = SeedBuildJob(SeedBuilder(result), launch = { it() })
 
     private fun contribute(name: String, kcal: Int, prot: Int = 290, fat: Int = 320, carb: Int = 470, gtin: String = MILK, at: Long = 1) =
         db.insertContribution(Contribution(gtin, name, Nutriments(kcal, prot, fat, carb), servingG = 250, createdAt = at), receivedAt = at)
@@ -311,6 +314,54 @@ class AdminRoutesTest {
         assertEquals(HttpStatusCode.OK, postJson("/admin/api/products/$MILK/delete").status)
 
         assertEquals(HttpStatusCode.NotFound, client.get("/v1/products/$MILK").status)
+    }
+
+    @Test
+    fun `опубликованное после сборки справочника ждёт кнопки`() = app(seedBuild = seedBuild { "" }) {
+        db.upsertProduct(Product(MILK, "Молоко", null, Nutriments(59, 290, 320, 470), null), now = 1)
+
+        val seed = json("/admin/api/seed").jsonObject
+
+        assertEquals("idle", seed.str("phase"))
+        assertEquals(1, seed["pending"]!!.jsonPrimitive.int)
+    }
+
+    @Test
+    fun `кнопка собирает справочник и показывает итог сборки`() = app(seedBuild = seedBuild { "войдёт в релиз" }) {
+        db.upsertProduct(Product(MILK, "Молоко", null, Nutriments(59, 290, 320, 470), null), now = 1)
+
+        assertEquals(HttpStatusCode.Accepted, postJson("/admin/api/seed/build").status)
+
+        val seed = json("/admin/api/seed").jsonObject
+        assertEquals("done", seed.str("phase"))
+        assertEquals("войдёт в релиз", seed.str("message"))
+        assertEquals(0, seed["pending"]!!.jsonPrimitive.int)
+    }
+
+    @Test
+    fun `сбой сборки виден в панели а опубликованное всё ещё ждёт`() = app(seedBuild = seedBuild { error("build_seed.py упал") }) {
+        db.upsertProduct(Product(MILK, "Молоко", null, Nutriments(59, 290, 320, 470), null), now = 1)
+
+        postJson("/admin/api/seed/build")
+
+        val seed = json("/admin/api/seed").jsonObject
+        assertEquals("failed", seed.str("phase"))
+        assertTrue(seed.str("message").contains("build_seed.py упал"))
+        assertEquals(1, seed["pending"]!!.jsonPrimitive.int)
+    }
+
+    @Test
+    fun `вторая сборка не запускается пока идёт первая`() = app(seedBuild = SeedBuildJob(SeedBuilder { "" }, launch = {})) {
+        assertEquals(HttpStatusCode.Accepted, postJson("/admin/api/seed/build").status)
+
+        assertEquals(HttpStatusCode.Conflict, postJson("/admin/api/seed/build").status)
+        assertEquals("running", json("/admin/api/seed").jsonObject.str("phase"))
+    }
+
+    @Test
+    fun `без репозитория рядом кнопки справочника нет`() = app {
+        assertEquals("false", json("/admin/api/seed").jsonObject["available"].toString())
+        assertEquals(HttpStatusCode.NotFound, postJson("/admin/api/seed/build").status)
     }
 
     @Test

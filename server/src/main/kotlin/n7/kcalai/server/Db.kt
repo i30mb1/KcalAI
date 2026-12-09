@@ -208,6 +208,14 @@ class Db(path: String) : AutoCloseable {
             stmt.executeQuery().use { rows -> buildList { while (rows.next()) add(rows.toProduct()) } }
         }
 
+    /** Сколько товаров опубликовано или поправлено позже [since]. */
+    @Synchronized
+    fun productsUpdatedAfter(since: Long): Int =
+        connection.prepareStatement("SELECT count(*) FROM product WHERE updated_at > ?").use { stmt ->
+            stmt.setLong(1, since)
+            stmt.executeQuery().use { rows -> rows.next(); rows.getInt(1) }
+        }
+
     @Synchronized
     fun deleteProduct(gtin: String) {
         connection.prepareStatement("DELETE FROM product WHERE gtin = ?").use { stmt ->

@@ -20,6 +20,11 @@
   header { display: flex; gap: 4px; padding: 12px 16px; border-bottom: 1px solid var(--line); background: var(--panel); position: sticky; top: 0; z-index: 1; }
   header button { border: 0; background: none; color: var(--muted); font: inherit; padding: 6px 12px; border-radius: 8px; cursor: pointer; }
   header button.on { background: var(--chip); color: var(--text); font-weight: 600; }
+  .seed { margin-left: auto; display: flex; gap: 12px; align-items: center; justify-content: flex-end; min-width: 0; }
+  .seed .status { font-size: 12px; text-align: right; max-width: 560px; white-space: pre-line; }
+  .seed[hidden] { display: none; }
+  header .seed button { border: 1px solid var(--line); color: var(--text); white-space: nowrap; }
+  header .seed button:disabled { cursor: default; color: var(--muted); }
   main { padding: 16px; }
   .split { display: grid; grid-template-columns: minmax(240px, 340px) 1fr; gap: 16px; align-items: start; }
   @media (max-width: 760px) { .split { grid-template-columns: 1fr; } }
@@ -64,6 +69,10 @@
   <button data-tab="queue" class="on">Очередь <span id="n-queue"></span></button>
   <button data-tab="products">Опубликовано <span id="n-products"></span></button>
   <button data-tab="scans">Съёмки <span id="n-scans"></span></button>
+  <div class="seed" id="seed" hidden>
+    <span class="status" id="seed-status"></span>
+    <button id="seed-build" title="Положить опубликованное в справочник: телефоны найдут его без сети, релиз выйдет с ним">В справочник <span id="n-seed"></span></button>
+  </div>
 </header>
 <main id="main"></main>
 
@@ -88,11 +97,35 @@ const api = async (path, body) => {
 
 let tab = 'queue', selected = null, cache = { queue: [], products: [], scans: [] };
 
-document.querySelectorAll('header button').forEach(b => b.onclick = () => {
+document.querySelectorAll('header button[data-tab]').forEach(b => b.onclick = () => {
   tab = b.dataset.tab; selected = null;
-  document.querySelectorAll('header button').forEach(x => x.classList.toggle('on', x === b));
+  document.querySelectorAll('header button[data-tab]').forEach(x => x.classList.toggle('on', x === b));
   render();
 });
+
+// Справочник: опубликованное, которого в нём ещё нет, ждёт кнопки. Сборка идёт минуту-другую в фоне.
+let seedPoll = null;
+async function refreshSeed() {
+  const s = await api('/seed');
+  $('#seed').hidden = !s.available;
+  const running = s.phase === 'running';
+  $('#seed-build').disabled = running;
+  $('#n-seed').textContent = s.pending || '';
+  $('#seed-status').innerHTML =
+    running ? 'Собираю справочник — пара минут…'
+    : s.phase === 'failed' ? `<span class="warn">Справочник не собрался: ${esc(s.message)}</span>`
+    : s.phase === 'done' && s.pending === 0 ? esc(s.message)
+    : s.pending ? `${s.pending} ${goods(s.pending)} ещё не в справочнике — телефоны находят их только по сети`
+    : '';
+  $('#seed-status').title = s.message ?? '';
+  clearTimeout(seedPoll);
+  if (running) seedPoll = setTimeout(() => refreshSeed().catch(() => {}), 2000);
+}
+const goods = n => n % 10 === 1 && n % 100 !== 11 ? 'товар' : [2, 3, 4].includes(n % 10) && ![12, 13, 14].includes(n % 100) ? 'товара' : 'товаров';
+$('#seed-build').onclick = async () => {
+  try { await api('/seed/build', {}); } catch (e) { /* уже идёт — просто покажем ход */ }
+  refreshSeed();
+};
 
 async function refreshCounts() {
   const [queue, products, scans] = await Promise.all([api('/queue'), api('/products'), api('/scans')]);
@@ -100,6 +133,7 @@ async function refreshCounts() {
   $('#n-queue').textContent = queue.length || '';
   $('#n-products').textContent = products.length || '';
   $('#n-scans').textContent = scans.length || '';
+  refreshSeed().catch(() => {});
 }
 
 async function render() {

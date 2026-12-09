@@ -8,7 +8,7 @@ import org.sqlite.SQLiteConfig
  * Товар из справочника, который раздаётся телефонам, — для сверки с голосами в панели.
  * Файл подменяет `build_seed.py --install`, поэтому соединение не держится открытым.
  */
-class SeedLookup(private val file: File) {
+class SeedLookup(val file: File) {
 
     fun find(gtin: String): Product? {
         if (!file.isFile) return null

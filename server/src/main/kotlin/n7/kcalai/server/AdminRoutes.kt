@@ -38,6 +38,7 @@ fun Route.adminRoutes(
     scansDir: File,
     isLocal: (ApplicationCall) -> Boolean,
     now: () -> Long = System::currentTimeMillis,
+    seedBuild: SeedBuildJob? = null,
 ) {
     suspend fun RoutingContext.local(block: suspend RoutingContext.() -> Unit) {
         if (isLocal(call)) block() else call.respond(HttpStatusCode.Forbidden)
@@ -140,6 +141,32 @@ fun Route.adminRoutes(
             local {
                 db.deleteProduct(call.parameters["gtin"].orEmpty())
                 call.respond(HttpStatusCode.OK)
+            }
+        }
+
+        // Справочник — то, что телефон находит без сети. Опубликованное попадает в него сборкой:
+        // в этот запуск — с начала последней удачной сборки, иначе — по времени файла на сервере.
+        get("/seed") {
+            local {
+                val state = seedBuild?.state
+                val builtFrom = seedBuild?.builtFrom ?: seed.file.takeIf { it.isFile }?.lastModified() ?: 0
+                call.respondJson(buildJsonObject {
+                    put("available", seedBuild != null)
+                    put("phase", (state?.phase ?: SeedBuildJob.Phase.IDLE).name.lowercase())
+                    put("message", state?.message)
+                    put("finishedAt", state?.finishedAt)
+                    put("pending", db.productsUpdatedAfter(builtFrom))
+                })
+            }
+        }
+
+        post("/seed/build") {
+            local {
+                when {
+                    seedBuild == null -> call.respond(HttpStatusCode.NotFound)
+                    seedBuild.start() -> call.respond(HttpStatusCode.Accepted)
+                    else -> call.respond(HttpStatusCode.Conflict)
+                }
             }
         }
 
