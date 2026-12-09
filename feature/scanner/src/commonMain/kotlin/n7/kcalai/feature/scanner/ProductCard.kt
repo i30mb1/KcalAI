@@ -121,7 +121,7 @@ internal fun ProductCard(
             if (typing == null || typing === state.barcode) BarcodeLine(state)
             Spacer(Modifier.height(12.dp))
             FieldCards(state)
-            if (typing == null || typing === state.fiber) FiberLine(state)
+            if (typing == null || typing === state.fiber) FiberTile(state)
             if (typing == null || typing === state.name) {
                 state.match?.let { MatchChoice(it, onPick = { state.askPick(it) }) }
             }
@@ -347,43 +347,58 @@ private fun BarcodeLine(state: ScanState) {
 }
 
 /**
- * Клетчатка — строкой под числами, как штрихкод под названием: необязательна, на многих
- * пачках её нет. Пустая — «неизвестно», а не ноль.
+ * Клетчатка — плиткой под числами, как у них и у названия: голая строка читалась подписью,
+ * и вписать в неё никому не приходило в голову. Необязательна — на многих пачках её нет;
+ * пустая — «неизвестно», а не ноль.
  */
 @Composable
-private fun FiberLine(state: ScanState) {
+private fun FiberTile(state: ScanState) {
     val colors = KcalTheme.colors
     val keyboard = LocalSoftwareKeyboardController.current
-    val typing = state.typing === state.fiber
+    val field = state.fiber
+    val typing = state.typing === field
+    val tint = colors.fiber
+    val shape = RoundedCornerShape(KcalShapes.tile)
+    val background by animateColorAsState(
+        when {
+            typing -> colors.surface
+            field.filled -> tint.tile
+            else -> colors.chip
+        },
+        tween(FILL_MS),
+    )
 
     Row(
         modifier = Modifier
-            .padding(top = 8.dp)
+            .padding(top = 6.dp)
             .fillMaxWidth()
-            .clip(RoundedCornerShape(8.dp))
+            .clip(shape)
+            .background(background)
+            .then(if (typing) Modifier.border(2.dp, tint.fill, shape) else Modifier)
             .clickable {
-                state.startTyping(state.fiber)
+                state.startTyping(field)
                 keyboard?.show()
             }
-            .padding(vertical = 4.dp),
+            .padding(horizontal = 12.dp, vertical = 9.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        SproutIcon(colors.fiber.fill, size = 12.dp)
-        Spacer(Modifier.size(5.dp))
-        CapsLabel("клетчатка", color = colors.fiber.text)
-        Spacer(Modifier.size(8.dp))
+        SproutIcon(tint.fill, size = 12.dp)
+        Spacer(Modifier.size(6.dp))
+        Text("КЛЕТЧАТКА", style = KcalTheme.type.capsTile, color = tint.text, maxLines = 1)
+        Spacer(Modifier.size(12.dp))
+        val style = KcalTheme.type.number.copy(fontSize = 17.sp)
         FieldInput(
             state = state,
-            field = state.fiber,
-            style = KcalTheme.type.number.copy(fontSize = 13.sp, color = colors.text),
-            cursor = colors.fiber.fill,
-            placeholder = if (typing) "" else "необязательно — нажмите, чтобы вписать",
-            placeholderStyle = KcalTheme.type.time.copy(color = colors.text3),
+            field = field,
+            style = style.copy(color = colors.text),
+            cursor = tint.fill,
+            placeholder = if (typing) "" else "если есть на пачке",
+            placeholderStyle = KcalTheme.type.chip.copy(color = colors.text3),
             imeAction = ImeAction.Done,
-            // Пустое — подсказка во всю строку; вписанное — по ширине числа, и «г» встаёт за ним.
-            modifier = if (state.fiber.filled || typing) Modifier.width(IntrinsicSize.Min) else Modifier.weight(1f),
+            // Пустое — подсказка до края плитки; вписанное — по ширине числа, и «г» встаёт за ним.
+            modifier = if (field.filled || typing) Modifier.width(IntrinsicSize.Min) else Modifier.weight(1f),
         )
-        if (state.fiber.filled) Text(" г", style = KcalTheme.type.time, color = colors.text3)
+        if (field.filled) Text(" г", style = KcalTheme.type.time, color = colors.text3)
     }
 }
 
