@@ -1912,9 +1912,13 @@ class DiaryViewModel(
         }
     }
 
-    /** Корзинка у «Удалил…»: реплика уходит из переписки. */
-    fun onHideDeleted(item: FeedItem.Deleted) {
-        sessionReplies.value = sessionReplies.value.filterNot { (it.item as? FeedItem.Deleted)?.id == item.id }
+    /**
+     * Корзинка у реплики сессии — «Удалил…», «Отправлено на сервер», отвеченное предложение отправить:
+     * реплика уходит из переписки. Предложение без ответа ждёт его, как вопрос персонажа, и не убирается.
+     */
+    fun onHideReply(item: FeedItem) {
+        if (item is FeedItem.Outbox && !item.done && !item.declined) return
+        sessionReplies.value = sessionReplies.value.filterNot { it.item.key == item.key }
     }
 
     /**

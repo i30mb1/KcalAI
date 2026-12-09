@@ -969,8 +969,8 @@ fun WeightBubble(item: FeedItem.WeightLogged) {
 
 /** Ответ на действие — «Отправлено: 2 сессии». */
 @Composable
-fun ReplyBubble(item: FeedItem.Reply) {
-    IncomingBubble(item) {
+fun ReplyBubble(item: FeedItem.Reply, onHide: (() -> Unit)? = null) {
+    IncomingBubble(item, onHide = onHide) {
         BubbleText(item.text, time = item.time)
     }
 }
@@ -1229,12 +1229,14 @@ private fun AnswerChip(text: String, chosen: Boolean?, primary: Boolean, onClick
  * Яйцо предлагает отправить новые продукты в общую базу.
  *
  * Без согласия в сборке для людей ничего не уходит. Ответ пузырёк не убирает: обе
- * кнопки гаснут, выбранная отмечена — после «Отправить» под ним встаёт итог.
+ * кнопки гаснут, выбранная отмечена — после «Отправить» под ним встаёт итог. Убирает его корзинка,
+ * и только отвеченный.
  */
 @Composable
-fun OutboxBubble(item: FeedItem.Outbox, onSend: () -> Unit, onDecline: () -> Unit) {
+fun OutboxBubble(item: FeedItem.Outbox, onSend: () -> Unit, onDecline: () -> Unit, onHide: (() -> Unit)? = null) {
     val answered = item.sending || item.done || item.declined
-    IncomingBubble(item) {
+    // Корзинка встаёт после ответа — место под неё держится заранее, текст не переносится заново.
+    IncomingBubble(item, onHide = onHide, hideLater = true) {
         BubbleText(outboxOffer(item.count))
         Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             AnswerChip(

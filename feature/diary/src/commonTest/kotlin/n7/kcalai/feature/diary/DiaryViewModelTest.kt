@@ -138,6 +138,54 @@ class DiaryViewModelTest {
         assertEquals(1, outbox.sends, "второй тап второй раз не отправляет")
     }
 
+    /** Отправили — предложение и «Отправлено на сервер» уже просто переписка: корзинка убирает обоих. */
+    @Test
+    fun `отправленное предложение и ответ про отправку убирает корзинка`() = runTest(dispatcher) {
+        val outbox = FakeOutbox(OutboxCount(scans = 2, products = 1), serverUp = true)
+        val vm = harness.viewModel(dispatcher, outbox).also { backgroundScope.launch { it.state.collect {} } }
+        vm.onResume()
+        advanceUntilIdle()
+        vm.onSendOutbox()
+        advanceUntilIdle()
+
+        vm.onHideReply(vm.state.value.feed.filterIsInstance<FeedItem.Outbox>().single())
+        vm.onHideReply(vm.state.value.feed.filterIsInstance<FeedItem.Reply>().single())
+        advanceUntilIdle()
+
+        assertTrue(vm.state.value.feed.none { it is FeedItem.Outbox || it is FeedItem.Reply })
+    }
+
+    /** «Не сейчас» — тоже ответ: отклонённое предложение корзинка убирает, а снова его не предложат. */
+    @Test
+    fun `отклонённое предложение убирает корзинка`() = runTest(dispatcher) {
+        val outbox = FakeOutbox(OutboxCount(scans = 0, products = 2), serverUp = true)
+        val vm = harness.viewModel(dispatcher, outbox).also { backgroundScope.launch { it.state.collect {} } }
+        vm.onResume()
+        advanceUntilIdle()
+        vm.onDeclineOutbox()
+        advanceUntilIdle()
+
+        vm.onHideReply(vm.state.value.feed.filterIsInstance<FeedItem.Outbox>().single())
+        vm.onResume()
+        advanceUntilIdle()
+
+        assertTrue(vm.state.value.feed.none { it is FeedItem.Outbox })
+    }
+
+    /** Предложение без ответа ждёт его — как вопрос персонажа: убрать его можно только ответом. */
+    @Test
+    fun `предложение без ответа корзинкой не убирается`() = runTest(dispatcher) {
+        val outbox = FakeOutbox(OutboxCount(scans = 0, products = 2), serverUp = true)
+        val vm = harness.viewModel(dispatcher, outbox).also { backgroundScope.launch { it.state.collect {} } }
+        vm.onResume()
+        advanceUntilIdle()
+
+        vm.onHideReply(vm.state.value.feed.filterIsInstance<FeedItem.Outbox>().single())
+        advanceUntilIdle()
+
+        assertTrue(vm.state.value.feed.any { it is FeedItem.Outbox })
+    }
+
     /**
      * Предложение говорит Яйцо: поделиться тем, что человек знает о продуктах.
      * В очереди и новые продукты, и поправки к уже известным — «нет в базе» было бы неправдой.
@@ -363,7 +411,7 @@ class DiaryViewModelTest {
         vm.onDeleteEntry(entry)
         advanceUntilIdle()
 
-        vm.onHideDeleted(vm.state.value.feed.filterIsInstance<FeedItem.Deleted>().single())
+        vm.onHideReply(vm.state.value.feed.filterIsInstance<FeedItem.Deleted>().single())
         advanceUntilIdle()
 
         assertTrue(vm.state.value.feed.none { it is FeedItem.Deleted })
