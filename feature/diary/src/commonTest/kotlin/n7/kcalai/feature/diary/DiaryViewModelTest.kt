@@ -19,6 +19,7 @@ import kotlin.test.assertIs
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlin.time.Duration.Companion.minutes
+import kotlin.time.Instant
 import n7.kcalai.feature.scanner.ScanStep
 import n7.kcalai.model.ProductOrigin
 import n7.kcalai.repositories.FoodDbSource
@@ -89,6 +90,94 @@ class DiaryViewModelTest {
 
     // --- Очередь отправки --------------------------------------------------------------
 
+    /** Вечер: предложение отправить приходит только в это время. */
+    private fun evening() {
+        harness.clock.instant = Instant.parse("2026-10-31T19:30:00Z")
+    }
+
+    /**
+     * Предложение отправить — не после каждого продукта: раз в день и вечером, когда за день
+     * накопилось. Днём человек записывает еду, и Яйцо с сервером ему мешает.
+     */
+    @Test
+    fun `днём предложение отправить молчит и приходит вечером`() = runTest(dispatcher) {
+        val outbox = FakeOutbox(OutboxCount(scans = 0, products = 1), serverUp = true)
+        val vm = harness.viewModel(dispatcher, outbox).also { backgroundScope.launch { it.state.collect {} } }
+        vm.onResume()
+        advanceUntilIdle()
+        assertTrue(vm.state.value.feed.none { it is FeedItem.Outbox }, "утром — рано")
+
+        evening()
+        vm.onResume()
+        advanceUntilIdle()
+
+        assertTrue(vm.state.value.feed.any { it is FeedItem.Outbox })
+    }
+
+    /** Ответили — до завтра Яйцо про отправку молчит, сколько бы новых продуктов ни завели. */
+    @Test
+    fun `после ответа новое предложение отправить — только завтра`() = runTest(dispatcher) {
+        evening()
+        val outbox = FakeOutbox(OutboxCount(scans = 0, products = 1), serverUp = true)
+        val vm = harness.viewModel(dispatcher, outbox).also { backgroundScope.launch { it.state.collect {} } }
+        vm.onResume()
+        advanceUntilIdle()
+        vm.onSendOutbox()
+        advanceUntilIdle()
+
+        outbox.count = OutboxCount(scans = 0, products = 1)
+        harness.clock.instant += 60.minutes
+        vm.onResume()
+        advanceUntilIdle()
+        assertTrue(vm.state.value.feed.filterIsInstance<FeedItem.Outbox>().all { it.done }, "сегодня уже спрашивали")
+
+        harness.clock.instant += (24 * 60).minutes
+        vm.onResume()
+        advanceUntilIdle()
+        assertTrue(vm.state.value.feed.filterIsInstance<FeedItem.Outbox>().any { !it.done })
+    }
+
+    /** «отправить» в строке — предложение сразу, хоть утром и хоть второй раз за день: так его и проверяют. */
+    @Test
+    fun `«отправить» показывает предложение сразу — и днём`() = runTest(dispatcher) {
+        val outbox = FakeOutbox(OutboxCount(scans = 0, products = 1), serverUp = true)
+        val vm = harness.viewModel(dispatcher, outbox).also { backgroundScope.launch { it.state.collect {} } }
+        vm.onResume()
+        advanceUntilIdle()
+
+        vm.onInputChange("отправить")
+        advanceUntilIdle()
+        assertEquals(ComposerRow.Send, vm.state.value.composer)
+        vm.onCommand(ComposerRow.Send)
+        advanceUntilIdle()
+
+        assertTrue(vm.state.value.feed.any { it is FeedItem.Outbox })
+        assertEquals("", vm.state.value.input)
+    }
+
+    @Test
+    fun `«отправить» когда всё ушло — так и отвечают`() = runTest(dispatcher) {
+        val outbox = FakeOutbox(OutboxCount(scans = 0, products = 0), serverUp = true)
+        val vm = harness.viewModel(dispatcher, outbox).also { backgroundScope.launch { it.state.collect {} } }
+        vm.onResume()
+        advanceUntilIdle()
+
+        vm.onInputChange("отправить")
+        vm.onSubmit()
+        advanceUntilIdle()
+
+        assertEquals("Отправлять нечего — всё уже на сервере", vm.state.value.feed.filterIsInstance<FeedItem.Reply>().single().text)
+    }
+
+    @Test
+    fun `без сервера слово «отправить» не команда`() = runTest(dispatcher) {
+        val vm = harness.viewModel(dispatcher).also { backgroundScope.launch { it.state.collect {} } }
+        vm.onInputChange("отправить")
+        advanceUntilIdle()
+
+        assertFalse(vm.state.value.composer is ComposerRow.Send)
+    }
+
     /**
      * «Не отправлено на сервер… Отправить» — предложение, которое обязано
      * сработать. Пока сервер не отвечает, кнопка кончилась бы «сервер не ответил»,
@@ -96,6 +185,7 @@ class DiaryViewModelTest {
      */
     @Test
     fun `пузырёк про отправку молчит пока сервер не отвечает`() = runTest(dispatcher) {
+        evening()
         val outbox = FakeOutbox(OutboxCount(scans = 2, products = 1), serverUp = false)
         val vm = harness.viewModel(dispatcher, outbox).also { backgroundScope.launch { it.state.collect {} } }
         vm.onResume()
@@ -106,6 +196,7 @@ class DiaryViewModelTest {
 
     @Test
     fun `пузырёк про отправку появляется когда сервер отвечает`() = runTest(dispatcher) {
+        evening()
         val outbox = FakeOutbox(OutboxCount(scans = 2, products = 1), serverUp = false)
         val vm = harness.viewModel(dispatcher, outbox).also { backgroundScope.launch { it.state.collect {} } }
         advanceUntilIdle()
@@ -121,6 +212,7 @@ class DiaryViewModelTest {
     /** Лента — переписка: пузырёк с «Отправить» не пропадает, кнопка гаснет, ответ встаёт под ним. */
     @Test
     fun `после «Отправить» пузырёк остаётся с погасшей кнопкой а ответ — под ним`() = runTest(dispatcher) {
+        evening()
         val outbox = FakeOutbox(OutboxCount(scans = 2, products = 1), serverUp = true)
         val vm = harness.viewModel(dispatcher, outbox).also { backgroundScope.launch { it.state.collect {} } }
         vm.onResume()
@@ -141,6 +233,7 @@ class DiaryViewModelTest {
     /** Отправили — предложение и «Отправлено на сервер» уже просто переписка: корзинка убирает обоих. */
     @Test
     fun `отправленное предложение и ответ про отправку убирает корзинка`() = runTest(dispatcher) {
+        evening()
         val outbox = FakeOutbox(OutboxCount(scans = 2, products = 1), serverUp = true)
         val vm = harness.viewModel(dispatcher, outbox).also { backgroundScope.launch { it.state.collect {} } }
         vm.onResume()
@@ -158,6 +251,7 @@ class DiaryViewModelTest {
     /** «Не сейчас» — тоже ответ: отклонённое предложение корзинка убирает, а снова его не предложат. */
     @Test
     fun `отклонённое предложение убирает корзинка`() = runTest(dispatcher) {
+        evening()
         val outbox = FakeOutbox(OutboxCount(scans = 0, products = 2), serverUp = true)
         val vm = harness.viewModel(dispatcher, outbox).also { backgroundScope.launch { it.state.collect {} } }
         vm.onResume()
@@ -175,6 +269,7 @@ class DiaryViewModelTest {
     /** Предложение без ответа ждёт его — как вопрос персонажа: убрать его можно только ответом. */
     @Test
     fun `предложение без ответа корзинкой не убирается`() = runTest(dispatcher) {
+        evening()
         val outbox = FakeOutbox(OutboxCount(scans = 0, products = 2), serverUp = true)
         val vm = harness.viewModel(dispatcher, outbox).also { backgroundScope.launch { it.state.collect {} } }
         vm.onResume()
@@ -192,6 +287,7 @@ class DiaryViewModelTest {
      */
     @Test
     fun `Яйцо предлагает поделиться знаниями о продуктах`() = runTest(dispatcher) {
+        evening()
         val outbox = FakeOutbox(OutboxCount(scans = 0, products = 2), serverUp = true)
         val vm = harness.viewModel(dispatcher, outbox).also { backgroundScope.launch { it.state.collect {} } }
         vm.onResume()
@@ -208,6 +304,7 @@ class DiaryViewModelTest {
     /** «Не сейчас» — тоже ответ: пузырёк остаётся с отмеченным выбором, ничего не уходит. */
     @Test
     fun `«Не сейчас» оставляет предложение в ленте отмеченным и ничего не шлёт`() = runTest(dispatcher) {
+        evening()
         val outbox = FakeOutbox(OutboxCount(scans = 0, products = 2), serverUp = true)
         val vm = harness.viewModel(dispatcher, outbox).also { backgroundScope.launch { it.state.collect {} } }
         vm.onResume()
@@ -226,6 +323,7 @@ class DiaryViewModelTest {
     /** Отказ держится: те же продукты второй раз не предлагаются, новый — повод спросить снова. */
     @Test
     fun `отклонённое не предлагается снова пока не появится новый продукт`() = runTest(dispatcher) {
+        evening()
         val outbox = FakeOutbox(OutboxCount(scans = 0, products = 2), serverUp = true)
         outbox.declined = OutboxCount(scans = 0, products = 2)
         val vm = harness.viewModel(dispatcher, outbox).also { backgroundScope.launch { it.state.collect {} } }
@@ -255,6 +353,7 @@ class DiaryViewModelTest {
                 createdAt = harness.clock.now().toEpochMilliseconds(),
             )
         )
+        evening()
         val outbox = FakeOutbox(OutboxCount(scans = 0, products = 2), serverUp = true)
         val vm = harness.viewModel(dispatcher, outbox).also { backgroundScope.launch { it.state.collect {} } }
         vm.onResume()
@@ -266,6 +365,7 @@ class DiaryViewModelTest {
     /** В сборке для людей фоновой отправки нет: обещать «отправлю сам» нельзя. */
     @Test
     fun `без фоновой отправки молчащий сервер — повод спросить ещё раз — не обещание`() = runTest(dispatcher) {
+        evening()
         val outbox = FakeOutbox(OutboxCount(scans = 0, products = 1), serverUp = true, retriesInBackground = false)
         val vm = harness.viewModel(dispatcher, outbox).also { backgroundScope.launch { it.state.collect {} } }
         vm.onResume()

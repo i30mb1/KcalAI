@@ -91,13 +91,15 @@ fun emptyHomes(places: Map<Mascot, MascotPlace>): Set<Mascot> =
 /** Чей макрос у первой подсказки. Адрес страницы — Зёрнышка: оно его и называет. У веса и пустого ряда хозяина нет. */
 fun chipOwner(row: ComposerRow): Mascot? {
     if (row is ComposerRow.Page || row is ComposerRow.Steps || row is ComposerRow.Treadmill) return Mascot.GRAIN
+    // Отправка в общую базу — Яйца: он и предлагает поделиться продуктами.
+    if (row is ComposerRow.Send) return Mascot.EGG
     val nutriments = when (row) {
         is ComposerRow.Results -> row.items.firstOrNull()?.candidate?.nutriments
         is ComposerRow.Several -> row.items.firstOrNull()?.candidate?.nutriments
         is ComposerRow.Scanned -> row.item.candidate?.nutriments
         is ComposerRow.Chosen -> row.item.candidate?.nutriments
         is ComposerRow.Predictions -> row.items.firstOrNull()?.nutriments
-        is ComposerRow.Weight, ComposerRow.Page, ComposerRow.Steps, is ComposerRow.Treadmill, ComposerRow.None -> null
+        is ComposerRow.Weight, ComposerRow.Page, ComposerRow.Steps, is ComposerRow.Treadmill, ComposerRow.Send, ComposerRow.None -> null
     }
     return nutriments?.let { dominantMacro(it).mascot }
 }

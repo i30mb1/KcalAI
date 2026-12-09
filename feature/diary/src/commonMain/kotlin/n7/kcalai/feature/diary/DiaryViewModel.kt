@@ -238,6 +238,9 @@ sealed interface ComposerRow {
 
     /** «дорожка»: чипс Зёрнышка, тап — выбор дорожки. @param change дорожка уже выбрана — сменить */
     data class Treadmill(val change: Boolean) : ComposerRow
+
+    /** «отправить»: чипс Яйца, тап — предложение отправить на сервер сейчас, а не вечером. */
+    data object Send : ComposerRow
 }
 
 /** В ряду набранная еда — то, что запишется: ею и можно поделиться. «Обычно в это время» — ещё не набранное. */
@@ -971,7 +974,8 @@ class DiaryViewModel(
                     // И по просьбе об адресе страницы: «компьютер» — не еда.
                     if (text.isBlank() || parseWeight(text) != null || text.continuesScan() || text.continuesChosen() ||
                         text.none(Char::isLetter) || (assist.value.ready && isQuestion(text)) ||
-                        (peers != null && asksForPage(text)) || asksForTreadmill(text) || asksForSteps(text)
+                        (peers != null && asksForPage(text)) || asksForTreadmill(text) || asksForSteps(text) ||
+                        (outbox != null && asksForSend(text))
                     ) {
                         null
                     } else {
@@ -1155,6 +1159,7 @@ class DiaryViewModel(
         peers != null && asksForPage(typed.input) -> ComposerRow.Page
         treadmill != null && asksForTreadmill(typed.input) -> ComposerRow.Treadmill(change = treadmill.chosen.value != null)
         asksForSteps(typed.input) -> ComposerRow.Steps
+        outbox != null && asksForSend(typed.input) -> ComposerRow.Send
         typed.suggestions.isNotEmpty() && typed.several -> ComposerRow.Several(typed.suggestions)
         typed.suggestions.isNotEmpty() -> ComposerRow.Results(typed.suggestions)
         typed.input.isBlank() && models.predictions.isNotEmpty() ->
@@ -1495,7 +1500,7 @@ class DiaryViewModel(
                 BarcodeLookup.Miss ->
                     if (stillWaiting) overlay.value = Overlay.Scan(ScanStep.NewProduct(gtin))
                 // Известное название встаёт в карточку сразу: его не надо ни снимать,
-                // ни вписывать, а справочник по нему предложит похожий.
+                // ни вписывать. Похожего из справочника у пачки с кодом нет: её дописывают до конца.
                 is BarcodeLookup.NameOnly ->
                     if (stillWaiting) overlay.value = Overlay.Scan(ScanStep.NewProduct(gtin, name = lookup.name))
                 is BarcodeLookup.Found -> {
@@ -1991,6 +1996,10 @@ class DiaryViewModel(
                 onPickSteps()
                 true
             }
+            outbox != null && asksForSend(text) -> {
+                onPickSend()
+                true
+            }
             assist.value.ready && isQuestion(text) -> {
                 askDiary(text)
                 true
@@ -2075,6 +2084,9 @@ class DiaryViewModel(
      * сообщение в ленте уместно, лишь когда по нему можно что-то сделать: с молчащим
      * сервером «Отправить» кончалось бы «сервер не ответил», а отправку при появлении
      * сети воркеры и так делают сами.
+     *
+     * И не после каждого продукта: раз в день и вечером, с [OUTBOX_EVENING_HOUR], когда за день
+     * накопилось. Ответили сегодня — до завтра тишина. Сразу — только по слову, см. [onPickSend].
      */
     private fun refreshOutbox() {
         val source = outbox ?: return
@@ -2083,7 +2095,8 @@ class DiaryViewModel(
             delay(OUTBOX_SETTLE_MS)
             val shown = try {
                 val count = source.pending()
-                count.takeUnless { it.isEmpty || !it.exceeds(source.declined()) || !source.reachable() }
+                val due = hourNow() >= OUTBOX_EVENING_HOUR && source.answeredOn() != dayNow()
+                count.takeUnless { !due || it.isEmpty || !it.exceeds(source.declined()) || !source.reachable() }
             } catch (cancellation: CancellationException) {
                 throw cancellation
             } catch (error: Exception) {
@@ -2096,6 +2109,36 @@ class DiaryViewModel(
             outboxItem.value = shown?.let { FeedItem.Outbox(it, sending = false, id = outboxItem.value?.id ?: nextReplyId()) }
         }
     }
+
+    /**
+     * «отправить» в строке — предложение сразу: хоть утром, хоть второй раз за день и после «Не сейчас».
+     * Так его проверяют и так отправляют, не дожидаясь вечера. Слать нечего или сервер молчит — так и отвечают.
+     */
+    fun onPickSend() {
+        val source = outbox ?: return
+        input.value = ""
+        answer.value = null
+        if (outboxSending || outboxItem.value != null) return
+        outboxRefresh?.cancel()
+        outboxRefresh = viewModelScope.launch {
+            val (count, reachable) = try {
+                source.pending() to source.reachable()
+            } catch (cancellation: CancellationException) {
+                throw cancellation
+            } catch (error: Exception) {
+                Log.e(TAG, "очередь отправки не посчиталась", error)
+                OutboxCount(scans = 0, products = 0) to false
+            }
+            when {
+                count.isEmpty && reachable -> reply("Отправлять нечего — всё уже на сервере")
+                !reachable -> reply("Сервер сейчас не отвечает — попробуй позже")
+                else -> outboxItem.value = FeedItem.Outbox(count, sending = false, id = nextReplyId())
+            }
+        }
+    }
+
+    /** Сегодня по часам — не открытый день: ответ на предложение помнится по настоящей дате. */
+    private fun dayNow(): Long = clock.todayIn(zone).toEpochDays()
 
     /** Последний пересчёт очереди: новый отменяет прошлый, ждущий ответа сервера. */
     private var outboxRefresh: Job? = null
@@ -2114,6 +2157,7 @@ class DiaryViewModel(
         val current = outboxItem.value ?: return
         if (outboxSending) return
         outboxSending = true
+        rememberOutboxAnswer(source)
         val sending = current.copy(sending = true)
         outboxItem.value = null
         sessionReplies.value += DayReply(today, sending)
@@ -2156,6 +2200,7 @@ class DiaryViewModel(
         if (outboxSending) return
         outboxItem.value = null
         sessionReplies.value += DayReply(today, current.copy(declined = true))
+        rememberOutboxAnswer(source)
         viewModelScope.launch {
             try {
                 source.decline(current.count)
@@ -2163,6 +2208,20 @@ class DiaryViewModel(
                 throw cancellation
             } catch (error: Exception) {
                 Log.e(TAG, "отказ от отправки не запомнился", error)
+            }
+        }
+    }
+
+    /** Ответили — до завтра Яйцо про отправку молчит. */
+    private fun rememberOutboxAnswer(source: DiaryOutbox) {
+        val day = dayNow()
+        viewModelScope.launch {
+            try {
+                source.answered(day)
+            } catch (cancellation: CancellationException) {
+                throw cancellation
+            } catch (error: Exception) {
+                Log.e(TAG, "день ответа про отправку не запомнился", error)
             }
         }
     }
@@ -2287,6 +2346,7 @@ class DiaryViewModel(
             ComposerRow.Page -> onPickPage()
             ComposerRow.Steps -> onPickSteps()
             is ComposerRow.Treadmill -> onPickTreadmill()
+            ComposerRow.Send -> onPickSend()
             else -> Unit
         }
     }
@@ -2758,6 +2818,9 @@ class DiaryViewModel(
     private companion object {
         const val SEARCH_DEBOUNCE_MS = 250L
         const val OUTBOX_SETTLE_MS = 3_000L
+
+        /** С этого часа Яйцо предлагает отправить накопленное за день. */
+        const val OUTBOX_EVENING_HOUR = 19
         const val TAG = "DiaryViewModel"
 
         /** Модель промолчала или упала — ответ всё равно должен быть, иначе многоточие висит вечно. */

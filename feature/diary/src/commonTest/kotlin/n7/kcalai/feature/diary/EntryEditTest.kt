@@ -158,9 +158,10 @@ class EntryEditTest {
         assertEquals(8000, open.fiber100)
     }
 
-    /** Поправил продукт — Яйцо сразу предлагает поделиться: правка ждёт в очереди. */
+    /** Поправил продукт вечером — Яйцо предлагает поделиться: правка ждёт в очереди. Днём — ждёт вечера. */
     @Test
-    fun `после правки продукта Яйцо предлагает поделиться`() = runTest(dispatcher) {
+    fun `вечером после правки продукта Яйцо предлагает поделиться`() = runTest(dispatcher) {
+        harness.clock.instant = kotlin.time.Instant.parse("2026-10-31T19:30:00Z")
         val outbox = FakeOutbox(OutboxCount(scans = 0, products = 0), serverUp = true)
         val vm = harness.viewModel(dispatcher, outbox).also { backgroundScope.launch { it.state.collect {} } }
         advanceUntilIdle()

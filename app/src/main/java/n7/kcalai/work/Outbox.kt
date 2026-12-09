@@ -7,7 +7,7 @@ import n7.kcalai.feature.diary.OutboxMemory
 import n7.kcalai.feature.diary.ScanQueue
 import n7.kcalai.remote.UploadOutcome
 
-/** «Не сейчас» помнится в SharedPreferences. Что с ним делать — решает общий `ServerOutbox`. */
+/** «Не сейчас» и день ответа помнятся в SharedPreferences. Что с ним делать — решает общий `ServerOutbox`. */
 class PrefsOutboxMemory(context: Context) : OutboxMemory {
 
     private val prefs = context.getSharedPreferences("outbox", Context.MODE_PRIVATE)
@@ -29,7 +29,15 @@ class PrefsOutboxMemory(context: Context) : OutboxMemory {
         editor.apply()
     }
 
+    override suspend fun answeredOn(): Long? =
+        if (prefs.contains(ANSWERED_DAY)) prefs.getLong(ANSWERED_DAY, 0) else null
+
+    override suspend fun rememberAnswered(day: Long) {
+        prefs.edit().putLong(ANSWERED_DAY, day).apply()
+    }
+
     private companion object {
+        const val ANSWERED_DAY = "answered_day"
         const val DECLINED_SCANS = "declined_scans"
         const val DECLINED_PRODUCTS = "declined_products"
     }

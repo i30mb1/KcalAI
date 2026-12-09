@@ -4,7 +4,7 @@ import n7.kcalai.feature.diary.OutboxCount
 import n7.kcalai.feature.diary.OutboxMemory
 import platform.Foundation.NSUserDefaults
 
-/** «Не сейчас» помнится в NSUserDefaults — как в SharedPreferences на Android. */
+/** «Не сейчас» и день ответа помнятся в NSUserDefaults — как в SharedPreferences на Android. */
 class DefaultsOutboxMemory : OutboxMemory {
 
     private val defaults = NSUserDefaults.standardUserDefaults
@@ -29,7 +29,15 @@ class DefaultsOutboxMemory : OutboxMemory {
         }
     }
 
+    override suspend fun answeredOn(): Long? =
+        if (defaults.objectForKey(ANSWERED_DAY) != null) defaults.integerForKey(ANSWERED_DAY) else null
+
+    override suspend fun rememberAnswered(day: Long) {
+        defaults.setInteger(day, forKey = ANSWERED_DAY)
+    }
+
     private companion object {
+        const val ANSWERED_DAY = "outbox.answered_day"
         const val DECLINED_SCANS = "outbox.declined_scans"
         const val DECLINED_PRODUCTS = "outbox.declined_products"
     }

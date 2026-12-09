@@ -217,6 +217,13 @@ internal class FakeOutbox(
         declined = count
     }
 
+    /** День последнего ответа. */
+    var answeredOn: Long? = null
+    override suspend fun answeredOn(): Long? = answeredOn
+    override suspend fun answered(day: Long) {
+        answeredOn = day
+    }
+
     override suspend fun send(): OutboxResult {
         sends++
         if (!serverUp) return OutboxResult.Unreachable

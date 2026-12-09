@@ -12,6 +12,11 @@ interface OutboxMemory {
 
     /** `null` — забыть: отправленное больше не ждёт, и отказ от него не глушит следующие продукты. */
     suspend fun remember(declined: OutboxCount?)
+
+    /** День (эпоха) последнего ответа на предложение; `null` — не отвечали. */
+    suspend fun answeredOn(): Long?
+
+    suspend fun rememberAnswered(day: Long)
 }
 
 /** Съёмки этикеток в очереди — только в сборке разработчика: людям обещано, что кадры остаются на телефоне. */
@@ -45,6 +50,10 @@ class ServerOutbox(
     override suspend fun declined(): OutboxCount? = memory.declined()
 
     override suspend fun decline(count: OutboxCount) = memory.remember(count)
+
+    override suspend fun answeredOn(): Long? = memory.answeredOn()
+
+    override suspend fun answered(day: Long) = memory.rememberAnswered(day)
 
     override suspend fun send(): OutboxResult {
         val scanned = scans?.upload() ?: UploadOutcome(0, reachable = null)

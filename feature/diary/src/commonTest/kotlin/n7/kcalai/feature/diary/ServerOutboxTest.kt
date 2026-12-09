@@ -83,6 +83,11 @@ class ServerOutboxTest {
         override suspend fun remember(declined: OutboxCount?) {
             value = declined
         }
+        private var day: Long? = null
+        override suspend fun answeredOn(): Long? = day
+        override suspend fun rememberAnswered(day: Long) {
+            this.day = day
+        }
     }
 
     private class FakeContributions : ContributionDao {

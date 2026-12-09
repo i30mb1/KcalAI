@@ -35,6 +35,8 @@ class AppGraphTest {
         override fun outboxMemory(): OutboxMemory = object : OutboxMemory {
             override suspend fun declined(): OutboxCount? = null
             override suspend fun remember(declined: OutboxCount?) = Unit
+            override suspend fun answeredOn(): Long? = null
+            override suspend fun rememberAnswered(day: Long) = Unit
         }
     }
 

@@ -59,6 +59,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.DirectionsWalk
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.CloudUpload
 import androidx.compose.material.icons.filled.Computer
 import androidx.compose.material.icons.filled.MonitorWeight
 import androidx.compose.material.icons.filled.QrCodeScanner
@@ -485,7 +486,7 @@ private fun HintChips(
     val caption = when (row) {
         is ComposerRow.Weight -> "похоже на вес"
         ComposerRow.Page -> ""
-        ComposerRow.Steps, is ComposerRow.Treadmill -> ""
+        ComposerRow.Steps, is ComposerRow.Treadmill, ComposerRow.Send -> ""
         is ComposerRow.Results -> "нашлось"
         is ComposerRow.Several -> "запишу всё"
         is ComposerRow.Scanned -> scannedCaption(row.item)
@@ -531,6 +532,10 @@ private fun HintChips(
                 is ComposerRow.Treadmill -> item(key = "treadmill") {
                     val text = if (row.change) "Сменить дорожку" else "Подключить дорожку"
                     Chip(first = true) { CommandChip(Icons.AutoMirrored.Filled.DirectionsWalk, text) { onCommand(row) } }
+                }
+
+                ComposerRow.Send -> item(key = "send") {
+                    Chip(first = true) { CommandChip(Icons.Default.CloudUpload, "Отправить на сервер") { onCommand(row) } }
                 }
 
                 is ComposerRow.Results -> items(

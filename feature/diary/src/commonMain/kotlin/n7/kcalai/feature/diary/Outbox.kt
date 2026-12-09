@@ -26,6 +26,17 @@ fun outboxOffer(count: OutboxCount): String {
     ).joinToString(" ")
 }
 
+/**
+ * Просят отправить на сервер сейчас: «отправить», «отправь», «на сервер». Строка целиком, как у «шаги»:
+ * Яйцо предлагает отправку само раз в день вечером, а по слову — сразу, хоть утром.
+ */
+fun asksForSend(text: String): Boolean =
+    text.lowercase().replace(SEND_PUNCTUATION, " ").split(' ').filter(String::isNotBlank).joinToString(" ") in SEND_WORDS
+
+private val SEND_PUNCTUATION = Regex("""[?!.,:;]""")
+
+private val SEND_WORDS = setOf("отправить", "отправь", "на сервер", "отправить на сервер", "отправь на сервер", "сервер")
+
 /** Чем кончилась отправка. */
 sealed interface OutboxResult {
     /** Ушло столько; что не ушло — осталось в очереди. */
@@ -59,6 +70,12 @@ interface DiaryOutbox {
     suspend fun declined(): OutboxCount?
 
     suspend fun decline(count: OutboxCount)
+
+    /** В какой день (эпоха) последний раз ответили «Отправить» или «Не сейчас»; `null` — не отвечали. */
+    suspend fun answeredOn(): Long?
+
+    /** Ответили в день [day]: до завтра Яйцо про отправку молчит. */
+    suspend fun answered(day: Long)
 
     /**
      * Донесут ли неотправленное фоновые воркеры. В сборке для людей — нет: там продукт
