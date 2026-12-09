@@ -211,3 +211,13 @@ data class MealGapDismissEntity(
     val dateEpochDay: Long,
     val meal: MealType,
 )
+
+/**
+ * «Не предлагай» в ответ на подсказку остатка дня — когда сказано. Одна строка: важен
+ * только последний отказ, от него месяц тишины.
+ */
+@Entity(tableName = "plan_decline")
+data class PlanDeclineEntity(
+    @PrimaryKey val id: Int = 0,
+    val dateEpochDay: Long,
+)

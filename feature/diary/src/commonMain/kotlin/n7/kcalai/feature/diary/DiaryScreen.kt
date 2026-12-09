@@ -123,7 +123,8 @@ fun DiaryRoute(viewModel: DiaryViewModel, labelDebug: Boolean = false) {
             onPickScanned = viewModel::onPickScanned,
             onPickCandidate = { candidate -> viewModel.onChoosePrediction(candidate) },
             onPickGap = viewModel::onPickGap,
-            onPickPlan = { option -> option.items.forEach { viewModel.onPickPrediction(it) } },
+            onPickPlan = viewModel::onPickPlan,
+            onDeclinePlan = viewModel::onDeclinePlan,
             onDismissGap = viewModel::onDismissMealGap,
             onSendOutbox = viewModel::onSendOutbox,
             onDeclineOutbox = viewModel::onDeclineOutbox,
@@ -308,7 +309,9 @@ fun DiaryScreen(
     onPickCandidate: (FoodCandidate) -> Unit,
     /** Ответ на «Обед был?»: еда ложится в тот приём, о котором спрашивали. */
     onPickGap: (FeedItem.Gap, FoodCandidate) -> Unit,
-    onPickPlan: (PlanOption) -> Unit,
+    onPickPlan: (FeedItem.Remaining, PlanOption) -> Unit,
+    /** «Не предлагай» подсказке остатка: месяц она молчит. */
+    onDeclinePlan: (FeedItem.Remaining) -> Unit,
     onDismissGap: (MealType) -> Unit,
     onSendOutbox: () -> Unit,
     onDeclineOutbox: () -> Unit,
@@ -526,6 +529,7 @@ fun DiaryScreen(
                     onAskAssistant = onAskAssistant,
                     onAddProduct = onAddProduct,
                     onPickPlan = onPickPlan,
+                    onDeclinePlan = onDeclinePlan,
                     onOpenGoal = onOpenGoal,
                     onOpenSteps = onOpenSteps,
                     onAnswerAsk = onAnswerAsk,
@@ -684,7 +688,9 @@ private fun Feed(
     /** «Разобрать» в реплике «не нашлось»: фразу разбирает нейросеть. */
     onAskAssistant: (String) -> Unit,
     onAddProduct: (String) -> Unit,
-    onPickPlan: (PlanOption) -> Unit,
+    onPickPlan: (FeedItem.Remaining, PlanOption) -> Unit,
+    /** «Не предлагай» подсказке остатка: месяц она молчит. */
+    onDeclinePlan: (FeedItem.Remaining) -> Unit,
     onOpenGoal: () -> Unit,
     onOpenSteps: () -> Unit,
     onAnswerAsk: (MascotQuestion, Boolean) -> Unit,
@@ -845,7 +851,9 @@ private fun Feed(
                         onDismiss = { onDismissGap(item.gap.meal) },
                     )
 
-                    is FeedItem.Remaining -> RemainingBubble(item, onPickPlan)
+                    is FeedItem.Remaining -> Crumbling(onHide = { onHideReply(item) }.takeIf { item.declined }) { hide ->
+                        RemainingBubble(item, onPick = { option -> onPickPlan(item, option) }, onDecline = { onDeclinePlan(item) }, onHide = hide)
+                    }
 
                     is FeedItem.Over -> OverBubble(item)
 

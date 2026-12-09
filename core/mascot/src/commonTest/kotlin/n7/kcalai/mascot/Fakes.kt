@@ -123,6 +123,12 @@ internal class FakePersonalDao : PersonalDao {
     override suspend fun rankerState(): RankerStateEntity? = null
     override suspend fun upsertRankerState(state: RankerStateEntity) = Unit
 
+    private var planDeclined: Long? = null
+    override suspend fun declinePlan(decline: n7.kcalai.database.PlanDeclineEntity) {
+        planDeclined = decline.dateEpochDay
+    }
+    override suspend fun planDeclinedOn(): Long? = planDeclined
+
     override suspend fun dismissMealGap(dismiss: MealGapDismissEntity) {
         dismissed += dismiss
     }

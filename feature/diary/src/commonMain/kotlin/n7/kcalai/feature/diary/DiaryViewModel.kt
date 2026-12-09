@@ -102,6 +102,7 @@ import n7.kcalai.personal.MealGap
 import n7.kcalai.personal.PAST_MEAL_HOURS
 import n7.kcalai.personal.PersonalContext
 import n7.kcalai.personal.PersonalRepository
+import n7.kcalai.personal.PlanOption
 import n7.kcalai.personal.PortionObservation
 import n7.kcalai.personal.ShownCandidate
 import n7.kcalai.personal.TdeeEstimate
@@ -1117,7 +1118,10 @@ class DiaryViewModel(
             waiting -> Unit
             target != null && dayTotals.totals.kcal > target ->
                 feed += FeedItem.Over(dayTotals.totals.kcal - target, past = !isToday)
-            isToday -> models.dayPlan?.let { feed += FeedItem.Remaining(it, nextMealTitle(hour)) }
+            // Отказанная стоит среди реплик со своим ответом — вторая, живая, рядом с ней не встаёт.
+            isToday -> models.dayPlan
+                ?.takeIf { replies.none { it is FeedItem.Remaining } }
+                ?.let { feed += FeedItem.Remaining(it, nextMealTitle(hour)) }
         }
 
         typed.notFound?.let {
@@ -2767,6 +2771,27 @@ class DiaryViewModel(
         if (item.picked != null || answered) return
         sessionReplies.value += DayReply(day, item.copy(picked = candidate))
         onPickPrediction(candidate, item.gap.meal)
+    }
+
+    /** Вариант добора целиком — в дневник. Из отказанной подсказки — ничего: её кнопки погасли. */
+    fun onPickPlan(item: FeedItem.Remaining, option: PlanOption) {
+        if (item.declined) return
+        option.items.forEach { onPickPrediction(it) }
+    }
+
+    /**
+     * «Не предлагай» подсказке остатка: месяц она молчит. Пузырёк не пропадает — лента переписка, —
+     * ответ остаётся в нём, а убирает его только корзинка. Повторный тап ничего не делает.
+     */
+    fun onDeclinePlan(item: FeedItem.Remaining) {
+        val day = today
+        if (item.declined || sessionReplies.value.any { it.day == day && it.item is FeedItem.Remaining }) return
+        sessionReplies.value += DayReply(day, item.copy(declined = true))
+        say(Speech(speakerOf(item) ?: Mascot.GRAIN, "Понял, месяц не подсказываю."))
+        viewModelScope.launch {
+            personal.declinePlan(day)
+            recompute(shownEntries)
+        }
     }
 
     fun onDismissMealGap(meal: MealType) {

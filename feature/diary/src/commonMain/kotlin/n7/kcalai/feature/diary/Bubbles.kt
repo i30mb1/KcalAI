@@ -812,13 +812,22 @@ fun GapBubble(
  * Ничего не советует и не придумывает: варианты собраны из того, что человек уже
  * ест, порции — его собственные медианы, а отбор это точный перебор по остатку
  * калорий с максимизацией недобранного белка.
+ *
+ * Подсказку можно не хотеть: «Не предлагай» гасит варианты и отмечается галочкой, а сама
+ * подсказка месяц молчит. Корзинка встаёт после ответа — место под неё держится заранее.
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun RemainingBubble(item: FeedItem.Remaining, onPick: (PlanOption) -> Unit) {
+fun RemainingBubble(
+    item: FeedItem.Remaining,
+    onPick: (PlanOption) -> Unit,
+    onDecline: () -> Unit,
+    onHide: (() -> Unit)? = null,
+) {
     val plan = item.plan
+    val declined = item.declined
 
-    IncomingBubble(item) {
+    IncomingBubble(item, onHide = onHide, hideLater = true) {
         BubbleText(
             buildString {
                 append(item.mealTitle.replaceFirstChar(Char::uppercase))
@@ -839,8 +848,9 @@ fun RemainingBubble(item: FeedItem.Remaining, onPick: (PlanOption) -> Unit) {
             verticalArrangement = Arrangement.spacedBy(7.dp),
         ) {
             plan.options.forEach { option ->
-                OptionChip(option) { onPick(option) }
+                OptionChip(option, enabled = !declined) { onPick(option) }
             }
+            AnswerChip("Не предлагай", chosen = if (declined) true else null, primary = false, onClick = onDecline)
         }
     }
 }
@@ -1287,13 +1297,13 @@ fun CandidateChip(candidate: FoodCandidate, chosen: Boolean? = null, onClick: ()
 
 /** Вариант добора целиком: «Лосось 150 г + рис 100 г · 510». */
 @Composable
-private fun OptionChip(option: PlanOption, onClick: () -> Unit) {
+private fun OptionChip(option: PlanOption, enabled: Boolean, onClick: () -> Unit) {
     val colors = KcalTheme.colors
-    KcalChip(onClick = onClick, background = colors.chip) {
+    KcalChip(onClick = if (enabled) onClick else null, background = colors.chip) {
         Text(
             option.items.joinToString(" + ") { "${it.displayName} ${formatGrams(it.servingG ?: 0)}" },
             style = KcalTheme.type.chip,
-            color = colors.text,
+            color = if (enabled) colors.text else colors.text3,
             maxLines = 2,
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.weight(1f, fill = false),

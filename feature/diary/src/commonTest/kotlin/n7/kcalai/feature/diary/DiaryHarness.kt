@@ -83,6 +83,9 @@ internal class DiaryHarness(now: String = "2026-10-31T09:00:00Z") {
     val peerOfferDao = FakePeerOfferDao()
     val dishDao = FakeDishDao()
 
+    /** Одна на все экраны: отказ от подсказки переживает перезапуск, как в настоящей базе. */
+    private val personalDao = FakePersonalDao()
+
     /** Справочник по умолчанию не открывается: экрану он нужен в редких тестах. */
     var foodDb = FoodDbSource { error("справочник в этих тестах не открывается") }
 
@@ -105,7 +108,7 @@ internal class DiaryHarness(now: String = "2026-10-31T09:00:00Z") {
         walks: ((Long) -> Flow<List<Walk>>)? = null,
         treadmillLive: Flow<TreadmillSample?> = MutableStateFlow(null),
     ): DiaryViewModel {
-        val personal = PersonalRepository(diaryDao, FakePersonalDao(), bodyMetricDao, goalDao, zone)
+        val personal = PersonalRepository(diaryDao, personalDao, bodyMetricDao, goalDao, zone)
         val food = FoodRepository(
             foodDb = foodDb,
             userFoodDao = userFoodDao,
@@ -475,6 +478,12 @@ private class FakePersonalDao : PersonalDao {
     override suspend fun upsertRankerWeights(weights: List<RankerWeightEntity>) = Unit
     override suspend fun rankerState(): RankerStateEntity? = null
     override suspend fun upsertRankerState(state: RankerStateEntity) = Unit
+
+    private var planDeclined: Long? = null
+    override suspend fun declinePlan(decline: n7.kcalai.database.PlanDeclineEntity) {
+        planDeclined = decline.dateEpochDay
+    }
+    override suspend fun planDeclinedOn(): Long? = planDeclined
 
     override suspend fun dismissMealGap(dismiss: MealGapDismissEntity) {
         dismissed += dismiss

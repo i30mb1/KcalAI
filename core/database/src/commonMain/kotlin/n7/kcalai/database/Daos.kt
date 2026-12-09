@@ -265,6 +265,13 @@ interface PersonalDao {
     @Query("SELECT meal FROM meal_gap_dismiss WHERE dateEpochDay = :dateEpochDay")
     suspend fun dismissedMeals(dateEpochDay: Long): List<MealType>
 
+    @Upsert
+    suspend fun declinePlan(decline: PlanDeclineEntity)
+
+    /** День последнего «Не предлагай» подсказке остатка; `null` — не отказывались. */
+    @Query("SELECT dateEpochDay FROM plan_decline WHERE id = 0")
+    suspend fun planDeclinedOn(): Long?
+
     /** Вчерашние отметки «пропустил» бесполезны — чистим при первом обращении за день. */
     @Query("DELETE FROM meal_gap_dismiss WHERE dateEpochDay < :beforeEpochDay")
     suspend fun trimDismissed(beforeEpochDay: Long)

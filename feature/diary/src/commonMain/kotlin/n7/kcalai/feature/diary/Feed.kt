@@ -89,8 +89,13 @@ sealed interface FeedItem {
         override val key get() = "gap-${gap.meal}"
     }
 
-    /** Идея 5: остаток и чем его закрыть. [mealTitle] — «на ужин», по текущему часу. */
-    data class Remaining(val plan: DayPlan, val mealTitle: String) : FeedItem {
+    /**
+     * Идея 5: остаток и чем его закрыть. [mealTitle] — «на ужин», по текущему часу.
+     *
+     * @param declined человек ответил «Не предлагай»: пузырёк остаётся в переписке с этим ответом,
+     *        варианты гаснут, а подсказка молчит месяц
+     */
+    data class Remaining(val plan: DayPlan, val mealTitle: String, val declined: Boolean = false) : FeedItem {
         override val key get() = "remaining"
     }
 

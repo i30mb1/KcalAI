@@ -24,6 +24,7 @@ import kotlinx.coroutines.IO
         RankerWeightEntity::class,
         RankerStateEntity::class,
         MealGapDismissEntity::class,
+        PlanDeclineEntity::class,
         MascotMessageEntity::class,
         MascotProfileEntity::class,
         TextEmbeddingEntity::class,
@@ -76,6 +77,8 @@ import kotlinx.coroutines.IO
         AutoMigration(from = 22, to = 23, spec = DropDishLook::class),
         // Состав блюда в предложении соседа — новый столбец, у прежних предложений его нет.
         AutoMigration(from = 23, to = 24),
+        // Отказ от подсказки остатка дня — новая таблица, дневник не трогается.
+        AutoMigration(from = 24, to = 25),
     ],
 )
 @ConstructedBy(KcalDatabaseConstructor::class)
@@ -96,7 +99,7 @@ abstract class KcalDatabase : RoomDatabase() {
 }
 
 /** Версия схемы базы. Константой — её читают тесты обновления и выгрузки схемы. */
-const val KCAL_DB_VERSION = 24
+const val KCAL_DB_VERSION = 25
 
 /** Реализацию для каждой платформы генерирует Room. */
 @Suppress("KotlinNoActualForExpect")

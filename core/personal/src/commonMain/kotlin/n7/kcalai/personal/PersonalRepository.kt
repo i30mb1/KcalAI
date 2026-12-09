@@ -10,6 +10,7 @@ import n7.kcalai.database.DiaryDao
 import n7.kcalai.database.DiaryEntryEntity
 import n7.kcalai.database.GoalDao
 import n7.kcalai.database.MealGapDismissEntity
+import n7.kcalai.database.PlanDeclineEntity
 import n7.kcalai.database.PersonalDao
 import n7.kcalai.database.RankerStateEntity
 import n7.kcalai.database.RankerWeightEntity
@@ -128,6 +129,8 @@ class PersonalRepository(
     ): DayPlan? {
         val goal = goalDao.goalFor(context.dateEpochDay) ?: return null
         if (todayEntries.isEmpty()) return null
+        // «Не предлагай» — месяц тишины, потом подсказка возвращается: человек мог передумать.
+        personalDao.planDeclinedOn()?.let { if (context.dateEpochDay - it < PLAN_DECLINE_DAYS) return null }
 
         val eatenKcal = todayEntries.sumOf { it.totals().kcal }
         val eatenProtCg = todayEntries.sumOf { it.totals().protCg }
@@ -143,6 +146,11 @@ class PersonalRepository(
             eatenToday = history.eatenToday,
             context = context,
         )
+    }
+
+    /** «Не предлагай» подсказке остатка: месяц она молчит, см. [remainingPlan]. */
+    suspend fun declinePlan(dateEpochDay: Long) {
+        personalDao.declinePlan(PlanDeclineEntity(dateEpochDay = dateEpochDay))
     }
 
     // --- Идея 6: расход по факту ------------------------------------------------------
@@ -273,3 +281,6 @@ class PersonalRepository(
  */
 private fun encodeShown(shown: List<ShownCandidate>): String =
     shown.joinToString("|") { "${if (it.exactMatch) 1 else 0}:${it.ref.serialize()}" }
+
+/** Сколько дней молчит подсказка остатка после «Не предлагай». */
+const val PLAN_DECLINE_DAYS = 30

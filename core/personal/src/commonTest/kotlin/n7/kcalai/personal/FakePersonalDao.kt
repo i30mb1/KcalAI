@@ -60,6 +60,12 @@ internal class FakePersonalDao : PersonalDao {
         this.state = state
     }
 
+    private var planDeclined: Long? = null
+    override suspend fun declinePlan(decline: n7.kcalai.database.PlanDeclineEntity) {
+        planDeclined = decline.dateEpochDay
+    }
+    override suspend fun planDeclinedOn(): Long? = planDeclined
+
     override suspend fun dismissMealGap(dismiss: MealGapDismissEntity) {
         if (dismiss !in dismissed) dismissed += dismiss
     }
