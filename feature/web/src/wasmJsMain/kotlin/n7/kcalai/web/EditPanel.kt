@@ -4,6 +4,9 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -45,6 +48,8 @@ import n7.kcalai.model.formatCentigrams
 import n7.kcalai.ui.KcalShapes
 import n7.kcalai.ui.KcalTheme
 import n7.kcalai.ui.Macro
+import n7.kcalai.ui.MacroColors
+import n7.kcalai.ui.SproutIcon
 import n7.kcalai.ui.colors
 import n7.kcalai.ui.tileLabel
 import n7.kcalai.webapi.WEB_GRAMS_MAX
@@ -57,7 +62,9 @@ import n7.kcalai.webapi.ToPhone
 import n7.kcalai.webapi.ProductEdit
 import n7.kcalai.webapi.WebProductForm
 import n7.kcalai.webapi.WEB_PRODUCT_NAME_MAX
+import n7.kcalai.model.fiberFor
 import n7.kcalai.model.forGrams
+import n7.kcalai.model.portionFiber
 import androidx.compose.ui.graphics.Color
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.mutableStateOf
@@ -100,6 +107,7 @@ fun EditPanel(
     val corrected = (productEdit as? ProductEdit.Changed)?.message
     // Поправили цифры — порция сразу по новым, а не в пропорции к старой.
     val totals = corrected?.per100?.forGrams(grams ?: 0) ?: entry.at(grams ?: 0)
+    val fiber = corrected?.per100?.fiberFor(grams ?: 0) ?: entry.fiberAt(grams ?: 0)
     val canSave = grams != null && productEdit != ProductEdit.Wrong
     val done = { onDone(grams?.takeIf { it != entry.grams }, name.takeIf { it.trim() != entry.name }, corrected) }
     val keys = Modifier.onPreviewKeyEvent { event ->
@@ -190,11 +198,16 @@ fun EditPanel(
                 StepButton("+$GRAMS_STEP") { step(GRAMS_STEP) }
             }
             Text("${totals.kcal} ккал", style = type.number, color = colors.text2, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
-            // Макросы порции — плитками их цветов, как в шапке.
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                MacroTile(Macro.PROTEIN, totals.protCg, Modifier.weight(1f))
-                MacroTile(Macro.FAT, totals.fatCg, Modifier.weight(1f))
-                MacroTile(Macro.CARB, totals.carbCg, Modifier.weight(1f))
+            // Макросы порции и её клетчатка — плитками их цветов, как в шапке.
+            Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                listOf(Macro.PROTEIN to totals.protCg, Macro.FAT to totals.fatCg, Macro.CARB to totals.carbCg).forEach { (macro, centigrams) ->
+                    val palette = macro.colors()
+                    PortionTile(formatCentigrams(centigrams), palette, Modifier.weight(1f)) {
+                        Text(macro.tileLabel, style = type.capsTile, color = palette.text, maxLines = 1)
+                    }
+                }
+                // Слово «клетчатка» в четверть панели не влезает — её знак, росток, как в шапке.
+                PortionTile(portionFiber(fiber), colors.fiber, Modifier.weight(1f)) { SproutIcon(colors.fiber.text, size = 12.dp) }
             }
         }
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -320,17 +333,17 @@ private fun StepButton(text: String, onClick: () -> Unit) {
 }
 
 @Composable
-private fun MacroTile(macro: Macro, centigrams: Int, modifier: Modifier) {
-    val palette = macro.colors()
+private fun PortionTile(value: String, palette: MacroColors, modifier: Modifier, sign: @Composable () -> Unit) {
     Column(
         modifier
+            .fillMaxHeight()
             .clip(RoundedCornerShape(KcalShapes.tile))
             .background(palette.tile)
-            .padding(horizontal = 12.dp, vertical = 10.dp),
+            .padding(horizontal = 8.dp, vertical = 10.dp),
         verticalArrangement = Arrangement.spacedBy(2.dp),
     ) {
-        Text(formatCentigrams(centigrams), style = KcalTheme.type.number, color = KcalTheme.colors.text)
-        Text(macro.tileLabel, style = KcalTheme.type.capsTile, color = palette.text, maxLines = 1)
+        Text(value, style = KcalTheme.type.number, color = KcalTheme.colors.text, maxLines = 1)
+        sign()
     }
 }
 

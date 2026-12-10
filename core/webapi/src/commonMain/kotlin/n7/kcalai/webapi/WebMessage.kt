@@ -303,9 +303,13 @@ data class WebEntry(
     /** Сколько выйдет при другом весе: продукт знает только телефон, поэтому — в пропорции к пришедшей порции. */
     fun at(grams: Int): NutrimentTotals {
         if (grams == this.grams) return totals
-        fun scale(value: Int) = (value.toDouble() * grams / this.grams).roundToInt()
-        return NutrimentTotals(scale(kcal), scale(protCg), scale(fatCg), scale(carbCg))
+        return NutrimentTotals(scale(kcal, grams), scale(protCg, grams), scale(fatCg, grams), scale(carbCg, grams))
     }
+
+    /** Клетчатка при другом весе — той же пропорцией; неизвестная остаётся неизвестной. */
+    fun fiberAt(grams: Int): FiberTotal = fiberCg?.let { FiberTotal(scale(it, grams), unknown = 0) } ?: FiberTotal(0, unknown = 1)
+
+    private fun scale(value: Int, grams: Int) = (value.toDouble() * grams / this.grams).roundToInt()
 }
 
 /** Шаг веса кнопкой правки: не ниже грамма и не выше предела; стёртое поле считается граммом. */

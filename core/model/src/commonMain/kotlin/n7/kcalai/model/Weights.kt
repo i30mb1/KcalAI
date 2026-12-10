@@ -56,6 +56,16 @@ fun formatFiber(fiber: FiberTotal): String? {
     }
 }
 
+/**
+ * Клетчатка порции в её карточке — с десятыми, как макросы рядом. Неизвестная — прочерком, а не пропуском:
+ * плитка стоит у каждого продукта, и видно, чего о нём не знаем.
+ */
+fun portionFiber(fiber: FiberTotal): String = when {
+    fiber.complete -> formatCentigrams(fiber.cg)
+    fiber.cg > 0 -> "≥${formatCentigrams(fiber.cg)}"
+    else -> "–"
+}
+
 /** Граммы в модели хранятся сотыми. */
 const val CENTIGRAMS_PER_GRAM = 100
 

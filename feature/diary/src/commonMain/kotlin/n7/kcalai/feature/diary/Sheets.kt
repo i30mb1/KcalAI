@@ -77,6 +77,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
@@ -88,6 +89,7 @@ import androidx.compose.ui.unit.dp
 import kotlin.math.roundToInt
 import n7.kcalai.database.DailyGoalEntity
 import n7.kcalai.database.feedName
+import n7.kcalai.database.fiber
 import n7.kcalai.database.DiaryEntryEntity
 import n7.kcalai.database.totals
 import n7.kcalai.model.FoodRef
@@ -100,6 +102,8 @@ import n7.kcalai.model.shortNameShown
 import n7.kcalai.model.Sex
 import n7.kcalai.model.formatCentigrams
 import n7.kcalai.model.parseFoodRef
+import n7.kcalai.model.portionFiber
+import n7.kcalai.model.FiberTotal
 import n7.kcalai.model.suggestedFiber
 import n7.kcalai.model.title
 import n7.kcalai.personal.TdeeEstimate
@@ -110,6 +114,7 @@ import n7.kcalai.ui.ChipNumbers
 import n7.kcalai.ui.KcalShapes
 import n7.kcalai.ui.KcalTheme
 import n7.kcalai.ui.Macro
+import n7.kcalai.ui.MacroColors
 import n7.kcalai.ui.SproutIcon
 import n7.kcalai.ui.WideButton
 import n7.kcalai.ui.filterInput
@@ -762,12 +767,7 @@ private fun PortionEditor(
             modifier = Modifier.fillMaxWidth().padding(top = 4.dp, bottom = 16.dp),
         )
 
-        // Макросы порции — тремя плитками их цветов, как в шапке дневника.
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            PortionTile(Macro.PROTEIN, totals.protCg, Modifier.weight(1f))
-            PortionTile(Macro.FAT, totals.fatCg, Modifier.weight(1f))
-            PortionTile(Macro.CARB, totals.carbCg, Modifier.weight(1f))
-        }
+        PortionTiles(totals, entry.copy(grams = value ?: 0).fiber())
 
         if (pickMeal) {
             CapsLabel("приём пищи", Modifier.padding(top = 18.dp, bottom = 8.dp))
@@ -983,11 +983,7 @@ fun NameDishSheet(entries: List<DiaryEntryEntity>, onSave: (name: String) -> Uni
             Text(formatGrams(entries.sumOf { it.grams }), style = KcalTheme.type.title, color = colors.text, modifier = Modifier.weight(1f))
             Text("${totals.kcal} ккал", style = KcalTheme.type.number, color = colors.text2)
         }
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            PortionTile(Macro.PROTEIN, totals.protCg, Modifier.weight(1f))
-            PortionTile(Macro.FAT, totals.fatCg, Modifier.weight(1f))
-            PortionTile(Macro.CARB, totals.carbCg, Modifier.weight(1f))
-        }
+        PortionTiles(totals, entries.fiber())
         WideButton(
             text = "Сохранить блюдом",
             enabled = ready,
@@ -1021,17 +1017,33 @@ fun NameDishSheet(entries: List<DiaryEntryEntity>, onSave: (name: String) -> Uni
 internal fun nameDishSheetPlaces(): Map<Mascot, MascotPlace> =
     Mascot.entries.associateWith { if (it == Mascot.EGG) MascotPlace.Reply(SHEET_SPEECH_ANCHOR) else MascotPlace.Offstage }
 
-/** Макрос порции плиткой его цвета. */
+/** Макросы порции и её клетчатка — плитками их цветов, как в шапке дневника. */
 @Composable
-private fun PortionTile(macro: Macro, centigrams: Int, modifier: Modifier) {
-    val palette = macro.colors()
+private fun PortionTiles(totals: NutrimentTotals, fiber: FiberTotal) {
+    val sprout = KcalTheme.colors.fiber
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+        listOf(Macro.PROTEIN to totals.protCg, Macro.FAT to totals.fatCg, Macro.CARB to totals.carbCg).forEach { (macro, centigrams) ->
+            val palette = macro.colors()
+            PortionTile(formatCentigrams(centigrams), palette, Modifier.weight(1f)) {
+                Text(macro.letter, style = KcalTheme.type.label, color = palette.text)
+            }
+        }
+        val shown = portionFiber(fiber)
+        PortionTile(shown, sprout, Modifier.weight(1f).clearAndSetSemantics { contentDescription = "клетчатка $shown" }) {
+            SproutIcon(sprout.fill, Modifier.padding(bottom = 3.dp), size = 12.dp)
+        }
+    }
+}
+
+@Composable
+private fun PortionTile(value: String, palette: MacroColors, modifier: Modifier, sign: @Composable () -> Unit) {
     Row(
-        modifier.clip(RoundedCornerShape(KcalShapes.tile)).background(palette.tile).padding(horizontal = 12.dp, vertical = 10.dp),
+        modifier.clip(RoundedCornerShape(KcalShapes.tile)).background(palette.tile).padding(horizontal = 10.dp, vertical = 10.dp),
         verticalAlignment = Alignment.Bottom,
         horizontalArrangement = Arrangement.SpaceBetween,
     ) {
-        Text(formatCentigrams(centigrams), style = KcalTheme.type.number, color = palette.text, maxLines = 1)
-        Text(macro.letter, style = KcalTheme.type.label, color = palette.text)
+        Text(value, style = KcalTheme.type.number, color = palette.text, maxLines = 1)
+        sign()
     }
 }
 

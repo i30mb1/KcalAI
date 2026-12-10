@@ -35,6 +35,10 @@ class WeightsTest {
     fun `клетчатка целыми граммами неполная — «не меньше» неизвестная — нигде`() {
         assertEquals("8", formatFiber(FiberTotal(cg = 810, unknown = 0)))
         assertEquals("≥8", formatFiber(FiberTotal(cg = 810, unknown = 1)))
+        // Плитка порции — с десятыми, как макросы рядом, и неизвестная не прячется.
+        assertEquals("8,1", portionFiber(FiberTotal(cg = 810, unknown = 0)))
+        assertEquals("≥8,1", portionFiber(FiberTotal(cg = 810, unknown = 1)))
+        assertEquals("–", portionFiber(FiberTotal(cg = 0, unknown = 1)))
         assertEquals("0", formatFiber(FiberTotal(cg = 0, unknown = 0)))
         assertEquals(null, formatFiber(FiberTotal(cg = 0, unknown = 2)))
     }

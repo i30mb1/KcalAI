@@ -1,5 +1,6 @@
 package n7.kcalai.webapi
 
+import n7.kcalai.model.FiberTotal
 import n7.kcalai.model.MealType
 import n7.kcalai.model.NutrimentTotals
 import kotlin.test.Test
@@ -31,6 +32,12 @@ class EntryPortionTest {
     fun `нечётная доля округляется до ближайшего а не вниз`() {
         // 220 ккал * 3 / 200 = 3,3 → 3; 4260 * 3 / 200 = 63,9 → 64.
         assertEquals(NutrimentTotals(kcal = 3, protCg = 13, fatCg = 3, carbCg = 64), buckwheat.at(3))
+    }
+
+    @Test
+    fun `клетчатка порции — в той же пропорции а неизвестная так и неизвестна`() {
+        assertEquals(FiberTotal(cg = 280, unknown = 0), buckwheat.copy(fiberCg = 560).fiberAt(100))
+        assertEquals(FiberTotal(cg = 0, unknown = 1), buckwheat.fiberAt(100))
     }
 
     @Test
