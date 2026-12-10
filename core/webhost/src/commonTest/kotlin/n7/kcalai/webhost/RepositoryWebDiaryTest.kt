@@ -221,12 +221,14 @@ class RepositoryWebDiaryTest {
     /** Цель — из граммов, калории складываются сами; действует с сегодня, прошлое не переписывает. */
     @Test
     fun `цель со страницы — с сегодня и с калориями из граммов`() = runTest {
-        web.setGoal(WebMacros(prot = 120, fat = 70, carb = 230))
+        web.setGoal(WebMacros(prot = 120, fat = 70, carb = 230, fiber = 35))
 
         val goal = goalDao.goalFor(today)!!
         assertEquals(today, goal.fromDateEpochDay)
         assertEquals(120 * 4 + 70 * 9 + 230 * 4, goal.kcal)
         assertEquals(230, goal.carb)
+        assertEquals(35, goal.fiber)
+        assertEquals(35, web.day(today).first().goalMacros?.fiber, "своя цель клетчатки видна в настройках страницы")
     }
 
     @Test
@@ -318,13 +320,13 @@ class RepositoryWebDiaryTest {
     fun `правка продукта со страницы — название и цифры на 100 г а клетчатка прежняя`() = runTest {
         val id = diaryDao.insert(entry(day = today).copy(fiber100 = 280))
 
-        web.correct(id, "Гречка ядрица отварная", Nutriments(kcal100 = 120, prot100 = 450, fat100 = 120, carb100 = 2_200))
+        web.correct(id, "Гречка ядрица отварная", Nutriments(kcal100 = 120, prot100 = 450, fat100 = 120, carb100 = 2_200, fiber100 = 350))
 
         val shown = web.day(today).first().entries.single()
         assertEquals("Гречка ядрица отварная", shown.name)
-        assertEquals(Nutriments(kcal100 = 120, prot100 = 450, fat100 = 120, carb100 = 2_200, fiber100 = 280), shown.per100)
+        assertEquals(Nutriments(kcal100 = 120, prot100 = 450, fat100 = 120, carb100 = 2_200, fiber100 = 350), shown.per100)
         assertEquals(240, shown.kcal, "порция — по новым цифрам")
-        assertEquals(560, shown.fiberCg, "клетчатку страница не правит")
+        assertEquals(700, shown.fiberCg, "клетчатка порции — тоже по новым")
     }
 
     /** У блюда своих цифр на 100 г нет — оно складывается из продуктов, и правка продукта к нему не относится. */

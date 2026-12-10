@@ -41,10 +41,13 @@ import androidx.compose.ui.input.key.type
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import n7.kcalai.model.PageGrace
+import n7.kcalai.model.suggestedFiber
 import n7.kcalai.ui.CapsLabel
 import n7.kcalai.ui.KcalShapes
 import n7.kcalai.ui.KcalTheme
 import n7.kcalai.ui.Macro
+import n7.kcalai.ui.MacroColors
+import n7.kcalai.ui.SproutIcon
 import n7.kcalai.ui.colors
 import n7.kcalai.ui.letter
 import n7.kcalai.webapi.ToPhone
@@ -106,7 +109,7 @@ fun SettingsPanel(day: WebDay, link: PhoneLink, worldAlways: Boolean, onWorldAlw
                 )
             }
             NameSection(day.owner, onSave = { link.send(ToPhone.SetName(it)) })
-            GoalSection(day.goalMacros, onSave = { link.send(ToPhone.SetGoal(it.prot, it.fat, it.carb)) })
+            GoalSection(day.goalMacros, onSave = { link.send(ToPhone.SetGoal(it.prot, it.fat, it.carb, it.fiber)) })
             GraceSection(day.grace, onPick = { link.send(ToPhone.SetGrace(it)) })
             WorldSection(worldAlways, onWorldAlways)
             BrowsersSection(day, onRevoke = { link.send(ToPhone.Revoke(it)) }, onLeave = link::leave)
@@ -138,9 +141,12 @@ private fun GoalSection(current: WebMacros?, onSave: (WebMacros) -> Unit) {
     var prot by remember(current) { mutableStateOf(current?.prot?.toString().orEmpty()) }
     var fat by remember(current) { mutableStateOf(current?.fat?.toString().orEmpty()) }
     var carb by remember(current) { mutableStateOf(current?.carb?.toString().orEmpty()) }
-    val goal = listOf(prot, fat, carb).map { it.toIntOrNull()?.takeIf { g -> g in 1..WEB_GOAL_MAX_G } }
+    var fiber by remember(current) { mutableStateOf(current?.fiber?.toString().orEmpty()) }
+    val macros = listOf(prot, fat, carb).map(::goalGrams)
         .takeIf { values -> values.all { it != null } }
         ?.let { (p, f, c) -> WebMacros(p!!, f!!, c!!) }
+    // Пустая клетчатка — не ошибка: своей цели нет, считается по калориям.
+    val goal = macros?.copy(fiber = goalGrams(fiber))?.takeIf { fiber.isEmpty() || it.fiber != null }
     val changed = goal != null && goal != current
 
     Section("Цель на день") {
@@ -149,11 +155,14 @@ private fun GoalSection(current: WebMacros?, onSave: (WebMacros) -> Unit) {
             MacroField(Macro.FAT, fat, { fat = it }, Modifier.weight(1f))
             MacroField(Macro.CARB, carb, { carb = it }, Modifier.weight(1f))
         }
-        Row(verticalAlignment = Alignment.CenterVertically) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            GramsField(fiber, { fiber = it }, KcalTheme.colors.fiber, Modifier.width(FIBER_FIELD_DP.dp), placeholder = "~${suggestedFiber(macros?.kcal)}") {
+                SproutIcon(KcalTheme.colors.fiber.text, size = 13.dp)
+            }
             Text(
-                goal?.let { "${it.kcal} ккал" } ?: "Б, Ж и У в граммах",
+                macros?.let { "${it.kcal} ккал" } ?: "Б, Ж и У в граммах",
                 style = KcalTheme.type.number,
-                color = if (goal != null) KcalTheme.colors.text else KcalTheme.colors.text3,
+                color = if (macros != null) KcalTheme.colors.text else KcalTheme.colors.text3,
                 modifier = Modifier.weight(1f),
             )
             SaveChip(enabled = changed) { goal?.let(onSave) }
@@ -161,14 +170,35 @@ private fun GoalSection(current: WebMacros?, onSave: (WebMacros) -> Unit) {
     }
 }
 
+/** Граммы цели из поля; не число или вне пределов — `null`. */
+private fun goalGrams(text: String): Int? = text.toIntOrNull()?.takeIf { it in 1..WEB_GOAL_MAX_G }
+
+/** «~29 г» с ростком и полями плитки. */
+private const val FIBER_FIELD_DP = 104
+
 @Composable
 private fun MacroField(macro: Macro, value: String, onValue: (String) -> Unit, modifier: Modifier) {
     val palette = macro.colors()
+    GramsField(value, onValue, palette, modifier) {
+        Text(macro.letter, style = KcalTheme.type.macro, color = palette.text)
+    }
+}
+
+/** Поле граммов цели — плиткой своего цвета, [sign] слева говорит, чего это граммы. */
+@Composable
+private fun GramsField(
+    value: String,
+    onValue: (String) -> Unit,
+    palette: MacroColors,
+    modifier: Modifier,
+    placeholder: String = "",
+    sign: @Composable () -> Unit,
+) {
     Row(
         modifier.clip(RoundedCornerShape(KcalShapes.tile)).background(palette.tile).padding(horizontal = 12.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(macro.letter, style = KcalTheme.type.macro, color = palette.text)
+        sign()
         Spacer(Modifier.width(8.dp))
         BasicTextField(
             state = rememberExternalTextField(value, onValue),
@@ -178,6 +208,12 @@ private fun MacroField(macro: Macro, value: String, onValue: (String) -> Unit, m
             cursorBrush = SolidColor(KcalTheme.colors.text),
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
             modifier = Modifier.weight(1f),
+            decorator = { input ->
+                Box {
+                    if (value.isEmpty()) Text(placeholder, style = KcalTheme.type.number, color = KcalTheme.colors.text3)
+                    input()
+                }
+            },
         )
         Text("г", style = KcalTheme.type.time, color = palette.text)
     }

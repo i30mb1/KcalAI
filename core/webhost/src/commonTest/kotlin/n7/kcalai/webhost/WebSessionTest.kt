@@ -320,12 +320,12 @@ class WebSessionTest {
     fun `цель имя и запас со страницы доходят до телефона`() = runTest {
         val browser = admitted()
 
-        browser.say(ToPhone.SetGoal(prot = 120, fat = 70, carb = 230))
+        browser.say(ToPhone.SetGoal(prot = 120, fat = 70, carb = 230, fiber = 35))
         browser.say(ToPhone.SetName("Женя"))
         browser.say(ToPhone.SetGrace(PageGrace.MIN_60))
         runCurrent()
 
-        assertEquals(listOf(WebMacros(120, 70, 230)), diary.goals)
+        assertEquals(listOf(WebMacros(120, 70, 230, fiber = 35)), diary.goals)
         assertEquals(listOf("Женя"), diary.names)
         assertEquals(listOf(PageGrace.MIN_60), diary.graces)
         assertEquals(PageGrace.MIN_15, browser.last<ToPage.Day>()?.day?.grace, "выбранный запас виден в настройках")

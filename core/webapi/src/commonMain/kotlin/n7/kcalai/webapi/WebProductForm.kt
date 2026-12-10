@@ -7,9 +7,16 @@ import n7.kcalai.model.parseCentigrams
 /**
  * Правка самого продукта на странице — поля, как их набирают: «6,5» и «6.5» одинаково.
  *
- * Клетчатки здесь нет: страница её не показывает, и телефон оставляет прежнюю.
+ * @param fiber клетчатка; пусто — неизвестна, а не ноль: на многих пачках её нет
  */
-data class WebProductForm(val name: String, val kcal: String, val prot: String, val fat: String, val carb: String) {
+data class WebProductForm(
+    val name: String,
+    val kcal: String,
+    val prot: String,
+    val fat: String,
+    val carb: String,
+    val fiber: String = "",
+) {
 
     /** Что уйдёт на телефон: правку — только если она есть и такой продукт бывает. */
     fun edit(entry: WebEntry): ProductEdit {
@@ -20,9 +27,10 @@ data class WebProductForm(val name: String, val kcal: String, val prot: String, 
             prot100 = parseCentigrams(prot) ?: return ProductEdit.Wrong,
             fat100 = parseCentigrams(fat) ?: return ProductEdit.Wrong,
             carb100 = parseCentigrams(carb) ?: return ProductEdit.Wrong,
+            fiber100 = if (fiber.isBlank()) null else parseCentigrams(fiber) ?: return ProductEdit.Wrong,
         )
         if (!per100.possible()) return ProductEdit.Wrong
-        val same = newName == entry.fullName && per100 == was.copy(fiber100 = null)
+        val same = newName == entry.fullName && per100 == was
         return if (same) ProductEdit.Same else ProductEdit.Changed(ToPhone.Correct(entry.id, newName, per100))
     }
 
@@ -36,6 +44,7 @@ data class WebProductForm(val name: String, val kcal: String, val prot: String, 
                 prot = exactCentigrams(per100.prot100),
                 fat = exactCentigrams(per100.fat100),
                 carb = exactCentigrams(per100.carb100),
+                fiber = per100.fiber100?.let(::exactCentigrams).orEmpty(),
             )
         }
     }

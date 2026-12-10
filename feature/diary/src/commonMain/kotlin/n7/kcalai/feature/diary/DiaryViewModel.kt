@@ -2748,12 +2748,13 @@ class DiaryViewModel(
         viewModelScope.launch { brain.setSteps(goal, heightCm) }
     }
 
-    fun onSetGoal(kcal: Int, prot: Int, fat: Int, carb: Int) {
+    /** @param fiber своя цель клетчатки, граммы; `null` — считать по калориям */
+    fun onSetGoal(kcal: Int, prot: Int, fat: Int, carb: Int, fiber: Int?) {
         overlay.value = Overlay.None
         viewModelScope.launch {
             // Цель версионируется датой, а не перезаписывается: смена цели сегодня
             // не должна задним числом переписать прогресс прошлых дней.
-            diary.setGoal(DailyGoalEntity(today, kcal, prot, fat, carb))
+            diary.setGoal(DailyGoalEntity(today, kcal, prot, fat, carb, fiber))
         }
     }
 

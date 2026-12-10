@@ -130,8 +130,10 @@ fun carbsFor(kcal: Int, prot: Int, fat: Int): Int =
  *
  * @param focus поле, в котором сейчас курсор
  * @param kcal сколько калорий уже складывают граммы в полях
+ * @param fiberFocused курсор в поле клетчатки: она росток Зёрнышка, своего макроса у неё нет
  */
-fun goalSheetLine(focus: Macro?, helperOpen: Boolean, kcal: Int): MascotLine = when {
+fun goalSheetLine(focus: Macro?, helperOpen: Boolean, kcal: Int, fiberFocused: Boolean = false): MascotLine = when {
+    fiberFocused -> MascotLine(Mascot.GRAIN, "Клетчатка — это сытость. Оставь пустым — посчитаю по калориям.")
     focus == Macro.PROTEIN -> MascotLine(Mascot.EGG, "Белок — 1,6–1,8 г на килограмм веса. Бережёт мышцы.")
     focus == Macro.FAT -> MascotLine(Mascot.BUTTER, "Жиры — около трети калорий дня. Спокойно, без перегибов.")
     focus == Macro.CARB -> MascotLine(Mascot.GRAIN, "Углеводы — всё остальное. Топливо на день!")
@@ -156,6 +158,9 @@ fun goalSheetPlaces(line: MascotLine): Map<Mascot, MascotPlace> =
 
 /** Цель клетчатки дня: заданная руками, а без неё — посчитанная по калориям. */
 fun fiberGoal(goal: DailyGoalEntity?): Int = goal?.fiber ?: suggestedFiber(goal?.kcal)
+
+/** Цель клетчатки из поля шита; пусто или ноль — своей нет, см. [fiberGoal]. */
+fun fiberGoalTyped(text: String): Int? = text.toIntOrNull()?.takeIf { it > 0 }
 
 private fun roundToTen(kcal: Double): Int = (kcal / 10).roundToInt() * 10
 

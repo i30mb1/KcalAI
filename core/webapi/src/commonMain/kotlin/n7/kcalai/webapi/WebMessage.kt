@@ -40,8 +40,12 @@ import n7.kcalai.model.owner
  * чужая версия, мусор и невозможные числа дают `null`, а не исключение.
  */
 
-/** Версия разговора. Чужую не разбираем: понять наполовину хуже, чем промолчать. */
-const val WEB_VERSION = 1
+/**
+ * Версия разговора. Чужую не разбираем: понять наполовину хуже, чем промолчать.
+ *
+ * 2 — страница правит клетчатку продукта и цели: правка без неё её стирает, а старая вкладка о ней не знает.
+ */
+const val WEB_VERSION = 2
 
 /** Путь сокета на телефоне. */
 const val WEB_SOCKET_PATH = "/ws"
@@ -103,7 +107,7 @@ sealed interface ToPhone {
 
     /**
      * Поправить сам продукт записи, как правкой продукта в приложении: полное название и цифры на 100 г —
-     * у всех его записей. Клетчатку страница не правит: телефон оставляет прежнюю.
+     * у всех его записей. Клетчатки в [per100] нет — она неизвестна.
      */
     data class Correct(val entryId: Long, val name: String, val per100: Nutriments) : ToPhone
 
@@ -116,8 +120,12 @@ sealed interface ToPhone {
     /** Показать другой день — из недели или стрелками по неделям. Будущее не открывается. */
     data class Open(val day: Long) : ToPhone
 
-    /** Цель в граммах: калории из них складываются сами, как в шите цели. Действует с сегодня. */
-    data class SetGoal(val prot: Int, val fat: Int, val carb: Int) : ToPhone
+    /**
+     * Цель в граммах: калории из них складываются сами, как в шите цели. Действует с сегодня.
+     *
+     * @param fiber клетчатка; `null` — своей цели нет, считается по калориям
+     */
+    data class SetGoal(val prot: Int, val fat: Int, val carb: Int, val fiber: Int? = null) : ToPhone
 
     data class SetName(val name: String) : ToPhone
 
@@ -254,8 +262,12 @@ data class WebDay(
     fun fiber(): FiberTotal = entries.fiber()
 }
 
-/** Цель дня в граммах. */
-data class WebMacros(val prot: Int, val fat: Int, val carb: Int) {
+/**
+ * Цель дня в граммах.
+ *
+ * @param fiber своя цель клетчатки; `null` — не задана, и [WebDay.fiberGoal] посчитана по калориям
+ */
+data class WebMacros(val prot: Int, val fat: Int, val carb: Int, val fiber: Int? = null) {
     val kcal: Int get() = GoalMacros(prot, fat, carb).kcal
 }
 
@@ -382,6 +394,7 @@ fun encode(message: ToPhone): String = envelope(
             put("prot", message.prot)
             put("fat", message.fat)
             put("carb", message.carb)
+            message.fiber?.let { put("fiber", it) }
         }
         is ToPhone.SetName -> put("name", message.name)
         is ToPhone.Revoke -> put("id", message.browserId)
@@ -419,6 +432,7 @@ fun encode(message: ToPage): String = envelope(
                 put("goalProt", goal.prot)
                 put("goalFat", goal.fat)
                 put("goalCarb", goal.carb)
+                goal.fiber?.let { put("goalFiber", it) }
             }
             put("entries", buildJsonArray { day.entries.forEach { add(it.toJson()) } })
             put("peers", buildJsonArray { day.peers.forEach { add(it.toJson()) } })
@@ -567,6 +581,7 @@ fun parseToPhone(text: String): ToPhone? {
             prot = json.goalGrams("prot") ?: return null,
             fat = json.goalGrams("fat") ?: return null,
             carb = json.goalGrams("carb") ?: return null,
+            fiber = if ("fiber" in json) json.goalGrams("fiber") ?: return null else null,
         )
         "name" -> ToPhone.SetName(name = json.text("name")?.trim()?.takeIf { it.isNotEmpty() }?.take(WEB_NAME_MAX) ?: return null)
         "revoke" -> ToPhone.Revoke(browserId = json.long("id") ?: return null)
@@ -710,6 +725,7 @@ private fun JsonObject.macros(): WebMacros? = WebMacros(
     prot = long("goalProt")?.toInt() ?: return null,
     fat = long("goalFat")?.toInt() ?: return null,
     carb = long("goalCarb")?.toInt() ?: return null,
+    fiber = long("goalFiber")?.toInt(),
 )
 
 /** Цифры на 100 г: КБЖУ, клетчатка — если известна. */
@@ -729,10 +745,10 @@ private fun JsonObject.toPer100(): Nutriments? = Nutriments(
     fiber100 = long("fiber")?.toInt(),
 )
 
-/** Такой продукт бывает: калорий не больше, чем у жира, и белков, жиров, углеводов вместе — не больше 100 г. */
+/** Такой продукт бывает: калорий не больше, чем у жира, белков, жиров, углеводов вместе — не больше 100 г, и клетчатки тоже. */
 internal fun Nutriments.possible(): Boolean =
     kcal100 in 0..WEB_KCAL100_MAX && prot100 >= 0 && fat100 >= 0 && carb100 >= 0 &&
-        prot100 + fat100 + carb100 <= WEB_MACROS100_MAX_CG
+        prot100 + fat100 + carb100 <= WEB_MACROS100_MAX_CG && (fiber100 ?: 0) in 0..WEB_MACROS100_MAX_CG
 
 private fun JsonObject.grams(): Int? = long("grams")?.takeIf { it in 1..WEB_GRAMS_MAX }?.toInt()
 

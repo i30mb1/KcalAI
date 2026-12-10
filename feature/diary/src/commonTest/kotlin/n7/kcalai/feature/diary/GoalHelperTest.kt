@@ -3,6 +3,7 @@ package n7.kcalai.feature.diary
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
 import n7.kcalai.database.DailyGoalEntity
 import n7.kcalai.model.GoalMacros
 import n7.kcalai.model.Mascot
@@ -116,6 +117,17 @@ class GoalHelperTest {
         assertEquals(Mascot.EGG, goalSheetLine(focus = Macro.PROTEIN, helperOpen = false, kcal = 0).mascot)
         assertEquals(Mascot.BUTTER, goalSheetLine(focus = Macro.FAT, helperOpen = false, kcal = 0).mascot)
         assertEquals(Mascot.GRAIN, goalSheetLine(focus = Macro.CARB, helperOpen = false, kcal = 0).mascot)
+        val fiber = goalSheetLine(focus = null, helperOpen = false, kcal = 0, fiberFocused = true)
+        assertEquals(Mascot.GRAIN, fiber.mascot, "клетчатка — росток Зёрнышка")
+        assertTrue(fiber.text.startsWith("Клетчатка"))
+    }
+
+    /** Своя цель клетчатки — число больше нуля; пусто — считается по калориям. */
+    @Test
+    fun `поле клетчатки в цели — число или пусто`() {
+        assertEquals(35, fiberGoalTyped("35"))
+        assertNull(fiberGoalTyped(""))
+        assertNull(fiberGoalTyped("0"))
     }
 
     /** Новичку — что делать, тому, у кого цель есть, — что её можно поправить; помощнику — своя строка. */

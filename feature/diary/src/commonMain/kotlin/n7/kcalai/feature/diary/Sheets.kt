@@ -100,6 +100,7 @@ import n7.kcalai.model.shortNameShown
 import n7.kcalai.model.Sex
 import n7.kcalai.model.formatCentigrams
 import n7.kcalai.model.parseFoodRef
+import n7.kcalai.model.suggestedFiber
 import n7.kcalai.model.title
 import n7.kcalai.personal.TdeeEstimate
 import n7.kcalai.ui.CapsLabel
@@ -134,7 +135,8 @@ fun GoalSheet(
     goal: DailyGoalEntity?,
     tdee: TdeeEstimate?,
     lastWeightGrams: Int?,
-    onConfirm: (kcal: Int, prot: Int, fat: Int, carb: Int) -> Unit,
+    /** [fiber] `null` — своей цели клетчатки нет, считается по калориям. */
+    onConfirm: (kcal: Int, prot: Int, fat: Int, carb: Int, fiber: Int?) -> Unit,
     onDismiss: () -> Unit,
     /** Пол из помощника — отдаётся вместе с сохранённой целью, чтобы персонажи не путали род. */
     onSex: (Sex) -> Unit = {},
@@ -148,6 +150,7 @@ fun GoalSheet(
     var prot by remember { mutableStateOf(start?.prot?.toString().orEmpty()) }
     var fat by remember { mutableStateOf(start?.fat?.toString().orEmpty()) }
     var carb by remember { mutableStateOf(start?.carb?.toString().orEmpty()) }
+    var fiber by remember { mutableStateOf(goal?.fiber?.toString().orEmpty()) }
     val macros = GoalMacros(prot.toIntOrNull() ?: 0, fat.toIntOrNull() ?: 0, carb.toIntOrNull() ?: 0)
 
     // Пол из помощника запоминается, только если цель сохранили: посчитать
@@ -155,6 +158,7 @@ fun GoalSheet(
     var helperSex by remember { mutableStateOf<Sex?>(null) }
     var helperHeight by remember { mutableStateOf<Int?>(null) }
     var focused by remember { mutableStateOf<Macro?>(null) }
+    var fiberFocused by remember { mutableStateOf(false) }
     // Помощник закрыт и у новичка: раскрытый сразу, он заслонял поля граммов и решал за человека, что
     // своих цифр тот не знает. Кто не знает — тапнет «Не знаете своих цифр?». Раскрытый переживает поворот.
     var helperOpen by rememberSaveable { mutableStateOf(false) }
@@ -163,7 +167,7 @@ fun GoalSheet(
     // не рисуются. Здесь они перебегают с места на место так же, как там.
     val anchors = remember { MascotAnchors() }
     val pointer = remember { StagePointer() }
-    val line = goalSheetLine(focused, helperOpen, macros.kcal)
+    val line = goalSheetLine(focused, helperOpen, macros.kcal, fiberFocused)
     val places = goalSheetPlaces(line)
 
     Sheet(onDismiss) {
@@ -172,14 +176,23 @@ fun GoalSheet(
     Column {
         SheetSpeech(line, Modifier.padding(bottom = 14.dp))
 
-        // Итог трёх чисел — крупно, как остаток в шапке.
-        Row(verticalAlignment = Alignment.Bottom) {
-            Text(
-                "${macros.kcal}",
-                style = KcalTheme.type.heroInput,
-                color = if (macros.kcal > 0) colors.text else colors.text3,
+        // Итог трёх чисел — крупно, как остаток в шапке; рядом клетчатка: калорий она не складывает.
+        Row(horizontalArrangement = Arrangement.spacedBy(7.dp), verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.weight(2f), verticalAlignment = Alignment.Bottom) {
+                Text(
+                    "${macros.kcal}",
+                    style = KcalTheme.type.heroInput,
+                    color = if (macros.kcal > 0) colors.text else colors.text3,
+                )
+                Text(" ккал", style = KcalTheme.type.label, color = colors.text2, modifier = Modifier.padding(bottom = 4.dp))
+            }
+            FiberGoalField(
+                value = fiber,
+                onValueChange = { fiber = it },
+                suggested = suggestedFiber(macros.kcal),
+                onFocus = { fiberFocused = it },
+                modifier = Modifier.weight(1f),
             )
-            Text(" ккал", style = KcalTheme.type.label, color = colors.text2, modifier = Modifier.padding(bottom = 4.dp))
         }
 
         // Поля проходятся с клавиатуры подряд: «далее» вместо «готово».
@@ -229,7 +242,7 @@ fun GoalSheet(
             text = "Сохранить",
             enabled = macros.kcal > 0,
             onClick = {
-                onConfirm(macros.kcal, macros.prot, macros.fat, macros.carb)
+                onConfirm(macros.kcal, macros.prot, macros.fat, macros.carb, fiberGoalTyped(fiber))
                 helperSex?.let(onSex)
                 helperHeight?.let(onHeight)
             },
@@ -244,7 +257,7 @@ fun GoalSheet(
             anchors = anchors,
             pointer = pointer,
             // Набирают граммы — персонажи косятся вниз, как на главном экране.
-            input = prot + fat + carb,
+            input = prot + fat + carb + fiber,
             speech = emptyList(),
             cue = null,
             night = false,
@@ -494,6 +507,38 @@ private fun MacroField(
     }
 }
 
+/** Цель клетчатки — плиткой её цвета, с ростком. Пусто — серым то, что считается по калориям. */
+@Composable
+private fun FiberGoalField(
+    value: String,
+    onValueChange: (String) -> Unit,
+    suggested: Int,
+    onFocus: (Boolean) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val palette = KcalTheme.colors.fiber
+    Row(
+        modifier = modifier
+            .clip(RoundedCornerShape(KcalShapes.tile))
+            .background(palette.tile)
+            .padding(start = 11.dp, end = 10.dp, top = 8.dp, bottom = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        NumberInput(
+            value = value,
+            onValueChange = onValueChange,
+            style = KcalTheme.type.number,
+            placeholder = "~$suggested",
+            imeAction = ImeAction.Next,
+            modifier = Modifier
+                .weight(1f)
+                .onFocusChanged { onFocus(it.hasFocus) }
+                .semantics { contentDescription = "клетчатка — граммы" },
+        )
+        SproutIcon(palette.fill, size = 14.dp)
+    }
+}
+
 /**
  * Правка записи — две разные правки в одном шите.
  *
@@ -644,7 +689,7 @@ private fun PortionEditor(
                     Text(entry.displayName, style = KcalTheme.type.macro, color = colors.text2, modifier = Modifier.padding(top = 3.dp))
                 }
                 Text(
-                    "на 100 г: ${entry.kcal100} ккал" + (entry.fiber100?.let { "  ·  Кл ${formatCentigrams(it)}" } ?: ""),
+                    per100Line(entry, editable = onOpenProduct != null && dish == null),
                     style = KcalTheme.type.macro,
                     color = colors.text3,
                     modifier = Modifier.padding(top = 3.dp),
@@ -763,6 +808,12 @@ private fun PortionEditor(
                 .padding(vertical = 10.dp),
         )
     }
+}
+
+/** Цифры на 100 г под названием. Неизвестная клетчатка — прочерком, если карандаш рядом и её можно вписать. */
+internal fun per100Line(entry: DiaryEntryEntity, editable: Boolean): String {
+    val fiber = entry.fiber100?.let(::formatCentigrams) ?: "–".takeIf { editable }
+    return "на 100 г: ${entry.kcal100} ккал" + fiber?.let { "  ·  Кл $it" }.orEmpty()
 }
 
 /**

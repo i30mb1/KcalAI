@@ -64,6 +64,20 @@ class DiaryViewModelTest {
 
     private fun DiaryViewModel.type(text: String) = onInputChange(text)
 
+    /** Клетчатка цели задаётся вместе с макросами; стёрли — снова считается по калориям. */
+    @Test
+    fun `цель клетчатки сохраняется вместе с макросами`() = runTest(dispatcher) {
+        val vm = screen()
+
+        vm.onSetGoal(kcal = 2_070, prot = 120, fat = 70, carb = 240, fiber = 35)
+        advanceUntilIdle()
+        assertEquals(35, harness.goalDao.goalFor(harness.today)?.fiber)
+
+        vm.onSetGoal(kcal = 2_070, prot = 120, fat = 70, carb = 240, fiber = null)
+        advanceUntilIdle()
+        assertEquals(null, harness.goalDao.goalFor(harness.today)?.fiber)
+    }
+
     @Test
     fun `вес из строки ввода записывается тапом по чипсу`() = runTest(dispatcher) {
         val vm = screen()

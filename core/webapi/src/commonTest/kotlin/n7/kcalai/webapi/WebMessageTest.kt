@@ -30,7 +30,7 @@ class WebMessageTest {
         ),
         goalKcal = 2_100,
         peers = listOf(WebPeer(name = "Аня", url = "http://192.168.1.7:47800/")),
-        goalMacros = WebMacros(prot = 120, fat = 70, carb = 230),
+        goalMacros = WebMacros(prot = 120, fat = 70, carb = 230, fiber = 28),
         fiberGoal = 28,
         grace = PageGrace.MIN_15,
         date = 20_781,
@@ -56,6 +56,7 @@ class WebMessageTest {
             ToPhone.Add(query = "гречка 200", index = 0, grams = 200, meal = MealType.DINNER),
             ToPhone.Open(day = 20_775),
             ToPhone.SetGoal(prot = 120, fat = 70, carb = 230),
+            ToPhone.SetGoal(prot = 120, fat = 70, carb = 230, fiber = 35),
             ToPhone.SetName(name = "Женя"),
             ToPhone.Revoke(browserId = 4),
             ToPhone.SetGrace(PageGrace.FOREVER),
@@ -127,6 +128,7 @@ class WebMessageTest {
     fun `невозможная цель не разбирается`() {
         assertNull(parseToPhone(encode(ToPhone.SetGoal(prot = 0, fat = 70, carb = 230))))
         assertNull(parseToPhone(encode(ToPhone.SetGoal(prot = 120, fat = 70, carb = 100_000))))
+        assertNull(parseToPhone(encode(ToPhone.SetGoal(prot = 120, fat = 70, carb = 230, fiber = 100_000))))
     }
 
     /** Цель шагов и рост — те же пределы, что в шите шагов на телефоне. */

@@ -110,7 +110,7 @@ class RepositoryWebDiary(
                 said = said,
                 entries = totals.entries.map { it.toWeb(zone, dishParts(it)) },
                 goalKcal = goal?.kcal?.takeIf { it > 0 },
-                goalMacros = goal?.takeIf { it.prot > 0 && it.fat > 0 && it.carb > 0 }?.let { WebMacros(it.prot, it.fat, it.carb) },
+                goalMacros = goal?.takeIf { it.prot > 0 && it.fat > 0 && it.carb > 0 }?.let { WebMacros(it.prot, it.fat, it.carb, it.fiber) },
                 // Та же цель клетчатки, что в шапке приложения: своя — или по калориям цели.
                 fiberGoal = goal?.fiber ?: suggestedFiber(goal?.kcal),
             )
@@ -190,15 +190,16 @@ class RepositoryWebDiary(
     override suspend fun delete(entryId: Long) = diary.delete(entryId)
 
     // Тот же путь, что у правки продукта в приложении: продукт с кодом встаёт в очередь — Яйцо предложит поделиться.
-    // Клетчатку страница не показывает и не правит — остаётся прежняя.
     override suspend fun correct(entryId: Long, name: String, per100: Nutriments) {
         val entry = diary.entry(entryId) ?: return
         if (dishParts(entry) != null) return
-        diary.correctProduct(entry, name, per100.copy(fiber100 = entry.fiber100), clock.now().toEpochMilliseconds())
+        diary.correctProduct(entry, name, per100, clock.now().toEpochMilliseconds())
     }
 
     override suspend fun setGoal(goal: WebMacros) {
-        diary.setGoal(DailyGoalEntity(fromDateEpochDay = today, kcal = goal.kcal, prot = goal.prot, fat = goal.fat, carb = goal.carb))
+        diary.setGoal(
+            DailyGoalEntity(fromDateEpochDay = today, kcal = goal.kcal, prot = goal.prot, fat = goal.fat, carb = goal.carb, fiber = goal.fiber),
+        )
     }
 
     override suspend fun setName(name: String) = rename(name)

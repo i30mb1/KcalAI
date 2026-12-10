@@ -64,4 +64,17 @@ class PortionNameTest {
         assertEquals(cocktail, portionTitle(own))
         assertNull(portionNameSpeech(own))
     }
+
+    /** Неизвестная клетчатка не прячется: прочерк говорит, что карандашом её можно вписать. Нельзя — молчим. */
+    @Test
+    fun `клетчатка на 100 г видна и когда неизвестна`() {
+        val entry = DiaryEntryEntity(
+            dateEpochDay = 1, meal = MealType.LUNCH, displayName = "Гречка", grams = 200,
+            kcal100 = 110, prot100 = 420, fat100 = 110, carb100 = 2_130, source = EntrySource.TEXT, foodRef = null, createdAt = 0,
+        )
+
+        assertEquals("на 100 г: 110 ккал  ·  Кл 2,8", per100Line(entry.copy(fiber100 = 280), editable = true))
+        assertEquals("на 100 г: 110 ккал  ·  Кл –", per100Line(entry, editable = true))
+        assertEquals("на 100 г: 110 ккал", per100Line(entry, editable = false))
+    }
 }

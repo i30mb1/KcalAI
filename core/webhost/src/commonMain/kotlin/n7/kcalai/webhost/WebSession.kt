@@ -241,7 +241,7 @@ class WebSession(
             is ToPhone.TogglePart -> diary.togglePart(message.entryId, message.index)
             // В будущее не заглядывают: записывать туда нечего.
             is ToPhone.Open -> shown.value = message.day.coerceAtMost(diary.today)
-            is ToPhone.SetGoal -> diary.setGoal(WebMacros(message.prot, message.fat, message.carb))
+            is ToPhone.SetGoal -> diary.setGoal(WebMacros(message.prot, message.fat, message.carb, message.fiber))
             is ToPhone.SetName -> diary.setName(message.name)
             is ToPhone.Revoke -> clients.revoke(message.browserId, clock.now().toEpochMilliseconds())
             is ToPhone.SetGrace -> diary.setGrace(message.grace)

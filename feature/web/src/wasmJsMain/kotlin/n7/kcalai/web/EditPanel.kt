@@ -2,18 +2,21 @@ package n7.kcalai.web
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -129,63 +132,70 @@ fun EditPanel(
             .padding(18.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
-        Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-            // Короткое имя — как в ленте; тонкая линия под ним говорит, что его можно поменять.
-            BasicTextField(
-                state = nameField,
-                // Две строки, а не одна: длинное название видно целиком, а не уезжает вбок. Enter — «Готово», не перенос.
-                inputTransformation = filterInput { it.replace("\n", "").take(WEB_NAME_MAX) },
-                lineLimits = TextFieldLineLimits.MultiLine(maxHeightInLines = 2),
-                textStyle = type.title.copy(color = colors.text),
-                cursorBrush = SolidColor(colors.text),
-                modifier = keys
-                    .fillMaxWidth()
-                    .drawBehind {
-                        val y = size.height - 1.dp.toPx() / 2
-                        drawLine(colors.chip, Offset(0f, y), Offset(size.width, y), strokeWidth = 1.dp.toPx())
-                    }
-                    .padding(bottom = 5.dp),
-            )
-            // Полное название — под ним: товар видно целиком. Раскрыт продукт — название в его поле.
-            if (!productOpen && name.trim() != fullName) Text(fullName, style = type.macro, color = colors.text2)
-            // Тап по числу открывает его цель — сам продукт: поля встают под строкой, а она остаётся на месте.
-            // У блюда своих цифр нет — строка просто подсказка.
-            Text(
-                "на 100 г: ${start?.kcal ?: entry.at(PER_100).kcal} ккал",
-                style = type.macro,
-                color = colors.text3,
-                // Повторный тап сворачивает: правка продукта не уйдёт, вес и имя — как набраны.
-                modifier = if (product == null) Modifier else Modifier
-                    .press(RoundedCornerShape(KcalShapes.chip), colors.text.copy(alpha = HOVER_ALPHA)) { productOpen = !productOpen }
-                    .padding(vertical = 2.dp),
-            )
-            if (productOpen && product != null) ProductEditor(product, keys, Modifier.padding(top = 6.dp))
-        }
-        // Вес — посередине, шаги по бокам; поле одной ширины при любом числе — кнопки не съезжают.
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
-            StepButton("−$GRAMS_STEP") { step(-GRAMS_STEP) }
-            Row(verticalAlignment = Alignment.Bottom) {
+        // В низком окне прокручивается содержимое, а «Удалить» и «Готово» остаются на месте.
+        Column(
+            Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()),
+            verticalArrangement = Arrangement.spacedBy(16.dp),
+        ) {
+            Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                // Короткое имя — как в ленте; тонкая линия под ним говорит, что его можно поменять.
                 BasicTextField(
-                    state = typed,
-                    inputTransformation = filterInput { it.filter(Char::isDigit).take(5) },
-                    lineLimits = TextFieldLineLimits.SingleLine,
-                    textStyle = type.hero.copy(fontSize = GRAMS_SP.sp, lineHeight = GRAMS_SP.sp, color = colors.text, textAlign = TextAlign.End),
+                    state = nameField,
+                    // Две строки, а не одна: длинное название видно целиком, а не уезжает вбок. Enter — «Готово», не перенос.
+                    inputTransformation = filterInput { it.replace("\n", "").take(WEB_NAME_MAX) },
+                    lineLimits = TextFieldLineLimits.MultiLine(maxHeightInLines = 2),
+                    textStyle = type.title.copy(color = colors.text),
                     cursorBrush = SolidColor(colors.text),
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                     modifier = keys
-                        .width(GRAMS_FIELD_DP.dp)
-                        .focusRequester(focus),
+                        .fillMaxWidth()
+                        .drawBehind {
+                            val y = size.height - 1.dp.toPx() / 2
+                            drawLine(colors.chip, Offset(0f, y), Offset(size.width, y), strokeWidth = 1.dp.toPx())
+                        }
+                        .padding(bottom = 5.dp),
                 )
-                Text("г", style = type.title, color = colors.text3, modifier = Modifier.padding(start = 3.dp, bottom = 2.dp))
+                // Полное название — под ним: товар видно целиком. Раскрыт продукт — название в его поле.
+                if (!productOpen && name.trim() != fullName) Text(fullName, style = type.macro, color = colors.text2)
+                // Тап по числу открывает его цель — сам продукт: поля встают под строкой, а она остаётся на месте.
+                // У блюда своих цифр нет — строка просто подсказка.
+                Text(
+                    // Неизвестная клетчатка — прочерком: видно, что её можно вписать.
+                    "на 100 г: ${start?.kcal ?: entry.at(PER_100).kcal} ккал" + start?.let { "  ·  Кл ${it.fiber.ifEmpty { "–" }}" }.orEmpty(),
+                    style = type.macro,
+                    color = colors.text3,
+                    // Повторный тап сворачивает: правка продукта не уйдёт, вес и имя — как набраны.
+                    modifier = if (product == null) Modifier else Modifier
+                        .press(RoundedCornerShape(KcalShapes.chip), colors.text.copy(alpha = HOVER_ALPHA)) { productOpen = !productOpen }
+                        .padding(vertical = 2.dp),
+                )
+                if (productOpen && product != null) ProductEditor(product, keys, Modifier.padding(top = 6.dp))
             }
-            StepButton("+$GRAMS_STEP") { step(GRAMS_STEP) }
-        }
-        Text("${totals.kcal} ккал", style = type.number, color = colors.text2, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
-        // Макросы порции — плитками их цветов, как в шапке.
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            MacroTile(Macro.PROTEIN, totals.protCg, Modifier.weight(1f))
-            MacroTile(Macro.FAT, totals.fatCg, Modifier.weight(1f))
-            MacroTile(Macro.CARB, totals.carbCg, Modifier.weight(1f))
+            // Вес — посередине, шаги по бокам; поле одной ширины при любом числе — кнопки не съезжают.
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+                StepButton("−$GRAMS_STEP") { step(-GRAMS_STEP) }
+                Row(verticalAlignment = Alignment.Bottom) {
+                    BasicTextField(
+                        state = typed,
+                        inputTransformation = filterInput { it.filter(Char::isDigit).take(5) },
+                        lineLimits = TextFieldLineLimits.SingleLine,
+                        textStyle = type.hero.copy(fontSize = GRAMS_SP.sp, lineHeight = GRAMS_SP.sp, color = colors.text, textAlign = TextAlign.End),
+                        cursorBrush = SolidColor(colors.text),
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                        modifier = keys
+                            .width(GRAMS_FIELD_DP.dp)
+                            .focusRequester(focus),
+                    )
+                    Text("г", style = type.title, color = colors.text3, modifier = Modifier.padding(start = 3.dp, bottom = 2.dp))
+                }
+                StepButton("+$GRAMS_STEP") { step(GRAMS_STEP) }
+            }
+            Text("${totals.kcal} ккал", style = type.number, color = colors.text2, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
+            // Макросы порции — плитками их цветов, как в шапке.
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                MacroTile(Macro.PROTEIN, totals.protCg, Modifier.weight(1f))
+                MacroTile(Macro.FAT, totals.fatCg, Modifier.weight(1f))
+                MacroTile(Macro.CARB, totals.carbCg, Modifier.weight(1f))
+            }
         }
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Text(
@@ -202,15 +212,18 @@ fun EditPanel(
     }
 }
 
-/** Поля продукта: полное название и КБЖУ на 100 г. */
+/** Поля продукта: полное название, КБЖУ и клетчатка на 100 г. */
 private class ProductFields(start: WebProductForm) {
     val name = field(start.name)
     val kcal = field(start.kcal)
     val prot = field(start.prot)
     val fat = field(start.fat)
     val carb = field(start.carb)
+    val fiber = field(start.fiber)
 
-    fun form() = WebProductForm(name.text.toString(), kcal.text.toString(), prot.text.toString(), fat.text.toString(), carb.text.toString())
+    fun form() = WebProductForm(
+        name.text.toString(), kcal.text.toString(), prot.text.toString(), fat.text.toString(), carb.text.toString(), fiber.text.toString(),
+    )
 
     private fun field(text: String) = TextFieldState(text, initialSelection = TextRange(text.length))
 }
@@ -233,8 +246,15 @@ private fun ProductEditor(fields: ProductFields, keys: Modifier, modifier: Modif
                 .background(colors.chip)
                 .padding(horizontal = 12.dp, vertical = 8.dp),
         )
+        // Калории и клетчатка, под ними макросы — как в правке продукта в приложении.
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             Per100Tile(fields.kcal, "ККАЛ", colors.chip, colors.text3, digitsOnly = true, keys, Modifier.weight(1f))
+            Per100Tile(
+                fields.fiber, "КЛЕТЧАТКА", colors.fiber.tile, colors.fiber.text, digitsOnly = false, keys, Modifier.weight(1f),
+                placeholder = "–",
+            )
+        }
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             Macro.entries.forEach { macro ->
                 val field = when (macro) {
                     Macro.PROTEIN -> fields.prot
@@ -257,6 +277,8 @@ private fun Per100Tile(
     digitsOnly: Boolean,
     keys: Modifier,
     modifier: Modifier,
+    /** Что видно в пустом поле. */
+    placeholder: String = "",
 ) {
     val colors = KcalTheme.colors
     // Вся плитка — поле: курсор ставится кликом в любом месте, а не только по цифрам.
@@ -273,7 +295,10 @@ private fun Per100Tile(
             .background(background),
         decorator = { input ->
             Column(Modifier.padding(horizontal = 10.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                input()
+                Box {
+                    if (field.text.isEmpty()) Text(placeholder, style = KcalTheme.type.number, color = colors.text3)
+                    input()
+                }
                 Text(label, style = KcalTheme.type.capsTile, color = labelColor, maxLines = 1)
             }
         },
