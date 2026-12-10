@@ -4,6 +4,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
@@ -14,16 +15,19 @@ import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import n7.kcalai.database.MascotProfileEntity
 import n7.kcalai.model.DishPart
+import n7.kcalai.model.MealType
 import n7.kcalai.model.Nutriments
 import n7.kcalai.nearby.OfferPacket
 import n7.kcalai.nearby.offerLink
 import n7.kcalai.nearby.parseOfferLink
+import n7.kcalai.repositories.DaySteps
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
+import kotlin.time.Duration.Companion.minutes
 
 /**
  * Еда ссылкой — тем, кто не рядом. Уходит через системное «Поделиться», себе не записывается;
@@ -42,11 +46,11 @@ class ShareLinkTest {
     @AfterTest
     fun tearDown() = Dispatchers.resetMain()
 
-    private fun TestScope.screen(): DiaryViewModel {
+    private fun TestScope.screen(daySteps: ((Long) -> Flow<DaySteps>)? = null): DiaryViewModel {
         harness.mascotDao.profileRow.value = MascotProfileEntity(name = "Женя", nameAsked = true)
         harness.userFoodDao.add(barcode = null, name = "Кефир", kcal100 = 40)
         repeat(5) { i -> harness.userFoodDao.add(barcode = null, name = "Кефир домашний $i", kcal100 = 50) }
-        return harness.viewModel(dispatcher, peers = NoNeighbours, peerOffers = harness.peerOfferDao).also { vm ->
+        return harness.viewModel(dispatcher, peers = NoNeighbours, peerOffers = harness.peerOfferDao, daySteps = daySteps).also { vm ->
             backgroundScope.launch { vm.state.collect {} }
             backgroundScope.launch { vm.shareTexts.collect { shared += it } }
             advanceUntilIdle()
@@ -142,6 +146,68 @@ class ShareLinkTest {
 
         val said = vm.state.value.feed.filterIsInstance<FeedItem.Reply>().single().text
         assertEquals("Дал ссылку на «Кефир» — кому отправишь, тот запишет себе.", said)
+    }
+
+    /** Лента — переписка: ответ остаётся там, где сказан, а записанное после него встаёт ниже. */
+    @Test
+    fun `записал еду после ссылки — она ниже ответа а не над ним`() = runTest(dispatcher) {
+        harness.addEntry("Плов", grams = 300, meal = MealType.BREAKFAST, minutesAgo = 5)
+        val vm = screen()
+        vm.onInputChange("кефир 200")
+        advanceUntilIdle()
+        vm.onShare()
+        runCurrent()
+        vm.onShareByLink()
+        advanceUntilIdle()
+
+        harness.clock.instant += 1.minutes
+        harness.addEntry("Сыр", grams = 50, meal = MealType.BREAKFAST, minutesAgo = 0)
+        advanceUntilIdle()
+
+        val talk = vm.state.value.feed.mapNotNull { item ->
+            when (item) {
+                is FeedItem.Meal -> item.entries.joinToString { it.displayName }
+                is FeedItem.Reply -> "ссылка"
+                else -> null
+            }
+        }
+        assertEquals(listOf("Плов", "ссылка", "Сыр"), talk)
+    }
+
+    /** Еду друга записал — она под его предложением, а не в пузырьке над ним. */
+    @Test
+    fun `записал еду друга — она ниже предложения`() = runTest(dispatcher) {
+        harness.addEntry("Плов", grams = 300, meal = MealType.BREAKFAST, minutesAgo = 5)
+        val vm = screen()
+        vm.onOpenLink(offerLink(dish))
+        advanceUntilIdle()
+
+        harness.clock.instant += 1.minutes
+        harness.addEntry("Сыр", grams = 50, meal = MealType.BREAKFAST, minutesAgo = 0)
+        advanceUntilIdle()
+
+        val feed = vm.state.value.feed
+        val offer = feed.indexOfFirst { it is FeedItem.Offer }
+        val meals = feed.withIndex().filter { it.value is FeedItem.Meal }.map { it.index }
+        assertEquals(listOf(true, false), meals.map { it < offer })
+    }
+
+    /** Новый ответ встаёт в конец ленты — под плашку шагов, а не над ней. */
+    @Test
+    fun `ответ на ссылку — ниже плашки шагов`() = runTest(dispatcher) {
+        harness.addEntry("Плов", grams = 300, meal = MealType.BREAKFAST, minutesAgo = 5)
+        val vm = screen(daySteps = { flowOf(DaySteps(phone = 2_000, treadmill = 0)) })
+        vm.onInputChange("кефир 200")
+        advanceUntilIdle()
+        vm.onShare()
+        runCurrent()
+        vm.onShareByLink()
+        advanceUntilIdle()
+
+        val feed = vm.state.value.feed
+        val steps = feed.indexOfFirst { it is FeedItem.Steps }
+        assertTrue(steps >= 0, "плашка шагов есть")
+        assertTrue(feed.indexOfFirst { it is FeedItem.Reply } > steps)
     }
 
     @Test

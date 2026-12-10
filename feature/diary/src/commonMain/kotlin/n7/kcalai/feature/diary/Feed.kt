@@ -228,12 +228,8 @@ sealed interface FeedItem {
      * человек откроет приложение по уведомлению: персонаж действительно ему писал.
      * Встаёт между пузырьками по времени, когда сказано, см. [interleave].
      */
-    sealed interface Message : FeedItem {
-        /** Минута суток, когда оно написано: по ней встаёт между пузырьками. */
-        val minute: Int
-
-        /** Когда написано, мс: в одну минуту с записью решает, кто был раньше. */
-        val at: Long
+    sealed interface Message : FeedItem, Spoken {
+        override val item: FeedItem get() = this
     }
 
     /** Сообщение персонажа: написанное первым в шторку или ответ в ленте. */
@@ -536,25 +532,37 @@ fun gapPosition(body: List<FeedItem>, gap: MealGap, zone: TimeZone): Int =
         item is FeedItem.Meal && localAt(item.entries.first().createdAt, zone).hour < gap.typicalHour
     } + 1
 
+/** Сказанное в переписке дня не записью: сообщение из базы или ответ этой сессии. */
+interface Spoken {
+    val item: FeedItem
+
+    /** Минута суток, когда оно написано: по ней встаёт между пузырьками. */
+    val minute: Int
+
+    /** Когда написано, мс: в одну минуту с записью решает, кто был раньше. */
+    val at: Long
+}
+
 /**
- * Пузырьки дня и сообщения персонажей — по времени.
+ * Пузырьки дня и всё сказанное между ними — по времени.
  *
  * Сообщение встаёт после всех пузырьков, начавшихся раньше него: «Три часа без
  * еды» в 15:30 стоит после обеда. В одну минуту с записью решают секунды: вопрос
  * из шторки — выше записи, которой на него ответили, а ответ персонажа — ниже.
  */
-fun interleave(bubbles: List<FeedItem.Meal>, said: List<FeedItem.Message>, zone: TimeZone): List<FeedItem> {
+fun interleave(bubbles: List<FeedItem.Meal>, spoken: List<Spoken>, zone: TimeZone): List<FeedItem> {
+    val said = spoken.sortedWith(compareBy({ it.minute }, { it.at }))
     val body = mutableListOf<FeedItem>()
     var next = 0
     for (bubble in bubbles) {
         val order = bubbleOrder(bubble.entries, zone, bubble.continued || bubble.timed)
         val firstAt = bubble.entries.first().createdAt
         while (next < said.size && (said[next].minute < order || said[next].minute == order && said[next].at < firstAt)) {
-            body += said[next++]
+            body += said[next++].item
         }
         body += bubble
     }
-    while (next < said.size) body += said[next++]
+    while (next < said.size) body += said[next++].item
     return body
 }
 

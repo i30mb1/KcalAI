@@ -678,7 +678,7 @@ class DiaryViewModel(
                 loaded = loaded,
                 models = models,
                 typed = typed,
-                replies = replies.filter { it.day == day }.map { it.item },
+                replies = replies.filter { it.day == day },
                 // Очередь отправки — разговор о сегодняшнем, во вчерашней переписке ей не место.
                 pending = pending.takeIf { pastMeal == null },
                 pastMeal = pastMeal,
@@ -690,7 +690,7 @@ class DiaryViewModel(
                     loaded = other,
                     models = models,
                     typed = typed,
-                    replies = replies.filter { it.day == otherDay }.map { it.item },
+                    replies = replies.filter { it.day == otherDay },
                     pending = null,
                     pastMeal = if (other.date < other.today) defaultPastMeal(other.day.entries) else null,
                     address = address,
@@ -883,8 +883,24 @@ class DiaryViewModel(
         val browsers: List<WebClientEntity>,
     )
 
-    /** Реплика сессии и день, в переписке которого она стоит. */
-    private data class DayReply(val day: Long, val item: FeedItem)
+    /**
+     * Реплика сессии и день, в переписке которого она стоит.
+     *
+     * @param at когда сказана, мс: по нему встаёт между записями, а не в конец ленты
+     */
+    private data class DayReply(val day: Long, val item: FeedItem, val at: Long)
+
+    /**
+     * Реплика на своём месте в переписке дня. Сказанная в другой день — про прошлое, открытое сегодня, —
+     * позже всех его записей и стоит после них.
+     */
+    private fun DayReply.spoken(): Spoken {
+        val local = Instant.fromEpochMilliseconds(at).toLocalDateTime(zone)
+        val sameDay = local.date.toEpochDays() == day
+        return SpokenReply(item, minute = if (sameDay) local.hour * 60 + local.minute else Int.MAX_VALUE, at = at)
+    }
+
+    private data class SpokenReply(override val item: FeedItem, override val minute: Int, override val at: Long) : Spoken
 
     /** То, что живёт только в этой сессии экрана: набор, реплики, очередь, приём прошлого дня. */
     private data class Session(
@@ -1057,7 +1073,7 @@ class DiaryViewModel(
         loaded: DayData,
         models: PersonalState,
         typed: TypingState,
-        replies: List<FeedItem>,
+        replies: List<DayReply>,
         pending: FeedItem.Outbox?,
         pastMeal: MealType?,
         address: String? = null,
@@ -1086,16 +1102,20 @@ class DiaryViewModel(
                     awaitsOffer(loaded.offers, lastEntryAt) ||
                     awaitsBrowser(loaded.browsers, lastEntryAt)
                 )
-        // Кто когда говорил: после реплики блюдо встаёт новым пузырьком под ней.
-        val breaks = loaded.said.filter { it.hiddenAt == null }.map { it.createdAt }
-        val bubbles = groupIntoBubbles(dayTotals.entries, zone, activeMeal = pastMeal, breaks = breaks)
+        // Вопрос про приём стоит у своего приёма, а не по времени ответа, — см. ниже.
+        val told = replies.filterNot { it.item is FeedItem.Gap }.map { it.spoken() }
         // Убранное корзинкой в переписку не встаёт; ждать ответа оно не может — убирается только отвеченное.
-        val said = loaded.said.map { it.toFeedItem(address) } +
+        val spoken = loaded.said.filter { it.hiddenAt == null }.map { it.toFeedItem(address) } +
             loaded.offers.filter { it.hiddenAt == null }.map { it.toFeedItem() } +
-            loaded.browsers.filter { it.hiddenAt == null }.map { it.toFeedItem() }
-        val body = interleave(bubbles, said, zone).toMutableList()
+            loaded.browsers.filter { it.hiddenAt == null }.map { it.toFeedItem() } +
+            told
+        // Кто когда говорил: после любой реплики блюдо встаёт новым пузырьком под ней. Сказанное в другой день
+        // записей этого дня не делит.
+        val breaks = spoken.filter { it.minute != Int.MAX_VALUE }.map { it.at }
+        val bubbles = groupIntoBubbles(dayTotals.entries, zone, activeMeal = pastMeal, breaks = breaks)
+        val body = interleave(bubbles, spoken, zone).toMutableList()
         // Отвеченный «Обед был?» стоит там же, где был задан; новый — только когда слово свободно.
-        val answered = replies.filterIsInstance<FeedItem.Gap>()
+        val answered = replies.mapNotNull { it.item as? FeedItem.Gap }
         val live = models.mealGap
             ?.takeIf { gap -> isToday && !waiting && answered.none { it.gap.meal == gap.meal } }
             ?.let { FeedItem.Gap(it) }
@@ -1103,9 +1123,14 @@ class DiaryViewModel(
         (answered + listOfNotNull(live)).sortedByDescending { it.gap.typicalHour }.forEach { gap ->
             body.add(gapPosition(body, gap.gap, zone), gap)
         }
+        // Плашка шагов — над ответами, сказанными после последней записи: новый ответ встаёт в конец, под неё.
+        stepsOf(loaded)?.let { steps ->
+            val lastMeal = body.indexOfLast { it is FeedItem.Meal }
+            val toldItems = told.map { it.item }
+            val answer = (lastMeal + 1..body.lastIndex).firstOrNull { body[it] in toldItems }
+            body.add(answer ?: body.size, steps)
+        }
         feed += body
-        stepsOf(loaded)?.let { feed += it }
-        feed += replies.filterNot { it is FeedItem.Gap }
         // Предложение отправить — тоже реплика: пока вопрос ждёт ответа, оно ждёт с ним.
         pending?.takeUnless { waiting }?.let { feed += it }
         // Соседи ждут вместе с остальными: персонажи говорят по одному.
@@ -1120,7 +1145,7 @@ class DiaryViewModel(
                 feed += FeedItem.Over(dayTotals.totals.kcal - target, past = !isToday)
             // Отказанная стоит среди реплик со своим ответом — вторая, живая, рядом с ней не встаёт.
             isToday -> models.dayPlan
-                ?.takeIf { replies.none { it is FeedItem.Remaining } }
+                ?.takeIf { replies.none { it.item is FeedItem.Remaining } }
                 ?.let { feed += FeedItem.Remaining(it, nextMealTitle(hour)) }
         }
 
@@ -1436,7 +1461,8 @@ class DiaryViewModel(
         val asked = FeedItem.Question(nextReplyId(), question.trim(), time)
         val reply = FeedItem.Answer(nextReplyId(), text = "", time = time, done = false)
         val day = shownDay
-        sessionReplies.value += listOf(DayReply(day, asked), DayReply(day, reply))
+        val at = nowMillis()
+        sessionReplies.value += listOf(DayReply(day, asked, at), DayReply(day, reply, at))
 
         viewModelScope.launch {
             var text = ""
@@ -1917,7 +1943,7 @@ class DiaryViewModel(
                 time = formatTime(now, zone),
                 at = now,
             )
-            sessionReplies.value = sessionReplies.value.filterNot { it === recent } + DayReply(day = snapshot.dateEpochDay, item = item)
+            sessionReplies.value = sessionReplies.value.filterNot { it === recent } + DayReply(day = snapshot.dateEpochDay, item = item, at = now)
         }
     }
 
@@ -2164,7 +2190,7 @@ class DiaryViewModel(
         rememberOutboxAnswer(source)
         val sending = current.copy(sending = true)
         outboxItem.value = null
-        sessionReplies.value += DayReply(today, sending)
+        sessionReplies.value += DayReply(today, sending, nowMillis())
 
         viewModelScope.launch {
             val result = try {
@@ -2203,7 +2229,7 @@ class DiaryViewModel(
         val current = outboxItem.value ?: return
         if (outboxSending) return
         outboxItem.value = null
-        sessionReplies.value += DayReply(today, current.copy(declined = true))
+        sessionReplies.value += DayReply(today, current.copy(declined = true), nowMillis())
         rememberOutboxAnswer(source)
         viewModelScope.launch {
             try {
@@ -2232,13 +2258,15 @@ class DiaryViewModel(
 
     /** Ответ про отправку — разговор о сегодняшнем, в сегодняшней переписке. */
     private fun reply(text: String) {
+        val now = nowMillis()
         sessionReplies.value += DayReply(
             day = today,
             item = FeedItem.Reply(
                 id = nextReplyId(),
                 text = text,
-                time = formatTime(nowMillis(), zone),
+                time = formatTime(now, zone),
             ),
+            at = now,
         )
     }
 
@@ -2744,14 +2772,16 @@ class DiaryViewModel(
         // Вес пишется в открытый день: «вчера утром было 82,4» — обычное дело.
         val day = shownDay
         viewModelScope.launch {
-            personal.logWeight(day, grams, nowMillis())
+            val now = nowMillis()
+            personal.logWeight(day, grams, now)
             sessionReplies.value += DayReply(
                 day = day,
                 item = FeedItem.WeightLogged(
                     id = nextReplyId(),
                     grams = grams,
-                    time = formatTime(nowMillis(), zone),
+                    time = formatTime(now, zone),
                 ),
+                at = now,
             )
             recompute(shownEntries)
         }
@@ -2769,7 +2799,7 @@ class DiaryViewModel(
             reply.day == day && (reply.item as? FeedItem.Gap)?.gap?.meal == item.gap.meal
         }
         if (item.picked != null || answered) return
-        sessionReplies.value += DayReply(day, item.copy(picked = candidate))
+        sessionReplies.value += DayReply(day, item.copy(picked = candidate), nowMillis())
         onPickPrediction(candidate, item.gap.meal)
     }
 
@@ -2786,7 +2816,7 @@ class DiaryViewModel(
     fun onDeclinePlan(item: FeedItem.Remaining) {
         val day = today
         if (item.declined || sessionReplies.value.any { it.day == day && it.item is FeedItem.Remaining }) return
-        sessionReplies.value += DayReply(day, item.copy(declined = true))
+        sessionReplies.value += DayReply(day, item.copy(declined = true), nowMillis())
         say(Speech(speakerOf(item) ?: Mascot.GRAIN, "Понял, месяц не подсказываю."))
         viewModelScope.launch {
             personal.declinePlan(day)
