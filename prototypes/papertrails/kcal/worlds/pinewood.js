@@ -13,11 +13,11 @@ const FOREST = [['p3_toadstool', 0.18, 1]];
 const forest = (pieces, seed, opts = {}) => scatter(pieces, seed, FOREST, { n: 3, flatLen, ...opts });
 
 const TILES = {
-  // избушка лесника, у порога бревно с грибами
+  // сруб лесника с моховой крышей и каменной трубой, у порога бревно с грибами
   pine_forester: {
     ground: 'meadow',
     pieces: forest([
-      { s: 'forest_cabin', name: 'tall_forest_cabin', x: -0.2, z: -0.4, h: 0.8, ry: 6 },
+      { s: 'p3_logcabin', name: 'tall_log_cabin', x: -0.2, z: -0.4, h: 0.82, ry: 6 },
       { s: 'p3_mossylog', name: 'mossy_log', x: 0.4, z: 0.4, h: 0.2, ry: -14 },
     ], 8101),
   },

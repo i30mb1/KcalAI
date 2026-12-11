@@ -13,6 +13,23 @@ const YARD = [['p3_milkcan', 0.28, 2], ['p3_churn', 0.32, 1], ['p3_snowman', 0.4
 const yard = (pieces, seed, opts = {}) => scatter(pieces, seed, YARD, { n: 4, flatLen, ...opts });
 
 const TILES = {
+  // шале под снегом: свет в окнах, дровница у стены, снеговик во дворе
+  milk_chalet: {
+    ground: 'meadow',
+    pieces: yard([
+      { s: 'p3_chalet', name: 'tall_chalet', x: -0.15, z: -0.35, h: 0.85, ry: 6 },
+      { s: 'p3_snowman', name: 'snowman', x: 0.58, z: 0.35, h: 0.42, ry: -15 },
+      { s: 'p3_milkcan', name: 'milk_can', x: -0.6, z: 0.5, h: 0.3, ry: 10 },
+    ], 5171, { n: 2 }),
+  },
+  // иглу из снежных блоков, рядом маслобойка
+  milk_igloo: {
+    ground: 'meadow',
+    pieces: yard([
+      { s: 'p3_igloo', name: 'tall_igloo', x: -0.1, z: -0.25, h: 0.42, ry: -10 },
+      { s: 'p3_churn', name: 'churn', x: 0.6, z: 0.3, h: 0.32, ry: 0 },
+    ], 5181, { n: 3 }),
+  },
   // двор сыроварни: избушка с сырной вывеской, корова у кормушки, бидоны
   milk_dairy: {
     ground: 'meadow',

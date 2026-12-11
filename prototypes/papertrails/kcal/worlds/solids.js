@@ -7,55 +7,10 @@
 // Деталь плитки: { s: 'p3_<поделка>', name, x, z, h (высота), ry (градусы), seed }.
 import * as THREE from 'three';
 
+import { paint, at, lathe, bands, box, cyl, cone, ball, TAU } from './paper-parts.js';
+import { BUILDINGS } from './buildings.js';
+
 const FIBRE = 2.6;
-const TAU = Math.PI * 2;
-
-// ------------------------------------------------------------------ детали
-/** Деталь цвета color из геометрии geo: без индексов, нормали граней, наружу. */
-function paint(geo, color) {
-  const g = geo.index ? geo.toNonIndexed() : geo;
-  g.deleteAttribute('uv');
-  g.computeVertexNormals();
-  const c = new THREE.Color(color);
-  const n = g.getAttribute('position').count;
-  const col = new Float32Array(n * 4);
-  for (let i = 0; i < n; i++) col.set([c.r, c.g, c.b, 1], i * 4);
-  g.setAttribute('color', new THREE.BufferAttribute(col, 4));
-  return g;
-}
-
-/** Повернуть треугольники наружу: у тела вращения нормаль грани смотрит от оси. */
-function outward(g) {
-  const p = g.getAttribute('position'), nr = g.getAttribute('normal');
-  let s = 0;
-  for (let i = 0; i < p.count; i++) s += nr.getX(i) * p.getX(i) + nr.getZ(i) * p.getZ(i);
-  if (s >= 0) return g;
-  const a = p.array;
-  for (let i = 0; i < p.count; i += 3) for (let k = 0; k < 3; k++) { const t = a[(i + 1) * 3 + k]; a[(i + 1) * 3 + k] = a[(i + 2) * 3 + k]; a[(i + 2) * 3 + k] = t; }
-  g.computeVertexNormals();
-  return g;
-}
-
-const at = (g, x = 0, y = 0, z = 0, ry = 0, rx = 0, rz = 0) => {
-  if (rx) g.rotateX(rx);
-  if (rz) g.rotateZ(rz);
-  if (ry) g.rotateY(ry);
-  return g.translate(x, y, z);
-};
-
-/** Тело вращения по профилю [[r, y]...] снизу вверх; colors — клинья по очереди (тыква, арбуз, шатёр). */
-function lathe(profile, segs, colors, phi = 0) {
-  const pts = profile.map(([r, y]) => new THREE.Vector2(Math.max(r, 0.0001), y));
-  const cs = Array.isArray(colors) ? colors : [colors];
-  if (cs.length === 1) return [outward(paint(new THREE.LatheGeometry(pts, segs, phi), cs[0]))];
-  return Array.from({ length: segs }, (_, i) => outward(paint(new THREE.LatheGeometry(pts, 1, phi + (i / segs) * TAU, TAU / segs), cs[i % cs.length])));
-}
-/** Пояса тела вращения разными цветами: bands = [[профиль, цвет]...]. */
-const bands = (list, segs) => list.flatMap(([p, c]) => lathe(p, segs, c));
-const box = (w, h, d, color) => paint(new THREE.BoxGeometry(w, h, d), color);
-const cyl = (rt, rb, h, segs, color) => paint(new THREE.CylinderGeometry(rt, rb, h, segs), color);
-const cone = (r, h, segs, color) => paint(new THREE.ConeGeometry(r, h, segs), color);
-const ball = (r, color, detail = 0) => paint(new THREE.IcosahedronGeometry(r, detail), color);
 
 // ------------------------------------------------------------------ поделки (единицы — как удобно рисовать, высота
 // потом приводится к h детали)
@@ -277,6 +232,7 @@ const SOLIDS = {
     for (let i = 0; i < 9; i++) out.push(at(ball(0.065, A[i % 4], 1), -0.13 + (i % 3) * 0.13, 0.27 + (i === 4 ? 0.06 : 0), -0.08 + Math.floor(i / 3) * 0.08));
     return out;
   },
+  ...BUILDINGS,
 };
 export const SOLID_NAMES = Object.keys(SOLIDS);
 export const isSolid = (s) => Object.prototype.hasOwnProperty.call(SOLIDS, s);
@@ -314,11 +270,17 @@ function merge(parts) {
  * layerY, поделка позади неё. Складывается вперёд, как карточка, и лежит на земле, не уходя под неё.
  */
 export function buildSolid(piece, material, layerY) {
-  const g = merge(SOLIDS[piece.s](piece.seed ?? 0));
+  const parts = SOLIDS[piece.s](piece.seed ?? 0);
+  const spin = parts.spin || null;
+  const g = merge(parts);
+  // вертушка (крылья мельницы): своя геометрия вокруг оси, в размер поделки входит стоя на месте
+  const sg = spin && merge(spin.parts);
   g.computeBoundingBox();
   const b = g.boundingBox;
+  if (sg) { sg.computeBoundingBox(); b.union(sg.boundingBox.clone().translate(new THREE.Vector3(...spin.hub))); }
   const k = piece.h / (b.max.y - b.min.y);
-  g.translate(-(b.min.x + b.max.x) / 2, -b.min.y, -b.max.z);
+  const shift = [-(b.min.x + b.max.x) / 2, -b.min.y, -b.max.z];
+  g.translate(...shift);
   g.scale(k, k, k);
   g.computeBoundingBox(); g.computeBoundingSphere();
   const half = (b.max.z - b.min.z) * k / 2;
@@ -331,5 +293,14 @@ export function buildSolid(piece, material, layerY) {
   const m = new THREE.Mesh(g, material);
   m.name = piece.name + '_card';
   h.add(m);
+  if (sg) {
+    sg.scale(k, k, k);
+    sg.computeBoundingBox(); sg.computeBoundingSphere();
+    const sail = new THREE.Mesh(sg, material);
+    sail.name = piece.name + '_spin';
+    sail.userData.spin = true; // ось — нормаль фасада (z поделки): src/world/fold.js applyWind
+    sail.position.set((spin.hub[0] + shift[0]) * k, (spin.hub[1] + shift[1]) * k, (spin.hub[2] + shift[2]) * k);
+    m.add(sail);
+  }
   return [h];
 }

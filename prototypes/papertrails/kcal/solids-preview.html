@@ -1,0 +1,43 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Объёмные поделки</title>
+<style>html, body { margin: 0; height: 100%; background: #d9cfa8; overflow: hidden; } canvas { display: block; }</style>
+<script type="importmap">{ "imports": { "three": "../vendor/three/build/three.module.js", "three/addons/": "../vendor/three/examples/jsm/" } }</script>
+<script type="module">
+  // Просмотр поделок без мира: ?s=p3_windmill,p3_barn (по умолчанию — все постройки), ?seed=1, ?yaw=20 (поворот стола),
+  // ?pitch=48 (наклон камеры, как в прогулке). Цвет и форма — те же, свет проще, чем в мире.
+  import * as THREE from 'three';
+  import { buildSolid, SOLID_NAMES } from './worlds/solids.js';
+  import { BUILDINGS } from './worlds/buildings.js';
+  const q = new URLSearchParams(location.search);
+  const names = (q.get('s') || Object.keys(BUILDINGS).join(',')).split(',').filter((n) => SOLID_NAMES.includes(n));
+  const renderer = new THREE.WebGLRenderer({ antialias: true });
+  renderer.setPixelRatio(devicePixelRatio); renderer.setSize(innerWidth, innerHeight);
+  renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  document.body.append(renderer.domElement);
+  const scene = new THREE.Scene(); scene.background = new THREE.Color('#d9cfa8');
+  scene.add(new THREE.HemisphereLight('#fff6e0', '#b9a37a', 1.5));
+  const sun = new THREE.DirectionalLight('#fff1d0', 2.4); sun.position.set(-4, 7, 5); sun.castShadow = true;
+  sun.shadow.mapSize.set(2048, 2048); Object.assign(sun.shadow.camera, { left: -6, right: 6, top: 6, bottom: -6 }); sun.shadow.radius = 4;
+  scene.add(sun);
+  const ground = new THREE.Mesh(new THREE.PlaneGeometry(40, 40), new THREE.MeshLambertMaterial({ color: '#cdc294' }));
+  ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true; scene.add(ground);
+  const table = new THREE.Group(); scene.add(table);
+  const material = new THREE.MeshLambertMaterial({ vertexColors: true });
+  const SIZE = { p3_windmill: 1.25, p3_barn: 0.95, p3_cottage: 0.82, p3_chalet: 0.85, p3_adobe: 0.75, p3_logcabin: 0.8, p3_yurt: 0.5, p3_igloo: 0.4 }; // как в плитках миров
+  const cols = Math.ceil(Math.sqrt(names.length * 1.6)), gap = 1.5, spins = [];
+  names.forEach((s, i) => {
+    const [hinge] = buildSolid({ s, name: s, x: 0, z: 0, h: Number(q.get('h')) || SIZE[s] || 0.4, ry: 0, seed: Number(q.get('seed')) || i }, material, 0);
+    hinge.position.x += (i % cols - (Math.min(cols, names.length) - 1) / 2) * gap;
+    hinge.position.z += (Math.floor(i / cols) - (Math.ceil(names.length / cols) - 1) / 2) * gap;
+    hinge.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } if (o.userData.spin) spins.push(o); });
+    table.add(hinge);
+  });
+  table.rotation.y = THREE.MathUtils.degToRad(Number(q.get('yaw')) || 0);
+  const rows = Math.ceil(names.length / cols), span = Math.max(Math.min(cols, names.length) * gap / (innerWidth / innerHeight), rows * gap * 0.9, 1.6);
+  const camera = new THREE.PerspectiveCamera(28, innerWidth / innerHeight, 0.1, 100);
+  const pitch = THREE.MathUtils.degToRad(Number(q.get('pitch')) || 48), dist = span / (2 * Math.tan(THREE.MathUtils.degToRad(14))) * 1.15;
+  camera.position.set(0, 0.35 + Math.sin(pitch) * dist, Math.cos(pitch) * dist); camera.lookAt(0, 0.35, 0);
+  renderer.setAnimationLoop((t) => { for (const o of spins) o.rotation.z = t / 1000 * 0.5; renderer.render(scene, camera); });
+  document.title += ' — готово';
+</script>

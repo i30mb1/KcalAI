@@ -14,6 +14,23 @@ const SAND = [['melon_basket', 0.2, 1], ['melon_patch', 0.16, 2], ['p3_watermelo
 const sand = (pieces, seed, opts = {}) => scatter(pieces, seed, SAND, { n: 6, flatLen, ...opts });
 
 const TILES = {
+  // глинобитный дом с куполом и полосатым навесом, пальма у стены
+  sands_house: {
+    ground: 'meadow',
+    pieces: sand([
+      { s: 'p3_adobe', name: 'tall_adobe', x: -0.15, z: -0.35, h: 0.78, ry: 6 },
+      { s: 'date_palm', name: 'tall_date_palm', x: 0.68, z: -0.4, h: 1.0, ry: -10 },
+      { s: 'p3_jug', name: 'jug', x: 0.5, z: 0.5, h: 0.28, ry: 0 },
+    ], 4171, { n: 4 }),
+  },
+  // юрта кочевника, перед ней тандыр
+  sands_yurt: {
+    ground: 'meadow',
+    pieces: sand([
+      { s: 'p3_yurt', name: 'tall_yurt', x: -0.15, z: -0.3, h: 0.5, ry: -8 },
+      { s: 'p3_tandoor', name: 'tall_tandoor', x: 0.6, z: 0.35, h: 0.38, ry: 0 },
+    ], 4181, { n: 4 }),
+  },
   // оазис: пруд в низине, пальмы над водой, водяное колесо черпает воду
   sands_oasis: {
     ground: 'meadow',

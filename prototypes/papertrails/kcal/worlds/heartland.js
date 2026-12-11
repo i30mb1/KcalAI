@@ -56,6 +56,15 @@ const TILES = {
       { s: 'p3_stook', name: 'tall_sheaf_b', x: 0.55, z: 0.35, h: 0.36, ry: -8 },
     ], 6131, { n: 3 }),
   },
+  // ветряная мельница: крылья крутит ветер, у порога мешки и телега с зерном
+  grain_mill: {
+    ground: 'meadow',
+    pieces: sheaves([
+      { s: 'p3_windmill', name: 'tall_windmill', x: -0.1, z: -0.35, h: 0.95, ry: -8 },
+      { s: 'p3_sacks', name: 'sacks', x: 0.55, z: 0.3, h: 0.18, ry: 15 },
+      { s: 'grain_cart', name: 'tall_grain_cart', x: -0.55, z: 0.5, h: 0.4, ry: 8 },
+    ], 6171, { n: 3 }),
+  },
   // обочины дороги героя: снопы рядком и тюки
   grain_lane: {
     ground: 'path_straight',
@@ -143,6 +152,17 @@ const TILES = {
       { s: 'p3_bale', name: 'bale_b', x: -0.15, z: 0.6, h: 0.15, ry: -15 },
       { s: 'p3_haystack', name: 'tall_haystack', x: 0.55, z: -0.5, h: 0.36, ry: 0 },
       { s: 'p3_leafpile', name: 'leafpile', x: 0.1, z: 0.55, h: 0.12, ry: 0, seed: 1 },
+    ],
+  },
+  // красный амбар с силосной башней, во дворе тыквы и ящик яблок
+  fall_barn: {
+    ground: 'meadow',
+    pieces: [
+      { s: 'p3_barn', name: 'tall_barn', x: -0.1, z: -0.35, h: 0.64, ry: 5 },
+      { s: 'p3_pumpkin', name: 'pumpkin', x: -0.6, z: 0.4, h: 0.16, ry: 20 },
+      { s: 'p3_pumpkin', name: 'pumpkin_b', x: -0.4, z: 0.55, h: 0.12, ry: 70 },
+      { s: 'p3_applebox', name: 'apple_box', x: 0.5, z: 0.4, h: 0.19, ry: -14 },
+      { s: 'p3_leafpile', name: 'leafpile', x: 0.1, z: 0.6, h: 0.12, ry: 0, seed: 9 },
     ],
   },
   // сбор урожая: ящики яблок, вороха листьев, тыквы

@@ -14,6 +14,14 @@ const GARDEN = [['tulip_barrow', 0.3, 2], ['p3_skep', 0.17, 1]];
 const garden = (pieces, seed, opts = {}) => scatter(pieces, seed, GARDEN, { n: 2, flatLen, ...opts });
 
 const TILES = {
+  // домик под черепицей: ставни, цветы под окном, вишня у стены
+  bloom_cottage: {
+    ground: 'meadow',
+    pieces: garden([
+      { s: 'p3_cottage', name: 'tall_cottage', x: -0.2, z: -0.35, h: 0.82, ry: 6, seed: 0 },
+      { s: 'cherry_blossom', name: 'tall_cherry', x: 0.68, z: -0.45, h: 0.8, ry: -8 },
+    ], 7171),
+  },
   // беседка в розах, перед ней чайный столик с тортом
   bloom_gazebo: {
     ground: 'meadow',
