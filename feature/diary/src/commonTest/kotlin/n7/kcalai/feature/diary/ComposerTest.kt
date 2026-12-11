@@ -7,6 +7,7 @@ import n7.kcalai.model.Mascot
 import n7.kcalai.model.Nutriments
 import n7.kcalai.resolver.ResolvedItem
 import kotlin.test.assertEquals
+import kotlin.test.assertTrue
 import kotlin.test.Test
 
 /**
@@ -26,7 +27,7 @@ class ComposerTest {
 
     @Test
     fun `найденное по коду так и подписано`() {
-        assertEquals("найдено по коду · допишите вес", scannedCaption(scanned(EntrySource.BARCODE, guessed = true)))
+        assertEquals("найдено по коду · допиши вес", scannedCaption(scanned(EntrySource.BARCODE, guessed = true)))
         assertEquals("найдено по коду", scannedCaption(scanned(EntrySource.BARCODE, guessed = false)))
     }
 
@@ -36,7 +37,7 @@ class ComposerTest {
      */
     @Test
     fun `заведённый с этикетки продукт найденным по коду не называется`() {
-        assertEquals("продукт сохранён · допишите вес", scannedCaption(scanned(EntrySource.MANUAL, guessed = true)))
+        assertEquals("продукт сохранён · допиши вес", scannedCaption(scanned(EntrySource.MANUAL, guessed = true)))
         assertEquals("продукт сохранён", scannedCaption(scanned(EntrySource.MANUAL, guessed = false)))
     }
 
@@ -44,7 +45,7 @@ class ComposerTest {
     @Test
     fun `похожий по названию с пачки так и подписан`() {
         assertEquals(
-            "похоже по названию с пачки · допишите вес",
+            "похоже по названию с пачки · допиши вес",
             scannedCaption(scanned(EntrySource.VISION, guessed = true)),
         )
     }
@@ -72,9 +73,9 @@ class ComposerTest {
     fun `подсказки «обычно» видны только пока строка ввода в фокусе`() {
         val predictions = ComposerRow.Predictions(listOf(oat))
 
-        assertEquals(ComposerRow.None, visibleRow(predictions, inputFocused = false))
-        assertEquals(predictions, visibleRow(predictions, inputFocused = true))
-        assertEquals(ComposerRow.Weight(82_400), visibleRow(ComposerRow.Weight(82_400), inputFocused = false))
+        assertEquals(ComposerRow.None, visibleRow(predictions, inputFocused = false, inputBlank = true))
+        assertEquals(predictions, visibleRow(predictions, inputFocused = true, inputBlank = true))
+        assertEquals(ComposerRow.Weight(82_400), visibleRow(ComposerRow.Weight(82_400), inputFocused = false, inputBlank = false))
     }
 
     /** Персонаж не стоит на чипсе, которого не видно. */
@@ -82,8 +83,8 @@ class ComposerTest {
     fun `на скрытых подсказках персонажа нет`() {
         val predictions = ComposerRow.Predictions(listOf(oat))
 
-        assertEquals(null, chipOwner(visibleRow(predictions, inputFocused = false)))
-        assertEquals(Mascot.GRAIN, chipOwner(visibleRow(predictions, inputFocused = true)))
+        assertEquals(null, chipOwner(visibleRow(predictions, inputFocused = false, inputBlank = true)))
+        assertEquals(Mascot.GRAIN, chipOwner(visibleRow(predictions, inputFocused = true, inputBlank = true)))
     }
 
     private val oat = FoodCandidate(
@@ -92,4 +93,25 @@ class ComposerTest {
         nutriments = Nutriments(kcal100 = 352, prot100 = 1230, fat100 = 620, carb100 = 6180),
         servingG = 60,
     )
+
+    /**
+     * У новичка «обычно в это время» взять неоткуда: тапнул в строку — и над клавиатурой пустая полоса.
+     * В ней встают примеры: видно, как писать, и тап подставляет пример в строку.
+     */
+    @Test
+    fun `пустая строка в фокусе без привычек — примеры как писать`() {
+        assertEquals(ComposerRow.Examples, visibleRow(ComposerRow.None, inputFocused = true, inputBlank = true))
+        // Набрал своё и ничего не нашлось — примеры уже не к месту.
+        assertEquals(ComposerRow.None, visibleRow(ComposerRow.None, inputFocused = true, inputBlank = false))
+        // Не собирался писать — ряд не висит над лентой.
+        assertEquals(ComposerRow.None, visibleRow(ComposerRow.None, inputFocused = false, inputBlank = true))
+    }
+
+    /** Примеры — подсказка, а не еда: своего персонажа у них нет, и каждый пример разбирается поиском. */
+    @Test
+    fun `примеры без персонажа и с весом или числом штук`() {
+        assertEquals(null, chipOwner(ComposerRow.Examples))
+        assertTrue(INPUT_EXAMPLES.size >= 2)
+        assertTrue(INPUT_EXAMPLES.any { example -> example.any(Char::isDigit) }, "хотя бы один пример — с числом")
+    }
 }

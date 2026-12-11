@@ -177,7 +177,7 @@ fun Composer(diary: PageState.Diary, link: PhoneLink) {
                 .padding(horizontal = 22.dp, vertical = 17.dp),
         ) {
             if (input.isEmpty()) {
-                Text("Написать, что съели…", style = KcalTheme.type.input, color = colors.text3)
+                Text("Что было на тарелке…", style = KcalTheme.type.input, color = colors.text3)
             }
             BasicTextField(
                 state = field,

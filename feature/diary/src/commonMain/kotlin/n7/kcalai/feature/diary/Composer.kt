@@ -86,6 +86,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.graphics.shapes.CornerRounding
 import androidx.graphics.shapes.Morph
@@ -146,6 +147,8 @@ fun Composer(
     /** Строка ввода получила или потеряла курсор: от этого зависит, видны ли подсказки «обычно». */
     onFocusChange: (Boolean) -> Unit,
     modifier: Modifier = Modifier,
+    /** Поле справа в широком окне: стекло идёт до края, строка ввода — нет. */
+    endInset: Dp = 0.dp,
 ) {
     val colors = KcalTheme.colors
     val requester = remember { FocusRequester() }
@@ -171,12 +174,15 @@ fun Composer(
             .meshGlass(flipped = true)
             .imePadding()
             .navigationBarsPadding()
+            .padding(end = endInset)
     ) {
         HorizontalDivider(color = colors.line)
         Spacer(Modifier.height(10.dp))
         // Пока открыта клавиатура, место под чипсы занято заранее: набор не двигает ни строку, ни ленту.
         HintRow(
             row, input, WindowInsets.ime.getBottom(LocalDensity.current) > 0, onPick, onPickScanned, onPickCandidate, onLogWeight, onCommand,
+            // Пример встаёт в строку, как набранный: дальше его разбирает поиск, а человек видит, что получилось.
+            onExample = onInputChange,
             canShare = canShare, share = share, onShare = onShare, onCancelShare = onCancelShare, onShareTo = onShareTo,
             onShareByLink = onShareByLink,
         )
@@ -217,7 +223,7 @@ fun Composer(
                 )
                 if (input.isEmpty()) {
                     Text(
-                        "Написать, что съели…",
+                        COMPOSER_PLACEHOLDER,
                         style = KcalTheme.type.input,
                         color = colors.text3,
                     )
@@ -254,9 +260,18 @@ fun Composer(
  * «Обычно в это время» — только когда человек собрался писать и тапнул в строку:
  * иначе ряд висел над пустым полем постоянно и закрывал ленту. Выдача поиска,
  * вес и скан появляются от набранного — им фокус не нужен, он и так есть.
+ *
+ * Привычек ещё нет — в пустой строке на их месте примеры, как писать: иначе над клавиатурой
+ * новичка стояла пустая полоса, а что набирать, он помнил только из приветствия.
  */
-fun visibleRow(row: ComposerRow, inputFocused: Boolean): ComposerRow =
-    if (row is ComposerRow.Predictions && !inputFocused) ComposerRow.None else row
+fun visibleRow(row: ComposerRow, inputFocused: Boolean, inputBlank: Boolean): ComposerRow = when {
+    row is ComposerRow.Predictions && !inputFocused -> ComposerRow.None
+    row is ComposerRow.None && inputFocused && inputBlank -> ComposerRow.Examples
+    else -> row
+}
+
+/** Что можно набрать: вес в граммах, штуки и просто название. Тап подставляет пример в строку. */
+val INPUT_EXAMPLES = listOf("гречка 200", "яйцо 2", "кофе с молоком")
 
 /**
  * Ряд подсказок.
@@ -275,6 +290,7 @@ private fun HintRow(
     onPickCandidate: (FoodCandidate) -> Unit,
     onLogWeight: () -> Unit,
     onCommand: (ComposerRow) -> Unit,
+    onExample: (String) -> Unit,
     canShare: Boolean,
     share: ShareRow?,
     onShare: () -> Unit,
@@ -297,7 +313,7 @@ private fun HintRow(
             // Невидимый ряд держит высоту, пока показывать нечего: чипсы проявляются на готовом месте.
             HintPlaceholder()
             CapturedAnimatedVisibility(visible = row !is ComposerRow.None && share == null, enter = fadeIn(), exit = fadeOut()) {
-                HintChips(row, input, onPick, onPickScanned, onPickCandidate, onLogWeight, onCommand, shareRoom = button)
+                HintChips(row, input, onPick, onPickScanned, onPickCandidate, onLogWeight, onCommand, onExample, shareRoom = button)
             }
             CapturedAnimatedVisibility(visible = share != null, enter = fadeIn(), exit = fadeOut()) {
                 // Уходящий ряд показан последним кадром: в состоянии его уже нет.
@@ -377,7 +393,7 @@ internal fun scannedCaption(item: ResolvedItem): String {
         EntrySource.VISION -> "похоже по названию с пачки"
         else -> "продукт сохранён"
     }
-    return if (item.gramsGuessed) "$head · допишите вес" else head
+    return if (item.gramsGuessed) "$head · допиши вес" else head
 }
 
 /**
@@ -481,6 +497,7 @@ private fun HintChips(
     onPickCandidate: (FoodCandidate) -> Unit,
     onLogWeight: () -> Unit,
     onCommand: (ComposerRow) -> Unit,
+    onExample: (String) -> Unit,
     shareRoom: Boolean = false,
 ) {
     val caption = when (row) {
@@ -490,8 +507,9 @@ private fun HintChips(
         is ComposerRow.Results -> "нашлось"
         is ComposerRow.Several -> "запишу всё"
         is ComposerRow.Scanned -> scannedCaption(row.item)
-        is ComposerRow.Chosen -> if (row.item.gramsGuessed) "допишите вес" else "запишу"
+        is ComposerRow.Chosen -> if (row.item.gramsGuessed) "допиши вес" else "запишу"
         is ComposerRow.Predictions -> row.meal?.let { "обычно ${mealNameTarget(it)}" } ?: "обычно в это время"
+        ComposerRow.Examples -> "например"
         ComposerRow.None -> ""
     }
 
@@ -568,6 +586,10 @@ private fun HintChips(
 
                 is ComposerRow.Chosen -> item(key = "chosen:${row.item.candidate?.ref}") {
                     Chip(first = true) { ResolvedChip(row.item, withGrams = true) { onPick(row.item) } }
+                }
+
+                ComposerRow.Examples -> items(INPUT_EXAMPLES, key = { it }) { example ->
+                    Chip { ExampleChip(example) { onExample(example) } }
                 }
 
                 ComposerRow.None -> Unit
@@ -716,6 +738,15 @@ private fun PredictionChip(candidate: FoodCandidate, onClick: () -> Unit) {
     }
 }
 
+/** Пример, как писать: тише подсказки «обычно» — это не его еда, а образец. */
+@Composable
+private fun ExampleChip(text: String, onClick: () -> Unit) {
+    val colors = KcalTheme.colors
+    KcalChip(onClick = onClick, background = colors.chip) {
+        Text(text, style = KcalTheme.type.chip, color = colors.text2, maxLines = 1)
+    }
+}
+
 /** Самое длинное название на чипе подсказки: дальше — многоточие, чтобы один чип не занимал всю ленту. */
 private const val NAME_MAX_DP = 220
 
@@ -802,3 +833,6 @@ private fun ShareChips(share: ShareRow, onShareTo: (String) -> Unit, onShareByLi
 
 private const val SHARE_GLINT_MS = 900
 private const val SHARE_GLINT_DELAY = 250
+
+/** Приглашение в пустой строке ввода — на «ты», как говорят персонажи, и без рода: «съел» или «съела», не угадать. */
+const val COMPOSER_PLACEHOLDER = "Что было на тарелке…"

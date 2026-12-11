@@ -34,6 +34,9 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.unit.dp
 import kotlin.math.abs
 import kotlinx.datetime.LocalDate
@@ -86,12 +89,24 @@ fun Header(
     /** Шаги по дням недели — полосками под столбиками. */
     weekSteps: Map<Long, Int> = emptyMap(),
     stepsGoal: Int = DEFAULT_STEPS_GOAL,
+    /** Широкое окно: сводка стоит панелью слева от ленты, во всю высоту, и отделена от неё чертой справа. */
+    pane: Boolean = false,
+    /** Поле слева от содержимого панели: стекло идёт до края окна, цифры — нет. */
+    startInset: Dp = 0.dp,
 ) {
     val colors = KcalTheme.colors
     val past = date < today
     val toToday = { onSelectDay(today.toEpochDays()) }
+    val edge = if (pane) {
+        Modifier.drawBehind {
+            val x = size.width - 1.dp.toPx() / 2
+            drawLine(colors.line, Offset(x, 0f), Offset(x, size.height), strokeWidth = 1.dp.toPx())
+        }
+    } else {
+        Modifier
+    }
 
-    Column(modifier.fillMaxWidth().meshGlass().statusBarsPadding()) {
+    Column(modifier.fillMaxWidth().meshGlass().then(edge).statusBarsPadding().padding(start = startInset)) {
         AnimatedVisibility(
             visible = !collapsed,
             enter = expandVertically() + fadeIn(),
@@ -118,7 +133,7 @@ fun Header(
             CompactRow(date, past, totals, goal, fiber, fiberGoal, onFiberTap, toToday)
         }
 
-        HorizontalDivider(color = colors.line)
+        if (!pane) HorizontalDivider(color = colors.line)
     }
 }
 
@@ -172,6 +187,8 @@ private fun RemainingRow(
             horizontalAlignment = Alignment.End,
             modifier = Modifier
                 .alignByBaseline()
+                // Главное число экрана облачком не закрывают: тапнул по клетчатке — и «осталось» пропадало под репликой.
+                .speechObstacle("hero")
                 .clip(RoundedCornerShape(KcalShapes.tile))
                 .clickable(onClick = onOpenGoal)
                 .padding(start = 8.dp, top = 2.dp, bottom = 2.dp, end = 2.dp),

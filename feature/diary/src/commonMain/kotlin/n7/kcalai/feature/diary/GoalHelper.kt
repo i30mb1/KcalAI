@@ -93,10 +93,48 @@ fun bodyOrNull(
     activity: Activity,
     aim: Aim,
 ): Body? {
-    val years = age.trim().toIntOrNull()?.takeIf { it in AGE_RANGE } ?: return null
-    val cm = height.trim().toIntOrNull()?.takeIf { it in HEIGHT_CM_RANGE } ?: return null
-    val kg = weight.trim().replace(',', '.').toDoubleOrNull()?.takeIf { it in WEIGHT_RANGE } ?: return null
+    val years = yearsOrNull(age) ?: return null
+    val cm = cmOrNull(height) ?: return null
+    val kg = kgOrNull(weight) ?: return null
     return Body(sex ?: return null, years, cm, kg, activity, aim)
+}
+
+private fun yearsOrNull(age: String): Int? = age.trim().toIntOrNull()?.takeIf { it in AGE_RANGE }
+
+private fun cmOrNull(height: String): Int? = height.trim().toIntOrNull()?.takeIf { it in HEIGHT_CM_RANGE }
+
+private fun kgOrNull(weight: String): Double? =
+    weight.trim().replace(',', '.').toDoubleOrNull()?.takeIf { it in WEIGHT_RANGE }
+
+/**
+ * Что Яйцо говорит, пока помощник раскрыт: чего ещё не хватает, чтобы посчитать.
+ *
+ * «Посчитать» ждёт всех четырёх ответов и правдоподобных чисел, см. [bodyOrNull]. Молча
+ * погасшая кнопка — тупик: человек вписал рост «18» и не знает, почему она серая.
+ * Опечатка называется первой и вместе с числом — её не найти в списке «осталось».
+ */
+fun helperLine(sex: Sex?, age: String, height: String, weight: String): String {
+    val typo = when {
+        age.isNotBlank() && yearsOrNull(age) == null -> "Возраст ${age.trim()}"
+        height.isNotBlank() && cmOrNull(height) == null -> "Рост ${height.trim()} см"
+        weight.isNotBlank() && kgOrNull(weight) == null -> "Вес ${weight.trim()} кг"
+        else -> null
+    }
+    if (typo != null) return "$typo? Похоже на опечатку."
+
+    val missing = listOfNotNull(
+        "пол".takeIf { sex == null },
+        "возраст".takeIf { age.isBlank() },
+        "рост".takeIf { height.isBlank() },
+        "вес".takeIf { weight.isBlank() },
+    )
+    return when (missing.size) {
+        0 -> "Всё есть. Жми «Посчитать» — а граммы потом поправишь."
+        // Все четыре слова — мужского рода: «остался» подходит любому.
+        1 -> "Остался ${missing.single()}."
+        HELPER_ANSWERS -> "Расскажи о себе — посчитаю по формуле, а ты поправишь."
+        else -> "Осталось: ${missing.dropLast(1).joinToString(", ")} и ${missing.last()}."
+    }
 }
 
 /**
@@ -126,18 +164,19 @@ fun carbsFor(kcal: Int, prot: Int, fat: Int): Int =
  *
  * Без неё шит — три пустых поля и ноль, и непонятно, что от человека хотят.
  * Объясняет Яйцо: оно главное в знакомстве. Тап по полю — слово берёт хозяин
- * макроса и говорит про своё, а помощнику по росту и весу — своя строка.
+ * макроса и говорит про своё, а у раскрытого помощника — своя строка, см. [helperLine].
  *
  * @param focus поле, в котором сейчас курсор
+ * @param helper что говорит раскрытый помощник; `null` — он закрыт
  * @param kcal сколько калорий уже складывают граммы в полях
  * @param fiberFocused курсор в поле клетчатки: она росток Зёрнышка, своего макроса у неё нет
  */
-fun goalSheetLine(focus: Macro?, helperOpen: Boolean, kcal: Int, fiberFocused: Boolean = false): MascotLine = when {
+fun goalSheetLine(focus: Macro?, helper: String?, kcal: Int, fiberFocused: Boolean = false): MascotLine = when {
     fiberFocused -> MascotLine(Mascot.GRAIN, "Клетчатка — это сытость. Оставь пустым — посчитаю по калориям.")
     focus == Macro.PROTEIN -> MascotLine(Mascot.EGG, "Белок — 1,6–1,8 г на килограмм веса. Бережёт мышцы.")
     focus == Macro.FAT -> MascotLine(Mascot.BUTTER, "Жиры — около трети калорий дня. Спокойно, без перегибов.")
     focus == Macro.CARB -> MascotLine(Mascot.GRAIN, "Углеводы — всё остальное. Топливо на день!")
-    helperOpen -> MascotLine(Mascot.EGG, "Расскажи о себе — посчитаю по формуле, а ты поправишь.")
+    helper != null -> MascotLine(Mascot.EGG, helper)
     kcal == 0 -> MascotLine(Mascot.EGG, "Сколько белков, жиров и углеводов в день? Калории сложу сам.")
     else -> MascotLine(Mascot.EGG, "Это твоя цель на день. Поправь граммы — калории пересчитаю.")
 }
@@ -164,6 +203,8 @@ fun fiberGoalTyped(text: String): Int? = text.toIntOrNull()?.takeIf { it > 0 }
 
 private fun roundToTen(kcal: Double): Int = (kcal / 10).roundToInt() * 10
 
+/** Сколько ответов нужно помощнику: пол, возраст, рост и вес. */
+private const val HELPER_ANSWERS = 4
 private const val MIN_KCAL = 1200
 private const val KCAL_SPLIT_PROT = 0.2
 private const val KCAL_SPLIT_FAT = 0.3

@@ -73,8 +73,10 @@ class PortionNameTest {
             kcal100 = 110, prot100 = 420, fat100 = 110, carb100 = 2_130, source = EntrySource.TEXT, foodRef = null, createdAt = 0,
         )
 
-        assertEquals("на 100 г: 110 ккал  ·  Кл 2,8", per100Line(entry.copy(fiber100 = 280), editable = true))
-        assertEquals("на 100 г: 110 ккал  ·  Кл –", per100Line(entry, editable = true))
-        assertEquals("на 100 г: 110 ккал", per100Line(entry, editable = false))
+        assertEquals("на 100 г: 110 ккал", per100Line(entry))
+        // Клетчатка — отдельно от строки: её знак — росток, а не буквы «Кл».
+        assertEquals("2,8", per100Fiber(entry.copy(fiber100 = 280), editable = true))
+        assertEquals("–", per100Fiber(entry, editable = true))
+        assertNull(per100Fiber(entry, editable = false))
     }
 }

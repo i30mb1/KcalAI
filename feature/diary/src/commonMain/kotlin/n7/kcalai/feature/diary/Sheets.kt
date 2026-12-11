@@ -36,6 +36,7 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
@@ -58,6 +59,7 @@ import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Stable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.snapshotFlow
@@ -165,14 +167,15 @@ fun GoalSheet(
     var focused by remember { mutableStateOf<Macro?>(null) }
     var fiberFocused by remember { mutableStateOf(false) }
     // Помощник закрыт и у новичка: раскрытый сразу, он заслонял поля граммов и решал за человека, что
-    // своих цифр тот не знает. Кто не знает — тапнет «Не знаете своих цифр?». Раскрытый переживает поворот.
+    // своих цифр тот не знает. Кто не знает — тапнет «Не знаешь своих цифр?». Раскрытый переживает поворот.
     var helperOpen by rememberSaveable { mutableStateOf(false) }
+    val helper = remember { HelperForm(heightCm, lastWeightGrams) }
 
     // Своя сцена в шите: он — отдельное окно, и персонажи главного экрана над ним
     // не рисуются. Здесь они перебегают с места на место так же, как там.
     val anchors = remember { MascotAnchors() }
     val pointer = remember { StagePointer() }
-    val line = goalSheetLine(focused, helperOpen, macros.kcal, fiberFocused)
+    val line = goalSheetLine(focused, helper.line.takeIf { helperOpen }, macros.kcal, fiberFocused)
     val places = goalSheetPlaces(line)
 
     Sheet(onDismiss) {
@@ -231,8 +234,7 @@ fun GoalSheet(
         GoalHelper(
             open = helperOpen,
             onToggle = { helperOpen = it },
-            lastWeightGrams = lastWeightGrams,
-            heightCm = heightCm,
+            form = helper,
             onSuggest = { suggestion, body ->
                 helperSex = body.sex
                 helperHeight = body.heightCm
@@ -243,18 +245,22 @@ fun GoalSheet(
             modifier = Modifier.padding(top = 12.dp),
         )
 
-        WideButton(
-            text = "Сохранить",
-            enabled = macros.kcal > 0,
-            onClick = {
-                onConfirm(macros.kcal, macros.prot, macros.fat, macros.carb, fiberGoalTyped(fiber))
-                helperSex?.let(onSex)
-                helperHeight?.let(onHeight)
-            },
-            // Во всю ширину, как в шите правки: узкая кнопка у левого края
-            // выглядела недоделанной и терялась под текстом.
-            modifier = Modifier.padding(top = 16.dp).fillMaxWidth(),
-        )
+        // Пока помощник раскрыт, кнопка одна — его «Посчитать»: две погасшие подряд
+        // не говорили, какую из них человек ждёт.
+        if (!helperOpen) {
+            WideButton(
+                text = "Сохранить",
+                enabled = macros.kcal > 0,
+                onClick = {
+                    onConfirm(macros.kcal, macros.prot, macros.fat, macros.carb, fiberGoalTyped(fiber))
+                    helperSex?.let(onSex)
+                    helperHeight?.let(onHeight)
+                },
+                // Во всю ширину, как в шите правки: узкая кнопка у левого края
+                // выглядела недоделанной и терялась под текстом.
+                modifier = Modifier.padding(top = 16.dp).fillMaxWidth(),
+            )
+        }
 
     }
         MascotStage(
@@ -275,12 +281,13 @@ fun GoalSheet(
 }
 
 /**
- * «Не знаете своих цифр?» — одна кнопка, а под ней, если раскрыть, посчитаем
+ * «Не знаешь своих цифр?» — одна кнопка, а под ней, если раскрыть, посчитаем
  * по росту, весу и возрасту.
  *
  * Считает по формуле Миффлина — Сан Жеора и подставляет граммы в поля шита:
  * человек их видит, правит и сохраняет сам. Подписей у полей нет — их называют
- * единицы: «лет», «см», «кг».
+ * единицы: «лет», «см», «кг». Чего ещё не хватает, чтобы посчитать, говорит Яйцо
+ * в реплике шита, см. [helperLine].
  *
  * Возраст не хранится: подсказка нужна раз, на старте. Пол и рост — хранятся, если цель
  * сохранили: по полу персонажи говорят «ты ел» и «ты ела» правильно, по росту меряется шаг.
@@ -291,21 +298,12 @@ fun GoalSheet(
 private fun GoalHelper(
     open: Boolean,
     onToggle: (Boolean) -> Unit,
-    lastWeightGrams: Int?,
-    heightCm: Int?,
+    form: HelperForm,
     onSuggest: (GoalSuggestion, Body) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val colors = KcalTheme.colors
     val focusManager = LocalFocusManager.current
-
-    var sex by remember { mutableStateOf<Sex?>(null) }
-    var age by remember { mutableStateOf("") }
-    var height by remember { mutableStateOf(heightCm?.toString().orEmpty()) }
-    // Вес, уже записанный строкой «вес 82,4», второй раз не набирают.
-    var weight by remember { mutableStateOf(lastWeightGrams?.let { formatKg(it).removeSuffix(" кг") }.orEmpty()) }
-    var activity by remember { mutableStateOf(Activity.LIGHT) }
-    var aim by remember { mutableStateOf(Aim.KEEP) }
 
     Column(modifier, verticalArrangement = Arrangement.spacedBy(10.dp)) {
         KcalChip(
@@ -315,20 +313,20 @@ private fun GoalHelper(
             },
             background = if (open) colors.bubble else colors.chip,
         ) {
-            Text("Не знаете своих цифр?", style = KcalTheme.type.chip, color = if (open) colors.onBubble else colors.text)
+            Text("Не знаешь своих цифр?", style = KcalTheme.type.chip, color = if (open) colors.onBubble else colors.text)
         }
 
         if (open) {
-            Choices(Sex.entries, sex, Sex::title) { sex = it }
+            Choices(Sex.entries, form.sex, Sex::title) { form.sex = it }
             Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-                HelperField("возраст", age, { age = it }, "лет", Modifier.weight(1f), maxLength = 3)
-                HelperField("рост", height, { height = it }, "см", Modifier.weight(1f), maxLength = 3)
-                HelperField("вес", weight, { weight = it }, "кг", Modifier.weight(1f), decimal = true)
+                HelperField("возраст", form.age, { form.age = it }, "лет", Modifier.weight(1f), maxLength = 3)
+                HelperField("рост", form.height, { form.height = it }, "см", Modifier.weight(1f), maxLength = 3)
+                HelperField("вес", form.weight, { form.weight = it }, "кг", Modifier.weight(1f), decimal = true)
             }
-            Choices(Activity.entries, activity, Activity::title) { activity = it }
-            Choices(Aim.entries, aim, Aim::title) { aim = it }
+            Choices(Activity.entries, form.activity, Activity::title) { form.activity = it }
+            Choices(Aim.entries, form.aim, Aim::title) { form.aim = it }
 
-            val body = bodyOrNull(sex, age, height, weight, activity, aim)
+            val body = form.body
             WideButton(
                 text = "Посчитать",
                 enabled = body != null,
@@ -341,6 +339,27 @@ private fun GoalHelper(
             )
         }
     }
+}
+
+/**
+ * Ответы помощника цели. Живут в шите, а не в самом помощнике: по ним Яйцо в реплике
+ * шита говорит, чего ещё не хватает.
+ *
+ * @param heightCm рост, уже известный: второй раз его не набирают
+ * @param lastWeightGrams вес, уже записанный строкой «вес 82,4»
+ */
+@Stable
+internal class HelperForm(heightCm: Int?, lastWeightGrams: Int?) {
+    var sex by mutableStateOf<Sex?>(null)
+    var age by mutableStateOf("")
+    var height by mutableStateOf(heightCm?.toString().orEmpty())
+    var weight by mutableStateOf(lastWeightGrams?.let { formatKg(it).removeSuffix(" кг") }.orEmpty())
+    var activity by mutableStateOf(Activity.LIGHT)
+    var aim by mutableStateOf(Aim.KEEP)
+
+    val body: Body? get() = bodyOrNull(sex, age, height, weight, activity, aim)
+
+    val line: String get() = helperLine(sex, age, height, weight)
 }
 
 /**
@@ -675,7 +694,9 @@ private fun PortionEditor(
     val totals = entry.copy(grams = value ?: 0).totals()
 
     Column {
-        // Название и под ним цифры на 100 г; карандаш правит сам продукт.
+        // Название и под ним цифры на 100 г. Карандаш стоит на том, что он правит: у продукта — на его
+        // цифрах, у блюда — на составе. Отдельной кнопкой рядом с названием он спорил с самим названием,
+        // которое тоже правится: два входа в правку, и не понять, какой про что.
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
             Column(Modifier.weight(1f)) {
                 // Как в ленте — коротким именем, его и правят прямо здесь; полное — под ним: товар видно целиком.
@@ -693,35 +714,38 @@ private fun PortionEditor(
                 if (name.trim() != entry.displayName) {
                     Text(entry.displayName, style = KcalTheme.type.macro, color = colors.text2, modifier = Modifier.padding(top = 3.dp))
                 }
-                Text(
-                    per100Line(entry, editable = onOpenProduct != null && dish == null),
-                    style = KcalTheme.type.macro,
-                    color = colors.text3,
-                    modifier = Modifier.padding(top = 3.dp),
-                )
-            }
-            if (onOpenProduct != null) Box(
-                Modifier.padding(start = 10.dp).size(38.dp).clip(CircleShape).background(colors.chip).clickable(onClick = onOpenProduct),
-                contentAlignment = Alignment.Center,
-            ) {
-                Icon(
-                    Icons.Outlined.Edit,
-                    contentDescription = if (dish != null) "Поправить блюдо" else "Поправить продукт",
-                    tint = colors.text2,
-                    modifier = Modifier.size(17.dp),
-                )
+                val editsProduct = onOpenProduct != null && dish == null
+                Row(
+                    Modifier.padding(top = 6.dp).then(if (editsProduct) Modifier.editable("Поправить продукт", onOpenProduct) else Modifier),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    val ink = if (editsProduct) colors.text2 else colors.text3
+                    Text(per100Line(entry), style = KcalTheme.type.macro, color = ink)
+                    per100Fiber(entry, editable = editsProduct)?.let { fiber ->
+                        Text("  ·  ", style = KcalTheme.type.macro, color = ink)
+                        SproutIcon(ink, size = 10.dp)
+                        Text(" $fiber", style = KcalTheme.type.macro, color = ink)
+                    }
+                    if (editsProduct) Pencil()
+                }
             }
         }
-        // У блюда — из чего оно: состав одной строкой.
+        // У блюда — из чего оно: состав одной строкой, и правится он тапом по ней.
         if (dish != null) {
-            Text(
-                dishLine(dish),
-                style = KcalTheme.type.macro,
-                color = colors.text2,
-                maxLines = 3,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.padding(top = 8.dp),
-            )
+            Row(
+                Modifier.padding(top = 8.dp).then(if (onOpenProduct != null) Modifier.editable("Поправить блюдо", onOpenProduct) else Modifier),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    dishLine(dish),
+                    style = KcalTheme.type.macro,
+                    color = colors.text2,
+                    maxLines = 3,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f, fill = false),
+                )
+                if (onOpenProduct != null) Pencil()
+            }
         }
 
         // Вес — крупно посередине, шаги по бокам.
@@ -810,11 +834,33 @@ private fun PortionEditor(
     }
 }
 
-/** Цифры на 100 г под названием. Неизвестная клетчатка — прочерком, если карандаш рядом и её можно вписать. */
-internal fun per100Line(entry: DiaryEntryEntity, editable: Boolean): String {
-    val fiber = entry.fiber100?.let(::formatCentigrams) ?: "–".takeIf { editable }
-    return "на 100 г: ${entry.kcal100} ккал" + fiber?.let { "  ·  Кл $it" }.orEmpty()
+/** Строка, которую правят тапом: плашка чипса вокруг неё говорит, что она нажимается. */
+@Composable
+private fun Modifier.editable(label: String, onClick: () -> Unit): Modifier =
+    clip(RoundedCornerShape(KcalShapes.chip))
+        .background(KcalTheme.colors.chip)
+        .clickable(onClickLabel = label, onClick = onClick)
+        // Высота под палец: строка мелкая, а попадать в неё надо с первого раза.
+        .heightIn(min = 36.dp)
+        .padding(horizontal = 10.dp, vertical = 6.dp)
+
+/** Карандаш в конце строки, которую правят. */
+@Composable
+private fun Pencil() {
+    Icon(
+        Icons.Outlined.Edit,
+        contentDescription = null,
+        tint = KcalTheme.colors.text2,
+        modifier = Modifier.padding(start = 8.dp).size(13.dp),
+    )
 }
+
+/** Калории на 100 г под названием. */
+internal fun per100Line(entry: DiaryEntryEntity): String = "на 100 г: ${entry.kcal100} ккал"
+
+/** Клетчатка на 100 г — следом, за ростком. Неизвестная — прочерком, если её можно вписать; иначе её нет вовсе. */
+internal fun per100Fiber(entry: DiaryEntryEntity, editable: Boolean): String? =
+    entry.fiber100?.let(::formatCentigrams) ?: "–".takeIf { editable }
 
 /**
  * Вес продукта в раскрытом блюде — только для этой записи: рецепт блюда не меняется. Тот же вид, что у правки

@@ -113,11 +113,11 @@ class GoalHelperTest {
      */
     @Test
     fun `в шите цели говорит хозяин выбранного поля`() {
-        assertEquals(Mascot.EGG, goalSheetLine(focus = null, helperOpen = false, kcal = 0).mascot)
-        assertEquals(Mascot.EGG, goalSheetLine(focus = Macro.PROTEIN, helperOpen = false, kcal = 0).mascot)
-        assertEquals(Mascot.BUTTER, goalSheetLine(focus = Macro.FAT, helperOpen = false, kcal = 0).mascot)
-        assertEquals(Mascot.GRAIN, goalSheetLine(focus = Macro.CARB, helperOpen = false, kcal = 0).mascot)
-        val fiber = goalSheetLine(focus = null, helperOpen = false, kcal = 0, fiberFocused = true)
+        assertEquals(Mascot.EGG, goalSheetLine(focus = null, helper = null, kcal = 0).mascot)
+        assertEquals(Mascot.EGG, goalSheetLine(focus = Macro.PROTEIN, helper = null, kcal = 0).mascot)
+        assertEquals(Mascot.BUTTER, goalSheetLine(focus = Macro.FAT, helper = null, kcal = 0).mascot)
+        assertEquals(Mascot.GRAIN, goalSheetLine(focus = Macro.CARB, helper = null, kcal = 0).mascot)
+        val fiber = goalSheetLine(focus = null, helper = null, kcal = 0, fiberFocused = true)
         assertEquals(Mascot.GRAIN, fiber.mascot, "клетчатка — росток Зёрнышка")
         assertTrue(fiber.text.startsWith("Клетчатка"))
     }
@@ -133,9 +133,9 @@ class GoalHelperTest {
     /** Новичку — что делать, тому, у кого цель есть, — что её можно поправить; помощнику — своя строка. */
     @Test
     fun `строка шита меняется вместе с тем что происходит`() {
-        val empty = goalSheetLine(focus = null, helperOpen = false, kcal = 0).text
-        val filled = goalSheetLine(focus = null, helperOpen = false, kcal = 2070).text
-        val helper = goalSheetLine(focus = null, helperOpen = true, kcal = 0).text
+        val empty = goalSheetLine(focus = null, helper = null, kcal = 0).text
+        val filled = goalSheetLine(focus = null, helper = null, kcal = 2070).text
+        val helper = goalSheetLine(focus = null, helper = helperLine(sex = null, age = "", height = "", weight = ""), kcal = 0).text
 
         assertEquals(3, setOf(empty, filled, helper).size)
     }
@@ -146,11 +146,52 @@ class GoalHelperTest {
      */
     @Test
     fun `в шите говорящий у реплики остальные дома в полях`() {
-        val places = goalSheetPlaces(goalSheetLine(focus = Macro.FAT, helperOpen = false, kcal = 0))
+        val places = goalSheetPlaces(goalSheetLine(focus = Macro.FAT, helper = null, kcal = 0))
 
         assertEquals(MascotPlace.Reply(SHEET_SPEECH_ANCHOR), places[Mascot.BUTTER])
         assertEquals(MascotPlace.Home, places[Mascot.EGG])
         assertEquals(MascotPlace.Home, places[Mascot.GRAIN])
         assertEquals(setOf(Mascot.BUTTER), emptyHomes(places))
     }
+
+    /** Погасшая кнопка «Посчитать» без слова о том, чего не хватает, — тупик: человек жмёт и не понимает. */
+    @Test
+    fun `помощник называет чего ещё не хватает`() {
+        assertEquals("Остался пол.", helperLine(sex = null, age = "30", height = "180", weight = "80"))
+        assertEquals("Осталось: возраст и вес.", helperLine(sex = Sex.MALE, age = "", height = "180", weight = " "))
+        assertEquals("Осталось: возраст, рост и вес.", helperLine(sex = Sex.FEMALE, age = "", height = "", weight = ""))
+    }
+
+    /** Пока ничего не тронуто, перечислять всё подряд незачем — Яйцо просто зовёт рассказать о себе. */
+    @Test
+    fun `нетронутый помощник зовёт рассказать о себе`() {
+        assertEquals(
+            "Расскажи о себе — посчитаю по формуле, а ты поправишь.",
+            helperLine(sex = null, age = "", height = "", weight = ""),
+        )
+    }
+
+    /** «18» вместо «180»: кнопка ждёт правдоподобного, и почему она ждёт, надо сказать. */
+    @Test
+    fun `опечатку помощник называет вместе с числом`() {
+        assertEquals("Рост 18 см? Похоже на опечатку.", helperLine(sex = Sex.MALE, age = "30", height = "18", weight = "80"))
+        assertEquals("Возраст 3? Похоже на опечатку.", helperLine(sex = Sex.MALE, age = "3", height = "", weight = ""))
+        assertEquals("Вес 800 кг? Похоже на опечатку.", helperLine(sex = null, age = "30", height = "180", weight = "800"))
+    }
+
+    @Test
+    fun `всё вписано — помощник зовёт считать и слова сходятся с кнопкой`() {
+        val line = helperLine(sex = Sex.MALE, age = "30", height = "180", weight = "82,5")
+
+        assertTrue("Посчитать" in line, line)
+        // Реплика и кнопка не расходятся: что помощник считает готовым, то считается.
+        assertTrue(bodyOrNull(Sex.MALE, "30", "180", "82,5", Activity.LIGHT, Aim.KEEP) != null)
+    }
+
+    @Test
+    fun `в шите цели при открытом помощнике говорит его строка`() {
+        assertEquals("Остался пол.", goalSheetLine(focus = null, helper = "Остался пол.", kcal = 0).text)
+        assertEquals(Mascot.EGG, goalSheetLine(focus = null, helper = "Остался пол.", kcal = 0).mascot)
+    }
 }
+

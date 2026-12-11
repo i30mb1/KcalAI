@@ -237,6 +237,16 @@ internal class ScanState(
         typing = firstMissingNumber()
     }
 
+    /**
+     * Камеру разрешили после отказа: читать снова есть чем. Пока человек ничего не вписал,
+     * карточка возвращается к съёмке; начал сам — ему и заканчивать.
+     */
+    fun cameraReturned() {
+        if (!manual || numberFields.any { it.filled }) return
+        manual = false
+        typing = null
+    }
+
     /** Поле в фокусе. Число — значит, человек взялся вписывать сам. */
     fun startTyping(field: ScanField) {
         typing = field

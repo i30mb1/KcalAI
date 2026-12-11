@@ -166,16 +166,21 @@ fun EditPanel(
                 if (!productOpen && name.trim() != fullName) Text(fullName, style = type.macro, color = colors.text2)
                 // Тап по числу открывает его цель — сам продукт: поля встают под строкой, а она остаётся на месте.
                 // У блюда своих цифр нет — строка просто подсказка.
-                Text(
-                    // Неизвестная клетчатка — прочерком: видно, что её можно вписать.
-                    "на 100 г: ${start?.kcal ?: entry.at(PER_100).kcal} ккал" + start?.let { "  ·  Кл ${it.fiber.ifEmpty { "–" }}" }.orEmpty(),
-                    style = type.macro,
-                    color = colors.text3,
+                Row(
                     // Повторный тап сворачивает: правка продукта не уйдёт, вес и имя — как набраны.
                     modifier = if (product == null) Modifier else Modifier
                         .press(RoundedCornerShape(KcalShapes.chip), colors.text.copy(alpha = HOVER_ALPHA)) { productOpen = !productOpen }
                         .padding(vertical = 2.dp),
-                )
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text("на 100 г: ${start?.kcal ?: entry.at(PER_100).kcal} ккал", style = type.macro, color = colors.text3)
+                    start?.let {
+                        // Клетчатка — за ростком, как в телефоне; неизвестная — прочерком: видно, что её можно вписать.
+                        Text("  ·  ", style = type.macro, color = colors.text3)
+                        SproutIcon(colors.text3, size = 10.dp)
+                        Text(" ${it.fiber.ifEmpty { "–" }}", style = type.macro, color = colors.text3)
+                    }
+                }
                 if (productOpen && product != null) ProductEditor(product, keys, Modifier.padding(top = 6.dp))
             }
             // Вес — посередине, шаги по бокам; поле одной ширины при любом числе — кнопки не съезжают.

@@ -6,14 +6,18 @@ import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.foundation.gestures.animateScrollBy
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.runtime.Composable
@@ -110,12 +114,13 @@ fun DiaryRoute(viewModel: DiaryViewModel, labelDebug: Boolean = false) {
     val onSheetLeaving = remember { { leaving: Boolean -> sheetLeaving = leaving } }
     val behindSheet = if (state.overlay != Overlay.None && !sheetLeaving) SHEET_BLUR else 0.dp
 
-    // Раскрытый складной или планшет: переписка не растягивается на всю ширину,
-    // а стоит колонкой по центру — строки остаются читаемой длины.
+    // Раскладка — от ширины окна: раскрытый складной или планшет получают сводку панелью слева
+    // и переписку читаемой ширины справа, см. [diaryLayout].
     Box(Modifier.fillMaxSize().blur(behindSheet).background(KcalTheme.colors.bg), contentAlignment = Alignment.TopCenter) {
-    Box(Modifier.widthIn(max = DIARY_MAX_WIDTH).fillMaxHeight()) {
+    BoxWithConstraints(Modifier.fillMaxSize()) {
         DiaryScreen(
             state = state,
+            layout = diaryLayout(maxWidth),
             onSelectDay = viewModel::onSelectDay,
             onPickMeal = viewModel::onPickMeal,
             onInputChange = viewModel::onInputChange,
@@ -361,6 +366,8 @@ fun DiaryScreen(
     onHideBrowser: (Long) -> Unit = {},
     /** С персонажем что-то сделали: ткнули, взяли в руку, погладили, разбудили. */
     onMascotEvent: (MascotEvent) -> Unit,
+    /** Одна колонка или сводка панелью слева — по ширине окна. */
+    layout: DiaryLayout = DiaryLayout(),
 ) {
     // База ещё не ответила. Шапка с нулями и сводка «цель не задана» были бы
     // неправдой, а через долю секунды их сменили бы настоящие цифры — и записи
@@ -395,7 +402,11 @@ fun DiaryScreen(
      * не входит: высота шапки на него не влияет.
      */
     val fold = remember { HeaderFold() }
-    val collapsed = fold.collapsed
+    // В панели сводке сворачиваться незачем: ленте она не мешает и остаётся на виду целиком.
+    val collapsed = !layout.wide && fold.collapsed
+    // Лента начинается за панелью и полем; без панели — от края.
+    val feedStart = layout.side + layout.pane
+    val statusTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
     LaunchedEffect(listState) {
         snapshotFlow { listState.canScrollBackward }
             .filter { it }
@@ -480,7 +491,7 @@ fun DiaryScreen(
             .drop(1)
             .collect { shown -> if (!shown && composerFocused) focus.clearFocus() }
     }
-    val row = visibleRow(state.composer, composerFocused)
+    val row = visibleRow(state.composer, composerFocused, state.input.isBlank())
     val owner by rememberUpdatedState(chipOwner(row))
     // Шиты со своими персонажами: на главном экране их на это время нет.
     val offstage by rememberUpdatedState(state.overlay is Overlay.Goal || state.overlay is Overlay.AddProduct || state.overlay is Overlay.Steps ||
@@ -511,8 +522,10 @@ fun DiaryScreen(
                 Feed(
                     feed = feed,
                     listState = listOf(day, feed),
-                    topInset = with(density) { headerHeight.toDp() },
+                    topInset = if (layout.wide) statusTop else with(density) { headerHeight.toDp() },
                     bottomInset = with(density) { composerHeight.toDp() },
+                    startInset = feedStart,
+                    endInset = layout.side,
                     onEditEntry = onEditEntry,
                     onNameDish = onNameDish,
                     dishes = dishes,
@@ -545,6 +558,11 @@ fun DiaryScreen(
             }
         }
 
+        // Шапки над лентой в широком окне нет — строку состояния от реплик отделяет полоска того же стекла.
+        if (layout.wide) {
+            Box(Modifier.align(Alignment.TopEnd).padding(start = feedStart).fillMaxWidth().height(statusTop).meshGlass())
+        }
+
         Header(
             date = state.date,
             today = state.today,
@@ -560,7 +578,10 @@ fun DiaryScreen(
             emptyHomes = emptyHomes(places),
             onOpenGoal = onOpenGoal,
             onFiberTap = onFiberTap,
+            pane = layout.wide,
+            startInset = if (layout.wide) layout.side else 0.dp,
             modifier = Modifier
+                .then(if (layout.wide) Modifier.width(feedStart).fillMaxHeight() else Modifier)
                 .onSizeChanged { size ->
                     headerHeight = size.height
                     if (collapsed) {
@@ -569,7 +590,10 @@ fun DiaryScreen(
                         openHeight = maxOf(openHeight, size.height)
                     }
                 }
-                .onGloballyPositioned { anchors.coverBottom = it.boundsInRoot().bottom },
+                // Панель ленту не закрывает: над репликами только строка состояния.
+                .onGloballyPositioned {
+                    anchors.coverBottom = if (layout.wide) with(density) { statusTop.toPx() } else it.boundsInRoot().bottom
+                },
         )
 
         Composer(
@@ -594,8 +618,10 @@ fun DiaryScreen(
             onOpenScan = onOpenScan,
             onOpenLabelDebug = onOpenLabelDebug,
             onFocusChange = { composerFocused = it },
+            endInset = layout.side,
             modifier = Modifier
                 .align(Alignment.BottomCenter)
+                .padding(start = feedStart)
                 .onSizeChanged { composerHeight = it.height }
                 .onGloballyPositioned { anchors.floorTop = it.boundsInRoot().top },
         )
@@ -665,6 +691,9 @@ private fun Feed(
     topInset: Dp,
     /** Высота строки ввода под лентой: последняя реплика стоит над ней. */
     bottomInset: Dp,
+    /** Что слева и справа от переписки в широком окне: панель сводки и поля. */
+    startInset: Dp,
+    endInset: Dp,
     onEditEntry: (DiaryEntryEntity) -> Unit,
     /** Тап по цифрам пузырька: назвать его своим блюдом. */
     onNameDish: (List<DiaryEntryEntity>) -> Unit,
@@ -804,7 +833,7 @@ private fun Feed(
     LazyColumn(
         modifier = modifier.fillMaxWidth(),
         state = listState,
-        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = topInset + 8.dp, bottom = bottomInset + 6.dp),
+        contentPadding = PaddingValues(start = startInset + 16.dp, end = endInset + 16.dp, top = topInset + 8.dp, bottom = bottomInset + 6.dp),
     ) {
         items(feed.size, key = { index -> feed[index].key }) { index ->
             val item = feed[index]
@@ -907,8 +936,5 @@ private fun Feed(
         }
     }
 }
-
-/** Шире колонка дневника не бывает: на раскрытом складном и планшете по бокам поля. */
-internal val DIARY_MAX_WIDTH = 720.dp
 
 private val SHEET_BLUR = 12.dp

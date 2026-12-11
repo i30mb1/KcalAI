@@ -83,7 +83,6 @@ import n7.kcalai.model.Nutriments
 import n7.kcalai.model.Sex
 import n7.kcalai.model.dayLabel
 import n7.kcalai.model.fiberSpeech
-import n7.kcalai.model.formatDayFull
 import n7.kcalai.model.formatTime
 import n7.kcalai.model.parseFoodRef
 import n7.kcalai.model.Dish
@@ -242,6 +241,12 @@ sealed interface ComposerRow {
 
     /** «отправить»: чипс Яйца, тап — предложение отправить на сервер сейчас, а не вечером. */
     data object Send : ComposerRow
+
+    /**
+     * Примеры, как писать, — в пустой строке новичка, у которого «обычно в это время» взять неоткуда.
+     * Состояние его не ставит: ряд решает экран, по фокусу строки, см. `visibleRow`.
+     */
+    data object Examples : ComposerRow
 }
 
 /** В ряду набранная еда — то, что запишется: ею и можно поделиться. «Обычно в это время» — ещё не набранное. */
@@ -1089,7 +1094,7 @@ class DiaryViewModel(
             if (isToday) {
                 daySummary(goal?.kcal?.takeIf { it > 0 }, loaded.week, models.dayOutline, hour)?.let { feed += it }
             } else {
-                feed += FeedItem.EmptyDay(formatDayFull(loaded.date))
+                feed += FeedItem.EmptyDay
             }
         }
 

@@ -124,7 +124,7 @@ sealed interface FeedItem {
      * «Доброе утро!» над вчерашним днём было бы неправдой,
      * а пустая лента — непонятной: сломано или правда ничего.
      */
-    data class EmptyDay(val title: String) : FeedItem {
+    data object EmptyDay : FeedItem {
         override val key get() = "empty-day"
     }
 

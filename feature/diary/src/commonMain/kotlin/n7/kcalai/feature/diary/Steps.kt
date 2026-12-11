@@ -91,7 +91,7 @@ fun StepsPill(item: FeedItem.Steps, onOpen: () -> Unit) {
                 .background(palette.fill.copy(alpha = PILL_ALPHA))
                 .clickable(onClick = onOpen)
                 .clearAndSetSemantics {
-                    val walking = item.liveKmh?.let { ", идёте ${speedLabel(it)}" }.orEmpty()
+                    val walking = item.liveKmh?.let { ", идёшь ${speedLabel(it)}" }.orEmpty()
                     contentDescription = stepsOfGoal(item.steps, item.goal) + walking
                 }
                 .padding(horizontal = 12.dp, vertical = 6.dp),

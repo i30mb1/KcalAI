@@ -79,6 +79,18 @@ fun notFoundText(query: String, assist: Assist = Assist.NONE): String = when (as
     else -> "«$query» в базе нет. Добавим?"
 }
 
+/**
+ * Съедено больше цели — простыми словами. Переноса на завтра в приложении нет, и обещать,
+ * что перебор «учтётся», нельзя. Про прошедший день — только итог: «завтра» о вчерашнем
+ * дне звучит странно, оно уже наступило.
+ */
+fun overText(overKcal: Int, past: Boolean): String =
+    if (past) {
+        "В этот день вышло на $overKcal ккал больше цели."
+    } else {
+        "Сегодня вышло на $overKcal ккал больше цели. Ничего страшного — завтра новый день."
+    }
+
 /** Реплика, в которой почта — ссылка на письмо: адрес не переписывают руками. */
 fun mailLinked(text: String): AnnotatedString = buildAnnotatedString {
     append(text)

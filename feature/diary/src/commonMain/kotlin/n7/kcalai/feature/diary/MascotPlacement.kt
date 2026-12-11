@@ -99,7 +99,7 @@ fun chipOwner(row: ComposerRow): Mascot? {
         is ComposerRow.Scanned -> row.item.candidate?.nutriments
         is ComposerRow.Chosen -> row.item.candidate?.nutriments
         is ComposerRow.Predictions -> row.items.firstOrNull()?.nutriments
-        is ComposerRow.Weight, ComposerRow.Page, ComposerRow.Steps, is ComposerRow.Treadmill, ComposerRow.Send, ComposerRow.None -> null
+        is ComposerRow.Weight, ComposerRow.Page, ComposerRow.Steps, is ComposerRow.Treadmill, ComposerRow.Send, ComposerRow.Examples, ComposerRow.None -> null
     }
     return nutriments?.let { dominantMacro(it).mascot }
 }

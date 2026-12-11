@@ -581,6 +581,29 @@ class ScanStateTest {
         assertTrue(said.none { "виж" in it || "вид" in it || "разгл" in it }, said.toString())
     }
 
+    /** Отказали в камере, а потом разрешили: читать снова есть чем, и просить «впиши» уже неправда. */
+    @Test
+    fun `камеру вернули — персонаж снова просит показать а не вписать`() {
+        val state = ScanState(GTIN).apply { withoutCamera() }
+        assertEquals(MascotMood.TYPING, state.line(Mascot.EGG).mood)
+
+        state.cameraReturned()
+
+        assertEquals(MascotMood.ASKING, state.line(Mascot.EGG).mood)
+        assertNull(state.typing)
+    }
+
+    /** Уже вписанное руками камера не отменяет: человек начал сам — ему и заканчивать. */
+    @Test
+    fun `камеру вернули после своих чисел — вписывать продолжают руками`() {
+        val state = ScanState(GTIN).apply { withoutCamera() }
+        state.input(state.prot, "12")
+
+        state.cameraReturned()
+
+        assertTrue(state.manual)
+    }
+
     @Test
     fun `всё заполнено и сходится — проверить и сохранить просит одно Яйцо`() {
         val lines = filled().mascotLines()

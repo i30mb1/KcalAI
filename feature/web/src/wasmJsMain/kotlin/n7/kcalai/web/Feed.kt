@@ -77,6 +77,7 @@ import n7.kcalai.ui.CapsLabel
 import n7.kcalai.ui.KcalShapes
 import n7.kcalai.ui.KcalTheme
 import n7.kcalai.ui.Macro
+import n7.kcalai.ui.SproutIcon
 import n7.kcalai.ui.colors
 import n7.kcalai.ui.letter
 import n7.kcalai.ui.mascot.MascotFigure
@@ -336,7 +337,12 @@ private fun MealCard(
         MacroValue(Macro.CARB, totals.carbCg, onBubble)
         // Клетчатка — следом за углеводами, цветом хохолка Зёрнышка. Неизвестная у всех — не показывается.
         formatFiber(entries.fiber())?.let { fiber ->
-            Text("Кл $fiber", style = type.macro.copy(fontWeight = FontWeight.W700), color = if (onBubble) colors.fiber.onBubble else colors.fiber.text)
+            // Знак клетчатки — росток, как в телефоне: букв «Кл» у неё нет.
+            val tint = if (onBubble) colors.fiber.onBubble else colors.fiber.text
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+                SproutIcon(tint, size = 10.dp)
+                Text(fiber, style = type.macro.copy(fontWeight = FontWeight.W700), color = tint)
+            }
         }
     }
     val card = Modifier

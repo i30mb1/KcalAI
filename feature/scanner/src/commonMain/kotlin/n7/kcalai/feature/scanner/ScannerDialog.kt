@@ -115,6 +115,15 @@ fun ScannerDialog(
         LaunchedEffect(card, camera.answered, camera.granted) {
             if (camera.answered && !camera.granted) card.withoutCamera()
         }
+        // Отказ сменился разрешением — «Разрешить камеру» или настройки: карточка снова читает кадр.
+        var denied by remember(card) { mutableStateOf(false) }
+        LaunchedEffect(card, camera.answered, camera.granted) {
+            if (camera.answered && !camera.granted) denied = true
+            if (denied && camera.granted) {
+                denied = false
+                card.cameraReturned()
+            }
+        }
     }
     CaughtHaptic(searching)
 

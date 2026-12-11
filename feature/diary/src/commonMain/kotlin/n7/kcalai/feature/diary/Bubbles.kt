@@ -296,9 +296,7 @@ private fun MealNumbers(item: FeedItem.Meal, onName: (() -> Unit)?) {
             }
             Column {
                 MacroValue(Macro.FAT, item.totals.fatCg, onBubble = false)
-                formatFiber(item.fiber)?.let { fiber ->
-                    Text("Кл $fiber", style = type.macro.copy(fontWeight = FontWeight.W700), color = colors.fiber.text)
-                }
+                formatFiber(item.fiber)?.let { fiber -> FiberValue(fiber, colors.fiber.text) }
             }
         }
     }
@@ -358,9 +356,9 @@ private fun PastBubble(
                     MacroValue(Macro.CARB, item.totals.carbCg, onBubble = true)
                     Spacer(Modifier.width(12.dp))
                     // Клетчатка — следом за углеводами, цветом хохолка Зёрнышка. Неизвестная
-                    // у всех продуктов приёма не показывается: «Кл 0» было бы неправдой.
+                    // у всех продуктов приёма не показывается: ноль был бы неправдой.
                     formatFiber(item.fiber)?.let { fiber ->
-                        Text("Кл $fiber", style = type.macro.copy(fontWeight = FontWeight.W700), color = colors.fiber.onBubble)
+                        FiberValue(fiber, colors.fiber.onBubble)
                         Spacer(Modifier.width(12.dp))
                     }
                     // Время — всегда у правого края, а не следом за макросами.
@@ -490,6 +488,15 @@ private fun DishChip(
 
 /** От трёх грамм клетчатки порция отмечается ростком — столько даёт тарелка гречки. */
 private const val FIBER_RICH_PORTION_CG = 300
+
+/** Клетчатка приёма: росток и граммы — её знак везде один, букв «Кл» у неё нет. */
+@Composable
+private fun FiberValue(fiber: String, color: Color) {
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+        SproutIcon(color, size = 10.dp)
+        Text(fiber, style = KcalTheme.type.macro.copy(fontWeight = FontWeight.W700), color = color)
+    }
+}
 
 /** «Б 65» — буква и граммы одним цветом: подпись и значение здесь неразделимы. */
 @Composable
@@ -711,9 +718,10 @@ private fun SummaryText(item: FeedItem.Summary, onSetGoal: () -> Unit) {
             BubbleText(outlineSentence(outline), Modifier.padding(top = 4.dp))
             DayOutlineBar(outline, Modifier.padding(top = 8.dp))
         }
-        if (item.needsGoal) {
-            KcalChip(onClick = onSetGoal, background = colors.bubble, modifier = Modifier.padding(top = 8.dp)) {
-                Text("Задать цель", style = KcalTheme.type.chip, color = colors.onBubble)
+        // Лента — переписка: цель задана — кнопка не пропадает, а гаснет с галочкой.
+        if (item.needsGoal || item.intro) {
+            Box(Modifier.padding(top = 8.dp)) {
+                AnswerChip(SET_GOAL_ANSWER, chosen = if (item.needsGoal) null else true, primary = true, onClick = onSetGoal)
             }
         }
     }
@@ -763,8 +771,11 @@ private val OUTLINE_ALPHA = floatArrayOf(0.85f, 0.6f, 0.4f, 0.25f)
 /** Корзинка тише текста: действие на случай, а не главное в пузырьке. */
 private const val HIDE_ALPHA = 0.7f
 
-/** Кнопка ответа — небольшая, в строке со временем; строка этой высоты и после ответа — пузырёк не прыгает. */
-private const val ANSWER_DP = 32
+/**
+ * Кнопка ответа — в строке со временем; строка этой высоты и после ответа — пузырёк не прыгает.
+ * 40 dp: в 32 две кнопки рядом — «да» и «нет» — путались под пальцем.
+ */
+private const val ANSWER_DP = 40
 
 /**
  * Идея 4: приём пищи, который человек, похоже, забыл записать.
@@ -856,22 +867,12 @@ fun RemainingBubble(
 }
 
 /**
- * Съедено больше цели. Констатация и обещание, а не оценка поступка.
- *
- * Про прошедший день — только итог: «завтра это учтётся» о вчерашнем дне
- * звучит странно, завтра уже наступило.
+ * Съедено больше цели. Констатация, а не оценка поступка, см. [overText].
  */
 @Composable
 fun OverBubble(item: FeedItem.Over) {
     IncomingBubble(item) {
-        BubbleText(
-            if (item.past) {
-                "В этот день цель закрыта с перебором в ${item.overKcal} ккал."
-            } else {
-                "Цель на сегодня закрыта с перебором в ${item.overKcal} ккал. " +
-                    "Ничего страшного — завтра это учтётся в раскладке дня."
-            }
-        )
+        BubbleText(overText(item.overKcal, item.past))
     }
 }
 
@@ -879,12 +880,7 @@ fun OverBubble(item: FeedItem.Over) {
 @Composable
 fun EmptyDayBubble(item: FeedItem.EmptyDay) {
     IncomingBubble(item) {
-        BubbleTitle(item.title)
-        BubbleText(
-            "Записей за этот день нет. Напиши, что было, — запишу сюда. " +
-                "Приём выбери над строкой ввода.",
-            Modifier.padding(top = 4.dp),
-        )
+        BubbleText(EMPTY_DAY_TEXT)
     }
 }
 
@@ -901,7 +897,7 @@ fun NotFoundBubble(item: FeedItem.NotFound, onAsk: () -> Unit, onAdd: () -> Unit
     IncomingBubble(item) {
         BubbleText(notFoundText(item.query, item.assist))
         KcalChip(onClick = onAdd, background = colors.bubble, modifier = Modifier.padding(top = 8.dp)) {
-            Text("Добавить", style = KcalTheme.type.chip, color = colors.onBubble)
+            Text(ADD_FOOD_ANSWER, style = KcalTheme.type.chip, color = colors.onBubble)
         }
         // Нейросеть — четвёртый выход, и только по просьбе: разбор идёт секунды
         // и греет телефон, а запускать его на каждую паузу в наборе незачем.
@@ -913,7 +909,7 @@ fun NotFoundBubble(item: FeedItem.NotFound, onAsk: () -> Unit, onAdd: () -> Unit
                 modifier = Modifier.padding(top = 8.dp),
             ) {
                 Text(
-                    if (thinking) "Разбираю…" else "Разобрать нейросетью",
+                    if (thinking) "Разбираю…" else ASK_AI_ANSWER,
                     style = KcalTheme.type.chip,
                     color = if (thinking) colors.text3 else colors.onBubble,
                 )
@@ -990,7 +986,7 @@ fun ReplyBubble(item: FeedItem.Reply, onHide: (() -> Unit)? = null) {
  *
  * Удаление в шите идёт без вопроса «вы уверены?», а значит, отмена обязана
  * быть под рукой: случайный тап не должен стирать завтрак насовсем. Вернули —
- * реплика остаётся, а «Вернуть» гаснет с галочкой.
+ * реплика остаётся, а «Верни» гаснет с галочкой.
  */
 @Composable
 fun DeletedBubble(item: FeedItem.Deleted, onUndo: () -> Unit, onHide: () -> Unit) {
@@ -1001,7 +997,7 @@ fun DeletedBubble(item: FeedItem.Deleted, onUndo: () -> Unit, onHide: () -> Unit
         Column(Modifier.width(IntrinsicSize.Max)) {
             BubbleText(deletedText(item.entries))
             Row(Modifier.fillMaxWidth().padding(top = 8.dp), verticalAlignment = Alignment.Bottom) {
-                AnswerChip("Вернуть", chosen = if (item.restored) true else null, primary = true, onClick = onUndo)
+                AnswerChip(UNDO_ANSWER, chosen = if (item.restored) true else null, primary = true, onClick = onUndo)
                 Spacer(Modifier.weight(1f).widthIn(min = TIME_GAP))
                 Text(item.time, style = KcalTheme.type.time, color = colors.text3)
             }
@@ -1083,7 +1079,7 @@ internal fun askAnswers(question: MascotQuestion): Pair<String, String> = when (
     MascotQuestion.STEPS -> "Считай" to "Не надо"
     MascotQuestion.REPEAT -> "Как вчера" to "Нет"
     MascotQuestion.WEB -> "Расскажи" to "Не сейчас"
-    MascotQuestion.NEIGHBORS -> "Включить" to "Не сейчас"
+    MascotQuestion.NEIGHBORS -> "Включай" to "Не сейчас"
     MascotQuestion.DISH -> "Расскажи" to "Не сейчас"
 }
 
@@ -1098,7 +1094,7 @@ internal fun askAnswers(question: MascotQuestion): Pair<String, String> = when (
 @Composable
 fun OfferBubble(item: FeedItem.Offer, onYes: () -> Unit, onNo: () -> Unit, onHide: (() -> Unit)? = null) {
     IncomingBubble(item, onHide = onHide, hideLater = true) {
-        Answerable(item.choice, "Записать", "Не надо", onYes, onNo, peerOffer(item.fromName, item.food, item.grams), item.time)
+        Answerable(item.choice, OFFER_ANSWERS.first, OFFER_ANSWERS.second, onYes, onNo, peerOffer(item.fromName, item.food, item.grams), item.time)
     }
 }
 
@@ -1110,14 +1106,14 @@ fun OfferBubble(item: FeedItem.Offer, onYes: () -> Unit, onNo: () -> Unit, onHid
 @Composable
 fun BrowserBubble(item: FeedItem.Browser, onYes: () -> Unit, onNo: () -> Unit, onHide: (() -> Unit)? = null) {
     IncomingBubble(item, onHide = onHide, hideLater = true) {
-        Answerable(item.choice, "Пустить", "Нет", onYes, onNo, browserAsks(item.label, item.code), item.time)
+        Answerable(item.choice, BROWSER_ANSWERS.first, BROWSER_ANSWERS.second, onYes, onNo, browserAsks(item.label, item.code), item.time)
     }
 }
 
 /**
  * Реплика с ответом в две тихие кнопки рядом со временем: галочка — да, крестик — нет. Пузырёк не растёт
  * и не кричит цветом; слова ответов — подпись для экранного диктора. Ответили — на месте кнопок остаётся
- * выбранное словом («✓ Сказать»), и второй тап ничего не запускает.
+ * выбранное словом («✓ Скажу»), и второй тап ничего не запускает.
  *
  * Кнопки со временем встают в строку с концом фразы, если там хватает места, как время в мессенджере;
  * иначе — строкой ниже. Место меряется по самому широкому варианту строки — кнопкам или любому ответу
@@ -1131,7 +1127,7 @@ private fun Answerable(chosen: Choice?, yes: String, no: String, onYes: () -> Un
         Row(
             modifier = Modifier.heightIn(min = ANSWER_DP.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             when (state) {
                 null -> {
@@ -1193,7 +1189,7 @@ private fun AnswerIcon(icon: ImageVector, description: String, tint: Color, onCl
             .clickable(onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
-        Icon(icon, contentDescription = description, tint = tint, modifier = Modifier.size(18.dp))
+        Icon(icon, contentDescription = description, tint = tint, modifier = Modifier.size(20.dp))
     }
 }
 
@@ -1239,7 +1235,7 @@ private fun AnswerChip(text: String, chosen: Boolean?, primary: Boolean, onClick
  * Яйцо предлагает отправить новые продукты в общую базу.
  *
  * Без согласия в сборке для людей ничего не уходит. Ответ пузырёк не убирает: обе
- * кнопки гаснут, выбранная отмечена — после «Отправить» под ним встаёт итог. Убирает его корзинка,
+ * кнопки гаснут, выбранная отмечена — после «Отправляй» под ним встаёт итог. Убирает его корзинка,
  * и только отвеченный.
  */
 @Composable
@@ -1250,7 +1246,7 @@ fun OutboxBubble(item: FeedItem.Outbox, onSend: () -> Unit, onDecline: () -> Uni
         BubbleText(outboxOffer(item.count))
         Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             AnswerChip(
-                text = if (item.sending) "Отправляю…" else "Отправить",
+                text = if (item.sending) "Отправляю…" else SEND_ANSWER,
                 chosen = if (answered) item.done else null,
                 primary = true,
                 onClick = onSend,
@@ -1319,3 +1315,25 @@ fun DaySeparator(label: String) {
         CapsLabel(label, color = KcalTheme.colors.text2)
     }
 }
+
+/*
+ * Слова кнопок-ответов. Говорит ими человек: после ответа кнопка остаётся в переписке
+ * его репликой, поэтому «Запиши» и «Верни», а не «Записать» и «Вернуть».
+ */
+
+/** На «Записать?» от соседа. */
+internal val OFFER_ANSWERS = "Запиши" to "Не надо"
+
+/** На просьбу браузера пустить его в дневник. */
+internal val BROWSER_ANSWERS = "Пусти" to "Не пускай"
+
+internal const val SET_GOAL_ANSWER = "Задам цель"
+
+/** На «Добавим?» — тем же словом. */
+internal const val ADD_FOOD_ANSWER = "Добавим"
+internal const val ASK_AI_ANSWER = "Разбери нейросетью"
+internal const val UNDO_ANSWER = "Верни"
+internal const val SEND_ANSWER = "Отправляй"
+
+/** Прошлый день без записей. Число стоит разделителем над репликой, приём — над строкой ввода: пересказывать их незачем. */
+internal const val EMPTY_DAY_TEXT = "За этот день записей нет. Напиши, что было, — запишу сюда."
