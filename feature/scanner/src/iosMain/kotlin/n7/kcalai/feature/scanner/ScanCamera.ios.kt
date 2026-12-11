@@ -21,6 +21,9 @@ import platform.AVFoundation.AVCaptureDevice
 import platform.AVFoundation.AVMediaTypeVideo
 import platform.AVFoundation.authorizationStatusForMediaType
 import platform.AVFoundation.requestAccessForMediaType
+import platform.Foundation.NSURL
+import platform.UIKit.UIApplication
+import platform.UIKit.UIApplicationOpenSettingsURLString
 import platform.darwin.dispatch_async
 import platform.darwin.dispatch_get_main_queue
 import kotlin.coroutines.resume
@@ -88,6 +91,15 @@ private class IosScanCamera : ScanCamera {
     override var answered by mutableStateOf(granted)
 
     var session: CameraSession? by mutableStateOf(null)
+
+    /**
+     * iOS спрашивает о камере один раз за установку — дальше только настройки.
+     * Разрешение, данное там, перезапускает приложение: проверять по возвращении нечего.
+     */
+    override fun request() {
+        val settings = NSURL.URLWithString(UIApplicationOpenSettingsURLString) ?: return
+        UIApplication.sharedApplication.openURL(settings, options = emptyMap<Any?, Any>(), completionHandler = null)
+    }
 
     /** Читателя этикеток по кадру на iOS пока нет: карточка ждёт камеру и человека. */
     override val secondOpinion: (suspend () -> ProductDraft?)? = null

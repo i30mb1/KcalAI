@@ -27,6 +27,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
@@ -45,7 +47,8 @@ import n7.kcalai.ui.mascot.macro
 import n7.kcalai.ui.popIn
 
 /**
- * Трое над камерой: у каждого свой пузырёк и своя поза.
+ * Трое над камерой: у каждого своя поза, а пузырёк — у того, кто сейчас говорит.
+ * Говорят по одному, см. [mascotLines]: три облачка разом над пачкой не дочитать.
  *
  * Выходят по очереди, слева направо, — так видно, что их трое и у каждого своё.
  * Места под них заняты сразу: иначе ряд дёргался бы, пока они выходят.
@@ -104,10 +107,11 @@ private fun ComesOut(delayMs: Int, content: @Composable () -> Unit) {
 }
 
 /**
- * Пузырёк над персонажем.
+ * Пузырёк над персонажем. Молчит — пузырька нет, но место его занято: персонажи
+ * стоят в ряд на одной высоте, и камера под ними не прыгает.
  *
- * Пока персонаж ждёт своё — пузырёк белый, как входящая реплика в ленте. Получил —
- * пузырёк становится цвета его макроса: так с одного взгляда видно, чьё уже есть.
+ * Пока персонаж просит своё — пузырёк белый, как входящая реплика в ленте. Говорит
+ * о том, что уже есть, — цвета его макроса.
  */
 @Composable
 private fun SpeechBubble(line: MascotLine) {
@@ -117,8 +121,12 @@ private fun SpeechBubble(line: MascotLine) {
     val background by animateColorAsState(if (settled) macro.tile else colors.surface, tween(COLOR_MS))
     val ink by animateColorAsState(if (settled) macro.text else colors.text, tween(COLOR_MS))
     val shape = RoundedCornerShape(14.dp)
+    val speaks by animateFloatAsState(if (line.text != null) 1f else 0f, tween(COLOR_MS))
+    // Гаснет с последними словами, а не пустым: реплику помнит, пока не скажет новую.
+    var said by remember { mutableStateOf(line.text.orEmpty()) }
+    if (line.text != null) said = line.text
 
-    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+    Column(Modifier.alpha(speaks), horizontalAlignment = Alignment.CenterHorizontally) {
         Box(
             modifier = Modifier
                 .fillMaxWidth()
@@ -131,7 +139,7 @@ private fun SpeechBubble(line: MascotLine) {
             contentAlignment = Alignment.Center,
         ) {
             AnimatedContent(
-                targetState = line.text,
+                targetState = said,
                 transitionSpec = { fadeIn(tween(220, delayMillis = 80)) togetherWith fadeOut(tween(120)) },
                 label = "bubble",
             ) { text ->

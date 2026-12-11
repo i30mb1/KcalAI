@@ -119,7 +119,8 @@ internal fun ProductCard(
             }
             if (typing == null || typing === state.name) NameChoices(state)
             if (typing == null || typing === state.barcode) BarcodeLine(state)
-            Spacer(Modifier.height(12.dp))
+            // Числа на пачке бывают и «на порцию» — без подписи вписывали их.
+            CapsLabel("на 100 г", color = colors.text3, modifier = Modifier.padding(top = 10.dp, bottom = 4.dp))
             FieldCards(state)
             if (typing == null || typing === state.fiber) FiberTile(state)
             if (typing == null || typing === state.name) {
@@ -131,7 +132,7 @@ internal fun ProductCard(
             check?.error?.let { Note(it, colors.error) }
             state.warning?.let { Note(it, colors.text2) }
             if (state.barcode.filled && state.gtin == null) {
-                Note("Код не сходится по контрольной цифре — проверьте цифры", colors.error)
+                Note("Код не сходится по контрольной цифре — проверь цифры", colors.error)
             }
             if (typing == null) hint?.let { Note(it, colors.text3) }
         }
@@ -245,7 +246,7 @@ private fun NameTile(state: ScanState) {
             field = state.name,
             style = KcalTheme.type.input.copy(color = colors.text),
             cursor = colors.text,
-            placeholder = "Впишите название",
+            placeholder = "Впиши название",
             placeholderStyle = KcalTheme.type.input.copy(color = colors.text3),
             imeAction = ImeAction.Done,
             capitalization = KeyboardCapitalization.Sentences,
@@ -338,7 +339,7 @@ private fun BarcodeLine(state: ScanState) {
             field = state.barcode,
             style = KcalTheme.type.number.copy(fontSize = 13.sp, color = colors.text2),
             cursor = colors.text,
-            placeholder = if (typing) "" else "необязательно — нажмите, чтобы вписать",
+            placeholder = if (typing) "" else "необязательно",
             placeholderStyle = KcalTheme.type.time.copy(color = colors.text3),
             imeAction = ImeAction.Done,
             modifier = Modifier.weight(1f),

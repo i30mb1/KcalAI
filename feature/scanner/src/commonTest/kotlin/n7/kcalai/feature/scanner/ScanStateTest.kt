@@ -47,6 +47,9 @@ class ScanStateTest {
 
     private fun ScanState.line(mascot: Mascot): MascotLine = mascotLines().single { it.mascot == mascot }
 
+    /** Кто сейчас говорит: по правилу — один. */
+    private fun ScanState.speakers(): List<Mascot> = mascotLines().filter { it.text != null }.map { it.mascot }
+
     /** Длинное название с пачки — короткое имя для ленты предложено; вписанное человеком — его; у короткого — нет. */
     @Test
     fun `короткое имя — только у длинного названия и вписанное важнее предложенного`() {
@@ -525,19 +528,28 @@ class ScanStateTest {
 
     /** Белки — Яйцо, жиры — Масло, углеводы — Зёрнышко: тот же, кто сидит в плитке дневника. */
     @Test
-    fun `каждый ждёт своё а получив называет число и ждёт остальных`() {
+    fun `каждый ждёт своё а получив садится ждать остальных`() {
         val state = ScanState(GTIN)
         assertTrue(state.mascotLines().all { it.mood == MascotMood.ASKING })
 
         state.onFrame(read(prot = 1240))
         assertEquals(MascotMood.WAITING, state.line(Mascot.EGG).mood)
-        assertTrue("12,4" in state.line(Mascot.EGG).text)
         assertEquals(MascotMood.ASKING, state.line(Mascot.BUTTER).mood)
         assertEquals(MascotMood.ASKING, state.line(Mascot.GRAIN).mood)
+    }
 
-        state.onFrame(read(prot = 1240, fat = 500, carb = 330))
-        assertTrue("5" in state.line(Mascot.BUTTER).text)
-        assertTrue("3,3" in state.line(Mascot.GRAIN).text)
+    /** Персонажи говорят по одному: три облачка разом — три просьбы, и ни одну не дочитать над пачкой. */
+    @Test
+    fun `говорит один — первый кому чего-то не хватает а остальные молчат`() {
+        val state = ScanState(GTIN)
+        assertEquals(listOf(Mascot.EGG), state.speakers())
+
+        state.onFrame(read(prot = 1240))
+        assertEquals(listOf(Mascot.BUTTER), state.speakers())
+        assertNull(state.line(Mascot.EGG).text, "своё получил — молчит: число стоит в поле карточки")
+
+        state.onFrame(read(prot = 1240, fat = 500))
+        assertEquals(listOf(Mascot.GRAIN), state.speakers())
     }
 
     @Test
@@ -551,11 +563,30 @@ class ScanStateTest {
         assertEquals(MascotMood.WAITING, state.line(Mascot.EGG).mood)
         assertEquals(MascotMood.TYPING, state.line(Mascot.BUTTER).mood)
         assertEquals(MascotMood.TYPING, state.line(Mascot.GRAIN).mood)
+        assertEquals(listOf(Mascot.BUTTER), state.speakers())
+    }
+
+    /** Вписывают и тогда, когда камеры нет вовсе: «не вижу» и «не разгляжу» там — неправда, смотреть нечем. */
+    @Test
+    fun `вписать просят без слов о том что не видно`() {
+        val state = ScanState(GTIN).apply { withoutCamera() }
+        val said = mutableListOf<String>()
+        said += state.mascotLines().mapNotNull { it.text }
+        state.input(state.prot, "12")
+        said += state.mascotLines().mapNotNull { it.text }
+        state.input(state.fat, "5")
+        said += state.mascotLines().mapNotNull { it.text }
+
+        assertEquals(3, said.size, "по одной реплике на шаг")
+        assertTrue(said.none { "виж" in it || "вид" in it || "разгл" in it }, said.toString())
     }
 
     @Test
-    fun `всё заполнено и сходится — трое просят проверить и сохранить`() {
-        assertTrue(filled().mascotLines().all { it.mood == MascotMood.DONE })
+    fun `всё заполнено и сходится — проверить и сохранить просит одно Яйцо`() {
+        val lines = filled().mascotLines()
+
+        assertTrue(lines.all { it.mood == MascotMood.DONE })
+        assertEquals(listOf(Mascot.EGG), filled().speakers())
     }
 
     /** 950 ккал не бывает — сохранять такое нельзя, и звать к этому персонажи не должны. */
@@ -573,7 +604,7 @@ class ScanStateTest {
         val state = ScanState(GTIN).apply { name.type("Творог 5%") }
         state.onFrame(read(prot = 1600, fat = 500, carb = 300))
 
-        assertTrue("калори" in state.line(Mascot.EGG).text)
+        assertTrue("калори" in state.line(Mascot.EGG).text.orEmpty())
     }
 
     @Test
@@ -582,7 +613,7 @@ class ScanStateTest {
         state.onFrame(read(kcal = 121, prot = 1600, fat = 500, carb = 300))
 
         assertEquals(MascotMood.ASKING, state.line(Mascot.EGG).mood)
-        assertTrue("называ" in state.line(Mascot.EGG).text)
+        assertTrue("называ" in state.line(Mascot.EGG).text.orEmpty())
     }
 
     // --- Подсказка в панели ---------------------------------------------------------------
@@ -591,47 +622,41 @@ class ScanStateTest {
     fun `подсказка учит наводить камеру пока камера читает и молчит когда всё готово`() {
         assertEquals(
             TABLE_HINT,
-            panelHint(camera = true, answered = true, ocr = true, manual = false, numbersMissing = true, nameMissing = true),
+            panelHint(camera = true, answered = true, ocr = true, manual = false, numbersMissing = true),
         )
-        assertNull(panelHint(camera = true, answered = true, ocr = true, manual = false, numbersMissing = false, nameMissing = false))
+        assertNull(panelHint(camera = true, answered = true, ocr = true, manual = false, numbersMissing = false))
     }
 
     /** У сахара строк «Белки» и «Жиры» нет вовсе — и человек ищет, что вписать в поле, которого на пачке нет. */
     @Test
     fun `когда вписывают руками подсказка говорит про строку которой нет на пачке`() {
         assertEquals(
-            "Если строки на пачке нет — впишите 0",
-            panelHint(camera = true, answered = true, ocr = true, manual = true, numbersMissing = true, nameMissing = true),
+            "Если строки на пачке нет — впиши 0",
+            panelHint(camera = true, answered = true, ocr = true, manual = true, numbersMissing = true),
+        )
+        // Камеры нет: вписать уже просит персонаж, подсказка его не повторяет.
+        assertEquals(
+            "Если строки на пачке нет — впиши 0",
+            panelHint(camera = false, answered = true, ocr = true, manual = true, numbersMissing = true),
         )
     }
 
-    /** Числа вписаны — «впишите 0» больше не к месту: осталось назвать продукт. */
+    /** Числа вписаны — про ноль больше не к месту, а название спрашивает Яйцо: подсказка его не повторяет. */
     @Test
-    fun `числа есть названия нет — подсказка просит назвать продукт`() {
-        assertEquals(
-            "Назовите продукт — без названия его потом не найти",
-            panelHint(camera = true, answered = true, ocr = true, manual = true, numbersMissing = false, nameMissing = true),
-        )
-        // Камеры нет, но числа уже вписаны — говорить про камеру поздно.
-        assertEquals(
-            "Назовите продукт — без названия его потом не найти",
-            panelHint(camera = false, answered = true, ocr = true, manual = true, numbersMissing = false, nameMissing = true),
-        )
+    fun `числа есть — подсказка молчит название спрашивает Яйцо`() {
+        assertNull(panelHint(camera = true, answered = true, ocr = true, manual = true, numbersMissing = false))
+        assertNull(panelHint(camera = false, answered = true, ocr = true, manual = true, numbersMissing = false))
     }
 
     @Test
-    fun `без камеры и без распознавания подсказка говорит что вписывать самим`() {
+    fun `пока не ответили про камеру и когда распознавать нечем — подсказка говорит об этом`() {
         assertEquals(
-            "Камеры нет — впишите числа с пачки",
-            panelHint(camera = false, answered = true, ocr = true, manual = true, numbersMissing = true, nameMissing = true),
+            "Жду доступа к камере",
+            panelHint(camera = false, answered = false, ocr = true, manual = false, numbersMissing = true),
         )
         assertEquals(
-            "Запрашиваем доступ к камере",
-            panelHint(camera = false, answered = false, ocr = true, manual = false, numbersMissing = true, nameMissing = true),
-        )
-        assertEquals(
-            "Распознавание недоступно — впишите числа с пачки",
-            panelHint(camera = true, answered = true, ocr = false, manual = true, numbersMissing = true, nameMissing = true),
+            "Распознать не выйдет — впиши числа с пачки",
+            panelHint(camera = true, answered = true, ocr = false, manual = true, numbersMissing = true),
         )
     }
 
@@ -853,8 +878,12 @@ class ScanStateTest {
     @Test
     fun `посчитанное по калориям персонаж так и называет`() {
         val state = ScanState(GTIN).apply { onFrame(read(kcal = 83, prot = 1000, fat = 250)) }
+        assertEquals(listOf(Mascot.EGG), state.speakers(), "сначала то, чего не хватает, — название")
 
-        val grain = state.line(Mascot.GRAIN).text
+        // Всё на месте, но о посчитанном промолчать нельзя: слово у Зёрнышка, а не «всё верно» у Яйца.
+        state.name.type("Кефир")
+        assertEquals(listOf(Mascot.GRAIN), state.speakers())
+        val grain = state.line(Mascot.GRAIN).text.orEmpty()
         assertTrue("5,1" in grain)
         assertTrue("калори" in grain)
     }
@@ -904,7 +933,7 @@ class ScanStateTest {
         val read = ScanState(GTIN).apply { onFrame(read(kcal = 83, prot = 1000, fat = 250)) }
         read.onFrame(read(kcal = 83, prot = 1000, fat = 250, carb = 480))
         assertEquals("4,8", read.carb.text)
-        assertTrue("калори" !in read.line(Mascot.GRAIN).text)
+        assertTrue("калори" !in read.line(Mascot.GRAIN).text.orEmpty())
     }
 
     @Test
@@ -916,6 +945,6 @@ class ScanStateTest {
 
     private companion object {
         const val GTIN = "4607001771234"
-        const val TABLE_HINT = "Держите таблицу КБЖУ в рамке — или нажмите на поле и впишите сами"
+        const val TABLE_HINT = "Держи таблицу КБЖУ в рамке — или нажми на поле и впиши"
     }
 }

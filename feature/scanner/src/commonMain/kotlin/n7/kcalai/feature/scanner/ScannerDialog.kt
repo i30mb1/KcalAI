@@ -172,7 +172,7 @@ fun ScannerDialog(
                         onPinch = if (label) { factor -> labelZoom = pinchedZoom(labelZoom, factor) } else null,
                         fit = t,
                     )
-                    Viewfinder(top = window.top, height = window.height, caught = searching)
+                    Viewfinder(top = window.top, height = window.height, width = window.width, caught = searching)
                 }
 
                 ScanTopBar(
@@ -182,16 +182,17 @@ fun ScannerDialog(
                     onDismiss = requestClose,
                     modifier = Modifier.align(Alignment.TopCenter),
                     onCamera = camera.granted,
-                    action = when {
-                        label && camera.granted -> {
+                    action = when (topAction(label, camera.granted, camera.answered, typingCode)) {
+                        TopAction.ZOOM -> {
                             { ZoomPill(labelZoom) { labelZoom = nextZoomStop(labelZoom) } }
                         }
-                        // Ручной ввод рядом с крестиком, а не вместо камеры: смазанный код
-                        // на мятой пачке не читается никогда, и цифры под ним — рабочий путь.
-                        step == ScanStep.Barcode && camera.granted && !typingCode -> {
+                        TopAction.TYPE_CODE -> {
                             { PillButton("Ввести код", onClick = { typingCode = true }) }
                         }
-                        else -> null
+                        TopAction.ALLOW_CAMERA -> {
+                            { PillButton("Разрешить камеру", onClick = camera::request) }
+                        }
+                        null -> null
                     },
                 )
 
@@ -206,7 +207,9 @@ fun ScannerDialog(
                 // Кадр 3:4 стоит по ширине от верха — ниже него только панель,
                 // и она обязана закрыть всё, что ниже кадра.
                 val cardMax = (maxHeight - (shelfTop + SHELF_HEIGHT + 8.dp)).coerceAtLeast(0.dp)
-                val cardMin = if (camera.granted) (maxHeight - maxWidth * 4f / 3f).coerceIn(0.dp, cardMax) else 0.dp
+                // Без камеры над карточкой кадра нет — она встаёт сразу под персонажей,
+                // а не оставляет между ними и собой пустой экран.
+                val cardMin = if (camera.granted) (maxHeight - maxWidth * 4f / 3f).coerceIn(0.dp, cardMax) else cardMax
 
                 AnimatedContent(
                     targetState = bottom,
@@ -226,7 +229,7 @@ fun ScannerDialog(
                             horizontalAlignment = Alignment.CenterHorizontally,
                             verticalArrangement = Arrangement.spacedBy(12.dp),
                         ) {
-                            HintPill(text = scanHint(shown.searching, camera.answered), busy = shown.searching)
+                            CameraHint(text = scanHint(shown.searching, camera.answered), busy = shown.searching)
                             // Пока код ищется, кнопка гаснет, но место держит:
                             // подсказка над ней не прыгает.
                             val noCode by animateFloatAsState(if (shown.searching) 0f else 1f, label = "no-code")
@@ -240,9 +243,9 @@ fun ScannerDialog(
 
                         is Bottom.Code -> CodeEntry(
                             title = if (camera.granted) {
-                                "Наберите цифры под штрих-кодом"
+                                "Набери цифры под штрих-кодом"
                             } else {
-                                "Доступ к камере не разрешён — наберите цифры под штрих-кодом"
+                                "Камеры нет — набери цифры под штрих-кодом"
                             },
                             searching = shown.searching,
                             onSubmit = router::submit,
@@ -257,7 +260,6 @@ fun ScannerDialog(
                                 ocr = shown.state.frame.available,
                                 manual = shown.state.manual,
                                 numbersMissing = shown.state.missing.isNotEmpty(),
-                                nameMissing = shown.state.name.text.isBlank(),
                             ),
                             onSave = { nutriments ->
                                 shown.state.onSaved()

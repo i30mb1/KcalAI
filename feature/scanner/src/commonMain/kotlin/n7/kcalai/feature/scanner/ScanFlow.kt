@@ -19,11 +19,32 @@ internal fun scanBottom(card: ScanState?, typingCode: Boolean, answered: Boolean
         else -> Bottom.Hint(searching)
     }
 
-/** Подсказка над «Нет штрих-кода». */
+/** Подсказка над кнопкой «кода нет». */
 internal fun scanHint(searching: Boolean, answered: Boolean): String = when {
     searching -> "Ищу товар…"
-    !answered -> "Запрашиваем доступ к камере…"
-    else -> "Наведите на штрих-код"
+    !answered -> "Жду доступа к камере…"
+    else -> "Наведи на штрих-код"
+}
+
+/** Что стоит в верхней строке рядом с крестиком. */
+internal enum class TopAction { ZOOM, TYPE_CODE, ALLOW_CAMERA }
+
+/**
+ * Действие верхней строки.
+ *
+ * Отказ в камере — не приговор: отказывают и по ошибке, и «потом разберусь». Пока
+ * камеры нет, дорога к ней стоит здесь на обоих шагах — без неё вернуть камеру можно
+ * было только через настройки телефона, о чём окно молчало.
+ *
+ * @param label шаг этикетки; иначе — шаг кода
+ */
+internal fun topAction(label: Boolean, granted: Boolean, answered: Boolean, typingCode: Boolean): TopAction? = when {
+    !granted -> TopAction.ALLOW_CAMERA.takeIf { answered }
+    label -> TopAction.ZOOM
+    // Ручной ввод рядом с крестиком, а не вместо камеры: смазанный код
+    // на мятой пачке не читается никогда, и цифры под ним — рабочий путь.
+    !typingCode -> TopAction.TYPE_CODE
+    else -> null
 }
 
 /**

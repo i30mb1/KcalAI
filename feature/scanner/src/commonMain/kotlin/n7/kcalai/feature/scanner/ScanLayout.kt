@@ -29,7 +29,7 @@ internal sealed interface Bottom {
     data class Card(val state: ScanState) : Bottom
 }
 
-internal class ViewfinderWindow(val top: Dp, val height: Dp)
+internal class ViewfinderWindow(val top: Dp, val height: Dp, val width: Dp)
 
 /**
  * Где окно видоискателя: полоса под штрих-код (fit = 0) или окно под таблицу (fit = 1).
@@ -37,6 +37,9 @@ internal class ViewfinderWindow(val top: Dp, val height: Dp)
  * Полоса — чуть выше середины свободного места: штрих-код узкий, а не таблица. Окно
  * под таблицу — от персонажей до низа кадра: кадр стоит по ширине от верха, и ниже
  * него только карточка.
+ *
+ * Полоса под код не шире [CODE_WINDOW_MAX]: на раскрытом складном щель во весь экран
+ * не подсказывает, куда наводить. Таблица — во всю ширину кадра.
  *
  * @param codePanel что закрывает низ на шаге кода: ввод цифр с клавиатурой
  * @param cardPanel что закрывает низ в карточке
@@ -57,7 +60,14 @@ internal fun viewfinderWindow(
     val tableBottom = minOf(width * 4f / 3f, height - cardPanel) - 12.dp
     val tableHeight = (tableBottom - tableTop).coerceAtLeast(MIN_WINDOW)
 
-    return ViewfinderWindow(top = lerp(codeTop, tableTop, fit), height = lerp(codeHeight, tableHeight, fit))
+    val tableWidth = width - WINDOW_INSET * 2
+    val codeWidth = minOf(tableWidth, CODE_WINDOW_MAX)
+
+    return ViewfinderWindow(
+        top = lerp(codeTop, tableTop, fit),
+        height = lerp(codeHeight, tableHeight, fit),
+        width = lerp(codeWidth, tableWidth, fit),
+    )
 }
 
 @Composable
@@ -84,11 +94,17 @@ internal val TOP_BAR_HEIGHT = 56.dp
 /** Высота полосы под штрих-код — доля экрана. Код — узкая полоса, а не таблица. */
 internal const val CODE_WINDOW_SHARE = 0.22f
 
+/** Шире полоса под штрих-код не бывает: сам код на пачке — сантиметров пять. */
+internal val CODE_WINDOW_MAX = 420.dp
+
+/** Отступ рамки от краёв экрана. */
+internal val WINDOW_INSET = 24.dp
+
 /** Сколько обычно занимает карточка, пока читает камера: окно под таблицу — выше неё. */
-internal val READING_PANEL_HEIGHT = 300.dp
+internal val READING_PANEL_HEIGHT = 314.dp
 
 /** Сколько занимает карточка над клавиатурой: название и окошки чисел. */
-internal val TYPING_PANEL_HEIGHT = 176.dp
+internal val TYPING_PANEL_HEIGHT = 190.dp
 
 /** Сколько занимает ввод штрих-кода над клавиатурой: заголовок, цифры и две кнопки. */
 internal val CODE_PANEL_HEIGHT = 216.dp

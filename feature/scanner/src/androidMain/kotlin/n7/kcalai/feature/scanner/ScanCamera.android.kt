@@ -2,8 +2,12 @@ package n7.kcalai.feature.scanner
 
 import android.Manifest
 import android.content.Context
+import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.Bitmap
+import android.net.Uri
+import android.provider.Settings
+import androidx.activity.compose.LocalActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.Composable
@@ -21,6 +25,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.ScaleFactor
 import androidx.compose.ui.platform.LocalContext
 import androidx.core.content.ContextCompat
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import java.util.concurrent.atomic.AtomicReference
 import n7.kcalai.model.ProductDraft
 import androidx.compose.ui.util.lerp as lerpFloat
@@ -58,6 +63,28 @@ internal actual fun rememberScanCamera(
     LaunchedEffect(Unit) {
         if (!camera.granted) permission.launch(Manifest.permission.CAMERA)
     }
+    val activity = LocalActivity.current
+    camera.ask = {
+        // После второго отказа система окна не показывает и отвечает «нет» молча —
+        // тогда остаётся только страница приложения в настройках.
+        if (activity != null && activity.shouldShowRequestPermissionRationale(Manifest.permission.CAMERA)) {
+            permission.launch(Manifest.permission.CAMERA)
+        } else {
+            context.startActivity(
+                Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", context.packageName, null))
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+            )
+        }
+    }
+    // Вернулись из настроек — разрешение могли дать там.
+    LifecycleResumeEffect(camera) {
+        if (!camera.granted && ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) ==
+            PackageManager.PERMISSION_GRANTED
+        ) {
+            camera.granted = true
+        }
+        onPauseOrDispose {}
+    }
     return camera
 }
 
@@ -71,6 +98,10 @@ private class AndroidScanCamera(
 
     // Пока не спросили, показывать «доступа нет» рано: человек ещё не отвечал.
     override var answered by mutableStateOf(granted)
+
+    var ask: () -> Unit = {}
+
+    override fun request() = ask()
 
     lateinit var reading: State<() -> Boolean>
     lateinit var onBarcode: State<(String) -> Unit>

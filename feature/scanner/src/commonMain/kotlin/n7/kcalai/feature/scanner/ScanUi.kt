@@ -39,6 +39,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.style.TextAlign
@@ -66,10 +67,11 @@ import n7.kcalai.ui.WideButton
  *
  * @param top верх окна от верха экрана
  * @param height высота окна
+ * @param width ширина окна; стоит посередине
  * @param caught код пойман — рамка зеленеет, пока ищется товар
  */
 @Composable
-fun Viewfinder(top: Dp, height: Dp, modifier: Modifier = Modifier, caught: Boolean = false) {
+fun Viewfinder(top: Dp, height: Dp, width: Dp, modifier: Modifier = Modifier, caught: Boolean = false) {
     val frame by animateColorAsState(
         if (caught) CAUGHT else ON_CAMERA.copy(alpha = 0.85f),
         tween(FRAME_MS),
@@ -81,10 +83,9 @@ fun Viewfinder(top: Dp, height: Dp, modifier: Modifier = Modifier, caught: Boole
             .fillMaxSize()
             .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
     ) {
-        val inset = 24.dp.toPx()
         val corner = CornerRadius(22.dp.toPx())
-        val topLeft = Offset(inset, top.toPx())
-        val window = Size(size.width - inset * 2, height.toPx().coerceAtLeast(0f))
+        val window = Size(width.toPx().coerceIn(0f, size.width), height.toPx().coerceAtLeast(0f))
+        val topLeft = Offset((size.width - window.width) / 2, top.toPx())
 
         drawRect(SCRIM)
         drawRoundRect(Color.Transparent, topLeft, window, corner, blendMode = BlendMode.Clear)
@@ -247,31 +248,27 @@ fun PickMatchDialog(candidate: FoodCandidate, onPick: () -> Unit, onKeep: () -> 
 }
 
 /**
- * Подсказка поверх камеры. Пилюля, а не текст по фону: за ней живая картинка.
+ * Подсказка поверх камеры — строкой по затемнению, без подложки. Пилюлей она была
+ * неотличима от кнопки под ней: две одинаковые плашки, и нажимали на обе.
  *
  * @param busy идёт поиск — рядом с текстом крутится индикатор. Крутится он,
  *        только пока ищется товар: это секунды, а не всё время съёмки.
  */
 @Composable
-fun HintPill(text: String, modifier: Modifier = Modifier, busy: Boolean = false) {
-    Row(
-        modifier = modifier
-            .clip(RoundedCornerShape(999.dp))
-            .background(KcalTheme.colors.surface.copy(alpha = 0.92f))
-            .padding(horizontal = 16.dp, vertical = 8.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
+fun CameraHint(text: String, modifier: Modifier = Modifier, busy: Boolean = false) {
+    Row(modifier = modifier, verticalAlignment = Alignment.CenterVertically) {
         if (busy) {
             CircularProgressIndicator(
-                modifier = Modifier.padding(end = 8.dp).size(12.dp),
-                color = KcalTheme.colors.text2,
+                modifier = Modifier.padding(end = 8.dp).size(14.dp),
+                color = ON_CAMERA,
                 strokeWidth = 1.5.dp,
             )
         }
         Text(
             text,
-            style = KcalTheme.type.label,
-            color = KcalTheme.colors.text,
+            // Тень держит строку и на светлой пачке: затемнение вокруг рамки негустое.
+            style = KcalTheme.type.input.copy(shadow = Shadow(CAMERA_BACKDROP, blurRadius = 8f)),
+            color = ON_CAMERA,
             textAlign = TextAlign.Center,
         )
     }

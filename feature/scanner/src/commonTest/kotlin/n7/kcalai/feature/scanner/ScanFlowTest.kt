@@ -1,7 +1,9 @@
 package n7.kcalai.feature.scanner
 
+import androidx.compose.ui.unit.dp
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 /**
@@ -13,8 +15,8 @@ class ScanFlowTest {
     @Test
     fun `подсказка внизу — поиск ожидание доступа и наведение`() {
         assertEquals("Ищу товар…", scanHint(searching = true, answered = true))
-        assertEquals("Запрашиваем доступ к камере…", scanHint(searching = false, answered = false))
-        assertEquals("Наведите на штрих-код", scanHint(searching = false, answered = true))
+        assertEquals("Жду доступа к камере…", scanHint(searching = false, answered = false))
+        assertEquals("Наведи на штрих-код", scanHint(searching = false, answered = true))
     }
 
     @Test
@@ -29,6 +31,21 @@ class ScanFlowTest {
     fun `без камеры — ввод цифр но только после ответа`() {
         assertEquals(Bottom.Code(false), scanBottom(null, typingCode = false, answered = true, granted = false, searching = false))
         assertEquals(Bottom.Hint(false), scanBottom(null, typingCode = false, answered = false, granted = false, searching = false))
+    }
+
+    /** Отказали по ошибке или передумали — вернуть камеру можно из самого окна, на обоих шагах. */
+    @Test
+    fun `после отказа в камере рядом с крестиком — дорога к разрешению`() {
+        assertEquals(TopAction.ALLOW_CAMERA, topAction(label = false, granted = false, answered = true, typingCode = false))
+        assertEquals(TopAction.ALLOW_CAMERA, topAction(label = true, granted = false, answered = true, typingCode = false))
+        assertNull(topAction(label = false, granted = false, answered = false, typingCode = false), "ещё не ответили — просить рано")
+    }
+
+    @Test
+    fun `с камерой рядом с крестиком — ввод кода а у этикетки приближение`() {
+        assertEquals(TopAction.TYPE_CODE, topAction(label = false, granted = true, answered = true, typingCode = false))
+        assertNull(topAction(label = false, granted = true, answered = true, typingCode = true))
+        assertEquals(TopAction.ZOOM, topAction(label = true, granted = true, answered = true, typingCode = false))
     }
 
     @Test
@@ -73,5 +90,17 @@ class ScanFlowTest {
     private companion object {
         const val GTIN = "4607001771302"
         const val OTHER = "4600605000117"
+    }
+
+    /** На раскрытом складном рамка под код не тянется во всю ширину: щель в два экрана не подсказывает, куда наводить. */
+    @Test
+    fun `рамка под штрих-код на широком экране ограничена а под таблицу — во всю ширину`() {
+        val narrow = viewfinderWindow(width = 400.dp, height = 800.dp, shelfTop = 80.dp, codePanel = 0.dp, cardPanel = 300.dp, fit = 0f)
+        val wideCode = viewfinderWindow(width = 800.dp, height = 800.dp, shelfTop = 80.dp, codePanel = 0.dp, cardPanel = 300.dp, fit = 0f)
+        val wideTable = viewfinderWindow(width = 800.dp, height = 800.dp, shelfTop = 80.dp, codePanel = 0.dp, cardPanel = 300.dp, fit = 1f)
+
+        assertEquals(400.dp - 48.dp, narrow.width)
+        assertEquals(CODE_WINDOW_MAX, wideCode.width)
+        assertEquals(800.dp - 48.dp, wideTable.width)
     }
 }
