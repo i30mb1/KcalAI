@@ -19,7 +19,7 @@ import { CONFIG, TILE_SIZE } from '../core/config.js';
 import { MODELS, MODEL_IDS, FALLBACK_MODEL } from '../core/models.js';
 import { createFoldInstance } from './fold.js';
 import { isThinned } from './cards.js';
-import { BIOMES, BIOME_INDEX } from '../core/biomes.js';
+import { BIOMES, BIOME_INDEX, modelInDay } from '../core/biomes.js';
 import { state } from '../core/state.js';
 import { waterKind, waterConfig, waterUniforms, waterGLSL, groundBodyGLSL, waterBodyGLSL, WATER_GLOW_GLSL, WATER_MIRROR_GLSL, REFLECT, BAKE_COPY_FRAG } from '../render/water.js';
 
@@ -283,7 +283,8 @@ export function createBook({ scene, assets, wfc, materials, quality }) {
   scene.add(group);
 
   // ---- model -> atlas layer ----------------------------------------------------------------------
-  const modelIds = (assets && assets.modelIds && assets.modelIds.length ? assets.modelIds : MODEL_IDS).slice(0, 120);
+  // KcalAI: листы — только плиткам сегодняшней дороги (modelInDay): мир дня один, плитки остальных шести не печатаем
+  const modelIds = (assets && assets.modelIds && assets.modelIds.length ? assets.modelIds : MODEL_IDS).filter((id) => !MODELS[id] || modelInDay(MODELS[id]));
   if (!modelIds.includes(FALLBACK_MODEL)) modelIds.push(FALLBACK_MODEL);
   // integrator (quality pass): desert / snow hide the heartland-only stand-ups of the generic tiles (world.js cullFor), so
   // their folded-flat print must not show them either (a printed tree that vanished as the tile rose). Models that occur

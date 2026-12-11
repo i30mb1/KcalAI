@@ -37,6 +37,15 @@ export function setScenes(list, goal = DEFAULT_GOAL) {
   if (list && list.length) SCENES = list.map((sc) => ({ biome: sc.biome | 0, skin: sc.skin | 0 }));
   BIOME_BAND = (goal * TILES_PER_STEP) / SCENES.length;
 }
+/**
+ * Встретится ли плитка [model] (запись MODELS) на дороге дня: без таблицы зон — везде; иначе в зоне одной из сцен дня
+ * и, если плитка привязана к виду печати (skin), — в сцене этого вида. По этому страница печатает листы плиток
+ * (src/world/book.js): плитки других дней не занимают память.
+ */
+export function modelInDay(model) {
+  if (!model.biomes) return true;
+  return SCENES.some((sc) => model.biomes[BIOMES[sc.biome]] > 0 && (model.skin === undefined || model.skin === sc.skin));
+}
 /** Сцена полосы k (0 — у старта, дальше на север — следующие): индекс в SCENES. */
 function bandScene(k) {
   return ((k % SCENES.length) + SCENES.length) % SCENES.length;
