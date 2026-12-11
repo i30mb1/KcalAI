@@ -105,6 +105,15 @@ for (const id of ['hills', 'rocks', 'deep_pines', 'desert_dunes', 'desert_dunes_
 // хутора и фонарь у обочины встают по сторонам, а не на пути героя.
 const LANE_OK = new Uint8Array(NT);
 for (const id of ['path_straight', 'path_t', 'path_cross', 'bridge', 'ogorod_lane', 'ogorod_lane_b', 'ogorod_lane_c', 'ogorod_path_t', 'ogorod_path_cross']) LANE_OK[T[id]] = 1; // KcalAI: в огороде дорогу героя обступают грядки
+// KcalAI: свои обочины миров дня (kcal/worlds/*.js *_lane) — на дороге героя; одна и та же подряд не встаёт.
+// OWN_LANE — номер варианта (1 — без буквы, 2 — _b, 3 — _c): внутри участка соседей видит pick(), а через шов
+// участков (они собираются независимо) — правило computeWeights(): в первом ряду участка только вариант шва,
+// в последнем ряду соседа с юга — любой, кроме него.
+const OWN_LANE = new Uint8Array(NT);
+for (const t of TILES) {
+  const m = /^(?:sands|milk|grain|fall|pine|bloom)_lane(_b|_c)?$/.exec(t.id);
+  if (m) { OWN_LANE[T[t.id]] = m[1] === '_b' ? 2 : m[1] === '_c' ? 3 : 1; LANE_OK[T[t.id]] = 1; }
+}
 const IS_HAMLET = new Uint8Array(NT);
 for (const id of ['village', 'village_b', 'village_green']) if (T[id] !== undefined) IS_HAMLET[T[id]] = 1;
 const PINEWOOD = BIOMES.indexOf('pinewood');
@@ -836,6 +845,7 @@ export function createWFC({ seed = 1, _weights = null, _fault = 0 } = {}) {
         let w = BW[t] * BMUL[bm + t];
         if (SKIN_T[t] >= 0 && SKIN_T[t] !== cSkin[i]) w = 0;
         if (laneChunk && lane[i] === 1 && !LANE_OK[t]) w = 0;
+        if (OWN_LANE[t] && ((z === 0 && OWN_LANE[t] !== seamNorth) || (z === N - 1 && OWN_LANE[t] === seamSouth))) w = 0;
         if (IS_FILLER[t]) {
           const open = 1 - Math.max(F, H);
           if (t === T.meadow) w *= 0.3 + 0.95 * open * open;
@@ -1023,6 +1033,7 @@ export function createWFC({ seed = 1, _weights = null, _fault = 0 } = {}) {
         if (IS_OPEN[t] || t === T.grove || t === T.rocks) { const hb = T.hills !== undefined ? nbT[T.hills] : 0; if (hb >= 2 && t !== T.rocks) w *= 1 + 0.9 * hb; }
         // integrator: one-layout settlement tiles do not repeat side by side (hamlet | hamlet, camp | camp, camp | market)
         if (OG_SCENE[t] && nbT[t]) w *= 0.08;
+        if (OWN_LANE[t] && nbT[t]) w *= 0.03;
         if (t === T.snow_hamlet || t === T.desert_camp || t === T.desert_market) { if (nbT[t] || (t === T.desert_camp && nbT[T.desert_market]) || (t === T.desert_market && nbT[T.desert_camp])) w *= 0.06; }
         // a village is a short street: never more than two 'village' tiles in a straight run; integrator (round 3): the hamlet
         // family (village / village_b / village_green) may make a run of three, and its variants do not repeat side by side
@@ -1172,6 +1183,7 @@ export function createWFC({ seed = 1, _weights = null, _fault = 0 } = {}) {
   }
 
   // ------------------------------------------------------------ validation of a solved chunk
+  let seamNorth = 0; let seamSouth = 0; // KcalAI: вариант своей обочины на северном и южном шве участка (OWN_LANE)
   let laneChunk = false; // KcalAI: чанк с дорогой прогулки — её прямую колонну проверка прямых отрезков пропускает
   function validate() {
     // 1. every path cell hangs on the trunk road (no orphan lanes / house pairs)
@@ -1247,6 +1259,8 @@ export function createWFC({ seed = 1, _weights = null, _fault = 0 } = {}) {
   function generate(cx, cz) {
     const isOrigin = cx === 0 && cz === 0;
     laneChunk = cx === JKX;
+    seamNorth = 1 + hash2(cx, cz, seed + 977) % 3;
+    seamSouth = 1 + hash2(cx, cz + 1, seed + 977) % 3;
     originChunk = isOrigin;
     originCz = cz;
     const X = crossings(cx, cz);

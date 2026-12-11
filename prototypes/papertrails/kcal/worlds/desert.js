@@ -72,6 +72,36 @@ const TILES = {
       { s: 'caravan_camel', name: 'tall_camel_c', x: 0.45, z: 0.4, h: 0.46, ry: -4 },
     ], 4141),
   },
+  // обочины дороги героя: кувшины рядком, арбузы напротив
+  sands_lane: {
+    ground: 'path_straight',
+    pieces: sand([
+      ...[-0.55, -0.28, 0.0].map((z, k) => ({ s: 'p3_jug', name: `jug_${k}`, x: -0.6 - (k % 2) * 0.13, z, h: 0.2 + (k % 2) * 0.05, ry: k * 40 })),
+      { s: 'p3_watermelon', name: 'watermelon', x: 0.6, z: -0.4, h: 0.16, ry: 20 },
+      { s: 'p3_watermelon', name: 'watermelon_b', x: 0.76, z: -0.18, h: 0.14, ry: -30 },
+      { s: 'melon_basket', name: 'melon_basket', x: 0.62, z: 0.5, h: 0.22, ry: -14 },
+    ], 4161, { n: 2, arms: 'NS' }),
+  },
+  // финиковая пальма над дорогой, корзина дынь в тени
+  sands_lane_b: {
+    ground: 'path_straight',
+    pieces: sand([
+      { s: 'date_palm', name: 'tall_date_palm', x: -0.7, z: -0.4, h: 1.0, ry: 8 },
+      { s: 'melon_basket', name: 'melon_basket', x: -0.58, z: 0.35, h: 0.2, ry: 10 },
+      { s: 'p3_melon', name: 'melon', x: 0.6, z: -0.45, h: 0.12, ry: 50 },
+      { s: 'p3_jug', name: 'jug', x: 0.64, z: 0.4, h: 0.24, ry: -20 },
+    ], 4171, { n: 2, arms: 'NS' }),
+  },
+  // сушилка кураги у дороги, гранат напротив
+  sands_lane_c: {
+    ground: 'path_straight',
+    pieces: sand([
+      { s: 'apricot_rack', name: 'tall_apricot_rack', x: 0.68, z: -0.35, h: 0.38, ry: -8 },
+      { s: 'pomegranate', name: 'tall_pomegranate', x: -0.7, z: 0.3, h: 0.6, ry: 10 },
+      { s: 'p3_jug', name: 'jug', x: -0.6, z: -0.5, h: 0.22, ry: 30 },
+      { s: 'p3_watermelon', name: 'watermelon', x: 0.6, z: 0.5, h: 0.15, ry: 60 },
+    ], 4181, { n: 2, arms: 'NS' }),
+  },
   // сад: финики, инжир и гранат
   sands_garden: {
     ground: 'meadow',

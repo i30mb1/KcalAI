@@ -53,6 +53,37 @@ const TILES = {
       { s: 'p3_anthill', name: 'anthill', x: 0.45, z: 0.35, h: 0.2, ry: -10 },
     ], 8141),
   },
+  // обочины дороги героя: замшелое бревно, мухоморы напротив
+  pine_lane: {
+    ground: 'path_straight',
+    pieces: forest([
+      { s: 'p3_mossylog', name: 'mossy_log', x: -0.68, z: -0.3, h: 0.2, ry: 70 },
+      { s: 'p3_toadstool', name: 'toadstool', x: 0.58, z: -0.45, h: 0.2, ry: 0 },
+      { s: 'p3_toadstool', name: 'toadstool_b', x: 0.72, z: -0.25, h: 0.15, ry: 40 },
+      { s: 'p3_toadstool', name: 'toadstool_c', x: 0.6, z: -0.1, h: 0.12, ry: 80 },
+      { s: 'p3_anthill', name: 'anthill', x: 0.66, z: 0.55, h: 0.2, ry: -10 },
+    ], 8161, { n: 2, arms: 'NS' }),
+  },
+  // привал у дороги: костёр и бревно-скамья
+  pine_lane_b: {
+    ground: 'path_straight',
+    pieces: forest([
+      { s: 'p3_campfire', name: 'campfire', x: 0.66, z: -0.2, h: 0.3, ry: 0 },
+      { s: 'p3_mossylog', name: 'mossy_log', x: 0.72, z: 0.35, h: 0.2, ry: 8 },
+      { s: 'p3_toadstool', name: 'toadstool', x: -0.6, z: -0.5, h: 0.18, ry: 20 },
+      { s: 'p3_toadstool', name: 'toadstool_b', x: -0.74, z: 0.3, h: 0.14, ry: 60 },
+    ], 8171, { n: 2, arms: 'NS' }),
+  },
+  // муравейник под ёлками, бревно поперёк обочины
+  pine_lane_c: {
+    ground: 'path_straight',
+    pieces: forest([
+      { s: 'p3_anthill', name: 'anthill', x: -0.64, z: -0.4, h: 0.22, ry: 12 },
+      { s: 'p3_mossylog', name: 'mossy_log', x: -0.7, z: 0.45, h: 0.18, ry: -20 },
+      { s: 'p3_toadstool', name: 'toadstool', x: 0.6, z: 0.2, h: 0.2, ry: 0 },
+      { s: 'p3_toadstool', name: 'toadstool_b', x: 0.76, z: 0.42, h: 0.14, ry: 50 },
+    ], 8181, { n: 3, arms: 'NS' }),
+  },
   // пожарная вышка над лесом
   pine_lookout: {
     ground: 'meadow',

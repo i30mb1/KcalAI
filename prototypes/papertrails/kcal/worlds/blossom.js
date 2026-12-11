@@ -51,6 +51,35 @@ const TILES = {
       { s: 'p3_teatable', name: 'tall_tea_table', x: 0.4, z: 0.35, h: 0.46, ry: -6 },
     ], 7131),
   },
+  // обочины дороги героя: вишнёвая аллея, тачка с тюльпанами
+  bloom_lane: {
+    ground: 'path_straight',
+    pieces: garden([
+      { s: 'cherry_blossom', name: 'tall_cherry', x: -0.72, z: -0.45, h: 0.82, ry: 8 },
+      { s: 'cherry_blossom', name: 'tall_cherry_b', x: 0.72, z: 0.3, h: 0.74, ry: -10 },
+      { s: 'tulip_barrow', name: 'tulip_barrow', x: 0.62, z: -0.5, h: 0.26, ry: -14 },
+      { s: 'p3_skep', name: 'skep', x: -0.6, z: 0.5, h: 0.19, ry: 0 },
+    ], 7151, { n: 1, arms: 'NS' }),
+  },
+  // пасека у дороги: ульи рядком
+  bloom_lane_b: {
+    ground: 'path_straight',
+    pieces: garden([
+      ...[-0.5, -0.2, 0.1].map((z, k) => ({ s: 'p3_skep', name: `skep_${k}`, x: -0.6 - (k % 2) * 0.14, z, h: 0.18 + (k % 2) * 0.03, ry: k * 30 })),
+      { s: 'cherry_blossom', name: 'tall_cherry', x: 0.72, z: -0.4, h: 0.8, ry: -8 },
+      { s: 'tulip_barrow', name: 'tulip_barrow', x: 0.62, z: 0.5, h: 0.26, ry: 12 },
+    ], 7161, { n: 1, arms: 'NS' }),
+  },
+  // чайный столик под вишней
+  bloom_lane_c: {
+    ground: 'path_straight',
+    pieces: garden([
+      { s: 'p3_teatable', name: 'tall_tea_table', x: 0.68, z: -0.3, h: 0.46, ry: -8 },
+      { s: 'cherry_blossom', name: 'tall_cherry', x: -0.72, z: 0.2, h: 0.86, ry: 10 },
+      { s: 'tulip_barrow', name: 'tulip_barrow', x: -0.62, z: -0.55, h: 0.26, ry: 16 },
+      { s: 'p3_skep', name: 'skep', x: 0.62, z: 0.55, h: 0.18, ry: 20 },
+    ], 7171, { n: 1, arms: 'NS' }),
+  },
   // вишнёвая роща
   bloom_cherries: {
     ground: 'meadow',

@@ -42,6 +42,36 @@ const TILES = {
       { s: 'p3_milkcan', name: 'milk_can', x: -0.62, z: 0.6, h: 0.32, ry: 12 },
     ], 5121, { keepOut: [0, -0.05, 0.75, 0.5] }),
   },
+  // обочины дороги героя: бидоны рядком, снеговик напротив
+  milk_lane: {
+    ground: 'path_straight',
+    pieces: yard([
+      ...[-0.55, -0.25, 0.05].map((z, k) => ({ s: 'p3_milkcan', name: `milk_can_${k}`, x: -0.6 - (k % 2) * 0.12, z, h: 0.3 + (k % 2) * 0.04, ry: k * 25 })),
+      { s: 'p3_snowman', name: 'snowman', x: 0.66, z: -0.3, h: 0.44, ry: -20 },
+      { s: 'p3_cheese', name: 'cheese', x: 0.62, z: 0.5, h: 0.2, ry: 30 },
+    ], 5141, { n: 1, arms: 'NS' }),
+  },
+  // сани с молоком у дороги, маслобойка
+  milk_lane_b: {
+    ground: 'path_straight',
+    pieces: yard([
+      { s: 'milk_sled', name: 'milk_sled', x: 0.66, z: -0.35, h: 0.3, ry: -14 },
+      { s: 'p3_churn', name: 'churn', x: -0.62, z: -0.45, h: 0.38, ry: 0 },
+      { s: 'p3_milkcan', name: 'milk_can', x: -0.6, z: 0.4, h: 0.32, ry: 12 },
+      { s: 'p3_milkcan', name: 'milk_can_b', x: 0.6, z: 0.55, h: 0.28, ry: -30 },
+    ], 5151, { n: 1, arms: 'NS' }),
+  },
+  // головки сыра на снегу, снеговик
+  milk_lane_c: {
+    ground: 'path_straight',
+    pieces: yard([
+      { s: 'p3_cheese', name: 'cheese', x: -0.62, z: -0.4, h: 0.26, ry: 8 },
+      { s: 'p3_cheese', name: 'cheese_b', x: -0.72, z: 0.0, h: 0.2, ry: -40 },
+      { s: 'p3_snowman', name: 'snowman', x: -0.64, z: 0.58, h: 0.4, ry: 25 },
+      { s: 'p3_churn', name: 'churn', x: 0.64, z: -0.5, h: 0.36, ry: 0 },
+      { s: 'p3_milkcan', name: 'milk_can', x: 0.62, z: 0.3, h: 0.3, ry: -8 },
+    ], 5161, { n: 1, arms: 'NS' }),
+  },
   // сырный рынок: пирамида сыров, маслобойка, сани с молоком
   milk_market: {
     ground: 'meadow',

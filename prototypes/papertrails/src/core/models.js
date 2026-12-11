@@ -141,11 +141,18 @@ export const MODELS = {
   sands_bakhcha: { sockets: S(g, g, g, g), tags: ['open'], biomes: { desert: 1.2 }, rotations: [0, 2], kcal: 'desert' },
   sands_yard: { sockets: S(g, g, g, g), tags: ['blocker', 'house'], biomes: { desert: 1.3 }, rotations: [0], kcal: 'desert' },
   sands_caravan: { sockets: S(g, g, g, g), tags: ['landmark', 'blocker'], biomes: { desert: 0.7 }, rotations: [0], kcal: 'desert' },
+  // обочины дороги героя — свои вещи мира вместо общих кустов и заборчика path_straight (у каждого мира по три)
+  sands_lane: { sockets: S(p, g, p, g), tags: ['path'], biomes: { desert: 5 }, rotations: [0], kcal: 'desert' },
+  sands_lane_b: { sockets: S(p, g, p, g), tags: ['path'], biomes: { desert: 5 }, rotations: [0], kcal: 'desert' },
+  sands_lane_c: { sockets: S(p, g, p, g), tags: ['path'], biomes: { desert: 5 }, rotations: [0], kcal: 'desert' },
   sands_garden: { sockets: S(g, g, g, g), tags: ['forest', 'blocker'], biomes: { desert: 1.1 }, rotations: [0, 2], kcal: 'desert' },
   // --- KcalAI: свои вещи Молочного края (зона снега, kcal/worlds/snow.js).
   milk_dairy: { sockets: S(g, g, g, g), tags: ['blocker', 'house'], biomes: { snow: 1.0 }, rotations: [0], kcal: 'snow' },
   milk_pasture: { sockets: S(g, g, g, g), tags: ['blocker'], biomes: { snow: 0.45 }, rotations: [0], kcal: 'snow' },
   milk_rink: { sockets: S(g, g, g, g), tags: ['water', 'blocker'], biomes: { snow: 0.5 }, rotations: [0], kcal: 'snow' },
+  milk_lane: { sockets: S(p, g, p, g), tags: ['path'], biomes: { snow: 5 }, rotations: [0], kcal: 'snow' },
+  milk_lane_b: { sockets: S(p, g, p, g), tags: ['path'], biomes: { snow: 5 }, rotations: [0], kcal: 'snow' },
+  milk_lane_c: { sockets: S(p, g, p, g), tags: ['path'], biomes: { snow: 5 }, rotations: [0], kcal: 'snow' },
   milk_market: { sockets: S(g, g, g, g), tags: ['blocker'], biomes: { snow: 1.0 }, rotations: [0], kcal: 'snow' },
   // --- KcalAI: свои вещи Поля Зёрнышка (kcal/worlds/heartland.js). skin: 1 — только в сцене этого вида (Осенние поля —
   // та же зона, но свой вид печати 0; отбор — src/world/wfc.js SKIN_T).
@@ -153,7 +160,13 @@ export const MODELS = {
   grain_stooks: { sockets: S(g, g, g, g), tags: ['open'], biomes: { heartland: 1.2 }, skin: 1, rotations: [0, 2], kcal: 'heartland' },
   grain_granary: { sockets: S(g, g, g, g), tags: ['landmark', 'blocker'], biomes: { heartland: 0.7 }, skin: 1, rotations: [0], kcal: 'heartland' },
   grain_scarecrow: { sockets: S(g, g, g, g), tags: ['blocker'], biomes: { heartland: 0.8 }, skin: 1, rotations: [0], kcal: 'heartland' },
+  grain_lane: { sockets: S(p, g, p, g), tags: ['path'], biomes: { heartland: 5 }, skin: 1, rotations: [0], kcal: 'heartland' },
+  grain_lane_b: { sockets: S(p, g, p, g), tags: ['path'], biomes: { heartland: 5 }, skin: 1, rotations: [0], kcal: 'heartland' },
+  grain_lane_c: { sockets: S(p, g, p, g), tags: ['path'], biomes: { heartland: 5 }, skin: 1, rotations: [0], kcal: 'heartland' },
   // Осенние поля (вид 0) — объёмные поделки kcal/worlds/solids.js
+  fall_lane: { sockets: S(p, g, p, g), tags: ['path'], biomes: { heartland: 5 }, skin: 0, rotations: [0], kcal: 'heartland' },
+  fall_lane_b: { sockets: S(p, g, p, g), tags: ['path'], biomes: { heartland: 5 }, skin: 0, rotations: [0], kcal: 'heartland' },
+  fall_lane_c: { sockets: S(p, g, p, g), tags: ['path'], biomes: { heartland: 5 }, skin: 0, rotations: [0], kcal: 'heartland' },
   fall_pumpkins: { sockets: S(g, g, g, g), tags: ['open'], biomes: { heartland: 1.0 }, skin: 0, rotations: [0, 2], kcal: 'heartland' },
   fall_well: { sockets: S(g, g, g, g), tags: ['blocker'], biomes: { heartland: 0.8 }, skin: 0, rotations: [0], kcal: 'heartland' },
   fall_harvest: { sockets: S(g, g, g, g), tags: ['blocker'], biomes: { heartland: 0.9 }, skin: 0, rotations: [0], kcal: 'heartland' },
@@ -163,12 +176,18 @@ export const MODELS = {
   pine_beaver: { sockets: S(g, g, g, g), tags: ['water', 'blocker'], biomes: { pinewood: 0.7 }, rotations: [0], kcal: 'pinewood' },
   pine_falls: { sockets: S(g, g, g, g), tags: ['landmark', 'blocker'], biomes: { pinewood: 0.6 }, rotations: [0], kcal: 'pinewood' },
   pine_moose: { sockets: S(g, g, g, g), tags: ['blocker'], biomes: { pinewood: 0.8 }, rotations: [0], kcal: 'pinewood' },
+  pine_lane: { sockets: S(p, g, p, g), tags: ['path'], biomes: { pinewood: 5 }, rotations: [0], kcal: 'pinewood' },
+  pine_lane_b: { sockets: S(p, g, p, g), tags: ['path'], biomes: { pinewood: 5 }, rotations: [0], kcal: 'pinewood' },
+  pine_lane_c: { sockets: S(p, g, p, g), tags: ['path'], biomes: { pinewood: 5 }, rotations: [0], kcal: 'pinewood' },
   pine_lookout: { sockets: S(g, g, g, g), tags: ['landmark', 'blocker'], biomes: { pinewood: 0.4 }, rotations: [0], kcal: 'pinewood' },
   // --- KcalAI: свои вещи Цветущего сада (kcal/worlds/blossom.js)
   bloom_gazebo: { sockets: S(g, g, g, g), tags: ['landmark', 'blocker'], biomes: { blossom: 0.8 }, rotations: [0], kcal: 'blossom' },
   bloom_fountain: { sockets: S(g, g, g, g), tags: ['landmark', 'blocker'], biomes: { blossom: 0.7 }, rotations: [0], kcal: 'blossom' },
   bloom_pond: { sockets: S(g, g, g, g), tags: ['water', 'blocker'], biomes: { blossom: 0.7 }, rotations: [0], kcal: 'blossom' },
   bloom_swing: { sockets: S(g, g, g, g), tags: ['blocker'], biomes: { blossom: 0.9 }, rotations: [0], kcal: 'blossom' },
+  bloom_lane: { sockets: S(p, g, p, g), tags: ['path'], biomes: { blossom: 5 }, rotations: [0], kcal: 'blossom' },
+  bloom_lane_b: { sockets: S(p, g, p, g), tags: ['path'], biomes: { blossom: 5 }, rotations: [0], kcal: 'blossom' },
+  bloom_lane_c: { sockets: S(p, g, p, g), tags: ['path'], biomes: { blossom: 5 }, rotations: [0], kcal: 'blossom' },
   bloom_cherries: { sockets: S(g, g, g, g), tags: ['forest', 'blocker'], biomes: { blossom: 1.1 }, rotations: [0, 2], kcal: 'blossom' },
 };
 
