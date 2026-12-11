@@ -18,6 +18,7 @@ import { createFoldInstance } from './fold.js';
 import { createBook, BIOME_TINT_GLSL, biomeTintUniforms, biomeIndexOf } from './book.js';
 import { biomeAt as biomeIdAt, biomeWeights, skinAt, BIOMES } from '../core/biomes.js';
 import { SKIN_MAX } from '../../kcal/skins.js';
+import { growthAt, frontier } from '../../kcal/grow-math.js';
 import { state } from '../core/state.js';
 import { isThinned, hashStr } from './cards.js';
 // integration: V8's Math.hypot allocates (rest-argument array) on every call; this 2-argument form is allocation-free.
@@ -706,7 +707,7 @@ export function createWorld({ scene, assets, wfc, materials, quality }) {
       room = new Float32Array(meshes.length); roomH = new Float32Array(meshes.length); roomW = new Float32Array(meshes.length);
       for (let i = 0; i < meshes.length; i++) { const d = sp.card[i] !== null ? dims.get(sp.card[i]) : undefined; if (d) { roomH[i] = d[0]; roomW[i] = d[1]; } }
     }
-    return { card: sp.card, cardS: sp.cardS, cardJ: sp.cardJ, cardP: sp.cardP, thin: sp.thin, thinAny: sp.thinAny, room, roomH, roomW, roomOn: false, cls, bushy, keep, hide: null, key: '', cx: 0, cz: 0, cell: null, group: g, fold, info, model, meshes, inst, shown: false, pending: false, guard: false, held: 0, timer: 0, dirty: false, index: -1, flipAt: -1e9, biome: 0, swayIdx: Int16Array.from(swayIdx), spins, wind: 1, cy: 1, sy: 0, vary: varyIdx(meshes) };
+    return { card: sp.card, cardS: sp.cardS, cardJ: sp.cardJ, cardP: sp.cardP, thin: sp.thin, thinAny: sp.thinAny, room, roomH, roomW, roomOn: false, grow: 1, cls, bushy, keep, hide: null, key: '', cx: 0, cz: 0, cell: null, group: g, fold, info, model, meshes, inst, shown: false, pending: false, guard: false, held: 0, timer: 0, dirty: false, index: -1, flipAt: -1e9, biome: 0, swayIdx: Int16Array.from(swayIdx), spins, wind: 1, cy: 1, sy: 0, vary: varyIdx(meshes) };
   }
 
   /**
@@ -825,7 +826,7 @@ export function createWorld({ scene, assets, wfc, materials, quality }) {
     const ne = top.matrixWorld.elements;
     const up = ne[5] / (Math.hypot(ne[4], ne[5], ne[6]) || 1);
     let k = (up - 0.3) / 0.65; if (k <= 0) return; if (k > 1) k = 1; k = k * k * (3 - 2 * k);
-    turnMat(ne, cardTurn(ne, j, Math.atan2(view.rz, view.rx)) * k, (1 + (rec.cardS[i] - 1) * k) * (rec.vary !== null ? rec.vary[i] : 1));
+    turnMat(ne, cardTurn(ne, j, Math.atan2(view.rz, view.rx)) * k, (1 + (rec.cardS[i] - 1) * k) * (rec.vary !== null ? rec.vary[i] * (rec.vary.crop[i] === 1 ? rec.grow : 1) : 1));
     _m.premultiply(_cm);
     // make room: a card standing between the camera and the traveller tips sideways out of the sight line, about the
     // view direction through its hinge origin (so it keeps facing the camera and keeps its light; folding it toward
@@ -891,6 +892,8 @@ export function createWorld({ scene, assets, wfc, materials, quality }) {
    * (масштаб 0), остальные крупнее или мельче; мелочь (crop_fill_*, kcal/worlds/ogorod.js fill) видна примерно через
    * раз — у каждой клетки свой набор. Индексы карточек — по имени, разброс — от клетки.
    */
+  /** KcalAI: граница выросшего — самое северное z, куда дошёл герой (kcal/grow-math.js). */
+  let grownTo = 0;
   function varyIdx(meshes) {
     let any = false;
     const crop = new Uint8Array(meshes.length);
@@ -903,6 +906,7 @@ export function createWorld({ scene, assets, wfc, materials, quality }) {
     if (!any) return null;
     const v = new Float32Array(meshes.length).fill(1);
     v.crop = crop;
+    v.grows = crop.includes(1); // посаженное рядами растёт от шагов (kcal/grow-math.js)
     return v;
   }
   function varyFor(rec, cx, cz) {
@@ -966,7 +970,7 @@ export function createWorld({ scene, assets, wfc, materials, quality }) {
     let rec;
     if (list && list.length) { rec = list.pop(); pooledCount--; } else rec = createRecord(cell.model);
     rec.cx = cx; rec.cz = cz; rec.cell = cell; rec.key = cx + ',' + cz;
-    if (rec.vary !== null) varyFor(rec, cx, cz);
+    if (rec.vary !== null) { varyFor(rec, cx, cz); rec.grow = rec.vary.grows ? growthAt(cz * TILE_SIZE, grownTo) : 1; }
     rec.info.tileId = cell.tileId;
     rec.group.userData.tileId = cell.tileId;
     rec.group.position.set(cx * TILE_SIZE, 0, cz * TILE_SIZE);
@@ -1344,6 +1348,14 @@ export function createWorld({ scene, assets, wfc, materials, quality }) {
         }
       }
       last.fresh = jump;
+      // KcalAI: овощи растут от шагов — граница выросшего идёт за героем, грядки впереди поднимаются к его приходу
+      grownTo = frontier(grownTo, travellerPos.z, jump);
+      for (let i = 0; i < activeList.length; i++) {
+        const rec = activeList[i];
+        if (rec.vary === null || !rec.vary.grows) continue;
+        const g = growthAt(rec.cz * TILE_SIZE, grownTo);
+        if (g !== rec.grow) { rec.grow = g; rec.dirty = true; }
+      }
       rebase();
       book.follow(travellerPos);
       // teleport / first frame: spawn everything at once and ink the print around the new place immediately

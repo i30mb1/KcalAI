@@ -74,7 +74,7 @@ const TILES = {
   bloom_lane_c: {
     ground: 'path_straight',
     pieces: garden([
-      { s: 'p3_teatable', name: 'tall_tea_table', x: 0.68, z: -0.3, h: 0.46, ry: -8 },
+      { s: 'p3_teatable', name: 'tall_tea_table', x: 0.68, z: -0.3, h: 0.34, ry: -8 },
       { s: 'cherry_blossom', name: 'tall_cherry', x: -0.72, z: 0.2, h: 0.86, ry: 10 },
       { s: 'tulip_barrow', name: 'tulip_barrow', x: -0.62, z: -0.55, h: 0.26, ry: 16 },
       { s: 'p3_skep', name: 'skep', x: 0.62, z: 0.55, h: 0.18, ry: 20 },
