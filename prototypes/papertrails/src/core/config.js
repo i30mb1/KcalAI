@@ -5,7 +5,6 @@ import { spring } from './config/fold.js';
 import { world, book } from './config/world.js';
 import { player, camera } from './config/player.js';
 import { palette, lights, dof, post, QUALITY } from './config/render.js';
-import { audio } from './config/audio.js';
 import { assets } from './config/assets.js';
 import { life } from './config/life.js';
 import { game } from './config/game.js';
@@ -32,7 +31,6 @@ export const CONFIG = {
   lights,
   dof,
   post,
-  audio,
   assets,
   life,
   game,

@@ -767,7 +767,7 @@ export function createWorld({ scene, assets, wfc, materials, quality }) {
   // shortfall pass: CONFIG.world.makeRoom (cards in the sight line fold down a little; needs the card fix)
   const MR = W.makeRoom && W.makeRoom.enabled !== false && W.cards && W.cards.enabled !== false ? W.makeRoom : null;
   const MR_LEAN = MR !== null ? (MR.leanDeg ?? 50) * Math.PI / 180 : 0;
-  const view = { rx: 1, rz: 0 }; // camera right vector on the page (state.listener), as last used for the cards
+  const view = { rx: 1, rz: 0 }; // camera right vector on the page (state.view), as last used for the cards
   const _cm = new THREE.Matrix4();
   /**
    * fixer (gold pass): `_m` (world matrix of instance i) gets a turn about the vertical through its flap's hinge origin so
@@ -1050,7 +1050,7 @@ export function createWorld({ scene, assets, wfc, materials, quality }) {
 
   /** Camera right vector on the page changed (pose / clear-sight swing): the camera-facing cards are re-posed. */
   function syncView() {
-    const L = state.listener;
+    const L = state.view;
     if (!L || !(Math.abs(L.rightX) + Math.abs(L.rightZ) > 0.5)) return;
     if (Math.abs(L.rightX - view.rx) + Math.abs(L.rightZ - view.rz) < 0.015) return;
     view.rx = L.rightX; view.rz = L.rightZ;
@@ -1196,7 +1196,7 @@ export function createWorld({ scene, assets, wfc, materials, quality }) {
           writeMatrices(rec);
           book.setTwin(rec.cx, rec.cz, twinFor(fold.progress));
         } else if (WIND_ON && fold.target === 1 && rec.swayIdx.length > 0 && dT < WIND.radius) {
-          // idle life: a risen, settled tile rocks in the wind (pure function of state.time; no 'fold' events)
+          // idle life: a risen, settled tile rocks in the wind (pure function of state.time)
           fold.applyWind(state.time, rec.wind, 0.6 + 0.4 * rec.wind, rec.cy, rec.sy);
           writeSway(rec);
         }
@@ -1362,8 +1362,8 @@ export function createWorld({ scene, assets, wfc, materials, quality }) {
       stream(dt, jump ? Infinity : W.spawnBudget, false);
       if (jump) book.settle(); else book.update(dt, travellerPos);
     },
-    /** fixer (gold pass): re-pose the camera-facing cards for the current camera (state.listener) right now. */
-    debugView() { return { rx: view.rx, rz: view.rz, lx: state.listener.rightX, lz: state.listener.rightZ, cards: activeList.filter((r) => r.card !== null).length, n: activeList.length }; },
+    /** fixer (gold pass): re-pose the camera-facing cards for the current camera (state.view) right now. */
+    debugView() { return { rx: view.rx, rz: view.rz, lx: state.view.rightX, lz: state.view.rightZ, cards: activeList.filter((r) => r.card !== null).length, n: activeList.length }; },
     /** checks: forget the cached walk fields (after a CONFIG.world change). */
     debugResetFields() { modelData.clear(); },
     /** checks: bake layout of the page print (book.js debugBake). */

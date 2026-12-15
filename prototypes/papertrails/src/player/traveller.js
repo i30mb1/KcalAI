@@ -11,10 +11,8 @@
 // of the motion lives on the whole card.
 //
 // Hierarchy:  group (position, heading)  ->  rig (hop, lean, roll, twist)  ->  model (untouched asset)
-// 'step' is emitted exactly when a foot of the visible gait lands (phase crosses k*PI).
 import * as THREE from 'three';
 import { CONFIG } from '../core/config.js';
-import { bus } from '../core/events.js';
 import { state } from '../core/state.js';
 import { reactPose } from '../../kcal/react-math.js';
 // integration: V8's Math.hypot allocates (rest-argument array) on every call; this 2-argument form is allocation-free.
@@ -503,20 +501,14 @@ export function createTraveller({ scene, assets, world, materials }) {
       if (Math.abs(gy - groundY) < 1e-4) groundY = gy;
       p.y = groundY;
 
-      // -- gait phase + footfalls (driven by the distance really covered, so feet never skate)
+      // -- gait phase (driven by the distance really covered, so feet never skate)
       const speedFrac = Math.min(1, actualSpeed / C.speed);
       const gaitTarget = Math.min(1, speedFrac / 0.55);
       gait += (gaitTarget - gait) * (1 - Math.exp(-C.gaitRate * dt));
       if (gait < 1e-4 && gaitTarget === 0) gait = 0;
       if (moved > 1e-6) {
-        const before = phase;
         phase += (moved / C.stepLength) * Math.PI;
-        let foot = -1;
-        if (before < Math.PI && phase >= Math.PI) foot = 1;
-        if (phase >= TWO_PI) { phase -= TWO_PI; foot = 0; }
-        if (foot >= 0 && actualSpeed > 0.3) {
-          bus.emit('step', { x: p.x, z: p.z, foot, speed: actualSpeed, surface: world.surfaceAt ? world.surfaceAt(p.x, p.z) : 'grass' });
-        }
+        if (phase >= TWO_PI) phase -= TWO_PI;
       } else if (phase !== 0) {
         // standing: bring the feet together under the body without a footfall
         const rest = Math.round(phase / Math.PI) * Math.PI;

@@ -1,5 +1,5 @@
 // Pop-up Atlas composition root.
-// URL params: ?seed=N  ?quality=low|med|high  ?mute=1  ?hint=0  ?night=1  ?life=0  ?animals=0
+// URL params: ?seed=N  ?quality=low|med|high  ?hint=0  ?night=1  ?life=0  ?animals=0
 import * as THREE from 'three';
 import { CONFIG, QUALITY, TILE_SIZE } from './core/config.js';
 import { bus } from './core/events.js';
@@ -15,8 +15,6 @@ import { createRenderer } from './render/renderer.js';
 import { createLights } from './render/lights.js';
 import { createPost } from './render/post.js';
 import { createMaterials, paperUniforms } from './render/materials.js';
-import { createPaperAudio } from './audio/paper.js';
-import { armSoundUnlock } from '../kcal/sound-unlock.js';
 import { createDayNight } from './render/daynight.js';
 import { createLife } from './life/life.js';
 import { createAnimals } from './life/animals.js';
@@ -34,7 +32,6 @@ const seedParam = parseInt(params.get('seed') ?? '', 10);
 // KcalAI: на странице дневника каждая прогулка — новый мир (своя дорога, свои зоны и окружение); ?seed=N повторяет мир.
 const seed = Number.isFinite(seedParam) ? seedParam : window.KcalEmbedded ? (Math.random() * 2 ** 31) | 0 : CONFIG.DEFAULT_SEED;
 const quality = QUALITY[params.get('quality')] ? params.get('quality') : CONFIG.DEFAULT_QUALITY;
-const muted = params.get('mute') === '1';
 const showHint = params.get('hint') !== '0';
 
 state.seed = seed;
@@ -71,15 +68,13 @@ async function boot() {
   const controls = createControls({ domElement: canvas, camera: follow.camera, traveller });
   const views = createViews({ follow }); // V cycles camera views
   const post = createPost({ renderer, scene, camera: follow.camera, quality });
-  const audio = createPaperAudio({ muted });
-  if (window.KcalEmbedded) armSoundUnlock(window, audio);
   const daynight = createDayNight({ scene, night: params.get('night') === '1' });
   // ambient life + weather (leaves, snow, rain, birds, chimney smoke, fireflies ...): 2 draw calls; ?life=0 disables it
   const life = params.get('life') === '0' || CONFIG.life.enabled === false ? null : createLife({ scene, assets, wfc, world, daynight, camera: follow.camera, quality, seed });
   // living animals (cats, sheep, hens, ducks ...): cut-paper cards on risen tiles, 2 draw calls; ?animals=0 disables them
   const animals = params.get('animals') === '0' || CONFIG.animals.enabled === false ? null : createAnimals({ scene, renderer, world, wfc, traveller, daynight, assets, seed, quality });
   // Gameplay progress is saved independently for each world seed.
-  const game = createGame({ scene, renderer, world, wfc, traveller, follow, controls, lights, post, daynight, audio, life, assets, materials, seed, quality, persist: !window.KcalEmbedded });
+  const game = createGame({ scene, renderer, world, wfc, traveller, follow, controls, lights, post, daynight, life, assets, materials, seed, quality, persist: !window.KcalEmbedded });
   follow.setAssistGate(game.modal);
   // N: day / night (keys only - no on-screen UI)
   window.addEventListener('keydown', (e) => {
@@ -111,8 +106,7 @@ async function boot() {
     t.dirX = traveller.moveDir.x; t.dirZ = traveller.moveDir.z; t.speed = traveller.speed;
     _right.setFromMatrixColumn(follow.camera.matrixWorld, 0);
     const rl = hypot2(_right.x, _right.z) || 1;
-    state.listener.x = p.x; state.listener.z = p.z;
-    state.listener.rightX = _right.x / rl; state.listener.rightZ = _right.z / rl;
+    state.view.rightX = _right.x / rl; state.view.rightZ = _right.z / rl;
     world.update(dt, p, traveller.moveDir);
     views.update(dt);
     follow.update(dt, traveller);
@@ -175,7 +169,7 @@ async function boot() {
   follow.snap(traveller);
   _right.setFromMatrixColumn(follow.camera.matrixWorld, 0);
   const rl = hypot2(_right.x, _right.z) || 1;
-  state.listener.rightX = _right.x / rl; state.listener.rightZ = _right.z / rl;
+  state.view.rightX = _right.x / rl; state.view.rightZ = _right.z / rl;
   if (world.faceCamera) world.faceCamera();
   if (life) life.update(0, traveller.position, follow.camera);
   lights.update(0, traveller, follow.camera);

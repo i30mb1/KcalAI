@@ -11,7 +11,7 @@ export const player = {
   round: true, roundAfter: 0.3, roundMax: 4, roundSpeed: 0.8,
   stallFlipSteps: 24, // sub-steps fully wedged before the other way round is tried
   turnRate: 13, // rad / s heading smoothing
-  stepLength: 0.35, // distance between 'step' events (6.6 footfalls / s at full speed)
+  stepLength: 0.35, // distance between footfalls (6.6 / s at full speed)
   hopHeight: 0.02, // peak of the per-step paper hop (world units)
   arriveRadius: 0.12, // click-to-walk arrival distance
 

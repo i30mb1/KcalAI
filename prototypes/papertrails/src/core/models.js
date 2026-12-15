@@ -35,7 +35,7 @@ const B = (heartland, desert, snow, blossom, pinewood) => ({ heartland, desert, 
 
 /**
  * model id -> { sockets (rot 0), tags, biomes? }   (biomes: see BIOME SCHEMA above; paths / rivers / bridge have none = everywhere)
- * tags (standard vocabulary, used by shots/world/audio): 'open' (walk anywhere), 'path', 'water',
+ * tags (standard vocabulary, used by shots/world): 'open' (walk anywhere), 'path', 'water',
  * 'bridge', 'house', 'village', 'forest', 'hills', 'landmark', 'lantern', 'blocker' (has soft obstacles).
  */
 export const MODELS = {

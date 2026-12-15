@@ -21,11 +21,9 @@
 //
 // update(dt) consumes dt through an accumulator in steps of exactly CONFIG.spring.maxStep and renders the
 // interpolated state, so the motion is the same at any frame rate, stable for any dt, and deterministic.
-// No allocation in update (one small payload object per 'fold' event, i.e. once per flap per fold).
+// No allocation in update.
 import * as THREE from 'three';
 import { CONFIG, TILE_SIZE } from '../core/config.js';
-import { bus } from '../core/events.js';
-import { panFor } from '../core/state.js';
 
 const _q = new THREE.Quaternion();
 const _box = new THREE.Box3();
@@ -35,7 +33,7 @@ const _box = new THREE.Box3();
 //   gust g(x, z, t) in 0..1 = two slow sine fronts travelling across the page (one with a fixed spatial warp,
 //   so the fronts are not ruler-straight); neighbouring trees meet the same front one after the other.
 //   sway = amp * strength * ( lean * (g - 0.3) * (wind . card normal) + (0.35 + 0.65 g) * flutter(t, place) )
-// Nothing is integrated, so it is identical at any frame rate. No 'fold' events, `settled` is untouched.
+// Nothing is integrated, so it is identical at any frame rate. `settled` is untouched.
 // The windmill sails' angle is the closed-form time integral of speed * (1 + spinGust * (2 g - 1)).
 const WIND = CONFIG.spring.wind || { enabled: false };
 const DEG = Math.PI / 180;
@@ -130,10 +128,8 @@ export function createFoldInstance(tileGroup, info = {}) {
       rest,
       foldAngle: ud.foldAngle ?? Math.PI / 2,
       delay,
-      layer: ud.layer ?? 0,
       stiffness: stiff,
       wobble: ud.wobble ?? 1,
-      size,
       parent,
       freqScale: fs,
       // dynamics constants
@@ -292,19 +288,6 @@ export function createFoldInstance(tileGroup, info = {}) {
   }
   snap(0);
 
-  function emit(f) {
-    const x = tileGroup.position.x;
-    const z = tileGroup.position.z;
-    bus.emit('fold', {
-      x, z,
-      dir: f.tgt ? 'up' : 'down',
-      tileId: info.tileId ?? tileGroup.userData.tileId ?? 'unknown',
-      size: f.size,
-      pan: panFor(x, z),
-      layer: f.layer,
-    });
-  }
-
   /** One fixed step for one flap. */
   function stepFlap(f) {
     let a;
@@ -356,7 +339,7 @@ export function createFoldInstance(tileGroup, info = {}) {
       let any = false;
       for (let i = 0; i < n; i++) {
         const f = flaps[i];
-        // a flap that never left for the old target simply stays (no motion, no sound)
+        // a flap that never left for the old target simply stays (no motion)
         if (f.tgt === t) { f.started = true; if (!f.atRest) any = true; } else { f.started = false; any = true; }
       }
       settled = !any;
@@ -437,7 +420,6 @@ export function createFoldInstance(tileGroup, info = {}) {
             if (target === 0 && f.atRest && f.m >= 1) f.v = S.downAnticipation * f.freqScale;
             f.atRest = false;
             f.locked = false;
-            emit(f);
           }
           if (!f.atRest) stepFlap(f);
         }

@@ -113,7 +113,7 @@ export function biomeInfo(seed, cx, cz) {
 }
 
 /**
- * Smooth blend weights (sum = 1) of every biome around a point, for weather / light / sound cross-fades.
+ * Smooth blend weights (sum = 1) of every biome around a point, for weather / light cross-fades.
  * @param {number} x tile-space X (world x / TILE_SIZE)  @param {number} z tile-space Z
  * @param {Float32Array|number[]} out length BIOMES.length  @param {number} [soft=1.6] blend half-width in tiles
  */
