@@ -264,6 +264,19 @@ internal class ScanState(
         blurSince = null
     }
 
+    /** Клавиатура на экране: по ней «ещё выезжает» отличается от «убрали». */
+    private var keyboardShown = false
+
+    /**
+     * Клавиатура показалась или ушла. Уходит она и мимо карточки — своей кнопкой, системным
+     * «назад»: фокус при этом остаётся в поле, и карточка стояла свёрнутой до него одного —
+     * без клетчатки, кода и подсказок. Ушла — набор окончен, как и по тапу в кадр.
+     */
+    fun onKeyboard(shown: Boolean) {
+        if (keyboardShown && !shown && typing != null) stopTyping()
+        keyboardShown = shown
+    }
+
     /** Ввод с клавиатуры. Числа держат свою форму, см. [clean]. */
     fun input(field: ScanField, text: String) {
         field.type(numberKind(field)?.clean(text) ?: text)

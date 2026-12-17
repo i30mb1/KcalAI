@@ -473,6 +473,34 @@ class ScanStateTest {
         assertNull(state.typing)
     }
 
+    /**
+     * Клавиатуру убирают и мимо карточки — её же кнопкой, системным «назад». Фокус при этом
+     * остаётся в поле, и карточка стояла свёрнутой до него одного: клетчатки, кода и подсказок
+     * не было, пока не тапнешь по кадру.
+     */
+    @Test
+    fun `клавиатура ушла сама — набор окончен и карточка раскрыта`() {
+        val state = filled()
+        state.startTyping(state.kcal)
+        state.onKeyboard(shown = true)
+
+        state.onKeyboard(shown = false)
+
+        assertNull(state.typing)
+    }
+
+    /** Тап в поле ставит его набираемым раньше, чем клавиатура успела выехать. */
+    @Test
+    fun `клавиатура ещё не выехала — поле остаётся набираемым`() {
+        val state = ScanState(GTIN)
+        state.onKeyboard(shown = false)
+
+        state.startTyping(state.fiber)
+        state.onKeyboard(shown = false)
+
+        assertSame(state.fiber, state.typing)
+    }
+
     // --- Сверка с БЖУ ---------------------------------------------------------------------
 
     /** 201 ккал при нулях: так не бывает, и хвалить такую карточку — врать человеку. */

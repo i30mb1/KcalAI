@@ -19,8 +19,10 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -46,6 +48,10 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.layout.AlignmentLine
+import androidx.compose.ui.layout.FirstBaseline
+import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.text.TextRange
@@ -101,6 +107,9 @@ internal fun ProductCard(
     LaunchedEffect(typing) {
         if (typing == null) focus.clearFocus()
     }
+    // Обратное тоже: клавиатуру убрали её же кнопкой или системным «назад» — набор окончен.
+    val keyboardShown = WindowInsets.ime.getBottom(LocalDensity.current) > 0
+    LaunchedEffect(state, keyboardShown) { state.onKeyboard(keyboardShown) }
 
     ScanPanel(modifier) {
         // Содержимое сжимается и прокручивается, а кнопка стоит на месте:
@@ -209,12 +218,34 @@ private fun FieldInput(
             .focusRequester(requester)
             .onFocusChanged { if (it.isFocused) state.startTyping(field) },
         decorator = { inner ->
-            Box {
-                if (field.text.isEmpty()) Text(placeholder, style = placeholderStyle, maxLines = 1)
-                inner()
-            }
+            HintOnBaseline(
+                hint = { if (field.text.isEmpty()) Text(placeholder, style = placeholderStyle, maxLines = 1) },
+                field = inner,
+            )
         },
     )
+}
+
+/**
+ * Поле и подсказка пустого поля поверх него — на одной строке текста. Шрифт у подсказки мельче,
+ * и прижатая к верху поля она висела выше подписи рядом: «КЛЕТЧАТКА» на одной строке,
+ * «если есть на пачке» — на другой.
+ */
+@Composable
+private fun HintOnBaseline(hint: @Composable () -> Unit, field: @Composable () -> Unit) {
+    Layout(contents = listOf(field, hint)) { (fields, hints), constraints ->
+        val placedField = fields.first().measure(constraints)
+        val placedHint = hints.firstOrNull()?.measure(constraints.copy(minWidth = 0, minHeight = 0))
+        val fieldLine = placedField[FirstBaseline]
+        val hintLine = placedHint?.get(FirstBaseline) ?: AlignmentLine.Unspecified
+        val drop = if (fieldLine == AlignmentLine.Unspecified || hintLine == AlignmentLine.Unspecified) 0 else fieldLine - hintLine
+        val width = maxOf(placedField.width, placedHint?.width ?: 0).coerceIn(constraints.minWidth, constraints.maxWidth)
+
+        layout(width, placedField.height) {
+            placedField.place(0, 0)
+            placedHint?.place(0, drop)
+        }
+    }
 }
 
 /**
@@ -332,7 +363,8 @@ private fun BarcodeLine(state: ScanState) {
             .padding(vertical = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        CapsLabel("штрихкод", color = colors.text3)
+        // Подпись, цифры и подсказка — на одной строке текста: шрифты разные, и по центру они расходились.
+        CapsLabel("штрихкод", color = colors.text3, modifier = Modifier.alignByBaseline())
         Spacer(Modifier.size(8.dp))
         FieldInput(
             state = state,
@@ -342,7 +374,7 @@ private fun BarcodeLine(state: ScanState) {
             placeholder = if (typing) "" else "необязательно",
             placeholderStyle = KcalTheme.type.time.copy(color = colors.text3),
             imeAction = ImeAction.Done,
-            modifier = Modifier.weight(1f),
+            modifier = Modifier.weight(1f).alignByBaseline(),
         )
     }
 }
@@ -385,7 +417,8 @@ private fun FiberTile(state: ScanState) {
     ) {
         SproutIcon(tint.fill, size = 12.dp)
         Spacer(Modifier.size(6.dp))
-        Text("КЛЕТЧАТКА", style = KcalTheme.type.capsTile, color = tint.text, maxLines = 1)
+        // Подпись, число, подсказка и «г» — на одной строке текста: шрифты разные, и по центру они расходились.
+        Text("КЛЕТЧАТКА", style = KcalTheme.type.capsTile, color = tint.text, maxLines = 1, modifier = Modifier.alignByBaseline())
         Spacer(Modifier.size(12.dp))
         val style = KcalTheme.type.number.copy(fontSize = 17.sp)
         FieldInput(
@@ -397,9 +430,9 @@ private fun FiberTile(state: ScanState) {
             placeholderStyle = KcalTheme.type.chip.copy(color = colors.text3),
             imeAction = ImeAction.Done,
             // Пустое — подсказка до края плитки; вписанное — по ширине числа, и «г» встаёт за ним.
-            modifier = if (field.filled || typing) Modifier.width(IntrinsicSize.Min) else Modifier.weight(1f),
+            modifier = (if (field.filled || typing) Modifier.width(IntrinsicSize.Min) else Modifier.weight(1f)).alignByBaseline(),
         )
-        if (field.filled) Text(" г", style = KcalTheme.type.time, color = colors.text3)
+        if (field.filled) Text(" г", style = KcalTheme.type.time, color = colors.text3, modifier = Modifier.alignByBaseline())
     }
 }
 
