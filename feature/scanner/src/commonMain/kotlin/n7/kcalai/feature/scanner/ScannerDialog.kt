@@ -4,6 +4,7 @@ import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.SizeTransform
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -47,6 +48,7 @@ import n7.kcalai.model.FoodCandidate
 import n7.kcalai.model.Nutriments
 import n7.kcalai.model.ProductDraft
 import n7.kcalai.ui.KcalTheme
+import n7.kcalai.ui.Resize
 
 /**
  * Окно съёмки — от штрих-кода до карточки нового продукта. Одно на Android и iOS:
@@ -157,12 +159,18 @@ fun ScannerDialog(
                 val shelfTop = statusTop + TOP_BAR_HEIGHT
                 // Рамка держится над панелью: обрезанная снизу, она читается как поломка.
                 val keyboard = WindowInsets.ime.asPaddingValues().calculateBottomPadding()
+                // В темпе самой кнопки: рамка уступает ей место, а не прыгает следом.
+                val saveButton by animateDpAsState(
+                    if (card?.canSave == true) SAVE_BUTTON_HEIGHT else 0.dp,
+                    tween(Resize.durationMillis, easing = Resize.easing),
+                    label = "save",
+                )
                 val window = viewfinderWindow(
                     width = maxWidth,
                     height = maxHeight,
                     shelfTop = shelfTop,
                     codePanel = if (typingCode) keyboard + CODE_PANEL_HEIGHT else 0.dp,
-                    cardPanel = maxOf(READING_PANEL_HEIGHT, keyboard + TYPING_PANEL_HEIGHT),
+                    cardPanel = maxOf(READING_PANEL_HEIGHT, keyboard + TYPING_PANEL_HEIGHT + saveButton),
                     fit = t,
                 )
 
@@ -181,7 +189,8 @@ fun ScannerDialog(
                         onPinch = if (label) { factor -> labelZoom = pinchedZoom(labelZoom, factor) } else null,
                         fit = t,
                     )
-                    Viewfinder(top = window.top, height = window.height, width = window.width, caught = searching)
+                    val frame by animateFloatAsState(if (label && !window.fits) 0f else 1f, label = "frame")
+                    Viewfinder(window.top, window.height, window.width, Modifier.alpha(frame), caught = searching)
                 }
 
                 ScanTopBar(

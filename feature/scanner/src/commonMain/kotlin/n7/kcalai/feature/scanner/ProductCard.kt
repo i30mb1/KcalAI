@@ -111,8 +111,8 @@ internal fun ProductCard(
         // Содержимое сжимается и прокручивается, а кнопка стоит на месте:
         // она под пальцем, и уезжать из-под него ей нельзя.
         Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState())) {
-            // Клавиатура забирает полэкрана, и над ней остаётся только то, что сейчас
-            // вписывают: иначе вдвоём они закрывают окно целиком.
+            // Клавиатура забирает полэкрана, и над ней остаются только название и числа
+            // с клетчаткой: иначе вдвоём они закрывают окно целиком.
             NameTile(state)
             // Длинное название растянуло бы чипс в ленте на две строки — под ним короткое имя, уже предложенное.
             val aboutName = typing == null || typing === state.name
@@ -122,7 +122,8 @@ internal fun ProductCard(
             // Числа на пачке бывают и «на порцию» — без подписи вписывали их.
             CapsLabel("на 100 г", color = colors.text3, modifier = Modifier.padding(top = 10.dp, bottom = 4.dp))
             FieldCards(state)
-            Unfold(visible = typing == null || typing === state.fiber) { FiberTile(state) }
+            // Клетчатка — такое же число с пачки: спрятанную на время набора её не впишут вовсе.
+            FiberTile(state)
             Unfold(state.match.takeIf { aboutName }) { match -> MatchChoice(match, onPick = { state.askPick(match) }) }
 
             // Ошибка прячет кнопку, замечание — нет. Расходящиеся цифры бывают
@@ -408,11 +409,12 @@ private fun FiberTile(state: ScanState) {
             field = field,
             style = style.copy(color = colors.text),
             cursor = tint.fill,
-            placeholder = if (typing) "" else "если есть на пачке",
+            // Видна и в набираемом: «дальше» приводит сюда само, а поле можно пропустить.
+            placeholder = "если есть на пачке",
             placeholderStyle = KcalTheme.type.chip.copy(color = colors.text3),
-            imeAction = ImeAction.Done,
+            imeAction = ImeAction.Next,
             // Пустое — подсказка до края плитки; вписанное — по ширине числа, и «г» встаёт за ним.
-            modifier = (if (field.filled || typing) Modifier.width(IntrinsicSize.Min) else Modifier.weight(1f)).alignByBaseline(),
+            modifier = (if (field.filled) Modifier.width(IntrinsicSize.Min) else Modifier.weight(1f)).alignByBaseline(),
         )
         if (field.filled) Text(" г", style = KcalTheme.type.time, color = colors.text3, modifier = Modifier.alignByBaseline())
     }

@@ -29,7 +29,8 @@ internal sealed interface Bottom {
     data class Card(val state: ScanState) : Bottom
 }
 
-internal class ViewfinderWindow(val top: Dp, val height: Dp, val width: Dp)
+/** @param fits рамка под таблицу помещается над карточкой целиком */
+internal class ViewfinderWindow(val top: Dp, val height: Dp, val width: Dp, val fits: Boolean)
 
 /**
  * Где окно видоискателя: полоса под штрих-код (fit = 0) или окно под таблицу (fit = 1).
@@ -67,6 +68,7 @@ internal fun viewfinderWindow(
         top = lerp(codeTop, tableTop, fit),
         height = lerp(codeHeight, tableHeight, fit),
         width = lerp(codeWidth, tableWidth, fit),
+        fits = tableBottom - tableTop >= MIN_WINDOW,
     )
 }
 
@@ -103,8 +105,11 @@ internal val WINDOW_INSET = 24.dp
 /** Сколько обычно занимает карточка, пока читает камера: окно под таблицу — выше неё. */
 internal val READING_PANEL_HEIGHT = 314.dp
 
-/** Сколько занимает карточка над клавиатурой: название и окошки чисел. */
-internal val TYPING_PANEL_HEIGHT = 190.dp
+/** Сколько занимает карточка над клавиатурой: название, окошки чисел и клетчатка. */
+internal val TYPING_PANEL_HEIGHT = 234.dp
+
+/** Кнопка сохранения с отступом над ней: появляется и над клавиатурой, и карточка на столько выше. */
+internal val SAVE_BUTTON_HEIGHT = 60.dp
 
 /** Сколько занимает ввод штрих-кода над клавиатурой: заголовок, цифры и две кнопки. */
 internal val CODE_PANEL_HEIGHT = 216.dp

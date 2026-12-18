@@ -1,8 +1,10 @@
 package n7.kcalai.feature.scanner
 
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
@@ -102,5 +104,14 @@ class ScanFlowTest {
         assertEquals(400.dp - 48.dp, narrow.width)
         assertEquals(CODE_WINDOW_MAX, wideCode.width)
         assertEquals(800.dp - 48.dp, wideTable.width)
+    }
+
+    /** Клавиатура с карточкой заняли кадр: рамке под таблицу места нет, а обрезанная карточкой она читается как поломка. */
+    @Test
+    fun `рамке под таблицу нет места — её не показывают`() {
+        fun window(height: Dp) = viewfinderWindow(width = 360.dp, height = height, shelfTop = 88.dp, codePanel = 0.dp, cardPanel = 534.dp, fit = 1f)
+
+        assertTrue(window(height = 933.dp).fits)
+        assertFalse(window(height = 800.dp).fits)
     }
 }

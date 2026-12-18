@@ -448,24 +448,59 @@ class ScanStateTest {
         assertSame(state.prot, state.typing)
     }
 
+    /** Клетчатка необязательна, но на пачке она рядом с числами: пропустишь её — и уже не вспомнишь. */
+    @Test
+    fun `вписаны все числа — дальше ведёт к клетчатке`() {
+        val state = filled()
+
+        state.startTyping(state.kcal)
+        state.typeNext()
+
+        assertSame(state.fiber, state.typing)
+    }
+
     /** Числа вписаны, а сохранить нельзя: без названия продукт потом не найти. */
     @Test
-    fun `вписаны все числа — дальше ведёт к названию`() {
+    fun `с пустой клетчатки дальше ведёт к названию`() {
+        val state = filled()
+        state.name.type("")
+
+        state.startTyping(state.fiber)
+        state.typeNext()
+
+        assertSame(state.name, state.typing)
+    }
+
+    /** Калорий на пачке нет, только килоджоули: «дальше» не водит по кругу между двумя пустыми полями. */
+    @Test
+    fun `число оставили пустым — дальше с клетчатки к нему не возвращается`() {
         val state = ScanState(GTIN)
         state.input(state.prot, "16")
         state.input(state.fat, "5")
         state.input(state.carb, "3")
-        state.input(state.kcal, "121")
 
         state.startTyping(state.kcal)
+        state.typeNext()
+        assertSame(state.fiber, state.typing)
         state.typeNext()
 
         assertSame(state.name, state.typing)
     }
 
     @Test
+    fun `клетчатки на пачке нет — дальше с пустой убирает клавиатуру`() {
+        val state = filled()
+
+        state.startTyping(state.fiber)
+        state.typeNext()
+
+        assertNull(state.typing)
+    }
+
+    @Test
     fun `заполнено всё — дальше убирает клавиатуру`() {
         val state = filled()
+        state.input(state.fiber, "4,5")
 
         state.startTyping(state.kcal)
         state.typeNext()
@@ -475,7 +510,7 @@ class ScanStateTest {
 
     /**
      * Клавиатуру убирают и мимо карточки — её же кнопкой, системным «назад». Фокус при этом
-     * остаётся в поле, и карточка стояла свёрнутой до него одного: клетчатки, кода и подсказок
+     * остаётся в поле, и карточка стояла свёрнутой до набора: кода и подсказок
      * не было, пока не тапнешь по кадру.
      */
     @Test
