@@ -4,6 +4,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
+import kotlin.math.abs
 import kotlin.math.hypot
 import kotlin.math.roundToInt
 
@@ -36,6 +37,47 @@ class PokeMeter(private val windowMs: Long = 4_000, private val doubleTapMs: Lon
         return Poke(count, trick = count == 2 && quick)
     }
 }
+
+/**
+ * Поглаживание: сколько пальцем проведено по персонажу, в его ширинах.
+ *
+ * Меньше [startAt] — задели мимоходом, листая ленту. Дальше он жмурится всё время,
+ * пока гладят, а мурлычет (сердечко и вибрация) раз в [every].
+ */
+class PetMeter(private val startAt: Float = 1f, private val every: Float = 1.5f) {
+    private var path = 0f
+    private var next = startAt
+
+    /** Гладят, а не задели. */
+    val petting: Boolean get() = path >= startAt
+
+    /** Провели ещё. `true` — пора мурлыкнуть. */
+    fun stroke(widths: Float): Boolean {
+        path += widths
+        if (path < next) return false
+        next = path + every
+        return true
+    }
+
+    fun reset() {
+        path = 0f
+        next = startAt
+    }
+}
+
+/**
+ * Где рука на персонаже размером [size]: −1 — у левого края, 1 — у правого; `null` — рядом с ним.
+ *
+ * Чуть за краем — ещё на нём: палец толще персонажа, и край тела он перекрывает весь.
+ */
+fun handOn(at: Offset, size: IntSize): Float? {
+    val x = at.x / size.width * 2 - 1
+    val y = at.y / size.height * 2 - 1
+    if (abs(x) > HAND_REACH || abs(y) > HAND_REACH) return null
+    return x.coerceIn(-1f, 1f)
+}
+
+private const val HAND_REACH = 1.5f
 
 /**
  * Куда смотреть на [to] из [from]: направление длиной не больше единицы.

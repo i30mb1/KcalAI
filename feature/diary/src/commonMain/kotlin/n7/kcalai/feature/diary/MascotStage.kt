@@ -88,9 +88,11 @@ import n7.kcalai.ui.mascot.MascotFace
 import n7.kcalai.ui.mascot.MascotFigure
 import n7.kcalai.ui.mascot.MascotPose
 import n7.kcalai.ui.mascot.MascotPuppet
+import n7.kcalai.ui.mascot.PetMeter
 import n7.kcalai.ui.mascot.PokeMeter
 import n7.kcalai.ui.mascot.SpeechRequest
 import n7.kcalai.ui.mascot.gaze
+import n7.kcalai.ui.mascot.handOn
 import n7.kcalai.ui.mascot.macro
 import n7.kcalai.ui.mascot.rememberMascotPuppet
 import n7.kcalai.ui.mascot.speechPlacements
@@ -214,14 +216,19 @@ private class Actor(val mascot: Mascot, val puppet: MascotPuppet) {
     /** Где он сейчас на экране, без учёта пальца. */
     var rect: Rect? by mutableStateOf(null)
 
-    /** Сколько пальцем проведено по нему подряд — для «погладили». */
-    var stroke = 0f
+    val pets = PetMeter()
     var holding: Job? = null
 
     /** Подействовать: спящий сначала просыпается — прыжки во сне смотрятся странно. */
     suspend fun perform(act: MascotAct) {
         if (puppet.asleep) puppet.wake(startled = false)
         puppet.play(act)
+    }
+
+    /** Гладят, пока руку не уберут; спящий от ласки просыпается, но не вздрагивает. */
+    suspend fun pet() {
+        if (puppet.asleep) puppet.wake(startled = false)
+        puppet.pet()
     }
 }
 
@@ -434,7 +441,6 @@ private fun StagedMascot(
     val density = LocalDensity.current
     val scope = rememberCoroutineScope()
     val haptics = LocalHapticFeedback.current
-    val strokeToPet = rect.width * PET_WIDTHS
     // На чипсе выглядывает из-за кромки: низ места — это край чипса, ниже не рисуем.
     val peek = shown == MascotPlace.Chip && !actor.held
 
@@ -514,16 +520,25 @@ private fun StagedMascot(
                         actor.puppet.play(if (thrown) MascotAct.DIZZY else MascotAct.NOD)
                     }
                 },
-                onStroke = { distance ->
-                    actor.stroke += distance
-                    if (actor.stroke >= strokeToPet) {
-                        actor.stroke = 0f
+                onStroke = { hand, widths ->
+                    if (hand == null) {
+                        actor.pets.reset()
+                        actor.puppet.letGo()
+                        return@mascotGestures
+                    }
+                    val first = !actor.pets.petting
+                    val purr = actor.pets.stroke(widths)
+                    if (actor.pets.petting) actor.puppet.stroke(hand)
+                    if (purr) {
                         haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                        onEvent(MascotEvent.Petted(actor.mascot))
-                        scope.launch { actor.perform(if (actor.mascot == Mascot.BUTTER) MascotAct.MELT else MascotAct.BLISS) }
+                        if (first) onEvent(MascotEvent.Petted(actor.mascot))
+                        if (actor.puppet.petted) actor.puppet.purr() else scope.launch { actor.pet() }
                     }
                 },
-                onStrokeEnd = { actor.stroke = 0f },
+                onStrokeEnd = {
+                    actor.pets.reset()
+                    actor.puppet.letGo()
+                },
             ),
     )
 }
@@ -548,7 +563,7 @@ private fun Modifier.mascotGestures(
     onHold: () -> Unit,
     onDrag: (Offset) -> Unit,
     onRelease: (Velocity) -> Unit,
-    onStroke: (Float) -> Unit,
+    onStroke: (hand: Float?, widths: Float) -> Unit,
     onStrokeEnd: () -> Unit,
 ): Modifier = pointerInput(Unit) {
     awaitEachGesture {
@@ -570,13 +585,17 @@ private fun Modifier.mascotGestures(
         when {
             tapped == true -> onTap(down.uptimeMillis)
             stroked -> {
-                while (true) {
-                    val change = awaitPointerEvent().changes.firstOrNull { it.id == down.id } ?: break
-                    if (!change.pressed) break
-                    onStroke(change.positionChange().getDistance())
-                    change.consume()
+                // Жест могут и отобрать — персонаж ушёл с экрана: рука и тогда убрана.
+                try {
+                    while (true) {
+                        val change = awaitPointerEvent().changes.firstOrNull { it.id == down.id } ?: break
+                        if (!change.pressed) break
+                        onStroke(handOn(change.position, size), change.positionChange().getDistance() / size.width)
+                        change.consume()
+                    }
+                } finally {
+                    onStrokeEnd()
                 }
-                onStrokeEnd()
             }
             tapped == null -> {
                 onHold()
@@ -716,9 +735,6 @@ private const val MAX_SWING = 24f
 
 /** Быстрее этого отпущенный — брошен: голова кружится. Пикселей в секунду. */
 private const val THROW_SPEED = 1_800f
-
-/** Сколько ширин персонажа провести пальцем, чтобы это считалось поглаживанием. */
-private const val PET_WIDTHS = 1.5f
 
 private const val TYPING_GLANCE_MS = 1_200L
 private const val LOOK_BACK_MS = 700L

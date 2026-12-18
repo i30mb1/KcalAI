@@ -14,9 +14,6 @@ import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
-import kotlin.math.PI
-import kotlin.math.abs
-import kotlin.math.sin
 import kotlinx.coroutines.launch
 import n7.kcalai.model.Mascot
 import n7.kcalai.ui.Macro
@@ -137,31 +134,27 @@ fun MascotFigure(puppet: MascotPuppet, pose: MascotPose, modifier: Modifier = Mo
         launch { puppet.breathe(BREATHS) }
         if (pose == MascotPose.WAVE) launch { puppet.wave(WAVES) }
     }
+    LaunchedEffect(puppet) { puppet.live() }
     val art = puppet.mascot.art
 
     Canvas(
         modifier.graphicsLayer {
-            // Тряска — затухающая синусоида по прогрессу 0→1, головокружение — медленнее и шире.
-            val shake = puppet.shake.value
-            val shakeAngle = sin(shake * PI * SHAKE_SWINGS).toFloat() * SHAKE_DEGREES * (1f - shake)
-            val wobble = puppet.wobble.value
-            val wobbleAngle = sin(wobble * PI * WOBBLE_SWINGS).toFloat() * WOBBLE_DEGREES * (1f - wobble)
-            rotationZ = shakeAngle + wobbleAngle
+            rotationZ = puppet.tilted
             // Желе приседает, пока качается, и чуть дышит в покое.
-            val squash = abs(shakeAngle) / 120f + puppet.breath.value * 0.035f + puppet.squash.value
+            val squash = puppet.squashed + puppet.breath.value * 0.035f
             scaleY = 1f - squash
-            scaleX = (1f + squash * 0.8f) * puppet.turn.value
-            translationY = -puppet.hop.value * size.height * HOP_HEIGHT
-            translationX = puppet.slide.value * size.width * SLIDE_WIDTH
+            scaleX = (1f + squash * 0.8f) * puppet.turned
+            translationY = -puppet.hopped * size.height * HOP_HEIGHT
+            translationX = puppet.slid * size.width * SLIDE_WIDTH
             transformOrigin = TransformOrigin(0.5f, 0.95f)
         }
     ) {
         scale(size.width / VIEW_W, size.height / VIEW_H, pivot = Offset.Zero) {
             // Сальто — вокруг середины тела, а не вокруг ног: иначе это колесо по экрану.
-            rotate(puppet.spin.value, pivot = SPIN_PIVOT) {
+            rotate(puppet.spun, pivot = SPIN_PIVOT) {
                 arms(pose, art.skin, art.armOutline, waveDegrees = -WAVE_DEGREES * puppet.wave.value)
                 with(art) { drawBody() }
-                face(art.face, puppet.face, puppet.gaze.value, puppet.blinking.value)
+                face(art.face, puppet.faceShape(), puppet.gaze.value, puppet.blinking.value)
             }
             puppet.emote?.let { emote(it, puppet.emoteProgress.value) }
         }
@@ -174,10 +167,6 @@ private const val BREATHS = 3
 /** Взмахов на знакомстве. */
 private const val WAVES = 4
 
-private const val SHAKE_SWINGS = 5
-private const val SHAKE_DEGREES = 11f
-private const val WOBBLE_SWINGS = 4
-private const val WOBBLE_DEGREES = 14f
 private const val WAVE_DEGREES = 28f
 
 /** Высота прыжка — доля роста. */

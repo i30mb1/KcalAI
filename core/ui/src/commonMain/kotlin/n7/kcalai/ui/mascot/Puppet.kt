@@ -5,21 +5,31 @@ import androidx.compose.animation.core.FastOutLinearInEasing
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.VectorConverter
+import androidx.compose.animation.core.animate
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.MutatorMutex
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.geometry.Offset
+import kotlin.math.PI
+import kotlin.math.abs
 import kotlin.math.hypot
+import kotlin.math.sin
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import n7.kcalai.model.Mascot
@@ -47,17 +57,39 @@ enum class MascotAct {
     /** Вздрогнул и подскочил: разбудили. */
     STARTLE,
 
-    /** Подтаял от удовольствия. Масло — буквально. */
-    MELT,
-
     /** Два прыжка и искры. */
     CELEBRATE,
 
     /** Отвернулся и дуется. */
     SULK,
+}
 
-    /** Жмурится и краснеет: гладят. */
-    BLISS,
+/**
+ * Как тело стоит относительно покоя: в покое всё по нулям.
+ *
+ * @param turn 0 — лицом к человеку, −2 — спиной
+ */
+private class BodyPose(
+    val tilt: Float = 0f,
+    val squash: Float = 0f,
+    val hop: Float = 0f,
+    val slide: Float = 0f,
+    val spin: Float = 0f,
+    val turn: Float = 0f,
+) {
+    val atRest: Boolean
+        get() = listOf(tilt / 90, squash, hop, slide, spin / 90, turn).all { abs(it) < 0.005f }
+}
+
+/** Остаток прерванного движения: поза, в которой застали, и сколько от неё ещё не ушло. */
+private class Leftover(val pose: BodyPose) {
+    var share by mutableFloatStateOf(1f)
+}
+
+/** Переход от лица к лицу. */
+private class Morph(val from: FaceShape, val to: FaceShape) {
+    var progress by mutableFloatStateOf(0f)
+    val shape: FaceShape get() = if (progress == 1f) to else from.mix(to, progress)
 }
 
 /**
@@ -67,9 +99,9 @@ enum class MascotAct {
  * что записали и не пора ли спать. Рисунок только читает значения и перерисовывается —
  * без перекомпоновки экрана.
  *
- * Действия идут по одному: новое прерывает прошлое, и прерванное успевает
- * вернуть персонажа в покой. Дыхание, взмахи, взгляд и моргание живут отдельно
- * и с действиями не спорят.
+ * Действия идут по одному: новое прерывает прошлое и начинается сразу, а то, что
+ * прерванное не доиграло, плавно уходит само — см. [live]. Дыхание, взмахи, взгляд
+ * и моргание живут отдельно и с действиями не спорят.
  */
 @Stable
 class MascotPuppet internal constructor(val mascot: Mascot) {
@@ -83,12 +115,34 @@ class MascotPuppet internal constructor(val mascot: Mascot) {
     internal val slide = Animatable(0f)
     internal val turn = Animatable(1f)
     internal val wobble = Animatable(1f)
+
+    /** Куда тянется за рукой, пока гладят: −1 — влево, 1 — вправо. */
+    private val lean = Animatable(0f)
+
     internal val blinking = Animatable(0f)
     internal val gaze = Animatable(Offset.Zero, Offset.VectorConverter)
     internal val emoteProgress = Animatable(1f)
 
-    /** Лицо прямо сейчас. */
-    var face: MascotFace by mutableStateOf(MascotFace.CALM)
+    private val expression = MutableStateFlow(MascotFace.CALM)
+
+    /** Какое у него сейчас лицо. На рисунке оно к этому лицу ещё перетекает — см. [faceShape]. */
+    var face: MascotFace
+        get() = expression.value
+        private set(value) {
+            expression.value = value
+        }
+
+    private var morph by mutableStateOf(faceShape(mascot.art.face, MascotFace.CALM).let { Morph(it, it) })
+
+    private val interrupted = MutableStateFlow(Leftover(BodyPose()))
+    private var leftover by mutableStateOf(interrupted.value)
+
+    /** Где рука, которая гладит; `null` — убрали. */
+    private val hand = MutableStateFlow<Float?>(null)
+    private val purrs = MutableStateFlow(0)
+
+    /** Гладят ли его прямо сейчас. Руку убрали — уже нет, хотя доволен он ещё миг. */
+    var petted = false
         private set
 
     /** Что вылетает из персонажа. */
@@ -101,6 +155,59 @@ class MascotPuppet internal constructor(val mascot: Mascot) {
     val asleep: Boolean get() = rest == MascotFace.ASLEEP
 
     private val acting = MutatorMutex()
+
+    // --- Что на рисунке: движение действия и остаток прерванного ----------------------------
+
+    /** Тряска — затухающая синусоида по прогрессу 0→1, головокружение — медленнее и шире. */
+    private val shaken: Float
+        get() = sin(shake.value * PI * SHAKE_SWINGS).toFloat() * SHAKE_DEGREES * (1f - shake.value)
+    private val wobbled: Float
+        get() = sin(wobble.value * PI * WOBBLE_SWINGS).toFloat() * WOBBLE_DEGREES * (1f - wobble.value)
+
+    internal val tilted: Float
+        get() = shaken + wobbled + lean.value * LEAN_DEGREES + leftover.pose.tilt * leftover.share
+    internal val squashed: Float
+        get() = abs(shaken) / 120f + squash.value + leftover.pose.squash * leftover.share
+    internal val hopped: Float get() = hop.value + leftover.pose.hop * leftover.share
+    internal val slid: Float get() = slide.value + lean.value * LEAN_SLIDE + leftover.pose.slide * leftover.share
+    internal val spun: Float get() = spin.value + leftover.pose.spin * leftover.share
+    internal val turned: Float get() = turn.value + leftover.pose.turn * leftover.share
+
+    internal fun faceShape(): FaceShape = morph.shape
+
+    /**
+     * Плавность: лицо перетекает к новому, остаток прерванного движения уходит.
+     *
+     * Крутится, пока персонаж на экране, но кадров просит, только когда есть что
+     * доводить: в покое оба ждут.
+     */
+    internal suspend fun live(): Unit = coroutineScope {
+        launch {
+            var last = MascotFace.CALM
+            expression.collectLatest { next ->
+                val to = faceShape(mascot.art.face, next)
+                val ms = morphMs(last, next)
+                last = next
+                if (morph.shape.distanceTo(to) == 0f && morph.shape.blush == to.blush) return@collectLatest
+                val started = Morph(morph.shape, to)
+                morph = started
+                animate(0f, 1f, animationSpec = tween(ms, easing = FastOutSlowInEasing)) { value, _ -> started.progress = value }
+            }
+        }
+        launch {
+            interrupted.collectLatest { rest ->
+                if (rest.pose.atRest) return@collectLatest
+                animate(1f, 0f, animationSpec = spring(dampingRatio = 0.8f, stiffness = 260f)) { value, _ -> rest.share = value }
+            }
+        }
+    }
+
+    /** Засыпает и довольно открывает глаза медленно, остальное — живо. */
+    private fun morphMs(from: MascotFace, to: MascotFace): Int = when {
+        to == MascotFace.ASLEEP -> 420
+        from == MascotFace.BLISS && to == MascotFace.CALM -> 340
+        else -> 130
+    }
 
     suspend fun play(act: MascotAct) = acting.mutate {
         try {
@@ -123,6 +230,51 @@ class MascotPuppet internal constructor(val mascot: Mascot) {
             emoteProgress.snapTo(0f)
             awaitCancellation()
         } finally {
+            withContext(NonCancellable) { settle() }
+        }
+    }
+
+    /** Рука на нём, вот здесь: −1 — у левого края, 1 — у правого. */
+    fun stroke(at: Float) {
+        hand.value = at.coerceIn(-1f, 1f)
+    }
+
+    /** Руку убрали. */
+    fun letGo() {
+        hand.value = null
+    }
+
+    /** Ещё одно сердечко: гладят и гладят. */
+    fun purr() {
+        purrs.value++
+    }
+
+    /**
+     * Гладят: жмурится, краснеет и тянется за рукой, пока её не уберут, — и ещё миг после.
+     *
+     * Масло при этом подтаивает, остальные вытягиваются навстречу. Как и [hold],
+     * длится сколько угодно, но на неподвижную руку кадров не тратит.
+     */
+    suspend fun pet() = acting.mutate {
+        try {
+            petted = true
+            face = MascotFace.BLISS
+            coroutineScope {
+                val hearts = launch { purrs.collectLatest { withEmote(Emote.HEART, HEART_MS) {} } }
+                val nuzzling = launch {
+                    launch { squash.animateTo(if (mascot == Mascot.BUTTER) 0.18f else -0.05f, tween(400)) }
+                    hand.filterNotNull().collectLatest { lean.animateTo(it, spring(dampingRatio = 0.7f, stiffness = 120f)) }
+                }
+                hand.first { it == null }
+                petted = false
+                nuzzling.cancelAndJoin()
+                launch { lean.animateTo(0f, spring(dampingRatio = 0.7f, stiffness = 120f)) }
+                launch { squash.animateTo(0f, spring(dampingRatio = 0.4f, stiffness = 200f)) }
+                delay(HEART_MS.toLong())
+                hearts.cancel()
+            }
+        } finally {
+            petted = false
             withContext(NonCancellable) { settle() }
         }
     }
@@ -168,7 +320,7 @@ class MascotPuppet internal constructor(val mascot: Mascot) {
     /** Стоит ли он неподвижно. Для тестов: после любого действия — да. */
     internal fun isStill(): Boolean =
         shake.value == 1f && hop.value == 0f && squash.value == 0f && spin.value == 0f &&
-            slide.value == 0f && turn.value == 1f && wobble.value == 1f
+            slide.value == 0f && turn.value == 1f && wobble.value == 1f && lean.value == 0f
 
     private suspend fun perform(act: MascotAct) {
         when (act) {
@@ -205,12 +357,6 @@ class MascotPuppet internal constructor(val mascot: Mascot) {
                 squash.animateTo(0f, spring(dampingRatio = 0.4f, stiffness = 500f))
                 delay(250)
             }
-            MascotAct.MELT -> withEmote(Emote.HEART, 1_300) {
-                face = MascotFace.BLISS
-                squash.animateTo(0.2f, tween(500))
-                delay(300)
-                squash.animateTo(0f, spring(dampingRatio = 0.4f, stiffness = 200f))
-            }
             MascotAct.CELEBRATE -> withEmote(Emote.SPARKLES, 1_200) {
                 face = MascotFace.HAPPY
                 jump(1f)
@@ -221,15 +367,6 @@ class MascotPuppet internal constructor(val mascot: Mascot) {
                 turn.animateTo(-1f, tween(220))
                 delay(1_500)
                 turn.animateTo(1f, tween(220))
-            }
-            MascotAct.BLISS -> withEmote(Emote.HEART, 1_500) {
-                face = MascotFace.BLISS
-                repeat(2) {
-                    squash.animateTo(0.06f, tween(200))
-                    squash.animateTo(-0.03f, tween(200))
-                }
-                squash.animateTo(0f, tween(200))
-                delay(500)
             }
         }
     }
@@ -288,8 +425,14 @@ class MascotPuppet internal constructor(val mascot: Mascot) {
         body()
     }
 
-    /** Покой: тело на месте, лицо — к своему обычному, спящий снова спит. */
+    /**
+     * Покой: тело на месте, лицо — к своему обычному, спящий снова спит.
+     *
+     * Где застали, там на рисунке и останется: поза уходит в остаток, а его доводит [live].
+     */
     private suspend fun settle() {
+        leftover = Leftover(BodyPose(tilted, squashed, hopped, slid, shortWay(spun), turned - 1f))
+        interrupted.value = leftover
         shake.snapTo(1f)
         hop.snapTo(0f)
         squash.snapTo(0f)
@@ -297,12 +440,25 @@ class MascotPuppet internal constructor(val mascot: Mascot) {
         slide.snapTo(0f)
         turn.snapTo(1f)
         wobble.snapTo(1f)
+        lean.snapTo(0f)
         face = rest
         emote = if (asleep) Emote.ZZZ else null
         emoteProgress.snapTo(1f)
     }
 
+    /** Полный оборот — это уже на ногах, а докручиваться ближе туда, куда ближе. */
+    private fun shortWay(degrees: Float): Float = degrees.mod(360f).let { if (it > 180f) it - 360f else it }
+
     private companion object {
+        const val SHAKE_SWINGS = 5
+        const val SHAKE_DEGREES = 11f
+        const val WOBBLE_SWINGS = 4
+        const val WOBBLE_DEGREES = 14f
+
+        /** Насколько наклоняется и сдвигается к руке. */
+        const val LEAN_DEGREES = 7f
+        const val LEAN_SLIDE = 0.15f
+        const val HEART_MS = 900
         const val SHAKE_MS = 620
         const val DIZZY_MS = 1_600
         const val WAVE_MS = 550

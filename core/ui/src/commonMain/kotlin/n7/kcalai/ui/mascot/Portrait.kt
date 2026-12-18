@@ -30,7 +30,7 @@ fun mascotPortrait(mascot: Mascot, sizePx: Int): ImageBitmap {
             scale(scale, scale, pivot = Offset.Zero) {
                 val art = mascot.art
                 with(art) { drawBody() }
-                face(art.face, MascotFace.CALM, Offset.Zero, blink = 0f)
+                face(art.face, faceShape(art.face, MascotFace.CALM), Offset.Zero, blink = 0f)
             }
         }
     }

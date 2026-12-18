@@ -8,6 +8,7 @@ import kotlin.math.hypot
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 /**
@@ -56,6 +57,48 @@ class StageTest {
 
         assertEquals((1..100).toList(), pokes.map { it.count })
         assertEquals(listOf(2), pokes.filter { it.trick }.map { it.count })
+    }
+
+    // --- Поглаживание ---------------------------------------------------------------------
+
+    @Test
+    fun `случайно задели — ещё не погладили`() {
+        val meter = PetMeter()
+
+        assertFalse(meter.stroke(0.4f))
+        assertFalse(meter.petting)
+    }
+
+    @Test
+    fun `гладят дальше — мурлычет снова но не на каждый сдвиг пальца`() {
+        val meter = PetMeter()
+
+        val purrs = (0 until 100).count { meter.stroke(0.1f) }
+
+        assertTrue(meter.petting)
+        assertTrue(purrs in 5..8, "за десять ширин — $purrs")
+    }
+
+    @Test
+    fun `убрали руку — счёт заново`() {
+        val meter = PetMeter()
+        meter.stroke(2f)
+
+        meter.reset()
+
+        assertFalse(meter.petting)
+        assertFalse(meter.stroke(0.4f))
+    }
+
+    @Test
+    fun `рука на персонаже — от края до края а в стороне её нет`() {
+        val size = IntSize(120, 100)
+
+        assertEquals(0f, handOn(Offset(60f, 50f), size))
+        assertEquals(-1f, handOn(Offset(0f, 50f), size))
+        assertEquals(1f, handOn(Offset(130f, 50f), size), "чуть за краем — ещё на нём")
+        assertNull(handOn(Offset(400f, 50f), size))
+        assertNull(handOn(Offset(60f, -200f), size))
     }
 
     // --- Взгляд ---------------------------------------------------------------------------

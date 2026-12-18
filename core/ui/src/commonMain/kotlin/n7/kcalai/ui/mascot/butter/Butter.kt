@@ -6,6 +6,7 @@ import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.rotate
 import n7.kcalai.ui.mascot.FaceGeometry
 import n7.kcalai.ui.mascot.MascotArt
+import n7.kcalai.ui.mascot.MouthCurve
 import n7.kcalai.ui.mascot.paper
 import n7.kcalai.ui.mascot.paperStroke
 import n7.kcalai.ui.mascot.svgPath
@@ -30,13 +31,12 @@ internal object ButterArt : MascotArt {
     private val top by lazy { svgPath("M24,40 H96 V51 H24 Z") }
     private val drip by lazy { svgPath("M90,52 C90,62 95,64 95,71 C95,76 88,76 88,71 C88,66 86,62 86,52 Z") }
     private val curl by lazy { svgPath("M44,40 C40,28 50,18 60,20 C70,22 72,32 65,35 C60,37 57,32 61,29") }
-    private val mouth by lazy { svgPath("M54,77 C57,81 63,81 66,77") }
 
     override val face by lazy {
         FaceGeometry(
             leftEye = Offset(46f, 66f),
             rightEye = Offset(74f, 66f),
-            mouth = mouth,
+            mouth = MouthCurve(Offset(54f, 77f), Offset(57f, 81f), Offset(63f, 81f), Offset(66f, 77f)),
             mouthCenter = Offset(60f, 79f),
             mouthWidth = 12f,
             leftCheek = Offset(36f, 76f),

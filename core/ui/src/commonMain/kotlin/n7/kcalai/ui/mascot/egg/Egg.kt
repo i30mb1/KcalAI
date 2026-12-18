@@ -7,6 +7,7 @@ import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.drawscope.rotate
 import n7.kcalai.ui.mascot.FaceGeometry
 import n7.kcalai.ui.mascot.MascotArt
+import n7.kcalai.ui.mascot.MouthCurve
 import n7.kcalai.ui.mascot.paper
 import n7.kcalai.ui.mascot.paperDot
 import n7.kcalai.ui.mascot.svgPath
@@ -31,13 +32,12 @@ internal object EggArt : MascotArt {
 
     private val body by lazy { svgPath("M60,4 C78,4 89,38 89,62 C89,83 76,96 60,96 C44,96 31,83 31,62 C31,38 42,4 60,4 Z") }
     private val crack by lazy { svgPath("M0,0 H120 V36 L102,32 L92,41 L82,32 L71,41 L60,32 L49,41 L38,32 L28,41 L18,32 L0,38 Z") }
-    private val mouth by lazy { svgPath("M55,78 C57,81 63,81 65,77") }
 
     override val face by lazy {
         FaceGeometry(
             leftEye = Offset(50f, 63f),
             rightEye = Offset(70f, 63f),
-            mouth = mouth,
+            mouth = MouthCurve(Offset(55f, 78f), Offset(57f, 81f), Offset(63f, 81f), Offset(65f, 77f)),
             mouthCenter = Offset(60f, 79f),
             mouthWidth = 10f,
             leftCheek = Offset(42f, 74f),

@@ -8,6 +8,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate
 import n7.kcalai.ui.mascot.FaceGeometry
 import n7.kcalai.ui.mascot.MascotArt
+import n7.kcalai.ui.mascot.MouthCurve
 import n7.kcalai.ui.mascot.paper
 import n7.kcalai.ui.mascot.paperStroke
 import n7.kcalai.ui.mascot.svgPath
@@ -32,13 +33,12 @@ internal object GrainArt : MascotArt {
     private val tuft by lazy { svgPath("M60,22 L53,6 M60,22 L60,2 M60,22 L67,6") }
     private val body by lazy { svgPath("M60,20 C80,20 90,46 90,64 C90,84 76,94 60,94 C44,94 30,84 30,64 C30,46 40,20 60,20 Z") }
     private val crease by lazy { svgPath("M60,28 C57,42 54,52 56,62 C57,72 58,80 60,88") }
-    private val mouth by lazy { svgPath("M54,75 C57,79 63,79 66,75") }
 
     override val face by lazy {
         FaceGeometry(
             leftEye = Offset(48f, 62f),
             rightEye = Offset(72f, 62f),
-            mouth = mouth,
+            mouth = MouthCurve(Offset(54f, 75f), Offset(57f, 79f), Offset(63f, 79f), Offset(66f, 75f)),
             mouthCenter = Offset(60f, 77f),
             mouthWidth = 12f,
             leftCheek = Offset(40f, 72f),
