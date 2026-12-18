@@ -1,15 +1,10 @@
 package n7.kcalai.feature.scanner
 
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
-import androidx.compose.animation.expandVertically
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -72,6 +67,7 @@ import n7.kcalai.ui.KcalShapes
 import n7.kcalai.ui.KcalTheme
 import n7.kcalai.ui.Macro
 import n7.kcalai.ui.MiniBar
+import n7.kcalai.ui.Unfold
 import n7.kcalai.ui.WideButton
 import n7.kcalai.ui.colors
 import n7.kcalai.ui.filterInput
@@ -119,38 +115,27 @@ internal fun ProductCard(
             // вписывают: иначе вдвоём они закрывают окно целиком.
             NameTile(state)
             // Длинное название растянуло бы чипс в ленте на две строки — под ним короткое имя, уже предложенное.
-            AnimatedVisibility(
-                visible = state.needsShortName && (typing == null || typing === state.name),
-                enter = expandVertically() + fadeIn(),
-                exit = shrinkVertically() + fadeOut(),
-            ) {
-                ShortNameLine(state)
-            }
-            if (typing == null || typing === state.name) NameChoices(state)
-            if (typing == null || typing === state.barcode) BarcodeLine(state)
+            val aboutName = typing == null || typing === state.name
+            Unfold(visible = state.needsShortName && aboutName) { ShortNameLine(state) }
+            Unfold(state.nameChoices.filter { it != state.name.text }.takeIf { it.isNotEmpty() && aboutName }) { NameChoices(state, it) }
+            Unfold(visible = typing == null || typing === state.barcode) { BarcodeLine(state) }
             // Числа на пачке бывают и «на порцию» — без подписи вписывали их.
             CapsLabel("на 100 г", color = colors.text3, modifier = Modifier.padding(top = 10.dp, bottom = 4.dp))
             FieldCards(state)
-            if (typing == null || typing === state.fiber) FiberTile(state)
-            if (typing == null || typing === state.name) {
-                state.match?.let { MatchChoice(it, onPick = { state.askPick(it) }) }
-            }
+            Unfold(visible = typing == null || typing === state.fiber) { FiberTile(state) }
+            Unfold(state.match.takeIf { aboutName }) { match -> MatchChoice(match, onPick = { state.askPick(match) }) }
 
             // Ошибка прячет кнопку, замечание — нет. Расходящиеся цифры бывают
             // напечатаны на реальной упаковке, и спорить с упаковкой мы не вправе.
-            check?.error?.let { Note(it, colors.error) }
-            state.warning?.let { Note(it, colors.text2) }
-            if (state.barcode.filled && state.gtin == null) {
+            Unfold(check?.error) { Note(it, colors.error) }
+            Unfold(state.warning) { Note(it, colors.text2) }
+            Unfold(visible = state.barcode.filled && state.gtin == null) {
                 Note("Код не сходится по контрольной цифре — проверь цифры", colors.error)
             }
-            if (typing == null) hint?.let { Note(it, colors.text3) }
+            Unfold(hint.takeIf { typing == null }) { Note(it, colors.text3) }
         }
 
-        AnimatedVisibility(
-            visible = state.canSave,
-            enter = expandVertically() + fadeIn(),
-            exit = shrinkVertically() + fadeOut(),
-        ) {
+        Unfold(visible = state.canSave) {
             WideButton(
                 text = state.saveTitle,
                 enabled = true,
@@ -318,10 +303,7 @@ private const val SHORT_NAME_INPUT = 40
 
 /** Варианты названия, набравшие голоса кадров. Тап подставляет в поле. */
 @Composable
-private fun NameChoices(state: ScanState) {
-    val choices = state.nameChoices.filter { it != state.name.text }
-    if (choices.isEmpty()) return
-
+private fun NameChoices(state: ScanState, choices: List<String>) {
     LazyRow(
         modifier = Modifier.padding(top = 10.dp),
         horizontalArrangement = Arrangement.spacedBy(7.dp),

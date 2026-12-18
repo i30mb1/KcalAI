@@ -72,6 +72,7 @@ import n7.kcalai.model.stepsGoalInput
 import n7.kcalai.model.stepsLabel
 import n7.kcalai.ui.KcalShapes
 import n7.kcalai.ui.KcalTheme
+import n7.kcalai.ui.Unfold
 import n7.kcalai.ui.MiniBar
 import n7.kcalai.ui.StepsIcon
 import n7.kcalai.ui.WideButton
@@ -167,15 +168,18 @@ fun StepsSheet(
     CompositionLocalProvider(LocalMascotAnchors provides anchors) {
     Box(Modifier.observeTouches(pointer)) {
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            SheetSpeech(
-                when {
-                    shown.walking -> WALKING_LINE
-                    treadmill -> TREADMILL_LINE
-                    else -> STEPS_LINE
-                },
-                Modifier.padding(bottom = 4.dp),
-            )
-            shown.steps?.let { day -> WalkConsole(day, goal, shown.walks, shown.walking) }
+            Column {
+                SheetSpeech(
+                    when {
+                        shown.walking -> WALKING_LINE
+                        treadmill -> TREADMILL_LINE
+                        else -> STEPS_LINE
+                    },
+                    Modifier.padding(bottom = 4.dp),
+                )
+                // Шаги приходят, когда шит уже открыт: поля под ними отъезжают плавно.
+                Unfold(shown.steps) { day -> WalkConsole(day, goal, shown.walks, shown.walking, Modifier.padding(top = 10.dp)) }
+            }
             if (pairing != null) TreadmillRow(pairing, live = shown.walking)
             Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
                 StepsField(
@@ -289,7 +293,7 @@ private fun TreadmillRow(pairing: TreadmillActions, live: Boolean) {
  * за сегодня. Идут — у дорожки и у захода «сейчас» горит огонёк. Подписей нет: их называют иконки и единицы.
  */
 @Composable
-private fun WalkConsole(day: DaySteps, goal: Int, walks: List<Walk>, walking: Boolean) {
+private fun WalkConsole(day: DaySteps, goal: Int, walks: List<Walk>, walking: Boolean, modifier: Modifier = Modifier) = Column(modifier) {
     val colors = KcalTheme.colors
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Row(
@@ -303,14 +307,14 @@ private fun WalkConsole(day: DaySteps, goal: Int, walks: List<Walk>, walking: Bo
         MiniBar(fraction = day.total.toFloat() / goal.coerceAtLeast(1), fill = colors.steps.fill, height = 8.dp)
     }
     val treadmillShown = day.treadmill > 0 || walks.isNotEmpty() || walking
-    if (day.phone != null || treadmillShown) {
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    Unfold(visible = day.phone != null || treadmillShown) {
+        Row(Modifier.padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             day.phone?.let { phone -> SourceTile(Icons.Outlined.Smartphone, "с телефона", phone, live = false, Modifier.weight(1f)) }
             if (treadmillShown) SourceTile(Icons.AutoMirrored.Outlined.DirectionsWalk, "с дорожки", day.treadmill, live = walking, Modifier.weight(1f))
         }
     }
-    if (walks.isNotEmpty()) {
-        Column(Modifier.padding(top = 2.dp)) {
+    Unfold(visible = walks.isNotEmpty()) {
+        Column(Modifier.padding(top = 12.dp)) {
             walks.asReversed().take(WALKS_SHOWN).forEachIndexed { i, walk -> WalkRow(walk, now = walking && i == 0) }
         }
     }

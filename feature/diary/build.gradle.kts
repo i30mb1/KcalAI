@@ -1,3 +1,5 @@
+import com.android.build.api.dsl.KotlinMultiplatformAndroidHostTestCompilation
+
 plugins {
     id("n7.kcalai.kmp-compose")
 }
@@ -5,6 +7,8 @@ plugins {
 kotlin {
     android {
         namespace = "n7.kcalai.feature.diary"
+        // Тестам экрана нужны манифест и ресурсы: без них Robolectric не откроет окно и не найдёт шрифты.
+        compilations.withType<KotlinMultiplatformAndroidHostTestCompilation>().configureEach { isIncludeAndroidResources = true }
     }
 
     sourceSets {
@@ -36,6 +40,11 @@ kotlin {
             // Экранная модель живёт на viewModelScope, то есть на главном диспетчере:
             // в тестах его подменяет тестовый, со своим виртуальным временем.
             implementation(libs.kotlinx.coroutines.test)
+        }
+        getByName("androidHostTest").dependencies {
+            // Раскладка экрана по кадрам: интерфейс не прыгает.
+            implementation(libs.robolectric)
+            implementation(libs.androidx.activity.compose)
         }
     }
 }

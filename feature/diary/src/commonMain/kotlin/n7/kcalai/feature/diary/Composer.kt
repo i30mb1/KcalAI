@@ -18,13 +18,10 @@ import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.luminance
 import n7.kcalai.ui.RIM_ALPHA
 import n7.kcalai.ui.dishFilm
-import androidx.compose.foundation.layout.ime
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.draw.alpha
 import androidx.compose.animation.CapturedAnimatedVisibility
-import androidx.compose.animation.core.SpringSpec
+import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.expandVertically
@@ -85,7 +82,8 @@ import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.graphics.shapes.CornerRounding
@@ -105,7 +103,9 @@ import n7.kcalai.ui.KcalChip
 import n7.kcalai.ui.KcalShapes
 import n7.kcalai.ui.KcalTheme
 import n7.kcalai.ui.MorphShape
-import n7.kcalai.ui.PopSpring
+import n7.kcalai.ui.Resize
+import n7.kcalai.ui.SwapIn
+import n7.kcalai.ui.SwapOut
 import n7.kcalai.ui.colors
 import n7.kcalai.ui.popIn
 import n7.kcalai.ui.rememberExternalTextField
@@ -126,6 +126,8 @@ fun Composer(
     /** Чем сейчас стала кнопка у строки ввода: сканером или ✓. */
     action: ComposerAction,
     pastMeal: MealType?,
+    /** Клавиатура открыта и не уезжает. См. [KeyboardShown]. */
+    typing: Boolean = false,
     /** В конце ряда подсказок — «поделиться». См. [DiaryUiState.canShare]. */
     canShare: Boolean = false,
     /** Ряд «кому» вместо ряда еды; `null` — ряд еды. */
@@ -180,7 +182,7 @@ fun Composer(
         Spacer(Modifier.height(10.dp))
         // Пока открыта клавиатура, место под чипсы занято заранее: набор не двигает ни строку, ни ленту.
         HintRow(
-            row, input, WindowInsets.ime.getBottom(LocalDensity.current) > 0, onPick, onPickScanned, onPickCandidate, onLogWeight, onCommand,
+            row, input, typing, onPick, onPickScanned, onPickCandidate, onLogWeight, onCommand,
             // Пример встаёт в строку, как набранный: дальше его разбирает поиск, а человек видит, что получилось.
             onExample = onInputChange,
             canShare = canShare, share = share, onShare = onShare, onCancelShare = onCancelShare, onShareTo = onShareTo,
@@ -281,7 +283,7 @@ val INPUT_EXAMPLES = listOf("гречка 200", "яйцо 2", "кофе с мо�
  * набрал, и тем, что он обычно ест, — выбор, которого он не просил.
  */
 @Composable
-private fun HintRow(
+internal fun HintRow(
     row: ComposerRow,
     input: String,
     typing: Boolean,
@@ -304,31 +306,42 @@ private fun HintRow(
     // последним кадром, хотя подсказок в состоянии уже нет.
     CapturedAnimatedVisibility(
         visible = typing || row !is ComposerRow.None || share != null,
-        enter = expandVertically(PopSpring.forInt()) + fadeIn(),
-        exit = shrinkVertically() + fadeOut(),
+        enter = expandVertically(Resize) + fadeIn(),
+        exit = shrinkVertically(Resize) + fadeOut(),
     ) {
         // «Поделиться» — редкое: маленький кружок в конце ряда, а еда уходит под него, затухая.
         val button = canShare || share != null
         Box(Modifier.fillMaxWidth()) {
-            // Невидимый ряд держит высоту, пока показывать нечего: чипсы проявляются на готовом месте.
+            // Высоту держит один невидимый ряд, а всё видимое кладётся в неё: что бы ни сменилось в ряду,
+            // панель и лента над ней стоят на месте.
             HintPlaceholder()
-            CapturedAnimatedVisibility(visible = row !is ComposerRow.None && share == null, enter = fadeIn(), exit = fadeOut()) {
+            CapturedAnimatedVisibility(
+                visible = row !is ComposerRow.None && share == null,
+                enter = SwapIn,
+                exit = SwapOut,
+                modifier = Modifier.matchParentSize(),
+            ) {
                 HintChips(row, input, onPick, onPickScanned, onPickCandidate, onLogWeight, onCommand, onExample, shareRoom = button)
             }
-            CapturedAnimatedVisibility(visible = share != null, enter = fadeIn(), exit = fadeOut()) {
+            CapturedAnimatedVisibility(visible = share != null, enter = SwapIn, exit = SwapOut, modifier = Modifier.matchParentSize()) {
                 // Уходящий ряд показан последним кадром: в состоянии его уже нет.
                 var shown by remember { mutableStateOf(share) }
                 if (share != null) shown = share
-                shown?.let { ShareChips(it, onShareTo, onShareByLink) }
+                shown?.let { ShareChips(it, withMascot = chipOwner(row) != null, onShareTo, onShareByLink) }
             }
             CapturedAnimatedVisibility(
                 visible = button,
                 enter = fadeIn(),
                 exit = fadeOut(),
-                // По центру чипса: он ниже ряда на свой отступ снизу.
-                modifier = Modifier.align(Alignment.BottomEnd).padding(end = ROW_PADDING, bottom = SHARE_BOTTOM),
+                modifier = Modifier.matchParentSize(),
             ) {
-                ShareButton(open = share != null, onClick = if (share != null) onCancelShare else onShare)
+                // По центру чипса: под той же подписью и с тем же отступом снизу.
+                Column {
+                    CapsLabel(" ", Modifier.padding(bottom = CAPTION_GAP).clearAndSetSemantics {})
+                    Box(Modifier.weight(1f).fillMaxWidth().padding(end = ROW_PADDING, bottom = ROW_BOTTOM), contentAlignment = Alignment.CenterEnd) {
+                        ShareButton(open = share != null, onClick = if (share != null) onCancelShare else onShare)
+                    }
+                }
             }
         }
     }
@@ -338,8 +351,8 @@ private fun HintRow(
 @Composable
 private fun HintPlaceholder() {
     Column(Modifier.alpha(0f).clearAndSetSemantics {}) {
-        CapsLabel(" ", Modifier.padding(bottom = 8.dp))
-        KcalChip(onClick = null, background = KcalTheme.colors.chip, modifier = Modifier.padding(bottom = 10.dp)) {
+        CapsLabel(" ", Modifier.padding(bottom = CAPTION_GAP))
+        KcalChip(onClick = null, background = KcalTheme.colors.chip, modifier = Modifier.padding(bottom = ROW_BOTTOM)) {
             Text(" ", style = KcalTheme.type.chip)
         }
     }
@@ -484,10 +497,6 @@ enum class ComposerAction { SCAN, RECORD }
 internal fun composerAction(input: String): ComposerAction =
     if (input.isBlank()) ComposerAction.SCAN else ComposerAction.RECORD
 
-/** Пружина по высоте для expand/shrink: у них свой тип, но характер тот же. */
-private fun SpringSpec<Float>.forInt(): SpringSpec<IntSize> =
-    spring(dampingRatio = dampingRatio, stiffness = stiffness, visibilityThreshold = IntSize(1, 1))
-
 @Composable
 private fun HintChips(
     row: ComposerRow,
@@ -521,7 +530,7 @@ private fun HintChips(
         val withMascot = chipOwner(row) != null
         CapsLabel(
             caption,
-            Modifier.padding(start = if (withMascot) CAPTION_AFTER_MASCOT else ROW_PADDING, bottom = 8.dp),
+            Modifier.padding(start = if (withMascot) CAPTION_AFTER_MASCOT else ROW_PADDING, bottom = CAPTION_GAP),
         )
 
         // Ключ — позиция плюс продукт: чипс подпрыгивает, когда на его месте
@@ -532,7 +541,7 @@ private fun HintChips(
             // Под кружком «поделиться» — место: последний чипс докручивается из-под него целиком.
             contentPadding = PaddingValues(start = ROW_PADDING, end = if (shareRoom) ROW_PADDING + SHARE_ROOM else ROW_PADDING),
             horizontalArrangement = Arrangement.spacedBy(7.dp),
-            modifier = Modifier.padding(bottom = 10.dp).then(if (shareRoom) Modifier.fadeUnderShare() else Modifier),
+            modifier = Modifier.padding(bottom = ROW_BOTTOM).then(if (shareRoom) Modifier.fadeUnderShare() else Modifier),
         ) {
             when (row) {
                 is ComposerRow.Weight -> item(key = "weight") {
@@ -606,15 +615,19 @@ private fun HintChips(
  * участке у начала чипса, а не на скруглении — там прямой срез с загибом края
  * не сходится. У начала, а не у конца: подпись ряда стоит за ним, и короткий
  * чипс больше не загоняет персонажа на её буквы.
+ *
+ * Место персонажа не растит ни чипс, ни ряд ([weightless]): он выше чипса, и ряд с ним был на 7 dp выше
+ * ряда без него — панель прыгала на каждую их смену. И не пружинит вместе с чипсом: чипсы сменились,
+ * а персонаж как стоял, так и стоит.
  */
 @Composable
 private fun LazyItemScope.Chip(first: Boolean = false, content: @Composable () -> Unit) {
-    Box(Modifier.animateItem(fadeOutSpec = null).popIn(origin = TransformOrigin(0f, 1f))) {
-        content()
+    Box(Modifier.animateItem(fadeOutSpec = null)) {
+        Box(Modifier.popIn(origin = TransformOrigin(0f, 1f))) { content() }
         if (first) {
             Box(
                 Modifier
-                    .align(Alignment.TopStart)
+                    .weightless()
                     .offset(x = MASCOT_INSET, y = -MASCOT_HEIGHT)
                     .size(width = MASCOT_WIDTH, height = MASCOT_HEIGHT)
                     .mascotAnchor(CHIP_ANCHOR)
@@ -623,8 +636,18 @@ private fun LazyItemScope.Chip(first: Boolean = false, content: @Composable () -
     }
 }
 
+/** Стоит от левого верхнего угла родителя, а места в раскладке не занимает. */
+private fun Modifier.weightless(): Modifier = layout { measurable, _ ->
+    val placeable = measurable.measure(Constraints())
+    layout(0, 0) { placeable.place(0, 0) }
+}
+
 /** Отступ ряда подсказок от края экрана. */
 private val ROW_PADDING = 16.dp
+
+/** От подписи ряда до чипсов и от чипсов до строки ввода. */
+private val CAPTION_GAP = 8.dp
+private val ROW_BOTTOM = 10.dp
 
 /** Персонаж на чипсе: отступ от его левого края — за скругление в 13 dp — и размер. */
 private val MASCOT_INSET = 14.dp
@@ -753,7 +776,6 @@ private const val NAME_MAX_DP = 220
 /** Кружок «поделиться» и зазор перед ним. */
 private val SHARE_SIZE = 30.dp
 private val SHARE_ROOM = SHARE_SIZE + 7.dp
-private val SHARE_BOTTOM = 16.dp
 
 /** Еда в ряду гаснет к кружку «поделиться», а не обрывается о него. */
 private fun Modifier.fadeUnderShare(): Modifier =
@@ -793,38 +815,49 @@ private fun ShareButton(open: Boolean, onClick: () -> Unit) {
             .semantics { contentDescription = if (open) "Не делиться" else "Поделиться" },
         contentAlignment = Alignment.Center,
     ) {
-        Icon(
-            if (open) Icons.Filled.Close else Icons.Filled.Share,
-            contentDescription = null,
-            tint = colors.text,
-            modifier = Modifier.size(16.dp),
-        )
+        Crossfade(open, label = "share-icon") { closes ->
+            Icon(
+                if (closes) Icons.Filled.Close else Icons.Filled.Share,
+                contentDescription = null,
+                tint = colors.text,
+                modifier = Modifier.size(16.dp),
+            )
+        }
     }
 }
 
-/** Ряд «кому»: кто нашёлся рядом. Пока ищем — так и сказано; никого — тоже. */
+/**
+ * Ряд «кому»: кто нашёлся рядом. Пока ищем — так и сказано; никого — тоже.
+ *
+ * Персонаж [withMascot] остаётся на первом чипсе, как стоял на еде. «Ссылкой» — первой: соседи находятся
+ * уже при открытом ряде и встают за ней, а не сдвигают её из-под пальца.
+ */
 @Composable
-private fun ShareChips(share: ShareRow, onShareTo: (String) -> Unit, onShareByLink: () -> Unit) {
+private fun ShareChips(share: ShareRow, withMascot: Boolean, onShareTo: (String) -> Unit, onShareByLink: () -> Unit) {
     val colors = KcalTheme.colors
     Column {
         CapsLabel(
             if (share.looking) "кому — ищу рядом…" else "кому",
-            Modifier.padding(start = ROW_PADDING, bottom = 8.dp),
+            Modifier.padding(start = if (withMascot) CAPTION_AFTER_MASCOT else ROW_PADDING, bottom = CAPTION_GAP),
         )
         LazyRow(
             contentPadding = PaddingValues(start = ROW_PADDING, end = ROW_PADDING + SHARE_ROOM),
             horizontalArrangement = Arrangement.spacedBy(7.dp),
-            modifier = Modifier.padding(bottom = 10.dp),
+            modifier = Modifier.padding(bottom = ROW_BOTTOM),
         ) {
-            items(share.people, key = { it.id }) { person ->
-                KcalChip(onClick = { onShareTo(person.id) }, background = colors.chip) {
-                    Text(person.name, style = KcalTheme.type.chip, color = colors.text, maxLines = 1)
-                }
-            }
             // Ссылкой — всегда: тем, кто не рядом, и когда рядом никого не нашлось.
             item(key = "link") {
-                KcalChip(onClick = onShareByLink, background = colors.chip) {
-                    Text("ссылкой", style = KcalTheme.type.chip, color = colors.text, maxLines = 1)
+                Chip(first = withMascot) {
+                    KcalChip(onClick = onShareByLink, background = colors.chip) {
+                        Text("ссылкой", style = KcalTheme.type.chip, color = colors.text, maxLines = 1)
+                    }
+                }
+            }
+            items(share.people, key = { it.id }) { person ->
+                Chip {
+                    KcalChip(onClick = { onShareTo(person.id) }, background = colors.chip) {
+                        Text(person.name, style = KcalTheme.type.chip, color = colors.text, maxLines = 1)
+                    }
                 }
             }
         }

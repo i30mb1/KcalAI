@@ -55,6 +55,8 @@ import androidx.navigationevent.compose.NavigationBackHandler
 import androidx.navigationevent.compose.rememberNavigationEventState
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.flow.onEach
+import kotlinx.coroutines.flow.map
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import n7.kcalai.database.DiaryEntryEntity
@@ -485,9 +487,14 @@ fun DiaryScreen(
     // а с ним подсказки: иначе их не закрыть, а следующий «назад» закрыл бы приложение.
     val imeInsets = WindowInsets.ime
     val screenDensity = LocalDensity.current
+    // Курсор снимается, пока клавиатура ещё уезжает, и ряд подсказок складывается вместе с ней — одним движением.
+    var keyboardShown by remember { mutableStateOf(false) }
     LaunchedEffect(focus, imeInsets, screenDensity) {
-        snapshotFlow { imeInsets.getBottom(screenDensity) > 0 }
+        val keyboard = KeyboardShown()
+        snapshotFlow { imeInsets.getBottom(screenDensity) }
+            .map(keyboard::step)
             .distinctUntilChanged()
+            .onEach { keyboardShown = it }
             .drop(1)
             .collect { shown -> if (!shown && composerFocused) focus.clearFocus() }
     }
@@ -601,6 +608,7 @@ fun DiaryScreen(
             row = row,
             action = state.action,
             pastMeal = state.pastMeal,
+            typing = keyboardShown,
             canShare = state.canShare,
             share = state.share,
             onShare = onShare,

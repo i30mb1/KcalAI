@@ -91,6 +91,7 @@ import n7.kcalai.ui.KcalShapes
 import n7.kcalai.ui.KcalTheme
 import n7.kcalai.ui.Macro
 import n7.kcalai.ui.SproutIcon
+import n7.kcalai.ui.Unfold
 import n7.kcalai.ui.colors
 import n7.kcalai.ui.letter
 
@@ -901,8 +902,8 @@ fun NotFoundBubble(item: FeedItem.NotFound, onAsk: () -> Unit, onAdd: () -> Unit
         }
         // Нейросеть — четвёртый выход, и только по просьбе: разбор идёт секунды
         // и греет телефон, а запускать его на каждую паузу в наборе незачем.
-        if (item.assist == Assist.OFFER || item.assist == Assist.THINKING) {
-            val thinking = item.assist == Assist.THINKING
+        Unfold(item.assist.takeIf { it == Assist.OFFER || it == Assist.THINKING }) { assist ->
+            val thinking = assist == Assist.THINKING
             KcalChip(
                 onClick = if (thinking) null else onAsk,
                 background = if (thinking) colors.chip else colors.bubble,

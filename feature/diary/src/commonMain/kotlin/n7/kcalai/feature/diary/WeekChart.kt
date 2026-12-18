@@ -35,6 +35,7 @@ import n7.kcalai.model.stepsLabel
 import n7.kcalai.model.formatWeekdayShort
 import n7.kcalai.repositories.DaySummary
 import n7.kcalai.ui.KcalTheme
+import n7.kcalai.ui.Unfold
 import n7.kcalai.ui.MiniBar
 
 /**
@@ -94,13 +95,8 @@ private fun WeekPlot(days: List<DaySummary>, selected: Long, steps: Map<Long, In
 
     // Пустой недели нет смысла рисовать: семь серых черточек занимают
     // полтора сантиметра шапки и ничего не говорят. Остаётся строка дней.
-    if (!hasWeekData(days)) {
-        Column(modifier) {
-            if (steps.isNotEmpty()) StepsRow(days, steps, stepsGoal)
-            WeekdayRow(days, selected, Modifier.padding(top = if (steps.isNotEmpty()) 5.dp else 0.dp))
-        }
-        return
-    }
+    // Первая запись недели ставит график — шапка дорастает до него плавно.
+    val drawn = hasWeekData(days)
 
     // Масштаб включает цели, иначе линия ушла бы за верхний край в любой день,
     // когда человек до цели не добрал, — то есть ровно тогда, когда она нужнее.
@@ -117,11 +113,11 @@ private fun WeekPlot(days: List<DaySummary>, selected: Long, steps: Map<Long, In
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .semantics { contentDescription = weekSummary(days) },
+            .then(if (drawn) Modifier.semantics { contentDescription = weekSummary(days) } else Modifier),
     ) {
         // Подписи цели нет: её число уже стоит крупно в шапке, и третья копия калорий
         // только занимала место. Цель на графике — пунктир.
-        Box(Modifier.fillMaxWidth().height(PLOT_HEIGHT)) {
+        Unfold(visible = drawn) { Box(Modifier.padding(bottom = 5.dp).fillMaxWidth().height(PLOT_HEIGHT)) {
             Row(
                 modifier = Modifier.fillMaxSize(),
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -141,10 +137,10 @@ private fun WeekPlot(days: List<DaySummary>, selected: Long, steps: Map<Long, In
                 GoalSteps(days, scale, Modifier.align(Alignment.BottomStart))
             }
 
-        }
+        } }
 
-        if (steps.isNotEmpty()) StepsRow(days, steps, stepsGoal, Modifier.padding(top = 5.dp))
-        WeekdayRow(days, selected, Modifier.padding(top = 5.dp))
+        Unfold(visible = steps.isNotEmpty()) { StepsRow(days, steps, stepsGoal, Modifier.padding(bottom = 5.dp)) }
+        WeekdayRow(days, selected)
     }
 }
 

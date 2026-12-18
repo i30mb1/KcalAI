@@ -21,8 +21,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.expandVertically
-import androidx.compose.animation.shrinkVertically
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -118,9 +117,11 @@ import n7.kcalai.ui.KcalTheme
 import n7.kcalai.ui.Macro
 import n7.kcalai.ui.MacroColors
 import n7.kcalai.ui.SproutIcon
+import n7.kcalai.ui.Unfold
 import n7.kcalai.ui.WideButton
 import n7.kcalai.ui.filterInput
 import n7.kcalai.ui.rememberExternalTextField
+import n7.kcalai.ui.swapPages
 import n7.kcalai.ui.colors
 import n7.kcalai.ui.letter
 import n7.kcalai.ui.mascot.mascot
@@ -221,7 +222,7 @@ fun GoalSheet(
         }
 
         // Расход по весу — одна строка, и только когда он посчитан: тап подставляет его в углеводы.
-        tdee?.let { estimate ->
+        Unfold(tdee) { estimate ->
             KcalChip(
                 onClick = { carb = carbsFor(estimate.kcalPerDay, macros.prot, macros.fat).toString() },
                 background = colors.chip,
@@ -247,7 +248,7 @@ fun GoalSheet(
 
         // Пока помощник раскрыт, кнопка одна — его «Посчитать»: две погасшие подряд
         // не говорили, какую из них человек ждёт.
-        if (!helperOpen) {
+        Unfold(visible = !helperOpen) {
             WideButton(
                 text = "Сохранить",
                 enabled = macros.kcal > 0,
@@ -305,7 +306,7 @@ private fun GoalHelper(
     val colors = KcalTheme.colors
     val focusManager = LocalFocusManager.current
 
-    Column(modifier, verticalArrangement = Arrangement.spacedBy(10.dp)) {
+    Column(modifier) {
         KcalChip(
             onClick = {
                 onToggle(!open)
@@ -316,7 +317,7 @@ private fun GoalHelper(
             Text("Не знаешь своих цифр?", style = KcalTheme.type.chip, color = if (open) colors.onBubble else colors.text)
         }
 
-        if (open) {
+        Unfold(visible = open) { Column(Modifier.padding(top = 10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Choices(Sex.entries, form.sex, Sex::title) { form.sex = it }
             Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
                 HelperField("возраст", form.age, { form.age = it }, "лет", Modifier.weight(1f), maxLength = 3)
@@ -337,7 +338,7 @@ private fun GoalHelper(
                 },
                 modifier = Modifier.fillMaxWidth(),
             )
-        }
+        } }
     }
 }
 
@@ -615,41 +616,50 @@ fun EntrySheet(
     SheetOn(onDismiss, sheet) {
     CompositionLocalProvider(LocalMascotAnchors provides anchors) {
     Box(Modifier.observeTouches(pointer)) {
-        if (productMode && dish != null) {
-            DishEditor(
-                dish = dish,
-                onSave = { name, parts ->
-                    onSaveDish(name, parts)
-                    productMode = false
-                },
-                onBack = { productMode = false },
-            )
-        } else if (productMode) {
-            ProductEditor(
-                entry = entry,
-                fiberHint = fiberHint,
-                onSave = { name, per100, shortName ->
-                    onSaveProduct(name, per100, shortName)
-                    productMode = false
-                },
-                onBack = { productMode = false },
-            )
-        } else Column {
-            nameSpeech?.let { SheetSpeech(it, Modifier.padding(bottom = 14.dp)) }
-            PortionEditor(
-                entry = entry,
-                dish = dish,
-                pickMeal = pickMeal,
-                grams = grams,
-                onGrams = { grams = it },
-                meal = meal,
-                onMeal = { meal = it },
-                name = name,
-                onName = { name = it },
-                onOpenProduct = { productMode = true },
-                onSave = { grams, meal -> closing { onSave(grams, meal, name) } },
-                onDelete = { closing(onDelete) },
-            )
+        val page = entryPage(productMode, isDish = dish != null)
+        Column {
+            // Реплика — над страницами, а не в каждой своя: страницы сменяются, а Яйцо стоит на месте.
+            val speech = when (page) {
+                EntryPage.PORTION -> nameSpeech
+                EntryPage.PRODUCT -> productSpeech(hasBarcode = parseFoodRef(entry.foodRef) is FoodRef.Barcode)
+                EntryPage.DISH -> DISH_SPEECH
+            }
+            Unfold(speech) { SheetSpeech(it, Modifier.padding(bottom = 14.dp)) }
+            AnimatedContent(page, transitionSpec = { swapPages() }, label = "entry-page") { shown ->
+                when (shown) {
+                    EntryPage.DISH -> if (dish != null) DishEditor(
+                        dish = dish,
+                        onSave = { name, parts ->
+                            onSaveDish(name, parts)
+                            productMode = false
+                        },
+                        onBack = { productMode = false },
+                    )
+                    EntryPage.PRODUCT -> ProductEditor(
+                        entry = entry,
+                        fiberHint = fiberHint,
+                        onSave = { name, per100, shortName ->
+                            onSaveProduct(name, per100, shortName)
+                            productMode = false
+                        },
+                        onBack = { productMode = false },
+                    )
+                    EntryPage.PORTION -> PortionEditor(
+                        entry = entry,
+                        dish = dish,
+                        pickMeal = pickMeal,
+                        grams = grams,
+                        onGrams = { grams = it },
+                        meal = meal,
+                        onMeal = { meal = it },
+                        name = name,
+                        onName = { name = it },
+                        onOpenProduct = { productMode = true },
+                        onSave = { grams, meal -> closing { onSave(grams, meal, name) } },
+                        onDelete = { closing(onDelete) },
+                    )
+                }
+            }
         }
         MascotStage(
             places = entrySheetPlaces(productMode, nameSpeech = nameSpeech != null),
@@ -665,6 +675,15 @@ fun EntrySheet(
     }
     }
     }
+}
+
+/** Что открыто в шите записи: порция, а за карандашом — продукт или состав блюда. */
+internal enum class EntryPage { PORTION, PRODUCT, DISH }
+
+internal fun entryPage(productMode: Boolean, isDish: Boolean): EntryPage = when {
+    !productMode -> EntryPage.PORTION
+    isDish -> EntryPage.DISH
+    else -> EntryPage.PRODUCT
 }
 
 /** Порция: сколько и в какой приём. Продукт — карточкой, тап по ней открывает его правку. */
@@ -711,7 +730,7 @@ private fun PortionEditor(
                         overflow = TextOverflow.Ellipsis,
                     )
                 }
-                if (name.trim() != entry.displayName) {
+                Unfold(visible = name.trim() != entry.displayName) {
                     Text(entry.displayName, style = KcalTheme.type.macro, color = colors.text2, modifier = Modifier.padding(top = 3.dp))
                 }
                 val editsProduct = onOpenProduct != null && dish == null
@@ -928,7 +947,6 @@ private fun DishEditor(dish: Dish, onSave: (name: String, grams: List<Int>) -> U
     val ready = name.isNotBlank() && values.any { it > 0 }
 
     Column {
-        SheetSpeech(DISH_SPEECH, Modifier.padding(bottom = 14.dp))
         NameField(name, onValueChange = { name = it })
         dish.parts.forEachIndexed { index, part ->
             Row(
@@ -1120,17 +1138,9 @@ private fun ProductEditor(
     val hint = rememberFiberHint(name, fiberHint)
 
     Column {
-        SheetSpeech(
-            productSpeech(hasBarcode = parseFoodRef(entry.foodRef) is FoodRef.Barcode),
-            Modifier.padding(bottom = 14.dp),
-        )
         NameField(name, onValueChange = { name = it })
         // Длинное название растянуло бы чипс в ленте на две строки — под ним короткое имя, уже предложенное.
-        androidx.compose.animation.AnimatedVisibility(
-            visible = needsShortName(name),
-            enter = expandVertically() + fadeIn(),
-            exit = shrinkVertically() + fadeOut(),
-        ) {
+        Unfold(visible = needsShortName(name)) {
             ShortNameField(shortNameShown(name, shortName), onValueChange = { shortName = it }, grams = entry.grams)
         }
 
@@ -1337,11 +1347,7 @@ fun NewProductPanel(
             SheetSpeech(newProductSpeech(form), Modifier.padding(bottom = 14.dp))
             NameField(form.name, onValueChange = { onChange(form.copy(name = it)) })
             // Длинное название растянуло бы чипс в ленте на две строки — под ним короткое имя, уже предложенное.
-            androidx.compose.animation.AnimatedVisibility(
-                visible = form.needsShortName,
-                enter = expandVertically() + fadeIn(),
-                exit = shrinkVertically() + fadeOut(),
-            ) {
+            Unfold(visible = form.needsShortName) {
                 ShortNameField(form.shortNameShown, onValueChange = { onChange(form.copy(shortName = it)) })
             }
 

@@ -422,8 +422,12 @@ private fun StagedMascot(
         presence.animateTo(1f, spring(dampingRatio = 0.45f, stiffness = Spring.StiffnessMediumLow))
     }
 
-    // Место пропало — свёрнутая шапка без плиток: персонажа просто не видно.
-    val rect = anchors.rects[shown.anchorKey(actor.mascot)]
+    // Место пропало — свёрнутая шапка без плиток: персонажа просто не видно. А пока он уходит с места,
+    // которого уже нет, — растворяется там, где стоял, а не пропадает за кадр.
+    val seat = anchors.rects[shown.anchorKey(actor.mascot)]
+    val left = remember { arrayOfNulls<Rect>(1) }
+    if (seat != null) left[0] = seat
+    val rect = seat ?: left[0].takeIf { target != shown }
     SideEffect { actor.rect = rect }
     rect ?: return
 
