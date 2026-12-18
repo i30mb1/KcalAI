@@ -27,7 +27,7 @@ class ComposerTest {
 
     @Test
     fun `найденное по коду так и подписано`() {
-        assertEquals("найдено по коду · допиши вес", scannedCaption(scanned(EntrySource.BARCODE, guessed = true)))
+        assertEquals("найдено по коду", scannedCaption(scanned(EntrySource.BARCODE, guessed = true)))
         assertEquals("найдено по коду", scannedCaption(scanned(EntrySource.BARCODE, guessed = false)))
     }
 
@@ -37,7 +37,7 @@ class ComposerTest {
      */
     @Test
     fun `заведённый с этикетки продукт найденным по коду не называется`() {
-        assertEquals("продукт сохранён · допиши вес", scannedCaption(scanned(EntrySource.MANUAL, guessed = true)))
+        assertEquals("продукт сохранён", scannedCaption(scanned(EntrySource.MANUAL, guessed = true)))
         assertEquals("продукт сохранён", scannedCaption(scanned(EntrySource.MANUAL, guessed = false)))
     }
 
@@ -45,7 +45,7 @@ class ComposerTest {
     @Test
     fun `похожий по названию с пачки так и подписан`() {
         assertEquals(
-            "похоже по названию с пачки · допиши вес",
+            "похоже по названию с пачки",
             scannedCaption(scanned(EntrySource.VISION, guessed = true)),
         )
     }

@@ -39,7 +39,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.delay
 import n7.kcalai.model.MealType
-import n7.kcalai.model.formatGrams
+import n7.kcalai.model.chipGrams
 import n7.kcalai.model.gramsTypedAfter
 import n7.kcalai.model.lineIsName
 import n7.kcalai.model.title
@@ -142,7 +142,8 @@ fun Composer(diary: PageState.Diary, link: PhoneLink) {
         // Подсказки встают над полем, когда есть что подсказать, — и лента над ними уступает место.
         if (pick != null) {
             Row {
-                val grams = gramsTypedAfter(pick.item.name, input) ?: pick.item.grams
+                val typed = gramsTypedAfter(pick.item.name, input)
+                val grams = chipGrams(typed ?: pick.item.grams, guessed = typed == null && pick.item.guessed)
                 SuggestionChip(pick.item, chosen = true, grams = grams, onClick = { record(pick) })
             }
         } else if (found.isNotEmpty() || diary.nothingFor(input)) {
@@ -157,7 +158,7 @@ fun Composer(diary: PageState.Diary, link: PhoneLink) {
                         SuggestionChip(
                             item,
                             chosen = several != null || index == selected,
-                            grams = item.grams.takeIf { lineIsName(item.name, input) },
+                            grams = chipGrams(item.grams, item.guessed).takeIf { lineIsName(item.name, input) },
                             onClick = { add(index) },
                         )
                     }
@@ -223,10 +224,10 @@ private class Chosen(val query: String, val index: Int, val item: WebSuggestion)
 
 /**
  * Подсказка — одно название: выбирают по нему. Граммы [grams] — у той, что тап или Enter запишет
- * в дневник: вписанной в строку или чьё название набрано целиком. Калории видны у записи. Выбранная — тёмная, с ↵.
+ * в дневник: вписанной в строку или чьё название набрано целиком; угаданные — с «~». Калории видны у записи. Выбранная — тёмная, с ↵.
  */
 @Composable
-private fun SuggestionChip(item: WebSuggestion, chosen: Boolean, grams: Int? = null, onClick: () -> Unit) {
+private fun SuggestionChip(item: WebSuggestion, chosen: Boolean, grams: String? = null, onClick: () -> Unit) {
     val colors = KcalTheme.colors
     val ink = if (chosen) colors.onBubble else colors.text
     Row(
@@ -246,7 +247,7 @@ private fun SuggestionChip(item: WebSuggestion, chosen: Boolean, grams: Int? = n
         )
         if (grams != null) {
             Text(
-                "· ${formatGrams(grams)}",
+                grams,
                 style = KcalTheme.type.time,
                 color = if (chosen) colors.onBubble2 else colors.text3,
                 maxLines = 1,

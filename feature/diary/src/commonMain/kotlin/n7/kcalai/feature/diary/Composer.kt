@@ -94,7 +94,7 @@ import androidx.graphics.shapes.star
 import n7.kcalai.model.EntrySource
 import n7.kcalai.model.FoodCandidate
 import n7.kcalai.model.MealType
-import n7.kcalai.model.formatGrams
+import n7.kcalai.model.chipGrams
 import n7.kcalai.model.title
 import n7.kcalai.resolver.ResolvedItem
 import n7.kcalai.ui.CapsLabel
@@ -400,13 +400,10 @@ private fun MealPicker(selected: MealType, onPick: (MealType) -> Unit) {
  * «найдено по коду» над ними путало. А «сохранён» над третьим было бы неправдой:
  * не сохраняется ничего.
  */
-internal fun scannedCaption(item: ResolvedItem): String {
-    val head = when (item.source) {
-        EntrySource.BARCODE -> "найдено по коду"
-        EntrySource.VISION -> "похоже по названию с пачки"
-        else -> "продукт сохранён"
-    }
-    return if (item.gramsGuessed) "$head · допиши вес" else head
+internal fun scannedCaption(item: ResolvedItem): String = when (item.source) {
+    EntrySource.BARCODE -> "найдено по коду"
+    EntrySource.VISION -> "похоже по названию с пачки"
+    else -> "продукт сохранён"
 }
 
 /**
@@ -516,7 +513,7 @@ private fun HintChips(
         is ComposerRow.Results -> "нашлось"
         is ComposerRow.Several -> "запишу всё"
         is ComposerRow.Scanned -> scannedCaption(row.item)
-        is ComposerRow.Chosen -> if (row.item.gramsGuessed) "допиши вес" else "запишу"
+        is ComposerRow.Chosen -> "запишу"
         is ComposerRow.Predictions -> row.meal?.let { "обычно ${mealNameTarget(it)}" } ?: "обычно в это время"
         ComposerRow.Examples -> "например"
         ComposerRow.None -> ""
@@ -709,7 +706,7 @@ private fun CommandChip(icon: ImageVector, text: String, onClick: () -> Unit) {
  * Предложение поиска, найденное по коду или вписанное в строку.
  *
  * Подсказки выбирают по названию — на них только оно. Граммы [withGrams] — у того, что тап запишет
- * в дневник: чьё название уже стоит в строке или что найдено по коду. Калории видны у записи.
+ * в дневник: чьё название уже стоит в строке или что найдено по коду; угаданные — с «~». Калории видны у записи.
  */
 @Composable
 private fun ResolvedChip(item: ResolvedItem, withGrams: Boolean = false, onClick: () -> Unit) {
@@ -735,7 +732,7 @@ private fun ResolvedChip(item: ResolvedItem, withGrams: Boolean = false, onClick
             // Лента подсказок прокручивается вбок, ширина у чипа не ограничена: длинное название — до своей ширины.
             modifier = Modifier.widthIn(max = NAME_MAX_DP.dp),
         )
-        if (withGrams) ChipNumbers("· ${formatGrams(item.grams)}", colors.text3)
+        if (withGrams) ChipNumbers(chipGrams(item.grams, item.gramsGuessed), colors.text3)
     }
 }
 

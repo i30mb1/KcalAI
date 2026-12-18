@@ -29,6 +29,9 @@ fun exactCentigrams(cg: Int): String {
 fun formatGrams(grams: Int): String =
     if (grams >= 1000) "${formatCentigrams(grams / 10)} кг" else "$grams г"
 
+/** Вес на чипсе, который запишется тапом: «· 200 г», а подставленный приложением — «· ~330 г». */
+fun chipGrams(grams: Int, guessed: Boolean): String = "· ${if (guessed) "~" else ""}${formatGrams(grams)}"
+
 /**
  * Вес, дописанный в строке к названию продукта: «Рыба 150 г» → 150. Ищется только в дописанном хвосте —
  * «Кола 0,5» в названии не 5 грамм. Не дописан — `null`.

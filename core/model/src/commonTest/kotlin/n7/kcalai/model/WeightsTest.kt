@@ -65,4 +65,11 @@ class WeightsTest {
         assertEquals(null, gramsTypedAfter("Рыба", "Рыба "))
         assertEquals(null, gramsTypedAfter("Рыба", "Рыба 0"))
     }
+
+    /** Вес уже подставлен: догадка видна по «~», а просить его дописать — значит говорить, что его нет. */
+    @Test
+    fun `угаданный вес на чипсе помечен а названный — нет`() {
+        assertEquals("· ~100 г", chipGrams(100, guessed = true))
+        assertEquals("· 100 г", chipGrams(100, guessed = false))
+    }
 }
