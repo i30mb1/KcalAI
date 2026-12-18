@@ -234,7 +234,7 @@ class SemanticFoodSearchTest {
     @Test
     fun `товар со штрих-кодом сверяется с запросом по своему названию`() = runTest {
         val embedder = FakeEmbedder(
-            queries = mapOf("колка без сахара" to at(0.0), "кола без сахара" to at(10.0)),
+            queries = mapOf("колка" to at(0.0), "колка без сахара" to at(0.0), "кола без сахара" to at(10.0)),
             documents = mapOf(cola.displayName to at(5.0)),
         )
         val past = listOf(PastPick("кола без сахара", cola.ref, times = 1, lastAt = 100))
@@ -268,6 +268,34 @@ class SemanticFoodSearchTest {
         val found = personal(embedder, index = index, pastPicks = past).search("борщец", limit = 3)
 
         assertEquals(listOf(borscht.ref), found.map { it.ref })
+    }
+
+    /** «Без сахара» в отпечатке громче самой еды: «мороженое без сахара» ближе к спрайту без сахара, чем к мороженому. */
+    @Test
+    fun `по смыслу ищется сама еда — без приписки «без сахара»`() = runTest {
+        val embedder = FakeEmbedder(queries = mapOf("борщец" to at(0.0)))
+        val search = personal(embedder, index = index)
+
+        for (query in listOf("борщец без сахара", "борщец зеро", "Борщец Zero", "борщец без добавленного сахара")) {
+            assertEquals(listOf(borscht.ref), search.search(query.lowercase(), limit = 3).map { it.ref }, query)
+        }
+    }
+
+    @Test
+    fun `одно «без сахара» ищется как есть`() = runTest {
+        val embedder = FakeEmbedder(queries = mapOf("без сахара" to at(0.0)))
+
+        assertEquals(listOf(borscht.ref), personal(embedder, index = index).search("без сахара", limit = 3).map { it.ref })
+    }
+
+    @Test
+    fun `выбор прошлого раза помнится вместе с «без сахара»`() = runTest {
+        val embedder = FakeEmbedder(queries = mapOf("борщец" to at(0.0), "борщец без сахара" to at(60.0)))
+        val past = listOf(PastPick("борщец без сахара", cola.ref, times = 1, lastAt = 100))
+
+        val found = personal(embedder, index = index, pastPicks = past).search("борщец без сахара", limit = 3)
+
+        assertEquals(cola.ref, found.first().ref)
     }
 
     private fun generic(id: Long, name: String) = FoodCandidate(

@@ -86,7 +86,10 @@ class SemanticFoodSearch(
         val own = if (cache == null) emptyList() else ownFoods()
         val past = if (cache == null) emptyList() else pastPicks()
         if (generic == null && own.isEmpty() && past.isEmpty()) return emptyList()
-        val vector = embedder.embed(query) ?: return emptyList()
+        val food = withoutSugarFree(query)
+        val vector = embedder.embed(food) ?: return emptyList()
+        // Прошлые запросы человек писал вместе с припиской — с ними сверяется строка целиком.
+        val typedVector = if (food == query || past.isEmpty()) vector else embedder.embed(query) ?: vector
 
         val ownKeys = own.map { documentKey(it.displayName) }
         val pastKeys = past.map { EmbeddingKey(EmbeddingMarkup.QUERY, it.query) }
@@ -95,7 +98,7 @@ class SemanticFoodSearch(
 
         val genericHits = generic?.nearest(vector, limit, ANY_SCORE).orEmpty()
         val ownHits = indexOf(ownKeys, personal).nearest(vector, limit, ANY_SCORE)
-        val close = indexOf(pastKeys, personal).nearest(vector, past.size, PAST_QUERY_SCORE)
+        val close = indexOf(pastKeys, personal).nearest(typedVector, past.size, PAST_QUERY_SCORE)
         val picks = confirmedPicks(
             typed = normalizeForSearch(query),
             vector = vector,
@@ -217,6 +220,18 @@ class SemanticFoodSearch(
         const val ANY_SCORE = -1f
     }
 }
+
+private val SUGAR_FREE = Regex("без (добавленного )?сахара|зеро|zero", RegexOption.IGNORE_CASE)
+
+/**
+ * Сама еда, без приписки «без сахара».
+ *
+ * В отпечатке приписка громче еды: «мороженое без сахара» ближе к «Спрайт без сахара» (0.80), чем
+ * к мороженому (0.78), и вместо трёхсот килокалорий записалась бы одна. То, что без сахара правда
+ * другое, — напитки — справочник находит по словам, сюда такой запрос не доходит.
+ */
+private fun withoutSugarFree(query: String): String =
+    query.replace(SUGAR_FREE, " ").trim().ifEmpty { query }
 
 private fun documentKey(name: String) = EmbeddingKey(EmbeddingMarkup.DOCUMENT, name)
 
