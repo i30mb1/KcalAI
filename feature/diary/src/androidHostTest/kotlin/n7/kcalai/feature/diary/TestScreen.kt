@@ -39,6 +39,12 @@ class TestScreen {
         window.draw(Canvas(Bitmap.createBitmap(window.width, window.height, Bitmap.Config.ARGB_8888)))
     }
 
+    /** Что сейчас на экране. */
+    fun picture(): Bitmap {
+        val window = activity.window.decorView
+        return Bitmap.createBitmap(window.width, window.height, Bitmap.Config.ARGB_8888).also { window.draw(Canvas(it)) }
+    }
+
     private companion object {
         val FRAME: Duration = Duration.ofMillis(16)
     }

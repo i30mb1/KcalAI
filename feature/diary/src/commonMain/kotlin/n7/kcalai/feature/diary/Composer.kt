@@ -538,7 +538,7 @@ private fun HintChips(
             // Под кружком «поделиться» — место: последний чипс докручивается из-под него целиком.
             contentPadding = PaddingValues(start = ROW_PADDING, end = if (shareRoom) ROW_PADDING + SHARE_ROOM else ROW_PADDING),
             horizontalArrangement = Arrangement.spacedBy(7.dp),
-            modifier = Modifier.padding(bottom = ROW_BOTTOM).then(if (shareRoom) Modifier.fadeUnderShare() else Modifier),
+            modifier = Modifier.fillMaxWidth().padding(bottom = ROW_BOTTOM).then(if (shareRoom) Modifier.fadeUnderShare() else Modifier),
         ) {
             when (row) {
                 is ComposerRow.Weight -> item(key = "weight") {
@@ -774,7 +774,7 @@ private const val NAME_MAX_DP = 220
 private val SHARE_SIZE = 30.dp
 private val SHARE_ROOM = SHARE_SIZE + 7.dp
 
-/** Еда в ряду гаснет к кружку «поделиться», а не обрывается о него. */
+/** Еда в ряду гаснет к кружку «поделиться», а не обрывается о него. Ряд — во всю ширину: иначе гаснет конец короткого. */
 private fun Modifier.fadeUnderShare(): Modifier =
     graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
         .drawWithContent {
