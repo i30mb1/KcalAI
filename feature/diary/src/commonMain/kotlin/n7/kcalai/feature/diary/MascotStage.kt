@@ -96,6 +96,7 @@ import n7.kcalai.ui.mascot.handOn
 import n7.kcalai.ui.mascot.macro
 import n7.kcalai.ui.mascot.rememberMascotPuppet
 import n7.kcalai.ui.mascot.speechPlacements
+import n7.kcalai.ui.ownsEdgeGesture
 import n7.kcalai.ui.popIn
 
 /**
@@ -455,6 +456,7 @@ private fun StagedMascot(
                 )
             }
             .size(with(density) { rect.width.toDp() }, with(density) { rect.height.toDp() })
+            .ownsEdgeGesture()
             .drawWithContent {
                 if (peek) {
                     clipRect(left = -size.width, top = -size.height, right = size.width * 2, bottom = size.height) {
