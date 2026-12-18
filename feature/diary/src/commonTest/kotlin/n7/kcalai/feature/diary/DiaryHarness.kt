@@ -4,6 +4,7 @@ import kotlin.time.Clock
 import kotlin.time.Instant
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.yield
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -84,7 +85,7 @@ internal class DiaryHarness(now: String = "2026-10-31T09:00:00Z") {
     val dishDao = FakeDishDao()
 
     /** Одна на все экраны: отказ от подсказки переживает перезапуск, как в настоящей базе. */
-    private val personalDao = FakePersonalDao()
+    val personalDao = FakePersonalDao()
 
     /** Справочник по умолчанию не открывается: экрану он нужен в редких тестах. */
     var foodDb = FoodDbSource { error("справочник в этих тестах не открывается") }
@@ -306,6 +307,9 @@ internal class FakeDiaryDao : DiaryDao {
     override suspend fun shortNameOf(foodRef: String): String? =
         entries.value.filter { it.foodRef == foodRef && it.shortName != null }.maxByOrNull { it.id }?.shortName
 
+    override suspend fun lastGramsOf(foodRef: String): Int? =
+        entries.value.filter { it.foodRef == foodRef }.maxWithOrNull(compareBy({ it.dateEpochDay }, { it.createdAt }, { it.id }))?.grams
+
     override suspend fun updateProduct(id: Long, name: String, kcal: Int, prot: Int, fat: Int, carb: Int, fiber: Int?) {
         entries.value = entries.value.map {
             if (it.id == id) it.copy(displayName = name, kcal100 = kcal, prot100 = prot, fat100 = fat, carb100 = carb, fiber100 = fiber) else it
@@ -359,7 +363,7 @@ internal class FakeUserFoodDao : UserFoodDao {
 
     private val foods = mutableListOf<UserFoodEntity>()
 
-    fun add(barcode: String?, name: String, kcal100: Int): UserFoodEntity =
+    fun add(barcode: String?, name: String, kcal100: Int, servingG: Int? = null): UserFoodEntity =
         UserFoodEntity(
             id = foods.size + 1L,
             barcode = barcode,
@@ -368,6 +372,7 @@ internal class FakeUserFoodDao : UserFoodDao {
             prot100 = 2_500,
             fat100 = 2_700,
             carb100 = 200,
+            servingG = servingG,
             createdAt = 0,
         ).also { foods += it }
 
@@ -465,14 +470,31 @@ internal class FakeContributionDao : ContributionDao {
     }
 }
 
-/** Персонализации здесь нечему учиться: журнал и веса копятся, но не проверяются. */
-private class FakePersonalDao : PersonalDao {
+/** Журнал подтверждений и порции копятся как в настоящей базе, веса ранжирования — стартовые. */
+internal class FakePersonalDao : PersonalDao {
     private val dismissed = mutableListOf<MealGapDismissEntity>()
     private var nextId = 1L
 
-    override suspend fun insertEvent(event: SuggestionEventEntity): Long = nextId++
-    override suspend fun insertPortionSample(sample: PortionSampleEntity) = Unit
-    override suspend fun portionSamples(refKey: String, limit: Int): List<PortionSampleEntity> = emptyList()
+    val events = mutableListOf<SuggestionEventEntity>()
+    val samples = mutableListOf<PortionSampleEntity>()
+
+    override suspend fun insertEvent(event: SuggestionEventEntity): Long {
+        events += event.copy(id = nextId)
+        return nextId++
+    }
+
+    override suspend fun insertPortionSample(sample: PortionSampleEntity) {
+        samples += sample.copy(id = nextId++)
+    }
+
+    /** Как настоящая база, отвечает не сразу: экран за это время успевает нарисоваться. */
+    override suspend fun portionSamples(refKey: String, limit: Int): List<PortionSampleEntity> {
+        delay(1)
+        return samples.filter { it.refKey == refKey }
+            .sortedWith(compareByDescending<PortionSampleEntity> { it.createdAt }.thenByDescending { it.id })
+            .take(limit)
+    }
+
     override suspend fun trimPortionSamples(refKey: String, keep: Int) = Unit
     override suspend fun rankerWeights(): List<RankerWeightEntity> = emptyList()
     override suspend fun upsertRankerWeights(weights: List<RankerWeightEntity>) = Unit

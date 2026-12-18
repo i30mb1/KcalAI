@@ -93,7 +93,9 @@ class PersonalRepository(
 
     private val portions = PortionMemory(personalDao)
 
-    override suspend fun portionUnits(ref: FoodRef): Map<String, Int> = portions.unitsFor(ref)
+    override suspend fun portionUnits(food: FoodCandidate): Map<String, Int> = portions.unitsFor(food)
+
+    override suspend fun lastGrams(ref: FoodRef): Int? = diaryDao.lastGramsOf(ref.serialize())
 
     // --- Идея 4: пропущенный приём пищи -----------------------------------------------
 
@@ -225,6 +227,15 @@ class PersonalRepository(
 
         pick.portion?.let { portions.remember(it.ref, it.unit, it.gramsPerUnit, pick.now) }
         invalidate()
+    }
+
+    /**
+     * Человек назвал вес продукта, выбранного не из выдачи поиска, — со сканера или из «обычно».
+     *
+     * Только порция: ранжированию здесь учиться нечему, выдачи не было.
+     */
+    suspend fun onPortionNamed(portion: PortionObservation, now: Long) {
+        portions.remember(portion.ref, portion.unit, portion.gramsPerUnit, now)
     }
 
     /**

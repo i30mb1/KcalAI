@@ -170,6 +170,25 @@ class SendToPeerTest {
         assertEquals(0, peers.looking)
     }
 
+    /** Отсканированное — такая же еда: вес сказан о порции соседа, себе не записан и своей порцией не запомнен. */
+    @Test
+    fun `отсканированное уходит соседу а себе не записано`() = runTest(dispatcher) {
+        peers.around.value = listOf(NearbyPerson("a", "Аня"))
+        harness.userFoodDao.add(barcode = "4607001771234", name = "Сыр", kcal100 = 350)
+        val vm = screen()
+        vm.onScanned("4607001771234")
+        advanceUntilIdle()
+        typed(vm, "Сыр 50")
+        shared(vm)
+
+        vm.onShareTo("a")
+        advanceUntilIdle()
+
+        assertEquals(listOf(Sent("a", "Сыр", 50)), peers.sent)
+        assertTrue(harness.diaryDao.entriesOn(harness.today).isEmpty())
+        assertTrue(harness.personalDao.samples.isEmpty())
+    }
+
     /** Перечень уходит соседу весь, а себе — ничего. */
     @Test
     fun `перечень уходит соседу целиком`() = runTest(dispatcher) {

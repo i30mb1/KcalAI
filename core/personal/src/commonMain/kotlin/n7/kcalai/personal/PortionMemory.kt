@@ -2,6 +2,7 @@ package n7.kcalai.personal
 
 import n7.kcalai.database.PersonalDao
 import n7.kcalai.database.PortionSampleEntity
+import n7.kcalai.model.FoodCandidate
 import n7.kcalai.model.FoodRef
 import n7.kcalai.model.serialize
 
@@ -22,18 +23,24 @@ class PortionMemory(private val dao: PersonalDao) {
     /**
      * Личные граммовки единиц продукта — накладываются поверх табличных.
      *
-     * Пустая карта означает «наблюдений мало», а не «данных нет»: подмешивать
-     * личную порцию после одного подтверждения опаснее, чем не подмешивать вовсе.
+     * Табличный вес человек перебивает с [MIN_SAMPLES] наблюдений: подмешать после одного
+     * опаснее, чем не подмешивать вовсе, — это могла быть опечатка. Но у товара со штрих-кодом
+     * и у своего продукта типичной порции обычно нет, и вместо названного человеком веса встала бы
+     * выдуманная сотня. Поэтому для них [PORTION_UNIT] известна с первого раза — последний
+     * названный вес.
      */
-    suspend fun unitsFor(ref: FoodRef): Map<String, Int> {
-        val samples = dao.portionSamples(ref.serialize(), SAMPLE_WINDOW)
-        if (samples.isEmpty()) return emptyMap()
+    suspend fun unitsFor(food: FoodCandidate): Map<String, Int> {
+        val hasReference = (food.servingG ?: 0) > 0
 
-        return samples
+        return dao.portionSamples(food.ref.serialize(), SAMPLE_WINDOW)
             .groupBy { it.unit }
             .mapNotNull { (unit, group) ->
-                if (group.size < MIN_SAMPLES) return@mapNotNull null
-                unit to group.take(MEDIAN_WINDOW).map { it.gramsPerUnit }.median()
+                when {
+                    group.size >= MIN_SAMPLES -> unit to group.take(MEDIAN_WINDOW).map { it.gramsPerUnit }.median()
+                    // Наблюдения идут от свежих к старым.
+                    unit == PORTION_UNIT && !hasReference -> unit to group.first().gramsPerUnit
+                    else -> null
+                }
             }
             .toMap()
     }

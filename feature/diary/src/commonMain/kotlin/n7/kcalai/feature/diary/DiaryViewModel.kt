@@ -1188,7 +1188,7 @@ class DiaryViewModel(
         // Скан идёт первым: пока в строке стоит опознанный товар, всё остальное
         // в этом ряду было бы предложением заменить точное совпадение догадкой.
         typed.scanned != null -> ComposerRow.Scanned(typed.scanned.withTypedGrams(typed.input))
-        typed.chosen != null -> ComposerRow.Chosen(typed.chosen.withChosenGrams(typed.input))
+        typed.chosen != null -> ComposerRow.Chosen(typed.chosen.withTypedGrams(typed.input))
         typed.weightGrams != null -> ComposerRow.Weight(typed.weightGrams)
         peers != null && asksForPage(typed.input) -> ComposerRow.Page
         treadmill != null && asksForTreadmill(typed.input) -> ComposerRow.Treadmill(change = treadmill.chosen.value != null)
@@ -1307,11 +1307,11 @@ class DiaryViewModel(
     /** Второй тап или отправка: записать выбранное с дописанным весом, а нет его — с угаданным. */
     private fun recordChosen(pick: Chosen, line: String) {
         chosen.value = null
-        val item = pick.item.withChosenGrams(line)
+        val item = pick.item.withTypedGrams(line)
         val candidate = item.candidate ?: return
         if (pick.prediction) {
             input.value = ""
-            onPickPrediction(candidate, grams = item.grams)
+            onPickPrediction(candidate, grams = item.grams, portion = item.namedPortion())
         } else {
             add(item, meal = null, found = Answer(pick.query, pick.shown), query = pick.query)
         }
@@ -1354,8 +1354,8 @@ class DiaryViewModel(
             // не выдачу поиска, и правильного места в ней у продукта не было.
             if (pickedIndex >= 0 && !proposed) {
                 // В перечне соседние чипсы — другие блюда, а не отвергнутые варианты этого.
-                if (several) learn(item.sourceText, listOf(item), 0, item, candidate, context)
-                else learn(query, shown, pickedIndex, item, candidate, context)
+                if (several) learn(item.sourceText, listOf(item), 0, item, context)
+                else learn(query, shown, pickedIndex, item, context)
             }
             reactToMeal(id, before, today)
         }
@@ -1367,8 +1367,15 @@ class DiaryViewModel(
      * Ранжирующая модель об этом не узнаёт намеренно: человек выбирал не из выдачи
      * поиска, и считать это исправлением ранжирования значило бы учить её на том,
      * чего она не показывала.
+     *
+     * @param portion вес, который человек дописал сам; `null` — записывается предложенный
      */
-    fun onPickPrediction(candidate: FoodCandidate, meal: MealType? = null, grams: Int? = candidate.servingG) {
+    fun onPickPrediction(
+        candidate: FoodCandidate,
+        meal: MealType? = null,
+        grams: Int? = candidate.servingG,
+        portion: PortionObservation? = null,
+    ) {
         if (grams == null || grams <= 0) return
         if (sendAway(listOf(candidate to grams))) return
         val before = dayKcal()
@@ -1385,6 +1392,7 @@ class DiaryViewModel(
                 source = EntrySource.MANUAL,
                 now = entryTime(target),
             )
+            portion?.let { personal.onPortionNamed(it, nowMillis()) }
             reactToMeal(id, before, today)
         }
     }
@@ -1395,7 +1403,6 @@ class DiaryViewModel(
         shown: List<ResolvedItem>,
         pickedIndex: Int,
         item: ResolvedItem,
-        candidate: FoodCandidate,
         context: PersonalContext,
     ) {
         personal.onConfirmed(
@@ -1406,11 +1413,7 @@ class DiaryViewModel(
                     suggestion.candidate?.let { ShownCandidate(it.ref, it.exactMatch) }
                 },
                 pickedIndex = pickedIndex,
-                // Вес, который подставили мы сами, наблюдением не является:
-                // запомнив его, модель выучила бы собственную догадку.
-                portion = item.portionUnit
-                    ?.takeUnless { item.gramsGuessed }
-                    ?.let { unit -> PortionObservation(candidate.ref, unit, item.gramsPerUnit) },
+                portion = item.namedPortion(),
                 now = nowMillis(),
             )
         )
@@ -1539,25 +1542,34 @@ class DiaryViewModel(
                 is BarcodeLookup.NameOnly ->
                     if (stillWaiting) overlay.value = Overlay.Scan(ScanStep.NewProduct(gtin, name = lookup.name))
                 is BarcodeLookup.Found -> {
+                    // Сначала чипс, потом закрыть: иначе на миг виден дневник с пустой строкой.
+                    putScanned(lookup.candidate, EntrySource.BARCODE)
                     if (stillWaiting) overlay.value = Overlay.None
-                    // Название уезжает в поле ввода, курсор — за ним. Скан опознал
-                    // товар, но не знает, сколько его съели, и дописать «150» к уже
-                    // готовой строке быстрее, чем открывать отдельный шит веса.
-                    // Чипс при этом остаётся и считает калории от набранного.
-                    scanned.value = lookup.candidate.toScannedItem(EntrySource.BARCODE)
-                    input.value = "${lookup.candidate.displayName} "
                 }
             }
         }
     }
 
-    /** Тап по отсканированному. Ранжирующая модель об этом не узнаёт — см. [ComposerRow.Scanned]. */
+    /**
+     * Найденный товар — чипсом, его название — в строку ввода, курсор за ним.
+     *
+     * Скан опознал товар, но не знает, сколько его съели, и дописать «150» к уже
+     * готовой строке быстрее, чем открывать отдельный шит веса. Чипс при этом
+     * остаётся и считает калории от набранного.
+     */
+    private suspend fun putScanned(candidate: FoodCandidate, source: EntrySource) {
+        scanned.value = resolver.resolve(candidate, source)
+        input.value = "${candidate.displayName} "
+    }
+
+    /** Тап по отсканированному. Ранжирующая модель об этом не узнаёт — см. [PersonalRepository.onPortionNamed]. */
     fun onPickScanned(item: ResolvedItem) {
         val candidate = item.candidate ?: return
         if (item.grams <= 0) return
 
         scanned.value = null
         input.value = ""
+        if (sendAway(listOf(candidate to item.grams))) return
         val before = dayKcal()
         val today = !isPast
         viewModelScope.launch {
@@ -1570,6 +1582,7 @@ class DiaryViewModel(
                 source = item.source,
                 now = entryTime(context.meal),
             )
+            item.namedPortion()?.let { personal.onPortionNamed(it, nowMillis()) }
             reactToMeal(id, before, today)
         }
     }
@@ -1600,12 +1613,10 @@ class DiaryViewModel(
                 return@launch
             }
 
-            // Тот же путь, что и у скана по коду: название уезжает в строку
-            // ввода, курсор за ним, чипс остаётся и считает от набранного веса.
-            // Человек только что заполнил карточку продукта — заставлять его
-            // после этого ещё и искать его в поиске было бы издевательством.
-            scanned.value = candidate.toScannedItem(EntrySource.MANUAL)
-            input.value = "${candidate.displayName} "
+            // Тот же путь, что и у скана по коду. Человек только что заполнил
+            // карточку продукта — заставлять его после этого ещё и искать его
+            // в поиске было бы издевательством.
+            putScanned(candidate, EntrySource.MANUAL)
             onContributionQueued()
         }
     }
@@ -1646,9 +1657,11 @@ class DiaryViewModel(
      * что у найденного по коду: название в строке ввода, чипс ждёт веса.
      */
     fun onPickLabelMatch(candidate: FoodCandidate) {
-        onDismissOverlay()
-        scanned.value = candidate.toScannedItem(EntrySource.VISION)
-        input.value = "${candidate.displayName} "
+        viewModelScope.launch {
+            // Сначала чипс, потом закрыть, см. [onScanned].
+            putScanned(candidate, EntrySource.VISION)
+            onDismissOverlay()
+        }
     }
 
     /**
@@ -1734,25 +1747,6 @@ class DiaryViewModel(
             Log.i(TAG, "этикетка, принято за ноль: ${reading.trace.zeroedLabels.joinToString(", ")}")
         }
     }
-
-    /**
-     * Чипс для найденного товара.
-     *
-     * Вес берётся из типичной порции, а когда её нет — сто грамм, и это честно
-     * помечается [ResolvedItem.gramsGuessed]: число подставили мы, а не человек,
-     * и памяти личных порций такое наблюдение не годится.
-     */
-    private fun FoodCandidate.toScannedItem(source: EntrySource) = ResolvedItem(
-        sourceText = displayName,
-        candidate = this,
-        grams = servingG ?: DEFAULT_PORTION_G,
-        confidence = 1f,
-        source = source,
-        // Порция продукта — не догадка: её указал человек, заводя продукт,
-        // либо она пришла из справочника вместе с товаром. Сотня грамм на её
-        // месте — как раз догадка, и это помечается честно.
-        gramsGuessed = servingG == null,
-    )
 
     // --- Правка записи: вес, приём пищи, удаление -------------------------------------
 
@@ -2084,7 +2078,7 @@ class DiaryViewModel(
                     source = item.source,
                     now = entryTime(context.meal),
                 )
-                learn(item.sourceText, listOf(item), 0, item, candidate, context)
+                learn(item.sourceText, listOf(item), 0, item, context)
             }
             reactToMeal(last, before, today)
         }
@@ -2886,36 +2880,33 @@ class DiaryViewModel(
 
         /** Модель промолчала или упала — ответ всё равно должен быть, иначе многоточие висит вечно. */
         const val NO_ANSWER = "Не получилось ответить: нейросеть занята или ещё скачивается. Спроси через минуту."
-
-        /** Когда у товара не указана порция: сто грамм — то, к чему привязан сам КБЖУ. */
-        const val DEFAULT_PORTION_G = 100
     }
 }
 
 /**
- * Вес, дописанный к отсканированному названию.
+ * Вес, дописанный к названию — отсканированному или выбранному первым тапом.
  *
- * Скан знает товар, но не знает порцию, и подставленная нами сотня грамм —
- * догадка. Число в конце строки догадкой уже не является: его набрал человек,
- * глядя на упаковку, — поэтому и помечается как названное им.
+ * Число в конце строки — не догадка: его набрал человек, поэтому оно помечается
+ * как названное им, и память порций его запомнит. Не дописал — вес подставлен
+ * нами, запоминать нечего.
  *
  * Процент в конце («Творог 5%») весом не считается: единицы там нет, а само
  * число часть названия.
  */
 private fun ResolvedItem.withTypedGrams(input: String): ResolvedItem {
     val grams = gramsTypedAfter(sourceText, input) ?: return this
-    return copy(grams = grams, gramsGuessed = false)
+    return copy(grams = grams, gramsGuessed = false, portionUnit = Units.PORTION, portionCount = 1.0)
 }
 
 /**
- * Вес, дописанный к выбранному первым тапом. Названный человеком вес — наблюдение о его порции,
- * и память порций его запомнит; не дописал — порция угадана, запоминать нечего.
+ * Вес единицы, названный человеком. Вес, который подставили мы сами, наблюдением
+ * не является: запомнив его, модель выучила бы собственную догадку.
  */
-private fun ResolvedItem.withChosenGrams(input: String): ResolvedItem {
-    val typed = withTypedGrams(input)
-    return if (typed === this) this else typed.copy(portionUnit = Units.PORTION, portionCount = 1.0)
+private fun ResolvedItem.namedPortion(): PortionObservation? {
+    val ref = candidate?.ref ?: return null
+    val unit = portionUnit?.takeUnless { gramsGuessed } ?: return null
+    return PortionObservation(ref, unit, gramsPerUnit)
 }
-
 
 /**
  * «сколько я съел вчера?» — вопрос к дневнику, а не блюдо.

@@ -285,10 +285,10 @@ fun parseSegment(segment: String): ParsedSegment? {
  * @param value граммы
  * @param guessed вес не был назван человеком, подставлена типичная порция
  * @param unit каноническая единица, в которой человек назвал количество, либо `null`.
- *        Не для подсчёта, а для памяти личных порций: только по названной человеком
- *        единице можно понять, что «тарелка» у него весит 400 г. Подставленный
- *        нами вес единицей не сопровождается — иначе модель выучила бы
- *        собственную догадку и закрепила её навсегда.
+ *        Не для подсчёта, а для памяти личных порций. Подставленный нами вес
+ *        единицей не сопровождается — иначе модель выучила бы собственную догадку
+ *        и закрепила её навсегда. «Порция» без граммов — тоже подставленный вес:
+ *        сколько их, человек сказал, а сколько в одной — нет.
  * @param count сколько этих единиц названо
  */
 data class Grams(
@@ -304,9 +304,14 @@ data class Grams(
  * @param units граммовки порционных единиц ЭТОГО продукта: горсть орехов — 30 г,
  *              горсть ягод — 70 г, поэтому таблица у каждого своя
  * @param defaultPortionG типичная разовая порция продукта
+ * @param lastG вес прошлой записи продукта — вместо выдуманной сотни, когда порции нет. Это всё
+ *              съеденное, а не одна порция, и на количество он не умножается: «2 порции» росли бы
+ *              вдвое с каждой записью
  */
-fun Quantity.toGrams(units: Map<String, Int>, defaultPortionG: Int?): Grams {
-    val portion = defaultPortionG?.takeIf { it > 0 } ?: FALLBACK_PORTION_G
+fun Quantity.toGrams(units: Map<String, Int>, defaultPortionG: Int?, lastG: Int? = null): Grams {
+    val known = defaultPortionG?.takeIf { it > 0 }
+    val portion = known ?: FALLBACK_PORTION_G
+    val usual = known ?: lastG ?: FALLBACK_PORTION_G
 
     return when (this) {
         // Явный вес — это наблюдение о типичной порции: человек раз за разом
@@ -314,13 +319,13 @@ fun Quantity.toGrams(units: Map<String, Int>, defaultPortionG: Int?): Grams {
         is Quantity.Weight -> Grams(grams, guessed = false, unit = Units.PORTION)
 
         is Quantity.Units -> {
-            val perUnit = if (unit == Units.PORTION) portion else units[unit]
-            if (perUnit != null) {
-                Grams((count * perUnit).roundToInt(), guessed = false, unit = unit, count = count)
-            } else {
+            val perUnit = units[unit]
+            when {
+                unit == Units.PORTION -> Grams((count * portion).roundToInt(), guessed = false)
+                perUnit != null -> Grams((count * perUnit).roundToInt(), guessed = false, unit = unit, count = count)
                 // Единица названа, но для этого продукта её перевода нет
                 // («стакан котлет»). Не выбрасываем сегмент — берём порцию.
-                Grams((count * portion).roundToInt(), guessed = true)
+                else -> Grams((count * portion).roundToInt(), guessed = true)
             }
         }
 
@@ -339,19 +344,19 @@ fun Quantity.toGrams(units: Map<String, Int>, defaultPortionG: Int?): Grams {
                 count >= BARE_GRAMS_MIN ->
                     Grams(count.toInt(), guessed = false, unit = Units.PORTION)
                 // «молоко 3» — ни то, ни другое. Типичная порция честнее трёх грамм.
-                else -> Grams(portion, guessed = true)
+                else -> Grams(usual, guessed = true)
             }
         }
 
         is Quantity.Vague ->
             Grams((portion * factor).roundToInt().coerceAtLeast(1), guessed = true)
 
-        Quantity.None -> Grams(portion, guessed = true)
+        Quantity.None -> Grams(usual, guessed = true)
     }
 }
 
 /** Сколько штук ещё считается счётом, а не граммами. Дюжина яиц — предел разумного. */
 private const val PIECE_COUNT_MAX = 12
 
-/** Когда у продукта нет типичной порции — последняя линия обороны. */
+/** Порции не знаем никакой — последняя линия обороны: сто грамм, к которым привязан сам КБЖУ. */
 private const val FALLBACK_PORTION_G = 100

@@ -417,6 +417,9 @@ private class FakeDiaryDao : DiaryDao {
     override suspend fun shortNameOf(foodRef: String): String? =
         entries.value.filter { it.foodRef == foodRef && it.shortName != null }.maxByOrNull { it.id }?.shortName
 
+    override suspend fun lastGramsOf(foodRef: String): Int? =
+        entries.value.filter { it.foodRef == foodRef }.maxWithOrNull(compareBy({ it.dateEpochDay }, { it.createdAt }, { it.id }))?.grams
+
     override suspend fun updateProduct(id: Long, name: String, kcal: Int, prot: Int, fat: Int, carb: Int, fiber: Int?) =
         entries.update { list ->
             list.map {

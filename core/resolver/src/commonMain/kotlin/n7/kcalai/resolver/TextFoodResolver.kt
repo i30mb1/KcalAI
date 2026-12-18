@@ -77,6 +77,24 @@ class TextFoodResolver(
     }
 
     /**
+     * Продукт уже опознан — по коду или с этикетки, — осталось «сколько грамм»: тот же вес, что у поиска.
+     *
+     * Порция продукта и личная — не догадка: они из справочника или названы человеком. Вес прошлой записи
+     * и сотня грамм на их месте — догадка, и это помечается честно: в дневнике могла осесть та же сотня.
+     */
+    suspend fun resolve(candidate: FoodCandidate, source: EntrySource): ResolvedItem {
+        val portion = candidate.portionG(personalUnits(candidate))
+        return ResolvedItem(
+            sourceText = candidate.displayName,
+            candidate = candidate,
+            grams = Quantity.None.toGrams(emptyMap(), portion, lastGrams(candidate, portion)).value,
+            confidence = 1f,
+            source = source,
+            gramsGuessed = portion == null,
+        )
+    }
+
+    /**
      * Личные граммовки ложатся поверх табличных.
      *
      * Общая таблица знает, сколько весит горсть орехов, — в среднем. Но «тарелка супа»
@@ -84,10 +102,12 @@ class TextFoodResolver(
      * достовернее средней по миру.
      */
     private suspend fun ParsedSegment.toResolved(candidate: FoodCandidate): ResolvedItem {
-        val personal = personalization?.portionUnits(candidate.ref).orEmpty()
+        val personal = personalUnits(candidate)
+        val portion = candidate.portionG(personal)
         val grams = quantity.toGrams(
             units = foods.portionUnits(candidate.ref) + personal,
-            defaultPortionG = personal[Units.PORTION] ?: candidate.servingG,
+            defaultPortionG = portion,
+            lastG = lastGrams(candidate, portion),
         )
         return ResolvedItem(
             sourceText = raw,
@@ -100,6 +120,17 @@ class TextFoodResolver(
             portionCount = grams.count,
         )
     }
+
+    private suspend fun personalUnits(candidate: FoodCandidate): Map<String, Int> =
+        personalization?.portionUnits(candidate).orEmpty()
+
+    /** Порция, когда вес не назван: личная, а нет её — справочная. `null` — не знаем никакой. */
+    private fun FoodCandidate.portionG(personal: Map<String, Int>): Int? =
+        personal[Units.PORTION] ?: servingG?.takeIf { it > 0 }
+
+    /** Вес прошлой записи нужен, только когда порции не знаем. */
+    private suspend fun lastGrams(candidate: FoodCandidate, portion: Int?): Int? =
+        if (portion == null) personalization?.lastGrams(candidate.ref) else null
 
     private companion object {
         const val SUGGESTION_LIMIT = 6

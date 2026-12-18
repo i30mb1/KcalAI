@@ -76,6 +76,10 @@ interface DiaryDao {
     @Query("SELECT shortName FROM diary_entry WHERE foodRef = :foodRef AND shortName IS NOT NULL ORDER BY id DESC LIMIT 1")
     suspend fun shortNameOf(foodRef: String): String?
 
+    /** Вес последней по дню записи продукта. `null` — продукта в дневнике нет. */
+    @Query("SELECT grams FROM diary_entry WHERE foodRef = :foodRef ORDER BY dateEpochDay DESC, createdAt DESC, id DESC LIMIT 1")
+    suspend fun lastGramsOf(foodRef: String): Int?
+
     /** Человек поправил сам продукт: название и цифры. Вес и приём пищи не трогаются. */
     @Query(
         "UPDATE diary_entry SET displayName = :name, kcal100 = :kcal, prot100 = :prot, fat100 = :fat, " +
