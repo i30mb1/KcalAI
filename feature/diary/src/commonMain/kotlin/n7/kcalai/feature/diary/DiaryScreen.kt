@@ -53,7 +53,9 @@ import androidx.compose.ui.unit.dp
 import androidx.navigationevent.NavigationEventInfo
 import androidx.navigationevent.compose.NavigationBackHandler
 import androidx.navigationevent.compose.rememberNavigationEventState
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.map
@@ -153,6 +155,7 @@ fun DiaryRoute(viewModel: DiaryViewModel, labelDebug: Boolean = false) {
             onOpenSteps = viewModel::onOpenSteps,
             onFiberTap = viewModel::onFiberTapped,
             onOpenScan = viewModel::onOpenScan,
+            inputFocus = viewModel.inputFocus,
             onOpenLabelDebug = if (labelDebug) viewModel::onOpenLabelDebug else null,
             onMascotEvent = viewModel::onMascotEvent,
             onAnswerAsk = { question, yes ->
@@ -164,6 +167,7 @@ fun DiaryRoute(viewModel: DiaryViewModel, labelDebug: Boolean = false) {
                     MascotQuestion.WEB -> viewModel.onAnswerWeb(yes)
                     MascotQuestion.NEIGHBORS -> viewModel.onAnswerNeighbors(yes)
                     MascotQuestion.DISH -> viewModel.onAnswerDish(yes)
+                    MascotQuestion.WIDGET -> viewModel.onAnswerWidget(yes)
                 }
             },
             onAnswerOffer = viewModel::onAnswerOffer,
@@ -352,6 +356,8 @@ fun DiaryScreen(
     /** Тап по клетчатке в шапке: о ней рассказывает Зёрнышко. */
     onFiberTap: () -> Unit,
     onOpenScan: () -> Unit,
+    /** Просьбы поставить курсор в строку — тап по строке виджета. */
+    inputFocus: Flow<Unit> = emptyFlow(),
     onOpenLabelDebug: (() -> Unit)?,
     /** Ответ на вопрос персонажа: `true` — «Сказать» / «Пишите», `false` — «Не скажу» / «Не надо». */
     onAnswerAsk: (MascotQuestion, Boolean) -> Unit,
@@ -624,6 +630,7 @@ fun DiaryScreen(
             onCommand = onCommand,
             onSubmit = onSubmit,
             onOpenScan = onOpenScan,
+            inputFocus = inputFocus,
             onOpenLabelDebug = onOpenLabelDebug,
             onFocusChange = { composerFocused = it },
             endInset = layout.side,

@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Виджет рисует система в чужом процессе, без темы Compose. Цвета — те же, что в KcalColors. -->
+<resources>
+    <color name="widget_surface">#FFFDFBF5</color>
+    <color name="widget_field">#FFF4EFE4</color>
+    <color name="widget_chip">#FFF0E9D9</color>
+    <color name="widget_text">#FF2C2618</color>
+    <color name="widget_text2">#FF6B6250</color>
+    <color name="widget_button">#FF2C2618</color>
+    <color name="widget_on_button">#FFF4EFE4</color>
+    <!-- До Android 12 у лаунчера своего скругления нет. -->
+    <dimen name="widget_corner">24dp</dimen>
+</resources>

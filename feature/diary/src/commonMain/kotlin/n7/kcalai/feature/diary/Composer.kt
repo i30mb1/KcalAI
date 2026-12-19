@@ -66,6 +66,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -77,6 +78,7 @@ import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
@@ -91,6 +93,9 @@ import androidx.graphics.shapes.Morph
 import androidx.graphics.shapes.RoundedPolygon
 import androidx.graphics.shapes.circle
 import androidx.graphics.shapes.star
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.flow.first
 import n7.kcalai.model.EntrySource
 import n7.kcalai.model.FoodCandidate
 import n7.kcalai.model.MealType
@@ -145,6 +150,8 @@ fun Composer(
     onCommand: (ComposerRow) -> Unit,
     onSubmit: () -> Boolean,
     onOpenScan: () -> Unit,
+    /** Просьбы поставить курсор в строку — тап по строке виджета. */
+    inputFocus: Flow<Unit> = emptyFlow(),
     onOpenLabelDebug: (() -> Unit)?,
     /** Строка ввода получила или потеряла курсор: от этого зависит, видны ли подсказки «обычно». */
     onFocusChange: (Boolean) -> Unit,
@@ -162,6 +169,16 @@ fun Composer(
     val scannedItem = (row as? ComposerRow.Scanned)?.item?.sourceText
     LaunchedEffect(scannedItem) {
         if (scannedItem != null) {
+            requester.requestFocus()
+            keyboard?.show()
+        }
+    }
+
+    // С виджета приходят раньше, чем окно получило фокус: клавиатуру система тогда не открывает.
+    val window = LocalWindowInfo.current
+    LaunchedEffect(inputFocus) {
+        inputFocus.collect {
+            snapshotFlow { window.isWindowFocused }.first { it }
             requester.requestFocus()
             keyboard?.show()
         }

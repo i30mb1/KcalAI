@@ -377,6 +377,8 @@ class DiaryViewModel(
     private val walks: ((Long) -> Flow<List<Walk>>)? = null,
     /** Последний пакет подключённой дорожки; `null` — её нет на связи. */
     private val treadmillLive: Flow<TreadmillSample?> = flowOf(null),
+    /** Виджет на рабочем столе. `null` — на этой платформе его нет, и Яйцо о нём молчит. */
+    private val homeWidget: HomeWidget? = null,
     private val clock: Clock = Clock.System,
     /** Зона, в которой считаются день и час: `createdAt` хранится в UTC. */
     private val zone: TimeZone = TimeZone.currentSystemDefault(),
@@ -808,6 +810,10 @@ class DiaryViewModel(
         // Набралось несколько продуктов — Яйцо предложит свои блюда: вопросом, в свою очередь и раз в месяц,
         // пока блюд нет. Когда именно, решает мозг персонажей.
         dishes?.let { known -> viewModelScope.launch { brain.offerDish(used = known::any, clock = clock) } }
+        // Записал привычное — Яйцо один раз просится на рабочий стол: там оно и будет под рукой.
+        homeWidget?.takeIf { it.available }?.let { widget ->
+            viewModelScope.launch { brain.offerWidget(entry, placed = widget::placed, clock = clock) }
+        }
     }
 
     /**
@@ -1496,6 +1502,37 @@ class DiaryViewModel(
         }
     }
 
+    // --- Вход с виджета ---------------------------------------------------------------
+
+    private val focusAsks = Channel<Unit>(Channel.BUFFERED)
+
+    /** Поставить курсор в строку ввода и открыть клавиатуру: человек тапнул по строке — только не здесь, а на виджете. */
+    val inputFocus: Flow<Unit> = focusAsks.receiveAsFlow()
+
+    /**
+     * Пришли с виджета. Он про сегодня, поэтому открытый прошлый день и шит закрываются: еда иначе легла бы во вчера.
+     * Тап по числу — просто «открыть дневник», он ничего не трогает. Недописанный новый продукт — тоже не трогаем:
+     * человек мог выйти посмотреть этикетку, а набранное живёт только в этом окне.
+     */
+    fun onEnter(entrance: Entrance) {
+        val open = overlay.value
+        val writing = open is Overlay.AddProduct || open is Overlay.Scan && open.step is ScanStep.NewProduct
+        if (entrance == Entrance.Diary || writing) return
+        onDismissOverlay()
+        onCancelShare()
+        onSelectDay(today)
+        when (entrance) {
+            Entrance.Diary -> Unit
+            Entrance.Input -> focusAsks.trySend(Unit)
+            Entrance.Scan -> onOpenScan()
+            is Entrance.Food -> viewModelScope.launch {
+                val food = personal.known(entrance.refKey, clock.todayIn(zone).toEpochDays())
+                // Виджет мог устареть, и продукта в дневнике уже нет — тогда просто строка.
+                if (food == null) focusAsks.trySend(Unit) else onChoosePrediction(food)
+            }
+        }
+    }
+
     // --- Скан штрих-кода --------------------------------------------------------------
 
     fun onOpenScan() {
@@ -1848,6 +1885,11 @@ class DiaryViewModel(
     private suspend fun refreshOpen(entry: DiaryEntryEntity) {
         if (openDish.value?.entryId != entry.id) return
         openDish.value = dishes?.partsOf(entry)?.let { OpenDish(entry.id, it) }
+    }
+
+    /** «Заходи» или «Не надо» Яйцу про рабочий стол: на «да» виджет ставит система, своим окном. Второй тап молчит. */
+    fun onAnswerWidget(yes: Boolean) {
+        viewModelScope.launch { if (brain.answerWidget(yes) && yes) homeWidget?.pin() }
     }
 
     /** «Расскажи» или «Не сейчас» на предложение своих блюд. */

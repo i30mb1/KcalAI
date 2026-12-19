@@ -81,6 +81,16 @@ class PersonalRepository(
     suspend fun predictions(context: PersonalContext): List<FoodCandidate> =
         NextFoodModel.predict(history(context.dateEpochDay), context)
 
+    /** Привычное в этот приём — для виджета, см. [NextFoodModel.habits]. */
+    suspend fun habits(context: PersonalContext, limit: Int): List<FoodHistory.Item> =
+        NextFoodModel.habits(cached(context.dateEpochDay).entries, context, limit, zone)
+
+    /** Продукт из истории с обычной порцией; `null` — в дневнике его больше нет. */
+    suspend fun known(refKey: String, today: Long): FoodCandidate? = history(today).item(refKey)?.toCandidate()
+
+    /** Бывает ли у человека этот приём: случался хотя бы в два дня. */
+    suspend fun hasMeal(meal: MealType, today: Long): Boolean = (history(today).mealFirstHours[meal]?.size ?: 0) >= 2
+
     // --- Идея 2: ранжирование выдачи --------------------------------------------------
 
     override suspend fun rerank(

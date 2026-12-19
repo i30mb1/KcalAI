@@ -20,7 +20,10 @@ class MascotWorker(context: Context, params: WorkerParameters) : CoroutineWorker
 
     /** Решает и пишет общий с iOS код. Сбой повторять незачем: следующая попытка через полчаса. */
     override suspend fun doWork(): Result {
-        (applicationContext as KcalApp).container.mascotRoutines.tick()
+        val container = (applicationContext as KcalApp).container
+        container.mascotRoutines.tick()
+        // Подстраховка будильнику виджета: система вправе его задержать.
+        container.widget.refresh()
         return Result.success()
     }
 

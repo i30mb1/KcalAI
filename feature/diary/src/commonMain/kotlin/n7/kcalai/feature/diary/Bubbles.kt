@@ -1082,6 +1082,7 @@ internal fun askAnswers(question: MascotQuestion): Pair<String, String> = when (
     MascotQuestion.WEB -> "Расскажи" to "Не сейчас"
     MascotQuestion.NEIGHBORS -> "Включай" to "Не сейчас"
     MascotQuestion.DISH -> "Расскажи" to "Не сейчас"
+    MascotQuestion.WIDGET -> "Заходи" to "Не надо"
 }
 
 /**

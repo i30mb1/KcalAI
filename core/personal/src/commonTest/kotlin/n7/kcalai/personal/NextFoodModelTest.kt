@@ -45,6 +45,85 @@ class NextFoodModelTest {
         )
     }
 
+    // --- Привычное: то, что виджет держит на рабочем столе весь приём ---------------------
+
+    private fun lunch(id: Long, day: Long, name: String, food: Long) = entry(id, day, 13, MealType.LUNCH, name, food)
+
+    private fun lunchHabits(entries: List<DiaryEntryEntity>, prev: String? = null): List<String> =
+        NextFoodModel.habits(entries, contextAt(hour = 13, meal = MealType.LUNCH, prevRefKey = prev), limit = 2, zone = TEST_ZONE)
+            .map { it.displayName }
+
+    @Test
+    fun `привычное — то что ел в этот приём хотя бы дважды а съеденное однажды не в счёт`() {
+        val entries = listOf(
+            lunch(1, TODAY - 3, "Гречка", 1),
+            lunch(2, TODAY - 2, "Гречка", 1),
+            lunch(3, TODAY - 1, "Шаурма", 2),
+            entry(4, TODAY - 2, 19, MealType.DINNER, "Творог", 3),
+            entry(5, TODAY - 1, 19, MealType.DINNER, "Творог", 3),
+        )
+
+        assertEquals(listOf("Гречка"), lunchHabits(entries))
+    }
+
+    /** Освободившееся место другим продуктом не занимают: палец попал бы в чужую кнопку. */
+    @Test
+    fun `записанное привычное уходит а третий на его место не встаёт`() {
+        val before = (1L..3L).flatMap { food ->
+            // Первый ел чаще всех, третий — реже.
+            (1..5 - food.toInt()).map { lunch(food * 10 + it, TODAY - it, "Еда $food", food) }
+        }.sortedBy { it.dateEpochDay }
+        assertEquals(listOf("Еда 1", "Еда 2"), lunchHabits(before))
+
+        assertEquals(listOf("Еда 2"), lunchHabits(before + lunch(99, TODAY, "Еда 1", 1)))
+    }
+
+    /** Съел второй и третий раз в жизни — сегодня: до записи на виджете этого не было, и места оно не занимало. */
+    @Test
+    fun `записанное непривычное места не отнимает`() {
+        val entries = listOf(
+            lunch(1, TODAY - 3, "Гречка", 1),
+            lunch(2, TODAY - 2, "Гречка", 1),
+            lunch(3, TODAY - 3, "Курица", 2),
+            lunch(4, TODAY - 2, "Курица", 2),
+            lunch(5, TODAY - 1, "Шаурма", 3),
+        )
+
+        val today = listOf(lunch(6, TODAY, "Шаурма", 3), lunch(7, TODAY, "Шаурма", 3))
+
+        assertEquals(setOf("Гречка", "Курица"), lunchHabits(entries + today).toSet())
+    }
+
+    /** Привычного больше, чем места: съел третье и четвёртое — первые два никуда не делись. */
+    @Test
+    fun `записанное привычное которого на виджете не было места не отнимает`() {
+        val before = (1L..4L).flatMap { food ->
+            (1..6 - food.toInt()).map { lunch(food * 10 + it, TODAY - it, "Еда $food", food) }
+        }.sortedBy { it.dateEpochDay }
+        val shown = lunchHabits(before)
+
+        assertEquals(shown, lunchHabits(before + lunch(98, TODAY, "Еда 3", 3) + lunch(99, TODAY, "Еда 4", 4)))
+    }
+
+    /** После первого человек чаще берёт третье, чем второе, — но на виджете стояло второе. */
+    @Test
+    fun `оставшееся не подменяется тем что обычно следует за записанным`() {
+        val before = listOf(
+            lunch(1, TODAY - 5, "Первое", 1), lunch(2, TODAY - 5, "Третье", 3),
+            lunch(3, TODAY - 4, "Первое", 1), lunch(4, TODAY - 4, "Третье", 3),
+            lunch(5, TODAY - 3, "Второе", 2),
+            lunch(6, TODAY - 2, "Второе", 2),
+            lunch(7, TODAY - 1, "Второе", 2), lunch(8, TODAY - 1, "Первое", 1), lunch(9, TODAY - 1, "Третье", 3),
+        )
+        val (first, second) = lunchHabits(before)
+
+        listOf(first, second).forEach { eaten ->
+            val food = before.first { it.displayName == eaten }
+            val left = lunchHabits(before + food.copy(id = 99, dateEpochDay = TODAY), prev = food.foodRef)
+            assertEquals(listOf(first, second) - eaten, left)
+        }
+    }
+
     @Test
     fun `после овсянки предлагается кофе — это и есть модель переходов`() {
         val predictions = NextFoodModel.predict(

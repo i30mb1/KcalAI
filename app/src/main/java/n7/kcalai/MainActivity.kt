@@ -34,11 +34,13 @@ import n7.kcalai.feature.diary.LocalShareText
 import n7.kcalai.feature.diary.ScreenAwake
 import n7.kcalai.feature.diary.ShareText
 import n7.kcalai.feature.diary.DiaryViewModel
+import n7.kcalai.feature.diary.parseEntrance
 import n7.kcalai.feature.scanner.LocalLabelVision
 import androidx.compose.runtime.CompositionLocalProvider
 import n7.kcalai.notify.MascotNotifier
 import n7.kcalai.shake.phoneShakes
 import n7.kcalai.ui.KcalTheme
+import n7.kcalai.widget.DiaryWidget
 import n7.kcalai.work.ContributionWorker
 import n7.kcalai.work.ScanUploadWorker
 
@@ -185,6 +187,10 @@ class MainActivity : ComponentActivity() {
         openedFromNotification(intent)
         // Еда ссылкой: предложение встанет в ленту. Разбирает и проверяет общий код.
         intent.dataString?.let(diary::onOpenLink)
+        // С виджета. Из «недавних» приходит тот же intent, но человек уже ничего не нажимал.
+        if (intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY == 0) {
+            parseEntrance(intent.getStringExtra(DiaryWidget.EXTRA_ENTRANCE))?.let(diary::onEnter)
+        }
     }
 
     override fun onResume() {

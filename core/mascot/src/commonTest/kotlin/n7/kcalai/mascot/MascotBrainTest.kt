@@ -986,6 +986,33 @@ class MascotBrainTest {
         assertEquals(1, brain().messages(today).first().size)
     }
 
+    // --- Виджет -----------------------------------------------------------------------------
+
+    /** Повод — привычная еда: на виджете она и будет под рукой. Предлагают один раз за всю жизнь. */
+    @Test
+    fun `виджет предлагают после привычной еды и один раз`() = runTest {
+        started()
+        val brain = brain()
+
+        assertNull(brain.offerWidget(eat("Шаурма", now), placed = { false }, clock = at(now)), "ел впервые — не повод")
+        val usual = eat("Гречка", now)
+        assertNull(brain.offerWidget(usual, placed = { true }, clock = at(now)), "виджет уже стоит")
+
+        assertEquals(MascotQuestion.WIDGET, brain.offerWidget(usual, placed = { false }, clock = at(now))?.question)
+        assertTrue(brain.answerWidget(yes = false))
+        eat("Гречка", now + 60.days - 1.days)
+        assertNull(brain.offerWidget(eat("Гречка", now + 60.days), placed = { false }, clock = at(now + 60.days)), "второй раз не спрашивают")
+    }
+
+    @Test
+    fun `на вопрос про виджет ответ — один`() = runTest {
+        asked(MascotQuestion.WIDGET)
+        val brain = brain()
+
+        assertTrue(brain.answerWidget(yes = true))
+        assertFalse(brain.answerWidget(yes = true))
+    }
+
     /** Шаги — функция, и её предлагают: пока телефон их не отдаёт, раз в месяц, не чаще; отдаёт — молчат. */
     @Test
     fun `шаги предлагают раз в месяц пока телефон их не считает`() = runTest {

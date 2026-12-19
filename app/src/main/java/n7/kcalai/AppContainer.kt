@@ -24,6 +24,8 @@ import n7.kcalai.nearby.NsdDiscovery
 import n7.kcalai.notify.MascotNotifier
 import n7.kcalai.semantic.EmbeddingModelInfo
 import n7.kcalai.semantic.LiteRtQueryEmbedder
+import n7.kcalai.feature.diary.HomeWidget
+import n7.kcalai.widget.WidgetHost
 import n7.kcalai.work.PrefsOutboxMemory
 import n7.kcalai.work.ScanUploads
 import n7.kcalai.repositories.PhoneSteps
@@ -68,6 +70,11 @@ class AppContainer(context: Context) : AppGraph() {
 
     override val silentUploads: Boolean get() = serverConfigured && BuildConfig.KCAL_SILENT_UPLOADS
 
+    /** Виджет на рабочем столе — один на процесс: перерисовывается по очереди. */
+    val widget: WidgetHost by lazy { WidgetHost(appContext, dayWidget, database) }
+
+    override fun homeWidget(): HomeWidget = widget
+
     /** Модель поиска по смыслу: и отпечатки запросов, и докачка её пака. */
     private val embedder: LiteRtQueryEmbedder by lazy { LiteRtQueryEmbedder(appContext) }
 
@@ -95,6 +102,8 @@ class AppContainer(context: Context) : AppGraph() {
         appScope.launch { mascotRoutines.narrate(BackgroundModel.ASSISTANT, nano.delivery.filterNotNull()) }
         appScope.launch { mascotRoutines.onLaunch() }
         appScope.launch { mascotRoutines.tellWalks() }
+        // Любая запись и смена цели, кто бы их ни сделал: экран, шторка, страница в браузере.
+        appScope.launch { widget.follow() }
         appScope.launch { mascotRoutines.announceTreadmill(treadmillFeed.live, treadmillCompanion.chosen) }
         // Запись шагов включается сама, если «Физическую активность» уже разрешили.
         appScope.launch { recordedSteps.start() }

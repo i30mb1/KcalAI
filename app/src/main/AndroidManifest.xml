@@ -170,6 +170,32 @@
             </intent-filter>
         </service>
 
+        <!--
+            Виджет: сколько осталось, привычная еда, вход в строку и сканер. Что на нём написано, решает
+            общий код (DayWidget). Экспортирован: обновить и поставить его просит система.
+        -->
+        <receiver
+            android:name=".widget.DiaryWidget"
+            android:exported="true"
+            android:label="@string/widget_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/diary_widget" />
+        </receiver>
+
+        <!-- Полночь, границы приёмов и перевод часов: содержимое виджета меняется и без записей. -->
+        <receiver
+            android:name=".widget.WidgetClock"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.TIME_SET" />
+                <action android:name="android.intent.action.TIMEZONE_CHANGED" />
+            </intent-filter>
+        </receiver>
+
         <!-- «Записать: гречка» в уведомлении персонажа. Только для своих PendingIntent. -->
         <receiver
             android:name=".notify.LogSuggestionReceiver"

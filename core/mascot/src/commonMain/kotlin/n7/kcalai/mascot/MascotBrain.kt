@@ -477,6 +477,26 @@ class MascotBrain(
         return true
     }
 
+    /**
+     * Виджет — предложением Яйца, один раз за всю жизнь: сами люди виджеты находят редко, а второй раз просить —
+     * навязываться. Повод — [logged], привычная для своего приёма еда: такая на виджете и будет.
+     *
+     * @param placed стоит ли уже виджет — спрашивается и до очереди, и после
+     * @return заданный вопрос; `null` — не повод, виджет стоит или уже спрашивали
+     */
+    suspend fun offerWidget(logged: DiaryEntryEntity, placed: suspend () -> Boolean, clock: Clock = Clock.System): MascotMessageEntity? {
+        suspend fun due() = !placed() && dao.lastSaid(MascotQuestion.WIDGET.topic) == null
+        if (!due() || logged.foodRef == null) return null
+        val habit = diaryDao.since(logged.dateEpochDay - FOOD_LOOKBACK_DAYS)
+            .any { it.foodRef == logged.foodRef && it.meal == logged.meal && it.dateEpochDay < logged.dateEpochDay }
+        if (!habit) return null
+        return inTurn(clock) { if (due()) insertQuestion(MascotQuestion.WIDGET, clock.now()) else null }
+    }
+
+    /** «Заходи» или «Не надо» про виджет; ответ — один раз. Окно системы зовёт экран. */
+    suspend fun answerWidget(yes: Boolean): Boolean =
+        dao.answer(MascotQuestion.WIDGET.topic, if (yes) Choice.YES else Choice.NO) != 0
+
     /** Пузырёк сохранили блюдом [name] — Яйцо подтверждает и говорит, что дальше хватит названия. */
     suspend fun dishSaved(name: String, now: Instant): MascotMessageEntity? = answer(Topic.DISH_SAVED, Mascot.EGG, now, food = name)
 

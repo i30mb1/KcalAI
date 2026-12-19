@@ -20,7 +20,7 @@ import n7.kcalai.ui.Macro
  * Рисуется без экрана и без темы: в фоновой работе их нет, а у аватарки
  * в шторке своя подложка, светлая на любой теме телефона.
  */
-fun mascotPortrait(mascot: Mascot, sizePx: Int): ImageBitmap {
+fun mascotPortrait(mascot: Mascot, sizePx: Int, face: MascotFace = MascotFace.CALM): ImageBitmap {
     val bitmap = ImageBitmap(sizePx, sizePx)
     val side = sizePx.toFloat()
     CanvasDrawScope().draw(Density(1f), LayoutDirection.Ltr, Canvas(bitmap), Size(side, side)) {
@@ -30,7 +30,7 @@ fun mascotPortrait(mascot: Mascot, sizePx: Int): ImageBitmap {
             scale(scale, scale, pivot = Offset.Zero) {
                 val art = mascot.art
                 with(art) { drawBody() }
-                face(art.face, faceShape(art.face, MascotFace.CALM), Offset.Zero, blink = 0f)
+                face(art.face, faceShape(art.face, face), Offset.Zero, blink = 0f)
             }
         }
     }

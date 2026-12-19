@@ -108,6 +108,7 @@ internal class DiaryHarness(now: String = "2026-10-31T09:00:00Z") {
         treadmill: TreadmillPairing? = null,
         walks: ((Long) -> Flow<List<Walk>>)? = null,
         treadmillLive: Flow<TreadmillSample?> = MutableStateFlow(null),
+        homeWidget: HomeWidget? = null,
     ): DiaryViewModel {
         val personal = PersonalRepository(diaryDao, personalDao, bodyMetricDao, goalDao, zone)
         val food = FoodRepository(
@@ -143,6 +144,7 @@ internal class DiaryHarness(now: String = "2026-10-31T09:00:00Z") {
             treadmill = treadmill,
             walks = walks,
             treadmillLive = treadmillLive,
+            homeWidget = homeWidget,
             clock = clock,
             zone = zone,
         )

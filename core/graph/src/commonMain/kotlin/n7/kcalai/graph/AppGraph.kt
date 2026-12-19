@@ -24,8 +24,10 @@ import n7.kcalai.database.KcalDatabase
 import n7.kcalai.database.stepsGoalOrDefault
 import n7.kcalai.model.StepsSettings
 import n7.kcalai.feature.diary.Browsers
+import n7.kcalai.feature.diary.DayWidget
 import n7.kcalai.feature.diary.DiaryOutbox
 import n7.kcalai.feature.diary.DiaryViewModel
+import n7.kcalai.feature.diary.HomeWidget
 import n7.kcalai.feature.diary.NearbyPeers
 import n7.kcalai.feature.diary.NearbyPeersBoth
 import n7.kcalai.feature.diary.NearbyPeersOverBle
@@ -216,6 +218,12 @@ abstract class AppGraph {
 
     /** Выбранная беговая дорожка — у платформы, которая умеет дорожки; `null` — не умеет. */
     open fun treadmillPairing(): TreadmillPairing? = null
+
+    /** Виджет на рабочем столе; `null` — на этой платформе его нет. */
+    open fun homeWidget(): HomeWidget? = null
+
+    /** Что написано на виджете. Рисует и будит его платформа, а решает общий код. */
+    val dayWidget: DayWidget by lazy { DayWidget(diaryRepository, personalRepository) }
 
     /** Шаги дня вместе — телефона и дорожки, без двойного счёта. */
     val stepsRepository: StepsRepository by lazy { StepsRepository(walkRepository, phoneSteps(), TimeZone.currentSystemDefault()) }
@@ -423,6 +431,8 @@ abstract class AppGraph {
         // Пульт прогулки в шите шагов: заходы дня и огонёк, пока идут.
         walks = walkRepository::observeDay,
         treadmillLive = treadmillFeed.live,
+        // Виджет предлагает Яйцо, а ставит система.
+        homeWidget = homeWidget(),
     )
 }
 

@@ -2,7 +2,11 @@ package n7.kcalai.personal
 
 import kotlin.math.exp
 import kotlin.math.ln
+import kotlinx.datetime.TimeZone
+import n7.kcalai.database.DiaryEntryEntity
 import n7.kcalai.model.FoodCandidate
+import n7.kcalai.model.parseFoodRef
+import n7.kcalai.model.serialize
 
 /**
  * Идея 1: дневник как язык.
@@ -70,7 +74,31 @@ object NextFoodModel {
         limit: Int = DEFAULT_LIMIT,
     ): List<FoodCandidate> {
         if (history.totalEntries < MIN_HISTORY) return emptyList()
+        return ranked(history, context).take(limit).map { it.toCandidate() }
+    }
 
+    /**
+     * Привычное в этот приём — то, что ел в него хотя бы [HABIT_MIN] раза.
+     *
+     * Строже [predict]: тот показывают на секунду, пока человек собрался писать, а это висит на рабочем
+     * столе весь приём, и случайная вчерашняя шаурма там ни к чему. Поэтому и набор на приём один: он считается
+     * так, будто в этот приём ещё ничего не записано, а записанное из него только уходит. Встань на его место
+     * другой продукт, палец попал бы в чужую кнопку.
+     *
+     */
+    fun habits(entries: List<DiaryEntryEntity>, context: PersonalContext, limit: Int, zone: TimeZone): List<FoodHistory.Item> {
+        val today = context.dateEpochDay
+        val (now, earlier) = entries.partition { it.dateEpochDay == today && it.meal == context.meal }
+        val logged = now.mapNotNullTo(HashSet()) { parseFoodRef(it.foodRef)?.serialize() }
+        val steady = context.copy(prevRefKey = null, hourOfDay = MEAL_WINDOWS[context.meal]?.first ?: context.hourOfDay)
+        return ranked(FoodHistory.from(earlier, today, zone), steady)
+            .filter { it.mealCounts[context.meal.ordinal] >= HABIT_MIN }
+            .take(limit)
+            .filterNot { it.ref.serialize() in logged }
+    }
+
+    /** Вся история, лучшее первым, без съеденного сегодня в этом же приёме. */
+    private fun ranked(history: FoodHistory, context: PersonalContext): List<FoodHistory.Item> {
         // Если предыдущего блюда нет, спрашиваем «чем обычно начинается этот приём пищи».
         val previous = context.prevRefKey ?: FoodHistory.mealStartKey(context.meal)
         val maxCount = ln(1.0 + history.maxCount)
@@ -79,8 +107,7 @@ object NextFoodModel {
             .filterNot { (key, _) -> history.eatenToday(key, context.meal) }
             .map { (key, item) -> item to score(history, key, item, context, previous, maxCount) }
             .sortedByDescending { (_, score) -> score }
-            .take(limit)
-            .map { (item, _) -> item.toCandidate() }
+            .map { (item, _) -> item }
     }
 
     /**
@@ -113,4 +140,7 @@ object NextFoodModel {
     }
 
     private const val DEFAULT_LIMIT = 6
+
+    /** Один раз — случай, два — уже привычка. */
+    private const val HABIT_MIN = 2
 }

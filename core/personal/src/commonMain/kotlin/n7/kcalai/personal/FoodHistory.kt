@@ -10,6 +10,7 @@ import n7.kcalai.model.FoodCandidate
 import n7.kcalai.model.FoodRef
 import n7.kcalai.model.MealType
 import n7.kcalai.model.Nutriments
+import n7.kcalai.model.feedName
 import n7.kcalai.model.parseFoodRef
 import n7.kcalai.model.serialize
 
@@ -72,7 +73,12 @@ class FoodHistory private constructor(
         /** Индекс — [MealType.ordinal]. */
         val mealCounts: IntArray,
         val hourCounts: IntArray,
+        /** Своё короткое имя продукта, если человек его дал. */
+        val shortName: String? = null,
     ) {
+        /** Как звать в ленте и на виджете — коротко. */
+        val feedName: String get() = feedName(displayName, shortName, ref.serialize())
+
         fun toCandidate(): FoodCandidate = FoodCandidate(
             ref = ref,
             displayName = displayName,
@@ -222,6 +228,7 @@ private class Accumulator(private val ref: FoodRef, first: DiaryEntryEntity) {
     /** Имя и КБЖУ берутся из последней записи: человек мог поправить продукт. */
     private var displayName = first.displayName
     private var nutriments = first.nutriments()
+    private var shortName = first.shortName
 
     fun add(entry: DiaryEntryEntity, hour: Int) {
         count++
@@ -232,6 +239,7 @@ private class Accumulator(private val ref: FoodRef, first: DiaryEntryEntity) {
             lastDay = entry.dateEpochDay
             displayName = entry.displayName
             nutriments = entry.nutriments()
+            shortName = entry.shortName
         }
     }
 
@@ -244,6 +252,7 @@ private class Accumulator(private val ref: FoodRef, first: DiaryEntryEntity) {
         medianGrams = grams.median(),
         mealCounts = mealCounts,
         hourCounts = hourCounts,
+        shortName = shortName,
     )
 }
 
