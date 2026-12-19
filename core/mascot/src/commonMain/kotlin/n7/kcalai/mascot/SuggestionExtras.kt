@@ -28,6 +28,8 @@ object SuggestionExtras {
             put(PROT, candidate.nutriments.prot100.toString())
             put(FAT, candidate.nutriments.fat100.toString())
             put(CARB, candidate.nutriments.carb100.toString())
+            // Неизвестная не пишется вовсе: ноль был бы неправдой.
+            candidate.nutriments.fiber100?.let { put(FIBER, it.toString()) }
             candidate.servingG?.let { put(GRAMS, it.toString()) }
             put(MEAL, suggestion.meal.name)
             put(MESSAGE, messageId.toString())
@@ -47,6 +49,7 @@ object SuggestionExtras {
                 prot100 = extras[PROT]?.toIntOrNull() ?: return null,
                 fat100 = extras[FAT]?.toIntOrNull() ?: return null,
                 carb100 = extras[CARB]?.toIntOrNull() ?: return null,
+                fiber100 = extras[FIBER]?.toIntOrNull(),
             ),
             servingG = grams,
         )
@@ -62,6 +65,7 @@ object SuggestionExtras {
     private const val PROT = "prot"
     private const val FAT = "fat"
     private const val CARB = "carb"
+    private const val FIBER = "fiber"
     private const val GRAMS = "grams"
     private const val MEAL = "meal"
     private const val MESSAGE = "message"

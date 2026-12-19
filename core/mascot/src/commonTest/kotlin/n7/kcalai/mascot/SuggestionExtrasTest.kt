@@ -36,6 +36,18 @@ class SuggestionExtrasTest {
         assertEquals(SuggestionExtras.Decoded(buckwheat, messageId = 42, mascot = Mascot.GRAIN), decoded)
     }
 
+    /** Без неё «Записать» из шторки клала еду без клетчатки, а следующая подсказка брала её из этой записи — тоже без. */
+    @Test
+    fun `клетчатка переживает дорогу — известная числом а неизвестная неизвестной`() {
+        val known = buckwheat.copy(candidate = buckwheat.candidate.copy(nutriments = buckwheat.candidate.nutriments.copy(fiber100 = 270)))
+
+        fun roundTrip(suggestion: Suggestion) =
+            SuggestionExtras.decode(SuggestionExtras.encode(suggestion, messageId = 1, mascot = Mascot.GRAIN))!!.suggestion.candidate.nutriments.fiber100
+
+        assertEquals(270, roundTrip(known))
+        assertNull(roundTrip(buckwheat))
+    }
+
     @Test
     fun `битые extras — null — не падение`() {
         val extras = SuggestionExtras.encode(buckwheat, messageId = 42, mascot = Mascot.GRAIN)
