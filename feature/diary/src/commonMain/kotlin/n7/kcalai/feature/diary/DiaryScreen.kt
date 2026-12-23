@@ -1,6 +1,5 @@
 package n7.kcalai.feature.diary
 
-import kotlinx.coroutines.flow.distinctUntilChanged
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.foundation.gestures.animateScrollBy
@@ -57,8 +56,6 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.filter
-import kotlinx.coroutines.flow.onEach
-import kotlinx.coroutines.flow.map
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import n7.kcalai.database.DiaryEntryEntity
@@ -73,6 +70,7 @@ import n7.kcalai.personal.PlanOption
 import n7.kcalai.resolver.ResolvedItem
 import n7.kcalai.ui.Crumbling
 import n7.kcalai.ui.KcalTheme
+import n7.kcalai.ui.physicalKeyboardConnected
 import n7.kcalai.ui.popIn
 
 /**
@@ -496,13 +494,12 @@ fun DiaryScreen(
     // Курсор снимается, пока клавиатура ещё уезжает, и ряд подсказок складывается вместе с ней — одним движением.
     var keyboardShown by remember { mutableStateOf(false) }
     LaunchedEffect(focus, imeInsets, screenDensity) {
-        val keyboard = KeyboardShown()
-        snapshotFlow { imeInsets.getBottom(screenDensity) }
-            .map(keyboard::step)
-            .distinctUntilChanged()
-            .onEach { keyboardShown = it }
-            .drop(1)
-            .collect { shown -> if (!shown && composerFocused) focus.clearFocus() }
+        watchKeyboard(
+            heights = snapshotFlow { imeInsets.getBottom(screenDensity) },
+            physical = ::physicalKeyboardConnected,
+            onShown = { keyboardShown = it },
+            onDismissed = { if (composerFocused) focus.clearFocus() },
+        )
     }
     val row = visibleRow(state.composer, composerFocused, state.input.isBlank())
     val owner by rememberUpdatedState(chipOwner(row))

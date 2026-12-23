@@ -1,5 +1,11 @@
 package n7.kcalai.feature.diary
 
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.onEach
+
 /**
  * Есть ли клавиатура — по её высоте от кадра к кадру.
  *
@@ -26,4 +32,25 @@ internal class KeyboardShown {
         /** Ниже этой доли полной высоты клавиатура уже не меняет вид, а уезжает. */
         const val LEAVING = 0.7f
     }
+}
+
+/**
+ * Следит за клавиатурой по её высоте.
+ *
+ * @param physical подключена физическая: экранная прячется сама, а печатать продолжают. Спрашиваем и заранее — iOS ищет её не сразу
+ * @param onDismissed клавиатуру убрали, и печатать больше некуда
+ */
+internal suspend fun watchKeyboard(
+    heights: Flow<Int>,
+    physical: () -> Boolean,
+    onShown: (Boolean) -> Unit,
+    onDismissed: () -> Unit,
+) {
+    physical()
+    val keyboard = KeyboardShown()
+    heights.map(keyboard::step)
+        .distinctUntilChanged()
+        .onEach(onShown)
+        .drop(1)
+        .collect { shown -> if (!shown && !physical()) onDismissed() }
 }
