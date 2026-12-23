@@ -2,8 +2,10 @@ package n7.kcalai.nearby
 
 import io.ktor.http.HttpStatusCode
 import io.ktor.server.application.Application
+import io.ktor.server.application.serverConfig
 import io.ktor.server.cio.CIO
 import io.ktor.server.engine.EmbeddedServer
+import io.ktor.server.engine.connector
 import io.ktor.server.engine.embeddedServer
 import io.ktor.server.request.receiveText
 import io.ktor.server.response.respondText
@@ -16,8 +18,12 @@ import io.ktor.network.sockets.openWriteChannel
 import io.ktor.utils.io.readLine
 import io.ktor.utils.io.writeStringUtf8
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.datetime.TimeZone
@@ -93,54 +99,81 @@ class OfferReceiver(
     private var listening: Int? = null
 
     /** @return порт, на котором слушаем — его объявляют соседям */
-    suspend fun start(): Int {
+    suspend fun start(): Int = withContext(Dispatchers.IO) {
         stop()
-        // Порт заняло другое приложение — не повод оставаться без приёмника.
-        return listen(if (port != 0 && isFree(port)) port else 0)
+        onOwnPort() ?: listen(0) ?: error("приёмник не поднялся ни на одном порту")
     }
 
     /**
-     * Свободен ли порт — пробной привязкой. Сервер CIO о занятом порте сообщает отменой
-     * и неперехваченным исключением где-то в своих корутинах, а не ошибкой старта,
-     * поэтому спрашиваем заранее. Между пробой и стартом порт могут занять — тогда
-     * приёмник не встанет, как не встал бы и без пробы; такого совпадения не ждём.
+     * Порт прошлого сервера система отпускает не сразу: даём ему время, прежде чем менять адрес страницы.
+     * `null` — порт заняло другое приложение: не повод оставаться без приёмника, возьмём любой.
      */
-    private suspend fun isFree(port: Int): Boolean = SelectorManager(Dispatchers.IO).use { selector ->
-        try {
-            aSocket(selector).tcp().bind(port = port).close()
-            true
-        } catch (cancellation: CancellationException) {
-            throw cancellation
-        } catch (busy: Exception) {
-            Log.i(TAG, "порт $port занят, беру любой: $busy")
-            false
+    private suspend fun onOwnPort(): Int? {
+        if (port == 0) return null
+        repeat(BUSY_TRIES) {
+            listen(port)?.let { return it }
+            delay(BUSY_PAUSE_MS)
         }
+        Log.i(TAG, "порт $port занят, беру любой")
+        return null
     }
 
-    private suspend fun listen(port: Int): Int {
-        val started = embeddedServer(CIO, port = port) {
-            routes?.run { install() }
-            routing {
-                post(OFFER_PATH) {
-                    val body = call.receiveText()
-                    val packet = parseOffer(body)
-                    if (packet == null) {
-                        // Чужой в сети или чужая версия — не повод объясняться подробно.
-                        call.respondText("no", status = HttpStatusCode.BadRequest)
-                        return@post
-                    }
-                    if (inbox.waiting() >= OFFERS_WAITING_MAX) {
-                        call.respondText("full", status = HttpStatusCode.TooManyRequests)
-                        return@post
-                    }
-                    inbox.receive(packet.toOffer(now = clock.now().toEpochMilliseconds(), day = clock.todayIn(zone).toEpochDays()))
-                    call.respondText("ok")
-                }
+    /**
+     * О занятом порте CIO говорит не ошибкой старта, а исключением в своих корутинах: без обработчика
+     * оно роняло на iOS всё приложение.
+     *
+     * @return порт; `null` — занят
+     */
+    private suspend fun listen(port: Int): Int? {
+        val failures = CoroutineExceptionHandler { _, failure -> Log.i(TAG, "сервер на порту $port: $failure") }
+        val config = serverConfig {
+            parentCoroutineContext = failures
+            module {
+                routes?.run { install() }
+                offers()
             }
         }
-        started.start(wait = false)
+        val started = embeddedServer(CIO, config) {
+            connector { this.port = port }
+            // Иначе iOS не отдаёт порт, пока не остынут соединения прошлого сервера, — до минуты. На JVM так по умолчанию.
+            reuseAddress = true
+        }
+        val taken = try {
+            started.start(wait = false)
+            withTimeoutOrNull(START_TIMEOUT_MS) { started.engine.resolvedConnectors().first().port }
+        } catch (failure: Exception) {
+            // Отменой CIO сообщает и о занятом порте; отменили нас самих — пробрасываем.
+            currentCoroutineContext().ensureActive()
+            Log.i(TAG, "сервер на порту $port не встал: $failure")
+            null
+        }
+        if (taken == null) {
+            started.stop(gracePeriodMillis = 0, timeoutMillis = STOP_TIMEOUT_MS)
+            return null
+        }
         server = started
-        return started.engine.resolvedConnectors().first().port.also { listening = it }
+        listening = taken
+        return taken
+    }
+
+    private fun Application.offers() {
+        routing {
+            post(OFFER_PATH) {
+                val body = call.receiveText()
+                val packet = parseOffer(body)
+                if (packet == null) {
+                    // Чужой в сети или чужая версия — не повод объясняться подробно.
+                    call.respondText("no", status = HttpStatusCode.BadRequest)
+                    return@post
+                }
+                if (inbox.waiting() >= OFFERS_WAITING_MAX) {
+                    call.respondText("full", status = HttpStatusCode.TooManyRequests)
+                    return@post
+                }
+                inbox.receive(packet.toOffer(now = clock.now().toEpochMilliseconds(), day = clock.todayIn(zone).toEpochDays()))
+                call.respondText("ok")
+            }
+        }
     }
 
     /**
@@ -176,6 +209,11 @@ class OfferReceiver(
     private companion object {
         const val TAG = "OfferReceiver"
         const val STOP_TIMEOUT_MS = 500L
+        const val START_TIMEOUT_MS = 2_000L
+
+        /** Вместе — секунда: дольше порт держит уже не прошлый сервер, а другое приложение. */
+        const val BUSY_TRIES = 10
+        const val BUSY_PAUSE_MS = 100L
 
         /** Сам себе живой сервер отвечает за миллисекунды. */
         const val ANSWER_TIMEOUT_MS = 2_000L
