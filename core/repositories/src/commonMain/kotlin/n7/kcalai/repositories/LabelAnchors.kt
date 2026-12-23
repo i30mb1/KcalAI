@@ -224,6 +224,9 @@ internal object LabelAnchors {
          * дать те же калории и без недостающего. У сахара так и есть. А у уксуса
          * белки с жирами дают шесть килокалорий при двухстах на пачке — значит,
          * углеводы есть, просто подпись за краем кадра, и ноль был бы выдумкой.
+         *
+         * Сходиться они должны почти точно ([ABSENT_TOLERANCE]): в общий допуск попадали и числа, прочитанные
+         * неверно, — «57» вместо «5,7» при непрочитанных углеводах.
          */
         private val absentMeansZero: Boolean
             get() {
@@ -236,7 +239,7 @@ internal object LabelAnchors {
                         carb100 = values[Anchor.CARB] ?: 0,
                     )
                 )
-                return kcalCandidates.any { NutrimentValidator.balances(it, fromMacros) }
+                return kcalCandidates.any { NutrimentValidator.balances(it, fromMacros, ABSENT_TOLERANCE) }
             }
 
         private fun resolve(anchor: Anchor): Int? = when {
@@ -718,5 +721,9 @@ internal object LabelAnchors {
 
     /** Насколько килокалории и килоджоули одной пачки вправе разойтись после округления. */
     private const val ENERGY_AGREEMENT = 0.03
+
+    /** Насколько калории вправе разойтись с БЖУ, когда макроса на пачке нет: только округление, десятая часть. */
+    private const val ABSENT_TOLERANCE = 0.1
+
     private val KCAL_RANGE = 1.0..NutrimentValidator.KCAL_MAX.toDouble()
 }

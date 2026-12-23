@@ -68,8 +68,8 @@ object NutrimentValidator {
      * ею форма помечает странное, разбор выбирает, какое из чисел калории, а голосование
      * кадров решает, верить ли набранному.
      */
-    fun balances(kcal: Int, fromMacros: Double): Boolean =
-        kcal <= BALANCE_MIN_KCAL || abs(kcal - fromMacros) <= kcal * BALANCE_TOLERANCE
+    fun balances(kcal: Int, fromMacros: Double, tolerance: Double = BALANCE_TOLERANCE): Boolean =
+        kcal <= BALANCE_MIN_KCAL || abs(kcal - fromMacros) <= kcal * tolerance
 
     fun check(n: Nutriments): NutrimentCheck {
         val error = firstError(n)

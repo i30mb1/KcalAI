@@ -717,7 +717,13 @@ object LabelParser {
             return Filled(anchored.kcal100, prot, fat, carb)
         }
 
-        val kcal = anchored.kcal100
+        // Энергия прочитана одним числом — килокалории это или килоджоули, решают прочитанные макросы.
+        val fromRead = NutrimentValidator.atwaterKcal(
+            Nutriments(kcal100 = 0, prot100 = prot ?: 0, fat100 = fat ?: 0, carb100 = carb ?: 0)
+        )
+        val kcal = anchored.kcal100.takeIf { anchored.kcalCorroborated }
+            ?: anchored.kcalCandidates.firstOrNull { NutrimentValidator.balances(it, fromRead) }
+            ?: anchored.kcal100
         val missing = listOf(prot, fat, carb).count { it == null }
         if (kcal == null || missing != 1 || !anchored.kcalCorroborated) {
             return Filled(kcal, prot, fat, carb)
