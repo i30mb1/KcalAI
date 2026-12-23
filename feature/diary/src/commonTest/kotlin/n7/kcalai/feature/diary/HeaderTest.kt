@@ -123,6 +123,17 @@ class HeaderTest {
         assertTrue(tilesStacked(379.dp, NUMBER * 1.3f))
     }
 
+    /** В панели iPad крупный шрифт не помещался и под домиком: «108/241» читалось как «108/24». */
+    @Test
+    fun `крупный шрифт — в тесной плитке число мельче но целиком`() {
+        val large = NUMBER * 1.3f
+        val inside = (289.dp - 12.dp) / 3 - 16.dp
+
+        assertTrue(large * tileNumberScale(289.dp, large) <= inside, "панель iPad")
+        assertEquals(1f, tileNumberScale(289.dp, NUMBER), "обычный шрифт в панели — как был")
+        assertEquals(1f, tileNumberScale(379.dp, large), "на телефоне крупный остаётся крупным")
+    }
+
     /** На телефоне 360 полный день недели помещается: коротким он был бы только в панели и в узком окне. */
     @Test
     fun `короткая дата — только там где полная не встаёт`() {
@@ -130,8 +141,25 @@ class HeaderTest {
         assertFalse(dateShortened(328.dp), "телефон 360")
     }
 
+    /**
+     * Четырёхзначный остаток забирает ширину у клетчатки: в панели iPad «8/30» ломалось на две строки.
+     * Уступает полоса, а не число, и решает только ширина — от съеденного полоса посреди дня не меняется.
+     */
+    @Test
+    fun `рядом с четырёхзначным остатком клетчатка помещается целиком`() {
+        assertTrue(FIBER_AROUND_BAR + fiberBarWidth(289.dp) <= 289.dp - REMAINING, "панель iPad")
+        assertTrue(FIBER_AROUND_BAR + fiberBarWidth(328.dp) <= 328.dp - REMAINING, "телефон 360")
+        assertEquals(72.dp, fiberBarWidth(358.dp), "на телефоне полоса прежняя")
+    }
+
     private companion object {
         /** «101/140» обычным шрифтом: семь знаков по девять. */
         val NUMBER = 63.dp
+
+        /** «1794 осталось» с полями — снято с iPad. */
+        val REMAINING = 166.dp
+
+        /** Росток, поля полосы и «100/30»: шесть знаков по восемь. */
+        val FIBER_AROUND_BAR = 72.dp
     }
 }

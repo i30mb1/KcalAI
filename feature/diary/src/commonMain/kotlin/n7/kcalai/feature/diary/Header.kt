@@ -122,8 +122,15 @@ fun Header(
                 val room = maxWidth
                 val numberWidth = with(LocalDensity.current) { TILE_NUMBER_WIDTH.toDp() }
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    RemainingRow(date, past, totals, goal, fiber, fiberGoal, onOpenGoal, onFiberTap, toToday, shortDate = dateShortened(room))
-                    MacroTiles(totals, goal, emptyHomes, onOpenGoal, stacked = tilesStacked(room, numberWidth))
+                    RemainingRow(date, past, totals, goal, fiber, fiberGoal, onOpenGoal, onFiberTap, toToday, room)
+                    MacroTiles(
+                        totals,
+                        goal,
+                        emptyHomes,
+                        onOpenGoal,
+                        stacked = tilesStacked(room, numberWidth),
+                        numberScale = tileNumberScale(room, numberWidth),
+                    )
                     // Один день — одна переписка: тап по столбику открывает его ленту.
                     WeekChart(week, selected = date.toEpochDays(), onSelectDay = onSelectDay, steps = weekSteps, stepsGoal = stepsGoal)
                 }
@@ -166,7 +173,7 @@ private fun RemainingRow(
     onOpenGoal: () -> Unit,
     onFiberTap: () -> Unit,
     onToToday: () -> Unit,
-    shortDate: Boolean,
+    room: Dp,
 ) {
     val colors = KcalTheme.colors
     val type = KcalTheme.type
@@ -179,11 +186,11 @@ private fun RemainingRow(
             // в сегодня. Отдельная кнопка под датой делала шапку выше, и при
             // переходе на прошлый день всё прыгало.
             CapsLabel(
-                text = headerDate(date, past, short = shortDate),
+                text = headerDate(date, past, short = dateShortened(room)),
                 color = if (past) colors.text else colors.text3,
                 modifier = if (past) Modifier.clickable(onClick = onToToday) else Modifier,
             )
-            FiberStrip(fiber, fiberGoal, onFiberTap)
+            FiberStrip(fiber, fiberGoal, onFiberTap, fiberBarWidth(room))
         }
 
         // Нажимается весь блок, а не только мелкая строка под числом: в неё
@@ -227,6 +234,7 @@ private fun RemainingRow(
  *
  * @param emptyHomes чьи персонажи ушли из плитки: у них на пустом месте подпись
  * @param stacked плитки тесные — число стоит под домиком, а не рядом, см. [tilesStacked]
+ * @param numberScale во сколько раз число мельче обычного, см. [tileNumberScale]
  */
 @Composable
 private fun MacroTiles(
@@ -235,6 +243,7 @@ private fun MacroTiles(
     emptyHomes: Set<Mascot>,
     onOpenGoal: () -> Unit,
     stacked: Boolean,
+    numberScale: Float,
 ) {
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(TILE_GAP)) {
         listOf(
@@ -249,6 +258,7 @@ private fun MacroTiles(
                 labelShown = macro.mascot in emptyHomes,
                 onOpenGoal = onOpenGoal,
                 stacked = stacked,
+                numberScale = numberScale,
                 modifier = Modifier.weight(1f),
             )
         }
@@ -269,6 +279,7 @@ private fun MacroTile(
     labelShown: Boolean,
     onOpenGoal: () -> Unit,
     stacked: Boolean,
+    numberScale: Float,
     modifier: Modifier = Modifier,
 ) {
     val type = KcalTheme.type
@@ -299,15 +310,16 @@ private fun MacroTile(
             },
         verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
+        val numberStyle = type.number.copy(fontSize = type.number.fontSize * numberScale)
         val number = @Composable {
             Row(verticalAlignment = Alignment.Bottom) {
-                Text("$counting", style = type.number, color = KcalTheme.colors.text, maxLines = 1, softWrap = false)
+                Text("$counting", style = numberStyle, color = KcalTheme.colors.text, maxLines = 1, softWrap = false)
                 // Без цели знаменателя нет вовсе: «96/0» читалось бы как перебор,
                 // а «96» — как то, что и есть, съеденные граммы.
                 if (target != null) {
                     Text(
                         "/$target",
-                        style = type.number.copy(fontWeight = FontWeight.W500),
+                        style = numberStyle.copy(fontWeight = FontWeight.W500),
                         color = palette.text,
                         maxLines = 1,
                         softWrap = false,
@@ -369,7 +381,7 @@ private fun MacroTile(
  * минимум, перебора у неё нет.
  */
 @Composable
-private fun FiberStrip(fiber: FiberTotal, goalGrams: Int, onTap: () -> Unit) {
+private fun FiberStrip(fiber: FiberTotal, goalGrams: Int, onTap: () -> Unit, barWidth: Dp) {
     val palette = KcalTheme.colors.fiber
     val shown = formatFiber(fiber) ?: "–"
     Row(
@@ -384,10 +396,17 @@ private fun FiberStrip(fiber: FiberTotal, goalGrams: Int, onTap: () -> Unit) {
             fraction = fiber.cg / CENTIGRAMS_PER_GRAM.toFloat() / goalGrams,
             fill = palette.fill,
             height = 5.dp,
-            modifier = Modifier.padding(horizontal = 6.dp).width(FIBER_BAR_WIDTH),
+            // Вес отдаёт полосе то, что осталось от чисел: при крупном шрифте сжимается она.
+            modifier = Modifier.weight(1f, fill = false).padding(horizontal = 6.dp).width(barWidth),
         )
-        Text(shown, style = KcalTheme.type.macro.copy(fontWeight = FontWeight.W700), color = palette.text)
-        Text("/$goalGrams", style = KcalTheme.type.macro, color = palette.text)
+        Text(
+            shown,
+            style = KcalTheme.type.macro.copy(fontWeight = FontWeight.W700),
+            color = palette.text,
+            maxLines = 1,
+            softWrap = false,
+        )
+        Text("/$goalGrams", style = KcalTheme.type.macro, color = palette.text, maxLines = 1, softWrap = false)
     }
 }
 
@@ -462,10 +481,22 @@ fun headerDate(date: LocalDate, past: Boolean, short: Boolean = false): String {
  * @param numberWidth место под самое длинное число: растёт вместе со шрифтом системы
  */
 internal fun tilesStacked(room: Dp, numberWidth: Dp): Boolean =
-    (room - TILE_GAP * 2) / 3 < TILE_SIDE * 2 + HOME_WIDTH + numberWidth
+    tileWidth(room) < TILE_SIDE * 2 + HOME_WIDTH + numberWidth
+
+/**
+ * Во сколько раз число плитки мельче обычного, чтобы встать в неё целиком. При крупном шрифте системы
+ * «108/241» не влезало в плитку панели и без домика, и последняя цифра обрезалась. Решает тоже ширина, а не число.
+ */
+internal fun tileNumberScale(room: Dp, numberWidth: Dp): Float =
+    ((tileWidth(room) - TILE_SIDE * 2) / numberWidth).coerceAtMost(1f)
+
+private fun tileWidth(room: Dp): Dp = (room - TILE_GAP * 2) / 3
 
 /** Полная дата рядом с крупным числом не встаёт. */
 internal fun dateShortened(room: Dp): Boolean = room < FULL_DATE_MIN
+
+/** Полоса клетчатки: заметная, но короче даты. Где тесно, уступает место она, а не «8/30» рядом с ней. */
+internal fun fiberBarWidth(room: Dp): Dp = if (dateShortened(room)) FIBER_BAR_TIGHT else FIBER_BAR_WIDTH
 
 /** Что крупно в шапке: число и подпись к нему. Других чисел калорий рядом нет. */
 data class Headline(val number: Int, val label: String, val over: Boolean)
@@ -513,6 +544,9 @@ private val MINI_BAR_HEIGHT = 4.dp
 
 /** Полоса клетчатки под датой: заметная, но короче строки даты. */
 private val FIBER_BAR_WIDTH = 72.dp
+
+/** Она же в панели планшета и в узком окне. */
+private val FIBER_BAR_TIGHT = 48.dp
 
 /** За сколько числа и полосы шапки перетекают к значениям другого дня. */
 private const val NUMBERS_MS = 260
