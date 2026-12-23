@@ -21,6 +21,8 @@ import platform.Foundation.NSNetService
 import platform.Foundation.NSNetServiceBrowser
 import platform.Foundation.NSNetServiceBrowserDelegateProtocol
 import platform.Foundation.NSNetServiceDelegateProtocol
+import platform.Foundation.NSNetServicesCollisionError
+import platform.Foundation.NSNetServicesErrorCode
 import platform.Foundation.NSRunLoop
 import platform.Foundation.NSRunLoopCommonModes
 import platform.darwin.NSObject
@@ -56,22 +58,31 @@ import kotlin.concurrent.Volatile
 class BonjourDiscovery : NearbyDiscovery {
 
     /** Держим ссылку: NSNetService живёт, только пока на него кто-то ссылается. */
+    @Volatile
     private var published: NSNetService? = null
 
-    /** Имя, под которым нас видят: занятое Bonjour меняет сам — на «Имя (2)». */
+    /** Имя, под которым нас видят: занятое другим телефоном — уже «Имя (2)». */
     @Volatile
     private var advertisedName: String? = null
 
     /** Причину, по которой нас не видно, иначе не узнать. Держим сами: на делегата NSNetService ссылается слабо. */
     private val publishing = object : NSObject(), NSNetServiceDelegateProtocol {
-        override fun netServiceDidPublish(sender: NSNetService) {
-            if (sender == published) advertisedName = sender.name
-        }
-
         override fun netService(sender: NSNetService, didNotPublish: Map<Any?, *>) {
-            Log.w(TAG, "объявление снято или не вышло: $didNotPublish")
+            if (sender != published) return
+            // Имя занято — Bonjour не переименовывает, а отказывает: без другого имени соседи нас не увидят.
+            val taken = (didNotPublish[NSNetServicesErrorCode] as? Number)?.toLong() == NSNetServicesCollisionError
+            if (taken && namesakes < NAMESAKES_MAX) {
+                namesakes++
+                publish("$ownName ($namesakes)", sender.port.toInt())
+            } else {
+                Log.w(TAG, "объявление снято или не вышло: $didNotPublish")
+            }
         }
     }
+
+    /** Как назвался человек; [namesakes] — который он по счёту с таким именем в сети. */
+    private var ownName = ""
+    private var namesakes = 1
 
     /** Делегат поиска — тоже свой: без ссылки сборщик мусора убрал бы его посреди поиска. */
     private var searching: NSNetServiceBrowserDelegateProtocol? = null
@@ -80,6 +91,12 @@ class BonjourDiscovery : NearbyDiscovery {
 
     override suspend fun advertise(name: String, port: Int) {
         stop()
+        ownName = name
+        namesakes = 1
+        publish(name, port)
+    }
+
+    private fun publish(name: String, port: Int) {
         advertisedName = name
         // Домен пустой — «по умолчанию», то есть local.
         val service = NSNetService(
@@ -202,6 +219,9 @@ class BonjourDiscovery : NearbyDiscovery {
         const val TAG = "BonjourDiscovery"
 
         const val WIFI_INTERFACE = "en0"
+
+        /** Десятый тёзка в одной сети — уже не тёзка, а поломка. */
+        const val NAMESAKES_MAX = 9
 
         /** Дольше ждать соседа незачем: он либо рядом, либо уже ушёл. */
         const val RESOLVE_TIMEOUT_SECONDS = 5.0
