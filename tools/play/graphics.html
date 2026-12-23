@@ -2,7 +2,7 @@
 <html lang="ru">
 <head>
 <meta charset="utf-8">
-<title>Графика Kcal AI</title>
+<title>Графика «Дорогого дневника»</title>
 <!--
   Иконка 512×512 (#icon) и баннер 1024×500 (#feature) для Google Play,
   иконка iPhone 1024×1024 (#ios).
@@ -11,7 +11,7 @@
   Перерисовать: python tools/play/render_graphics.py
 -->
 <style>
-@font-face { font-family: Manrope; src: url("../../core/ui/src/main/res/font/manrope.ttf"); font-weight: 200 800; }
+@font-face { font-family: Manrope; src: url("../../core/ui/src/commonMain/composeResources/font/manrope.ttf"); font-weight: 200 800; }
 html, body { margin: 0; overflow: hidden; background: #2C2618; }
 body { font-family: Manrope, sans-serif; }
 </style>
@@ -67,8 +67,8 @@ if (location.hash === '#ios') {
   root.innerHTML = `
     <div style="width:1024px;height:500px;position:relative;background:#2C2618">
       <svg width="460" height="460" viewBox="12 16 84 80" style="position:absolute;left:18px;top:20px"><use href="#mark" x="0" y="0" width="108" height="108"></use></svg>
-      <div style="position:absolute;left:470px;top:150px;color:#F4EFE4">
-        <div style="font-size:96px;font-weight:700;letter-spacing:-2px">Kcal AI</div>
+      <div style="position:absolute;left:470px;top:98px;color:#F4EFE4">
+        <div style="font-size:92px;font-weight:700;letter-spacing:-2px;line-height:1.05">Дорогой<br>дневник</div>
         <div style="font-size:40px;font-weight:500;margin-top:18px">«гречка 200» — и КБЖУ</div>
         <div style="font-size:40px;font-weight:500;color:#B5AB96">посчитано. Офлайн.</div>
       </div>

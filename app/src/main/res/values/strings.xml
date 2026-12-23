@@ -1,5 +1,5 @@
 <resources>
-    <string name="app_name">Kcal AI</string>
+    <string name="app_name">Дневник</string>
     <string name="widget_label">Дневник на сегодня</string>
     <string name="widget_description">Сколько осталось, привычная еда и вход в запись</string>
     <string name="widget_scan">Сканер</string>

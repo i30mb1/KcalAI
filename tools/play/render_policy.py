@@ -1,4 +1,4 @@
-"""Политика конфиденциальности Kcal AI — на сайт: docs/privacy-policy.md -> i30mb1.github.io/kcalai/policy/index.html.
+"""Политика конфиденциальности «Дорогого дневника» — на сайт: docs/privacy-policy.md -> i30mb1.github.io/kcalai/policy/index.html.
 
 Текст правится только в docs/privacy-policy.md; страница сайта собирается из него этим скриптом (заголовки, абзацы,
 списки, **жирный**, ссылки — больше в политике ничего нет). Сайт — соседний репозиторий i30mb1.github.io:
@@ -79,7 +79,7 @@ def main():
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Kcal AI · Политика конфиденциальности</title>
+<title>Дорогой дневник · Политика конфиденциальности</title>
 <style>{STYLE}</style>
 </head>
 <body>
