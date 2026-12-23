@@ -58,6 +58,19 @@ class FrameSharpnessTest {
         assertEquals(0.0, sharpness(IntArray(WIDTH * HEIGHT) { PAPER }))
     }
 
+    /**
+     * iPad при 2× растягивает кадр: соседние точки почти равны, и резкость резкой пачки падала с 470 до 42 —
+     * приближение не помогало прочитать таблицу, а отбрасывало все кадры. Мерить надо через точку.
+     */
+    @Test
+    fun `растянутый приближением кадр меряется в точках матрицы`() {
+        assertEquals(1, FrameSharpness.step(zoom = 1.0, native = 1.0))
+        assertEquals(2, FrameSharpness.step(zoom = 2.0, native = 1.0))
+        assertEquals(1, FrameSharpness.step(zoom = 2.0, native = 2.0), "до этого приближения точки настоящие")
+        assertEquals(3, FrameSharpness.step(zoom = 5.0, native = 2.0))
+        assertEquals(1, FrameSharpness.step(zoom = 1.0, native = 0.0), "порог неизвестен")
+    }
+
     @Test
     fun `кадр меньше сетки — ноль — не падение`() {
         assertEquals(0.0, FrameSharpness.of(IntArray(4), 2, 2))

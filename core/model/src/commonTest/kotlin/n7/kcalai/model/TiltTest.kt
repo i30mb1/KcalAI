@@ -103,5 +103,31 @@ class TiltTest {
 
         assertTrue(steps >= 5, "блик едет: $steps")
     }
-}
 
+    /**
+     * Датчик меряет в осях корпуса, а блик рисуется в осях экрана. Планшет лежит боком — без поправки
+     * блик ехал бы назад или поперёк наклона.
+     */
+    @Test
+    fun `наклон вправо по экрану — вправо и блик как бы ни повернули планшет`() {
+        // Одно и то же в осях экрана: планшет держат почти вертикально и наклоняют вправо.
+        fun tilted(turn: ScreenTurn, toDevice: (Float, Float) -> Pair<Float, Float>): Tilt {
+            val filter = TiltFilter()
+            var last = Tilt.FLAT
+            var t = 0L
+            while (t <= 1_200) {
+                val (x, y) = toDevice(if (t <= 1_000) 0f else 2.5f, 7f)
+                last = filter.onSample(x, y, t, turn)
+                t += 16
+            }
+            return last
+        }
+
+        val upright = tilted(ScreenTurn.UPRIGHT) { x, y -> x to y }
+
+        assertTrue(upright.x > 0.5f, "$upright")
+        assertEquals(upright, tilted(ScreenTurn.UPSIDE_DOWN) { x, y -> -x to -y })
+        assertEquals(upright, tilted(ScreenTurn.TOP_LEFT) { x, y -> y to -x })
+        assertEquals(upright, tilted(ScreenTurn.TOP_RIGHT) { x, y -> -y to x })
+    }
+}

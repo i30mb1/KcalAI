@@ -1,5 +1,10 @@
 package n7.kcalai.feature.scanner
 
+import platform.UIKit.UIInterfaceOrientationLandscapeLeft
+import platform.UIKit.UIInterfaceOrientationLandscapeRight
+import platform.UIKit.UIInterfaceOrientationPortrait
+import platform.UIKit.UIInterfaceOrientationPortraitUpsideDown
+import platform.UIKit.UIInterfaceOrientationUnknown
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
@@ -65,4 +70,22 @@ class LabelTextTest {
         width = 400,
         height = 1_000,
     )
+
+    /**
+     * Камера отдаёт кадр лёжа, как стоит матрица, а Vision думает, что он стоит ровно. Без поворота
+     * подпись и её число оказываются на разной высоте, и таблица не собирается.
+     */
+    @Test
+    fun `кадр поворачивается вслед за экраном`() {
+        assertEquals(FrameTurn(exif = 6u, swapped = true), frameTurn(UIInterfaceOrientationPortrait))
+        assertEquals(FrameTurn(exif = 8u, swapped = true), frameTurn(UIInterfaceOrientationPortraitUpsideDown))
+        assertEquals(FrameTurn(exif = 1u, swapped = false), frameTurn(UIInterfaceOrientationLandscapeRight))
+        assertEquals(FrameTurn(exif = 3u, swapped = false), frameTurn(UIInterfaceOrientationLandscapeLeft))
+    }
+
+    /** Окно ещё не на экране — как телефон в руке: стоя. */
+    @Test
+    fun `пока положение неизвестно кадр считается снятым стоя`() {
+        assertEquals(frameTurn(UIInterfaceOrientationPortrait), frameTurn(UIInterfaceOrientationUnknown))
+    }
 }

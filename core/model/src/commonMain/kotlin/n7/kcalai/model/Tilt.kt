@@ -13,6 +13,14 @@ data class Tilt(val x: Float, val y: Float) {
 }
 
 /**
+ * Как экран повёрнут относительно корпуса. Датчик меряет в осях корпуса, а блик рисуется в осях экрана:
+ * у телефона это одно и то же, планшет держат и лёжа.
+ *
+ * [TOP_LEFT] и [TOP_RIGHT] — верх корпуса смотрит влево или вправо.
+ */
+enum class ScreenTurn { UPRIGHT, UPSIDE_DOWN, TOP_LEFT, TOP_RIGHT }
+
+/**
  * Наклон из силы тяжести — общий для платформ: они дают только показания датчика (м/с², оси как на Android).
  *
  * Ноль — не «лежит ровно», а то, как телефон держат сейчас: держат его по-разному, и блик стоял бы
@@ -37,7 +45,13 @@ class TiltFilter(
     private var y = 0f
     private var lastMs: Long? = null
 
-    fun onSample(gx: Float, gy: Float, atMs: Long): Tilt {
+    fun onSample(deviceX: Float, deviceY: Float, atMs: Long, turn: ScreenTurn = ScreenTurn.UPRIGHT): Tilt {
+        val (gx, gy) = when (turn) {
+            ScreenTurn.UPRIGHT -> deviceX to deviceY
+            ScreenTurn.UPSIDE_DOWN -> -deviceX to -deviceY
+            ScreenTurn.TOP_LEFT -> -deviceY to deviceX
+            ScreenTurn.TOP_RIGHT -> deviceY to -deviceX
+        }
         val previous = lastMs
         lastMs = atMs
         if (previous == null) {

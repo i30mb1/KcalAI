@@ -30,6 +30,7 @@ class PageStateTest {
         val line = state.line()!!
         assertEquals(Mascot.EGG, line.mascot)
         assertTrue("4821" in line.text, line.text)
+        assertTrue("✓" in line.text, "в дневнике кнопка — галочка, слова «Пустить» на ней нет: ${line.text}")
     }
 
     /** Пока стучимся в телефон, страница не пустая: Яйцо говорит, что происходит. */
@@ -102,7 +103,7 @@ class PageStateTest {
         assertFalse(back.offline)
     }
 
-    /** Отпустил до дневника — пока ждали «Пустить»: та же реплика, а разбудили — снова стучимся. */
+    /** Отпустил до дневника — пока ждали ответа: та же реплика, а разбудили — снова стучимся. */
     @Test
     fun `отпущенная до дневника страница стучится заново когда разбудят`() {
         val asleep = PageState.Pairing("4821").after(ToPage.Asleep)

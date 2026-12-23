@@ -1,5 +1,7 @@
 package n7.kcalai.feature.diary
 
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
@@ -31,5 +33,23 @@ class KeyboardShownTest {
     @Test
     fun `после закрытия новая клавиатура меряется заново`() {
         assertEquals(listOf(true, false, true, true), steps(900, 0, 100, 300))
+    }
+
+    /** Сколько раз снят курсор, пока клавиатура приехала и уехала. */
+    private suspend fun cursorDrops(physical: Boolean): Int {
+        var drops = 0
+        watchKeyboard(flowOf(0, 400, 900, 300, 0), { physical }, onShown = {}, onDismissed = { drops++ })
+        return drops
+    }
+
+    @Test
+    fun `клавиатуру убрали — курсор уходит с ней`() = runTest {
+        assertEquals(1, cursorDrops(physical = false))
+    }
+
+    /** iPad прячет экранную клавиатуру с первой буквой на физической: курсор уходил, и слово обрывалось на середине. */
+    @Test
+    fun `экранная ушла а печатают на физической — курсор на месте`() = runTest {
+        assertEquals(0, cursorDrops(physical = true))
     }
 }

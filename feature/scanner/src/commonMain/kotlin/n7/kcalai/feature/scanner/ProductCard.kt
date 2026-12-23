@@ -70,6 +70,7 @@ import n7.kcalai.ui.MiniBar
 import n7.kcalai.ui.Unfold
 import n7.kcalai.ui.WideButton
 import n7.kcalai.ui.colors
+import n7.kcalai.ui.digitKeyboard
 import n7.kcalai.ui.filterInput
 import n7.kcalai.ui.rememberExternalTextField
 
@@ -93,6 +94,8 @@ internal fun ProductCard(
     /** Похожий из справочника взят — подтверждён, см. [ScanState.confirming]: он вместо нового продукта. */
     onPickMatch: (FoodCandidate) -> Unit,
     modifier: Modifier = Modifier,
+    /** Карточка сбоку от камеры, см. [cardBeside]. */
+    beside: Boolean = false,
 ) {
     val colors = KcalTheme.colors
     val check = state.check
@@ -107,7 +110,7 @@ internal fun ProductCard(
     val keyboardShown = WindowInsets.ime.getBottom(LocalDensity.current) > 0
     LaunchedEffect(state, keyboardShown) { state.onKeyboard(keyboardShown) }
 
-    ScanPanel(modifier) {
+    ScanPanel(modifier, beside) {
         // Содержимое сжимается и прокручивается, а кнопка стоит на месте:
         // она под пальцем, и уезжать из-под него ей нельзя.
         Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState())) {
@@ -198,6 +201,7 @@ private fun FieldInput(
             capitalization = capitalization,
             keyboardType = state.numberKind(field)?.keyboard ?: KeyboardType.Text,
             imeAction = imeAction,
+            platformImeOptions = digitKeyboard.takeIf { state.numberKind(field) != null },
         ),
         onKeyboardAction = { if (imeAction == ImeAction.Next) state.typeNext() else state.stopTyping() },
         modifier = modifier

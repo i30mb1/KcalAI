@@ -19,12 +19,20 @@ internal fun scanBottom(card: ScanState?, typingCode: Boolean, answered: Boolean
         else -> Bottom.Hint(searching)
     }
 
-/** Подсказка над кнопкой «кода нет». */
-internal fun scanHint(searching: Boolean, answered: Boolean): String = when {
+/**
+ * Подсказка над кнопкой «кода нет».
+ *
+ * @param paused камеру забрала система, см. [ScanCamera.paused]
+ */
+internal fun scanHint(searching: Boolean, answered: Boolean, paused: Boolean = false): String = when {
     searching -> "Ищу товар…"
+    paused -> PAUSED_HINT
     !answered -> "Жду доступа к камере…"
     else -> "Наведи на штрих-код"
 }
+
+/** iPad не даёт камеру, пока рядом открыто другое приложение: звать «наведи» на погасшую картинку — обман. */
+internal const val PAUSED_HINT = "Рядом с другим приложением камера не работает — открой меня на весь экран"
 
 /** Что стоит в верхней строке рядом с крестиком. */
 internal enum class TopAction { ZOOM, TYPE_CODE, ALLOW_CAMERA }

@@ -6,9 +6,12 @@ import kotlinx.cinterop.ExperimentalForeignApi
 import kotlinx.cinterop.UByteVar
 import kotlinx.cinterop.get
 import kotlinx.cinterop.reinterpret
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import n7.kcalai.model.Log
 import platform.CoreVideo.CVPixelBufferGetBaseAddress
 import platform.CoreVideo.CVPixelBufferGetBaseAddressOfPlane
@@ -27,6 +30,7 @@ import platform.CoreVideo.CVPixelBufferUnlockBaseAddress
 import platform.CoreVideo.kCVPixelBufferLock_ReadOnly
 import platform.Foundation.NSDate
 import platform.Foundation.timeIntervalSince1970
+import platform.UIKit.UIInterfaceOrientation
 
 /**
  * Кадр камеры -> разобранная таблица пищевой ценности.
@@ -48,17 +52,19 @@ internal class LabelAnalyzer(
      * сессии, а камера и анализ при этом не пересоздаются.
      */
     private val reading: () -> Boolean,
+    /** Как повёрнут экран: по нему кадр ставится ровно. Спрашивается на главном потоке. */
+    private val screen: () -> UIInterfaceOrientation,
     private val onFrame: (LabelFrame) -> Unit,
 ) {
     private val busy = atomic(false)
     private val pipeline = LabelPipeline()
 
-    fun analyze(frame: CVPixelBufferRef, width: Int, height: Int) {
+    fun analyze(frame: CVPixelBufferRef, width: Int, height: Int, step: Int) {
         if (!reading()) return
         if (!busy.compareAndSet(expect = false, update = true)) return
 
         // Резкость — здесь, на очереди камеры: буфер жив, пока не вернулся делегат.
-        val sharpness = sharpnessOf(frame)
+        val sharpness = sharpnessOf(frame, step)
 
         // Кадр живёт ровно до возврата делегата: дальше камера кладёт в тот же буфер
         // следующий. Распознавание идёт уже за пределами делегата, на своей корутине,
@@ -76,12 +82,16 @@ internal class LabelAnalyzer(
                     return@launch
                 }
 
-                val lines = recognizeLabel(frame, width, height)
+                // Распознавание — не на главном потоке: оно держит его весь кадр, и окно замирало.
+                val turn = frameTurn(screen())
+                val lines = withContext(Dispatchers.Default) { recognizeLabel(frame, width, height, turn) }
                 if (lines == null) {
                     pipeline.unavailable()?.let(onFrame)
                     return@launch
                 }
                 onFrame(pipeline.read(lines, elapsed(), "$width×$height").frame)
+            } catch (cancellation: CancellationException) {
+                throw cancellation
             } catch (error: Exception) {
                 // Один плохой кадр — не повод закрывать камеру: следующий придёт через тридцать миллисекунд.
                 Log.w(TAG, "кадр не разобран", error)
@@ -103,11 +113,11 @@ internal class LabelAnalyzer(
  *
  * Камера iOS отдаёт кадр в YUV: яркость — первая плоскость, и переводить
  * ничего не надо. Если кадр пришёл одной плоскостью BGRA, яркость считается
- * так же, как на Android. `null` — формат незнакомый: тогда кадр считается резким,
+ * так же, как на Android. Растянутый приближением кадр берётся через [step] точек. `null` — формат незнакомый: тогда кадр считается резким,
  * как было до проверки, и решает распознавание.
  */
 @OptIn(ExperimentalForeignApi::class)
-private fun sharpnessOf(frame: CVPixelBufferRef): Double? {
+private fun sharpnessOf(frame: CVPixelBufferRef, step: Int): Double? {
     CVPixelBufferLockBaseAddress(frame, kCVPixelBufferLock_ReadOnly)
     try {
         return if (CVPixelBufferGetPlaneCount(frame) > 0u) {
@@ -118,6 +128,7 @@ private fun sharpnessOf(frame: CVPixelBufferRef): Double? {
                 height = CVPixelBufferGetHeightOfPlane(frame, 0u).toInt(),
                 stride = CVPixelBufferGetBytesPerRowOfPlane(frame, 0u).toInt(),
                 bytesPerPixel = 1,
+                step = step,
             )
         } else {
             val base = CVPixelBufferGetBaseAddress(frame)?.reinterpret<UByteVar>() ?: return null
@@ -127,6 +138,7 @@ private fun sharpnessOf(frame: CVPixelBufferRef): Double? {
                 height = CVPixelBufferGetHeight(frame).toInt(),
                 stride = CVPixelBufferGetBytesPerRow(frame).toInt(),
                 bytesPerPixel = BGRA_BYTES,
+                step = step,
             )
         }
     } finally {
@@ -135,13 +147,22 @@ private fun sharpnessOf(frame: CVPixelBufferRef): Double? {
 }
 
 @OptIn(ExperimentalForeignApi::class)
-private fun lumaSharpness(base: CPointer<UByteVar>, width: Int, height: Int, stride: Int, bytesPerPixel: Int): Double {
-    val luma = IntArray(width * height)
-    for (y in 0 until height) {
-        val row = y * stride
-        for (x in 0 until width) {
-            val at = row + x * bytesPerPixel
-            luma[y * width + x] = if (bytesPerPixel == 1) {
+private fun lumaSharpness(
+    base: CPointer<UByteVar>,
+    width: Int,
+    height: Int,
+    stride: Int,
+    bytesPerPixel: Int,
+    step: Int,
+): Double {
+    val across = width / step
+    val down = height / step
+    val luma = IntArray(across * down)
+    for (y in 0 until down) {
+        val row = y * step * stride
+        for (x in 0 until across) {
+            val at = row + x * step * bytesPerPixel
+            luma[y * across + x] = if (bytesPerPixel == 1) {
                 base[at].toInt()
             } else {
                 // BGRA: те же веса, что у Android.
@@ -149,7 +170,7 @@ private fun lumaSharpness(base: CPointer<UByteVar>, width: Int, height: Int, str
             }
         }
     }
-    return FrameSharpness.of(luma, width, height)
+    return FrameSharpness.of(luma, across, down)
 }
 
 private const val BGRA_BYTES = 4

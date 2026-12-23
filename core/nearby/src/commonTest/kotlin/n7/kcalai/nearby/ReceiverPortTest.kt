@@ -50,6 +50,22 @@ class ReceiverPortTest {
         assertEquals(404, answer, "второй приёмник обязан отвечать на своём порту")
     }
 
+    /**
+     * Порт прошлого сервера освобождается не сразу, и новый вставал на него слишком рано: ktor ронял на этом всё
+     * приложение. Перезапуск подряд обязан пережить это и остаться на своём порту — он в закладке браузера.
+     */
+    @Test
+    fun `перезапуск подряд не роняет приёмник и не меняет порт`() = runTest {
+        val free = freePort()
+        val receiver = OfferReceiver(EmptyInbox, port = free)
+
+        repeat(20) { attempt ->
+            assertEquals(free, receiver.start(), "перезапуск $attempt")
+            assertTrue(receiver.answers(), "перезапуск $attempt")
+        }
+        receiver.stop()
+    }
+
     @Test
     fun `на том же порту отвечает и страница`() = runTest {
         val receiver = OfferReceiver(

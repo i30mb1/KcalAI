@@ -17,7 +17,7 @@ sealed interface PageState {
     /** Стучимся в телефон. */
     data object Connecting : PageState
 
-    /** Ждём, пока на телефоне разрешат. */
+    /** Ждём, пока на телефоне нажмут ✓. */
     data class Pairing(val code: String) : PageState
 
     data object Denied : PageState
@@ -104,7 +104,7 @@ private val ASLEEP_LINE = MascotLine(Mascot.BUTTER, "Тебя давно не б
  */
 fun PageState.line(): MascotLine? = when (this) {
     PageState.Connecting -> MascotLine(Mascot.EGG, "Стучусь в телефон… Дневник на нём должен быть открыт.")
-    is PageState.Pairing -> MascotLine(Mascot.EGG, "Код $code — такой же сейчас на телефоне. Нажми там галочку.")
+    is PageState.Pairing -> MascotLine(Mascot.EGG, "Код $code — такой же сейчас в дневнике. Нажми там ✓.")
     PageState.Denied -> MascotLine(Mascot.EGG, "На телефоне сказали «нет». Попросить ещё раз?")
     PageState.Busy -> MascotLine(Mascot.EGG, "В дневник просятся слишком многие. Ответь им на телефоне — и попробуем снова.")
     PageState.Lost -> LOST_LINE

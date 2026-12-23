@@ -13,6 +13,7 @@ import platform.AVFoundation.AVCaptureMetadataOutputObjectsDelegateProtocol
 import platform.AVFoundation.AVCaptureOutput
 import platform.AVFoundation.AVCaptureSession
 import platform.AVFoundation.AVCaptureSessionPresetHigh
+import platform.AVFoundation.AVCaptureSessionPresetPhoto
 import platform.AVFoundation.AVCaptureVideoDataOutput
 import platform.AVFoundation.AVCaptureVideoDataOutputSampleBufferDelegateProtocol
 import platform.AVFoundation.AVMediaTypeVideo
@@ -26,6 +27,8 @@ import platform.CoreMedia.CMSampleBufferGetImageBuffer
 import platform.CoreMedia.CMSampleBufferRef
 import platform.CoreVideo.CVPixelBufferGetHeight
 import platform.CoreVideo.CVPixelBufferGetWidth
+import platform.UIKit.UIDevice
+import platform.UIKit.UIUserInterfaceIdiomPad
 import platform.darwin.NSObject
 import platform.darwin.dispatch_queue_create
 
@@ -41,7 +44,8 @@ import platform.darwin.dispatch_queue_create
 @OptIn(ExperimentalForeignApi::class)
 internal class CameraSession(
     private val onBarcode: (String) -> Unit,
-    private val onFrame: (frame: platform.CoreVideo.CVPixelBufferRef, width: Int, height: Int) -> Unit,
+    /** `step` — через сколько точек мерить резкость, см. [FrameSharpness.step]. */
+    private val onFrame: (frame: platform.CoreVideo.CVPixelBufferRef, width: Int, height: Int, step: Int) -> Unit,
 ) {
     val session = AVCaptureSession()
 
@@ -73,7 +77,10 @@ internal class CameraSession(
             fromConnection: AVCaptureConnection,
         ) {
             val pixels = didOutputSampleBuffer?.let(::CMSampleBufferGetImageBuffer) ?: return
-            onFrame(pixels, CVPixelBufferGetWidth(pixels).toInt(), CVPixelBufferGetHeight(pixels).toInt())
+            val step = device?.let {
+                FrameSharpness.step(it.videoZoomFactor, it.activeFormat.videoZoomFactorUpscaleThreshold)
+            } ?: 1
+            onFrame(pixels, CVPixelBufferGetWidth(pixels).toInt(), CVPixelBufferGetHeight(pixels).toInt(), step)
         }
     }
 
@@ -91,7 +98,9 @@ internal class CameraSession(
 
         val input = AVCaptureDeviceInput.deviceInputWithDevice(camera, null) ?: return false
         session.beginConfiguration()
-        session.sessionPreset = AVCaptureSessionPresetHigh
+        // На планшете этикетку читают без приближения, и мелкой строке нужен весь кадр матрицы, а не 1080p.
+        val whole = UIDevice.currentDevice.userInterfaceIdiom == UIUserInterfaceIdiomPad
+        session.sessionPreset = if (whole) AVCaptureSessionPresetPhoto else AVCaptureSessionPresetHigh
         if (!session.canAddInput(input)) {
             session.commitConfiguration()
             return false
@@ -118,6 +127,11 @@ internal class CameraSession(
             video.alwaysDiscardsLateVideoFrames = true
             video.setSampleBufferDelegate(frames, queue)
             session.addOutput(video)
+            if (whole) {
+                // Иначе система ужимает кадр до размера экрана. Сначала снять автоматику: без этого — исключение.
+                video.automaticallyConfiguresOutputBufferDimensions = false
+                video.deliversPreviewSizedOutputBuffers = false
+            }
         }
         session.commitConfiguration()
 

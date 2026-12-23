@@ -193,7 +193,6 @@ fun Composer(
             .meshGlass(flipped = true)
             .imePadding()
             .navigationBarsPadding()
-            .padding(end = endInset)
     ) {
         HorizontalDivider(color = colors.line)
         Spacer(Modifier.height(10.dp))
@@ -203,7 +202,7 @@ fun Composer(
             // Пример встаёт в строку, как набранный: дальше его разбирает поиск, а человек видит, что получилось.
             onExample = onInputChange,
             canShare = canShare, share = share, onShare = onShare, onCancelShare = onCancelShare, onShareTo = onShareTo,
-            onShareByLink = onShareByLink,
+            onShareByLink = onShareByLink, endInset = endInset,
         )
 
         if (pastMeal != null) {
@@ -212,7 +211,7 @@ fun Composer(
 
         Row(
             modifier = Modifier
-                .padding(horizontal = 16.dp)
+                .padding(start = 16.dp, end = 16.dp + endInset)
                 .fillMaxWidth()
                 .clip(RoundedCornerShape(KcalShapes.input))
                 .background(colors.surface)
@@ -316,6 +315,8 @@ internal fun HintRow(
     onCancelShare: () -> Unit,
     onShareTo: (String) -> Unit,
     onShareByLink: () -> Unit,
+    /** Поле справа в широком окне: чипсы уезжают за край окна, а не обрываются на пустом месте. */
+    endInset: Dp = 0.dp,
 ) {
     // Ряд разворачивается и сворачивается, а не выскакивает: иначе композер
     // меняет высоту скачком, и лента над ним дёргается на каждую подсказку.
@@ -338,13 +339,13 @@ internal fun HintRow(
                 exit = SwapOut,
                 modifier = Modifier.matchParentSize(),
             ) {
-                HintChips(row, input, onPick, onPickScanned, onPickCandidate, onLogWeight, onCommand, onExample, shareRoom = button)
+                HintChips(row, input, onPick, onPickScanned, onPickCandidate, onLogWeight, onCommand, onExample, shareRoom = button, endInset = endInset)
             }
             CapturedAnimatedVisibility(visible = share != null, enter = SwapIn, exit = SwapOut, modifier = Modifier.matchParentSize()) {
                 // Уходящий ряд показан последним кадром: в состоянии его уже нет.
                 var shown by remember { mutableStateOf(share) }
                 if (share != null) shown = share
-                shown?.let { ShareChips(it, withMascot = chipOwner(row) != null, onShareTo, onShareByLink) }
+                shown?.let { ShareChips(it, withMascot = chipOwner(row) != null, onShareTo, onShareByLink, endInset) }
             }
             CapturedAnimatedVisibility(
                 visible = button,
@@ -355,7 +356,7 @@ internal fun HintRow(
                 // По центру чипса: под той же подписью и с тем же отступом снизу.
                 Column {
                     CapsLabel(" ", Modifier.padding(bottom = CAPTION_GAP).clearAndSetSemantics {})
-                    Box(Modifier.weight(1f).fillMaxWidth().padding(end = ROW_PADDING, bottom = ROW_BOTTOM), contentAlignment = Alignment.CenterEnd) {
+                    Box(Modifier.weight(1f).fillMaxWidth().padding(end = ROW_PADDING + endInset, bottom = ROW_BOTTOM), contentAlignment = Alignment.CenterEnd) {
                         ShareButton(open = share != null, onClick = if (share != null) onCancelShare else onShare)
                     }
                 }
@@ -522,6 +523,7 @@ private fun HintChips(
     onCommand: (ComposerRow) -> Unit,
     onExample: (String) -> Unit,
     shareRoom: Boolean = false,
+    endInset: Dp = 0.dp,
 ) {
     val caption = when (row) {
         is ComposerRow.Weight -> "похоже на вес"
@@ -553,9 +555,11 @@ private fun HintChips(
         // ключ без позиции падал бы на дубликате.
         LazyRow(
             // Под кружком «поделиться» — место: последний чипс докручивается из-под него целиком.
-            contentPadding = PaddingValues(start = ROW_PADDING, end = if (shareRoom) ROW_PADDING + SHARE_ROOM else ROW_PADDING),
+            contentPadding = PaddingValues(start = ROW_PADDING, end = if (shareRoom) ROW_PADDING + SHARE_ROOM else ROW_PADDING + endInset),
             horizontalArrangement = Arrangement.spacedBy(7.dp),
-            modifier = Modifier.fillMaxWidth().padding(bottom = ROW_BOTTOM).then(if (shareRoom) Modifier.fadeUnderShare() else Modifier),
+            // Кружок стоит у края строки ввода — с ним ряд там и гаснет, а без него идёт до края окна.
+            modifier = Modifier.fillMaxWidth().padding(end = if (shareRoom) endInset else 0.dp, bottom = ROW_BOTTOM)
+                .then(if (shareRoom) Modifier.fadeUnderShare() else Modifier),
         ) {
             when (row) {
                 is ComposerRow.Weight -> item(key = "weight") {
@@ -847,7 +851,7 @@ private fun ShareButton(open: Boolean, onClick: () -> Unit) {
  * уже при открытом ряде и встают за ней, а не сдвигают её из-под пальца.
  */
 @Composable
-private fun ShareChips(share: ShareRow, withMascot: Boolean, onShareTo: (String) -> Unit, onShareByLink: () -> Unit) {
+private fun ShareChips(share: ShareRow, withMascot: Boolean, onShareTo: (String) -> Unit, onShareByLink: () -> Unit, endInset: Dp) {
     val colors = KcalTheme.colors
     Column {
         CapsLabel(
@@ -857,7 +861,7 @@ private fun ShareChips(share: ShareRow, withMascot: Boolean, onShareTo: (String)
         LazyRow(
             contentPadding = PaddingValues(start = ROW_PADDING, end = ROW_PADDING + SHARE_ROOM),
             horizontalArrangement = Arrangement.spacedBy(7.dp),
-            modifier = Modifier.padding(bottom = ROW_BOTTOM),
+            modifier = Modifier.padding(end = endInset, bottom = ROW_BOTTOM),
         ) {
             // Ссылкой — всегда: тем, кто не рядом, и когда рядом никого не нашлось.
             item(key = "link") {

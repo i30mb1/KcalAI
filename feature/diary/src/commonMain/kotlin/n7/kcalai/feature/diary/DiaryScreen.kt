@@ -1,6 +1,5 @@
 package n7.kcalai.feature.diary
 
-import kotlinx.coroutines.flow.distinctUntilChanged
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.foundation.gestures.animateScrollBy
@@ -57,8 +56,6 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.filter
-import kotlinx.coroutines.flow.onEach
-import kotlinx.coroutines.flow.map
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import n7.kcalai.database.DiaryEntryEntity
@@ -73,6 +70,7 @@ import n7.kcalai.personal.PlanOption
 import n7.kcalai.resolver.ResolvedItem
 import n7.kcalai.ui.Crumbling
 import n7.kcalai.ui.KcalTheme
+import n7.kcalai.ui.physicalKeyboardConnected
 import n7.kcalai.ui.popIn
 
 /**
@@ -453,7 +451,7 @@ fun DiaryScreen(
                 } else if (fold.collapsed) {
                     // Кадр, чтобы лента приняла высоту без клавиатуры.
                     withFrameNanos { }
-                    val growth = (openHeight - closedHeight).coerceAtLeast(0)
+                    val growth = headerGrowth(openHeight, closedHeight)
                     fold.keyboard(shown = false, fits = headerFits(listState.spareHeight(), growth))
                 }
             }
@@ -502,19 +500,18 @@ fun DiaryScreen(
     // Курсор снимается, пока клавиатура ещё уезжает, и ряд подсказок складывается вместе с ней — одним движением.
     var keyboardShown by remember { mutableStateOf(false) }
     LaunchedEffect(focus, imeInsets, screenDensity) {
-        val keyboard = KeyboardShown()
-        snapshotFlow { imeInsets.getBottom(screenDensity) }
-            .map(keyboard::step)
-            .distinctUntilChanged()
-            .onEach { keyboardShown = it }
-            .drop(1)
-            .collect { shown -> if (!shown && composerFocused) focus.clearFocus() }
+        watchKeyboard(
+            heights = snapshotFlow { imeInsets.getBottom(screenDensity) },
+            physical = ::physicalKeyboardConnected,
+            onShown = { keyboardShown = it },
+            onDismissed = { if (composerFocused) focus.clearFocus() },
+        )
     }
     val row = visibleRow(state.composer, composerFocused, state.input.isBlank())
     val owner by rememberUpdatedState(chipOwner(row))
     // Шиты со своими персонажами: на главном экране их на это время нет.
     val offstage by rememberUpdatedState(state.overlay is Overlay.Goal || state.overlay is Overlay.AddProduct || state.overlay is Overlay.Steps ||
-        state.overlay is Overlay.NameDish)
+        state.overlay is Overlay.NameDish || state.overlay is Overlay.EditEntry)
     val places by remember(anchors) {
         derivedStateOf {
             mascotPlaces(feed, shownAnchors(anchors.rects, anchors.coverBottom, anchors.floorTop), owner, offstage)
@@ -604,6 +601,9 @@ fun DiaryScreen(
             modifier = Modifier
                 .then(if (layout.wide) Modifier.width(feedStart).fillMaxHeight() else Modifier)
                 .onSizeChanged { size ->
+                    // Панель во всё окно — не высота шапки: окно сузили, и шапка с такой «высотой»
+                    // считала, что раскрыться ей негде, и оставалась свёрнутой.
+                    if (layout.wide) return@onSizeChanged
                     headerHeight = size.height
                     if (collapsed) {
                         closedHeight = if (closedHeight == 0) size.height else minOf(closedHeight, size.height)
@@ -622,7 +622,8 @@ fun DiaryScreen(
             row = row,
             action = state.action,
             pastMeal = state.pastMeal,
-            typing = keyboardShown,
+            // С внешней клавиатурой экранной нет, а подсказки всё равно сменяются: место под них держит курсор.
+            typing = keyboardShown || composerFocused,
             canShare = state.canShare,
             share = state.share,
             onShare = onShare,
@@ -668,9 +669,12 @@ fun DiaryScreen(
  *
  * @param spare свободное место под последней репликой, когда лента вся
  *        на экране; `null` — лента не помещается и со свёрнутой шапкой
- * @param growth на сколько шапка вырастет, раскрывшись
+ * @param growth на сколько шапка вырастет, раскрывшись; `null` — неизвестно, см. [headerGrowth]
  */
-internal fun headerFits(spare: Int?, growth: Int): Boolean = spare != null && spare >= growth
+internal fun headerFits(spare: Int?, growth: Int?): Boolean = spare != null && growth != null && spare >= growth
+
+/** Прирост шапки. Раскрытой её ещё не видели — окно открыли широким и сузили — обещать, что поместится, нельзя. */
+internal fun headerGrowth(open: Int, closed: Int): Int? = if (open == 0) null else (open - closed).coerceAtLeast(0)
 
 /** Свободное место под последней репликой, если лента вся на экране; иначе `null`. */
 private fun LazyListState.spareHeight(): Int? {
@@ -807,11 +811,15 @@ private fun Feed(
         val older = recorded && feed.drop(newest.index + 1).any { it is FeedItem.Meal }
         when {
             older -> {
+                // Раньше прокрутки, а не после: строка подсказок в это время складывается и звала бы ленту вниз.
+                stick = false
                 listState.animateScrollToItem(newest.index)
                 stick = false
             }
             recorded || stick -> {
                 listState.glideToEnd()
+                // Пока ехала, строка ввода могла подрасти.
+                if (listState.canScrollForward) listState.scrollToItem(feed.lastIndex)
                 stick = true
             }
         }
@@ -831,14 +839,19 @@ private fun Feed(
      * в начале не хватило бы — лента снова отстала бы к концу выезда. Прокрутка
      * здесь мгновенная: анимировать поверх анимации клавиатуры значит получить
      * две, живущие каждая своей жизнью.
+     *
+     * Так же ленту укорачивают поворот планшета и окно, которое тянут за угол, — смотрим на её
+     * размер и нижний отступ, а не только на клавиатуру.
      */
     val ime = WindowInsets.ime
     val density = LocalDensity.current
     val items by rememberUpdatedState(feed)
     LaunchedEffect(listState, ime, density) {
-        snapshotFlow { ime.getBottom(density) }
+        snapshotFlow { Triple(ime.getBottom(density), listState.layoutInfo.viewportSize, listState.layoutInfo.afterContentPadding) }
             .collect {
-                if (stick && items.isNotEmpty()) listState.scrollToItem(items.lastIndex)
+                // Ленту уже везут — палец или подъезд к записи: перебить их нельзя, а палец сам бы оборвал
+                // и нас, причём навсегда. Где лента остановится, решат они.
+                if (stick && !listState.isScrollInProgress && items.isNotEmpty()) listState.scrollToItem(items.lastIndex)
             }
     }
 

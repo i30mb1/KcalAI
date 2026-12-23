@@ -19,6 +19,7 @@ import androidx.compose.ui.unit.dp
 import n7.kcalai.repositories.BarcodeValidator
 import n7.kcalai.ui.KcalTheme
 import n7.kcalai.ui.WideButton
+import n7.kcalai.ui.digitKeyboard
 import n7.kcalai.ui.filterInput
 
 /**
@@ -64,6 +65,7 @@ internal fun CodeEntry(
             keyboardOptions = KeyboardOptions(
                 keyboardType = NumberKind.CODE.keyboard,
                 imeAction = ImeAction.Done,
+                platformImeOptions = digitKeyboard,
             ),
             onKeyboardAction = { if (!searching) normalized?.let(onSubmit) },
             modifier = Modifier.fillMaxWidth().padding(top = 10.dp).focusRequester(requester),
