@@ -27,6 +27,7 @@ import n7.kcalai.repositories.RemoteProduct
 import n7.kcalai.repositories.RemoteProductSource
 import n7.kcalai.model.EntrySource
 import n7.kcalai.model.MealType
+import n7.kcalai.mascot.voice.Topic
 import n7.kcalai.model.Mascot
 import n7.kcalai.database.WriteConsent
 import n7.kcalai.database.MascotProfileEntity
@@ -180,7 +181,7 @@ class DiaryViewModelTest {
         vm.onSubmit()
         advanceUntilIdle()
 
-        assertEquals("Отправлять нечего — всё уже на сервере", vm.state.value.feed.filterIsInstance<FeedItem.Reply>().single().text)
+        assertEquals("Пока отправлять нечего. Заведёшь продукт со штрих-кодом — предложу.", vm.state.value.feed.filterIsInstance<FeedItem.Reply>().single().text)
     }
 
     @Test
@@ -390,7 +391,7 @@ class DiaryViewModelTest {
         advanceUntilIdle()
 
         val reply = vm.state.value.feed.filterIsInstance<FeedItem.Reply>().single()
-        assertEquals("Сервер не ответил — спрошу ещё раз позже", reply.text)
+        assertEquals("Не дозвонился до общей базы. Спрошу ещё раз позже.", reply.text)
     }
 
     // --- «Обед был?» ----------------------------------------------------------------------
@@ -413,6 +414,22 @@ class DiaryViewModelTest {
         val answered = vm.state.value.feed.filterIsInstance<FeedItem.Gap>().single()
         assertEquals(candidate, answered.picked)
         assertEquals(listOf(MealType.LUNCH), afternoon.diaryDao.day(afternoon.today).map { it.meal })
+    }
+
+    /** Об обеде уже написали в шторку: то же сообщение лежит в ленте, и второго «Обед был?» под ним не нужно. */
+    @Test
+    fun `об обеде уже писали — вместо второго вопроса варианты под тем сообщением`() = runTest(dispatcher) {
+        val afternoon = DiaryHarness(now = "2026-10-31T16:00:00Z")
+        repeat(6) { day -> afternoon.addEntry("Гречка", 200, MealType.LUNCH, minutesAgo = 180, daysAgo = day + 1) }
+        afternoon.mascotDao.upsertProfile(MascotProfileEntity(name = "Женя", nameAsked = true, consent = WriteConsent.ALLOWED))
+        afternoon.mascotDao.insert(afternoon.message(Mascot.EGG, "Где обед?").copy(topic = Topic.MISSED_MEAL.name))
+        val vm = afternoon.viewModel(dispatcher).also { backgroundScope.launch { it.state.collect {} } }
+        advanceUntilIdle()
+
+        val feed = vm.state.value.feed
+        val gap = feed.filterIsInstance<FeedItem.Gap>().single()
+        assertEquals(Mascot.EGG, gap.told, "спросило Яйцо — варианты тоже его")
+        assertEquals(feed.indexOfFirst { it is FeedItem.Said } + 1, feed.indexOf(gap))
     }
 
     // --- Холодный старт ------------------------------------------------------------------

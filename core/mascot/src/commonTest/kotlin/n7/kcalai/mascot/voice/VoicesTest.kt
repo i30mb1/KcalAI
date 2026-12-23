@@ -70,6 +70,11 @@ class VoicesTest {
         put(Topic.WEB_LATER, setOf(GRAIN))
         put(Topic.DISH_HOW, setOf(EGG))
         put(Topic.DISH_SAVED, setOf(EGG))
+        put(Topic.NEARBY_DENIED, setOf(GRAIN))
+        put(Topic.SHARE_HOW, setOf(GRAIN))
+        put(Topic.ASK_DIARY, setOf(GRAIN))
+        put(Topic.WEIGHT_HOW, setOf(EGG))
+        put(Topic.TDEE_READY, setOf(EGG))
     }
 
     /** Факты, при которых у каждой темы есть о чём сказать. */
@@ -103,6 +108,7 @@ class VoicesTest {
         foodDaysInRow = 3,
         address = "http://192.168.100.200:47800/",
         treadmill = "Umay-TM-F2AF",
+        tdee = 2_350,
         walk = WalkFacts(steps = 13_480, distanceM = 10_350, elapsedS = 7_100, daySteps = 21_480, stepsLeft = 7_480),
         week = WeekFacts(days = 5, goalDays = 3, food = food, steps = 48_300, stepGoalDays = 3),
     )
@@ -278,6 +284,84 @@ class VoicesTest {
                 said.text
             }
             assertEquals(6, texts.toSet().size, "$mascot, $topic: $texts")
+        }
+    }
+
+    private fun lines(mascot: Mascot, topic: Topic): List<String> =
+        Voices.of(mascot).topics[topic].orEmpty().flatMap { it.slots }.flatMap { it.lines }.map { it.text }
+
+    /** В цель — это плюс-минус десятая часть: при цели две тысячи и 2190 в цель, а «ровно» было бы неправдой. */
+    @Test
+    fun `о цели говорят без «ровно»`() {
+        (lines(BUTTER, Topic.YESTERDAY_WIN) + lines(BUTTER, Topic.WEEK_SUMMARY)).forEach { line ->
+            listOf("ровно", "точно", "идеально", "прямо в цель").forEach { assertFalse(it in line.lowercase(), "«$line»") }
+        }
+    }
+
+    /** Самую длинную серию никто не считает: на третий день новой «рекорд» — неправда. */
+    @Test
+    fun `серию не зовут рекордом`() {
+        (lines(EGG, Topic.STREAK_DAY) + lines(EGG, Topic.STREAK_KEEP)).forEach { assertFalse("рекорд" in it.lowercase(), "«$it»") }
+    }
+
+    /** Сами персонажи к человеку не вернутся: слово, по которому разговор продолжится, — в каждом варианте. */
+    @Test
+    fun `как вернуться к разговору сказано в каждом варианте`() {
+        lines(GRAIN, Topic.WEB_NO_WIFI).forEach { assertTrue("«компьютер»" in it, "«$it»") }
+        lines(GRAIN, Topic.TREADMILL_FORGOT).forEach { assertTrue("«дорожка»" in it, "«$it»") }
+    }
+
+    /** На калориях одного кофе нажатие ничего не делает: сказать, где нажимать, — в каждом варианте и без слов разработчика. */
+    @Test
+    fun `как завести блюдо — понятно с любого варианта`() {
+        lines(EGG, Topic.DISH_HOW).forEach { line ->
+            assertTrue("несколько продуктов" in line, "«$line»")
+            listOf("пузыр", "тап").forEach { assertFalse(it in line.lowercase(), "«$line»") }
+        }
+    }
+
+    /** То же сообщение лежит и в ленте, а кнопка — только в шторке. */
+    @Test
+    fun `о пропущенном приёме — без кнопки которой в ленте нет`() {
+        Mascot.entries.flatMap { lines(it, Topic.MISSED_MEAL) }.forEach { line ->
+            listOf("кнопк", "нажати", "касани", "жми").forEach { assertFalse(it in line.lowercase(), "«$line»") }
+        }
+    }
+
+    /** Приветствие, суть и прощание складываются случайно — любимое слово не звучит дважды подряд. */
+    @Test
+    fun `в одном сообщении любимое слово — один раз`() {
+        forEverySaying(rich()) { topic, mascot, text ->
+            listOf("хохол", "докладыва", "тихонько", "солнце", "яйцо").forEach { word ->
+                assertTrue(text.lowercase().split(word).size <= 2, "$mascot, $topic: $text")
+            }
+        }
+    }
+
+    @Test
+    fun `цель шагов берут разы а не дни`() {
+        val said = Line("до цели дошли {weekWalked}").render(rich())
+        assertEquals("До цели дошли три раза", said)
+    }
+
+    /** Отказали в поиске тех, кто рядом, — ссылка-то работает, и сказать об этом нужно. */
+    @Test
+    fun `без поиска рядом зовут отправить ссылкой`() {
+        lines(GRAIN, Topic.NEARBY_DENIED).forEach { line ->
+            assertTrue("ссылк" in line && "«Устройства поблизости»" in line, "«$line»")
+            listOf("страниц", "компьютер", "сосед").forEach { assertFalse(it in line, "«$line» — просили поделиться") }
+        }
+        lines(GRAIN, Topic.LOCAL_NETWORK_DENIED).forEach { line ->
+            assertTrue("компьютер" in line.lowercase() && "«Устройства поблизости»" in line, "«$line»")
+            assertFalse("сосед" in line, "«$line» — просили компьютер")
+        }
+    }
+
+    /** «Рассказать, как?» — «Расскажи»: где кружок, кому можно и что себе еда не запишется. */
+    @Test
+    fun `как поделиться сказано целиком`() {
+        lines(GRAIN, Topic.SHARE_HOW).forEach { line ->
+            assertTrue("справа над строкой" in line && "ссылкой" in line && "ебе" in line, "«$line»")
         }
     }
 

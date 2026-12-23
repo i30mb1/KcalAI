@@ -59,6 +59,9 @@ fun countPhrase(n: Int, one: String, few: String, many: String, feminine: Boolea
     return "$number ${plural(n, one, few, many)}"
 }
 
+/** «одно блюдо», «два блюда», «пять блюд». */
+fun dishesPhrase(n: Int): String = if (n == 1) "одно блюдо" else countPhrase(n, "блюдо", "блюда", "блюд")
+
 /** «3 242 шага» — с разрядами, как на экране дорожки: шаги считают до единицы, словами их не пишут. */
 fun stepsPhrase(n: Int): String = "${grouped(n)} ${plural(n, "шаг", "шага", "шагов")}"
 

@@ -1295,7 +1295,7 @@ private fun ShortNameField(value: String, onValueChange: (String) -> Unit, grams
 /** Реплика Яйца в правке продукта: куда уйдут поправленные цифры. */
 internal fun productSpeech(hasBarcode: Boolean): MascotLine = MascotLine(
     Mascot.EGG,
-    if (hasBarcode) "Сверь с упаковкой и поправь. Сохраню и отправлю в общую базу."
+    if (hasBarcode) "Сверь с упаковкой и поправь. Сохраню у себя, а в общую базу — только если разрешишь."
     else "Сверь с упаковкой и поправь. Пересчитаю запись в дневнике.",
 )
 

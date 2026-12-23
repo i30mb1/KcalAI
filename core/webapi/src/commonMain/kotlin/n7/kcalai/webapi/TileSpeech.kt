@@ -49,8 +49,8 @@ fun tileSpeech(tile: WebTile, eatenCg: Int, goalGrams: Int?, fiber: FiberTotal, 
         )
         WebTile.FIBER -> listOf(
             fiberSpeech(fiber, goalGrams ?: 0, past),
-            "Я клетчатка — росток Зёрнышка. Держу сытость и кормлю полезные бактерии.",
-            "Овощи, ягоды, цельные крупы — и я расту!",
+            "Клетчатка — это мой росток! С ней дольше сыто.",
+            "Овощи, ягоды, цельные крупы — и росток растёт!",
         )
     }
     return MascotLine(tile.mascot, lines[tap.mod(TILE_LINES)])

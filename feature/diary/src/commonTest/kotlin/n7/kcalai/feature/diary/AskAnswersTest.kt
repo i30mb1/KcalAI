@@ -15,12 +15,13 @@ class AskAnswersTest {
 
     @Test
     fun `на «включить» про соседей отвечают «включай»`() {
-        assertEquals("Включай" to "Не сейчас", askAnswers(MascotQuestion.NEIGHBORS))
+        assertEquals("Расскажи" to "Не сейчас", askAnswers(MascotQuestion.SHARE))
     }
 
     @Test
     fun `на «пустишь» про рабочий стол отвечают «заходи»`() {
         assertEquals("Заходи" to "Не надо", askAnswers(MascotQuestion.WIDGET))
+        assertEquals("Заходите" to "Не надо", askAnswers(MascotQuestion.WIDGET_TRIO), "просятся втроём")
     }
 
     /** «Записать?» — «Запиши»; про браузер — «Пусти»: после ответа слово остаётся в переписке репликой человека. */

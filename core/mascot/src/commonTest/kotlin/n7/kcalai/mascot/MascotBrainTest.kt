@@ -407,7 +407,12 @@ class MascotBrainTest {
         assertNotNull(second?.speech, "вопрос уже задан — на запись снова отвечает облачко")
 
         brain.react(MascotEvent.Ate(eat("Гречка", now + 1.days)), now + 1.days)
-        assertEquals(2, mascots.messages.value.count { it.question == MascotQuestion.NAME })
+        val again = mascots.messages.value.filter { it.question == MascotQuestion.NAME }
+        assertEquals(2, again.size)
+        assertEquals(NAME_AGAIN, again.last().text, "знакомиться заново незачем")
+
+        for (day in 2..4) brain.react(MascotEvent.Ate(eat("Гречка", now + day.days)), now + day.days)
+        assertEquals(3, mascots.messages.value.count { it.question == MascotQuestion.NAME }, "трижды не ответил — больше не спрашивают")
     }
 
     /** Ответ на имя — один ответ Яйца. Второй вопрос вслед за ним был бы двумя репликами разом. */
@@ -500,6 +505,7 @@ class MascotBrainTest {
     @Test
     fun `пока просьба ждёт ответа новость ждёт тоже`() = runTest {
         val brain = brain()
+        started()
         eat("Гречка", now - 10.minutes)
         asking.value = listOf((now - 5.minutes).toEpochMilliseconds())
 
@@ -784,38 +790,141 @@ class MascotBrainTest {
         assertNull(brain.offerWeb(used = { true }, clock = at(now + 100.days)), "уже пользуются — молчат")
     }
 
-    /** Обмен едой с соседом — предложением Зёрнышка, когда имя есть (соседу видно, кто пишет); частота — как у страницы. */
+    // --- Поделиться едой ----------------------------------------------------------------------
+
     @Test
-    fun `обмен с соседом — вопросом с именем раз в неделю пять недель и дальше раз в месяц`() = runTest {
+    fun `поделиться предлагают с именем раз в месяц и пока не делился сам`() = runTest {
         started()
         val brain = brain()
-        assertNull(brain.offerNeighbors(used = { false }, clock = at(now)), "без имени соседу не видно, кто пишет")
+        assertNull(brain.offerShare(clock = at(now)), "без имени не видно, кто прислал")
 
         known()
-        val first = brain.offerNeighbors(used = { false }, clock = at(now))
-        assertEquals(MascotQuestion.NEIGHBORS, first?.question)
-        assertEquals(Mascot.GRAIN, first?.mascot)
+        val first = brain.offerShare(clock = at(now))
+        assertEquals(MascotQuestion.SHARE, first?.question)
+        assertEquals(MascotQuestion.SHARE.text, first?.text)
+        assertTrue(brain.answerShare(yes = true))
+        assertFalse(brain.answerShare(yes = false), "второй тап ничего не запускает")
 
-        assertNull(brain.offerNeighbors(used = { false }, clock = at(now + 6.days)), "через шесть дней — рано")
-        for (week in 1..4) {
-            eat("Гречка", now + (week * 7).days - 1.hours)
-            assertNotNull(brain.offerNeighbors(used = { false }, clock = at(now + (week * 7).days)), "неделя $week — снова")
-        }
-        eat("Гречка", now + 35.days - 1.hours)
-        assertNull(brain.offerNeighbors(used = { false }, clock = at(now + 35.days)), "дальше — раз в месяц")
-        assertNull(brain.offerNeighbors(used = { true }, clock = at(now + 100.days)), "сеть уже разрешена — молчат")
+        assertNull(brain.offerShare(clock = at(now + 20.days)), "через три недели — рано")
+        eat("Гречка", now + 31.days - 1.hours)
+        assertNotNull(brain.offerShare(clock = at(now + 31.days)))
+        brain.markShared(now + 32.days)
+        assertNull(brain.offerShare(clock = at(now + 70.days)), "уже делится — молчат")
+        assertTrue(brain.messages(today + 32).first().isEmpty(), "отметка в переписке не видна")
+    }
+
+    /** Он только что видел, как это удобно, — и вопрос об этом. */
+    @Test
+    fun `записал присланное — предлагают отправить и своё`() = runTest {
+        started()
+        known()
+
+        assertEquals(SHARE_BACK, brain().offerShare(received = true, clock = at(now))?.text)
+    }
+
+    /** Отказ повторяется с каждым «поделиться», а разговор о нём — нет. */
+    @Test
+    fun `о поиске рядом без разрешения говорят раз в месяц`() = runTest {
+        val brain = brain()
+
+        assertEquals(Topic.NEARBY_DENIED.name, brain.answerNoNearby(now)?.topic)
+        assertNull(brain.answerNoNearby(now + 1.minutes))
+        assertNotNull(brain.answerNoNearby(now + 31.days))
+    }
+
+    // --- Пропущенный день ---------------------------------------------------------------------
+
+    @Test
+    fun `вчера пусто а позавчера писали — Яйцо предлагает дописать и открывает тот день`() = runTest {
+        eat("Гречка", now - 2.days)
+        eat("Кефир", now - 1.hours)
+        val brain = brain()
+
+        assertEquals(MascotQuestion.YESTERDAY, brain.offerYesterday(at(now))?.question)
+        assertEquals(today - 1, brain.answerYesterday(yes = true))
+        assertNull(brain.answerYesterday(yes = true), "второй тап ничего не запускает")
+
+        eat("Гречка", now + 38.days)
+        eat("Гречка", now + 40.days - 1.hours)
+        assertNull(brain.offerYesterday(at(now + 40.days)), "один раз открыл — дальше знает сам")
     }
 
     @Test
-    fun `ответ про соседей принимается один раз`() = runTest {
-        started()
-        known()
+    fun `не помнит — снова не раньше чем через месяц`() = runTest {
+        eat("Гречка", now - 2.days)
+        eat("Кефир", now - 1.hours)
         val brain = brain()
-        brain.offerNeighbors(used = { false }, clock = at(now))
+        brain.offerYesterday(at(now))
+        assertNull(brain.answerYesterday(yes = false))
 
-        assertTrue(brain.answerNeighbors(yes = true))
-        assertFalse(brain.answerNeighbors(yes = false), "второй тап ничего не запускает")
-        assertEquals(Choice.YES, mascots.messages.value.single { it.question == MascotQuestion.NEIGHBORS }.choice)
+        eat("Гречка", now + 2.days - 1.hours)
+        assertNull(brain.offerYesterday(at(now + 2.days)))
+        eat("Гречка", now + 33.days)
+        eat("Гречка", now + 35.days - 1.hours)
+        assertNotNull(brain.offerYesterday(at(now + 35.days)))
+    }
+
+    @Test
+    fun `навёрстывать не просят — когда дней пропущено несколько или сегодня пусто`() = runTest {
+        eat("Гречка", now - 4.days)
+        eat("Кефир", now - 1.hours)
+        assertNull(brain().offerYesterday(at(now)))
+
+        diary.entries.value = emptyList()
+        eat("Гречка", now - 2.days)
+        assertNull(brain().offerYesterday(at(now)))
+    }
+
+    // --- Вес ----------------------------------------------------------------------------------
+
+    private val morning = Instant.parse("2026-11-06T09:00:00Z")
+
+    private suspend fun weekOfEating() {
+        for (ago in 1..6) eat("Гречка", morning - ago.days)
+        eat("Кефир", morning - 5.minutes)
+    }
+
+    @Test
+    fun `вес предлагают утром после первой записи и один раз за жизнь`() = runTest {
+        weekOfEating()
+        val brain = brain()
+        assertNull(brain.offerWeight(weighed = { true }, clock = at(morning)), "вес уже пишет")
+        assertNull(brain.offerWeight(weighed = { false }, clock = at(now)), "после полудня — не время")
+
+        assertEquals(MascotQuestion.WEIGHT, brain.offerWeight(weighed = { false }, clock = at(morning))?.question)
+        assertTrue(brain.answerWeight(yes = true, now = morning))
+        assertEquals(Topic.WEIGHT_HOW.name, mascots.messages.value.last().topic)
+
+        for (day in 60..66) eat("Гречка", morning + day.days)
+        assertNull(brain.offerWeight(weighed = { false }, clock = at(morning + 66.days)), "второй раз не спрашивают")
+    }
+
+    @Test
+    fun `дневник ведут от случая к случаю — о весе молчат`() = runTest {
+        eat("Гречка", morning - 1.days)
+        eat("Кефир", morning - 5.minutes)
+
+        assertNull(brain().offerWeight(weighed = { false }, clock = at(morning)))
+    }
+
+    @Test
+    fun `посчитанный расход называют один раз`() = runTest {
+        started()
+        val brain = brain()
+
+        val said = brain.tellTdee(2_350, at(now))
+
+        assertTrue("2350 ккал" in said!!.text, said.text)
+        assertNull(brain.tellTdee(2_400, at(now + 1.days)))
+    }
+
+    @Test
+    fun `о вопросах дневнику рассказывают один раз`() = runTest {
+        started()
+        val brain = brain()
+
+        assertEquals(Topic.ASK_DIARY.name, brain.tellAskDiary(at(now))?.topic)
+        assertNull(brain.tellAskDiary(at(now + 1.days)))
     }
 
     /** Своё блюдо Яйцо предлагает вопросом — «рассказать?», без инструкции, — когда в дне уже несколько продуктов. */
@@ -986,6 +1095,51 @@ class MascotBrainTest {
         assertEquals(1, brain().messages(today).first().size)
     }
 
+    // --- Старше трёх месяцев -----------------------------------------------------------------
+
+    /** Дневник читают за девяносто дней, и сотый день серии не поздравили бы никогда. */
+    @Test
+    fun `сотый день серии отмечают`() = runTest {
+        known()
+        for (ago in 1..99) eat("Гречка", now - ago.days)
+        mascots.insert(message(Mascot.BUTTER).copy(topic = Topic.WEEK_SUMMARY.name, createdAt = (now - 1.days).toEpochMilliseconds()))
+
+        brain().react(MascotEvent.Ate(eat("Творог", now)), now)
+
+        assertTrue("100" in mascots.messages.value.single { it.topic == Topic.STREAK_DAY.name }.text)
+    }
+
+    // --- Предложения: не навязываться ---------------------------------------------------------
+
+    /** Функции предлагают, а не навязывают: новичок за один день получал четыре вопроса подряд. */
+    @Test
+    fun `в день — одно предложение на всех и следующее только назавтра`() = runTest {
+        started()
+        val brain = brain()
+        brain.offerWeb(used = { false }, clock = at(now))
+        brain.answerWeb(yes = false, address = null, now = now)
+
+        assertNull(brain.offerSteps(used = { false }, clock = at(now + 3.hours)), "сегодня уже предлагали")
+        eat("Гречка", now + 1.days - 1.hours)
+        assertNotNull(brain.offerSteps(used = { false }, clock = at(now + 1.days)))
+    }
+
+    @Test
+    fun `в первый день дневника не предлагают ничего`() = runTest {
+        eat("Гречка", now - 1.hours)
+
+        assertNull(brain().offerWeb(used = { false }, clock = at(now)))
+    }
+
+    /** Имя и «можно писать?» — знакомство, а не функция: предложение они не съедают. */
+    @Test
+    fun `вопрос об имени предложению не мешает`() = runTest {
+        started()
+        mascots.insert(message(Mascot.EGG).copy(topic = MascotQuestion.NAME.topic, choice = Choice.NO, createdAt = (now - 2.hours).toEpochMilliseconds()))
+
+        assertNotNull(brain().offerWeb(used = { false }, clock = at(now)))
+    }
+
     // --- Виджет -----------------------------------------------------------------------------
 
     /** Повод — привычная еда: на виджете она и будет под рукой. Предлагают один раз за всю жизнь. */
@@ -1002,6 +1156,20 @@ class MascotBrainTest {
         assertTrue(brain.answerWidget(yes = false))
         eat("Гречка", now + 60.days - 1.days)
         assertNull(brain.offerWidget(eat("Гречка", now + 60.days), placed = { false }, clock = at(now + 60.days)), "второй раз не спрашивают")
+    }
+
+    /** Живой виджет — с тремя: просятся втроём, но спрашивают всё равно один раз. */
+    @Test
+    fun `где виджет живой — просятся втроём и второго вопроса нет`() = runTest {
+        started()
+        val brain = brain()
+        val usual = eat("Гречка", now)
+
+        assertEquals(MascotQuestion.WIDGET_TRIO, brain.offerWidget(usual, placed = { false }, trio = true, clock = at(now))?.question)
+        assertTrue(brain.answerWidget(yes = true))
+        assertFalse(brain.answerWidget(yes = true))
+        eat("Гречка", now + 1.days - 1.hours)
+        assertNull(brain.offerWidget(eat("Гречка", now + 1.days), placed = { false }, clock = at(now + 1.days)))
     }
 
     @Test
@@ -1067,7 +1235,7 @@ class MascotBrainTest {
 
     /** И про шаги, и про компьютер пора спросить в одну секунду: говорят всё равно по одному. */
     @Test
-    fun `два вопроса разом не задаются — второй ждёт ответа на первый`() = runTest {
+    fun `два предложения разом не задаются — второе ждёт другого дня`() = runTest {
         started()
         val brain = brain()
 
@@ -1081,8 +1249,8 @@ class MascotBrainTest {
         brain.answerWeb(yes = false, address = null, now = now + 1.minutes)
         advanceUntilIdle()
 
-        assertEquals(MascotQuestion.STEPS, steps.await()?.question)
         assertEquals(MascotQuestion.WEB, web.await()?.question)
+        assertNull(steps.await(), "пока ждали, сегодня уже предложили другое")
     }
 
     @Test
@@ -1179,13 +1347,22 @@ class MascotBrainTest {
     private val noon = Instant.parse("2026-11-06T13:00:00Z")
 
     @Test
+    fun `блюда сверх трёх считают словами`() = runTest {
+        lunchedYesterday()
+        eat("Суп", noon - 1.days + 2.minutes)
+        eat("Компот", noon - 1.days + 3.minutes)
+
+        assertEquals("Обед как вчера: гречка, кефир, суп и ещё одно блюдо? Запишу всё сразу.", brain().offerRepeat(at(noon))?.text)
+    }
+
+    @Test
     fun `вчерашний приём предлагают повторить вопросом с его блюдами`() = runTest {
         lunchedYesterday()
 
         val said = brain().offerRepeat(at(noon))
 
         assertEquals(MascotQuestion.REPEAT, said?.question)
-        assertEquals("Обед как вчера: Гречка, Кефир?", said?.text)
+        assertEquals("Обед как вчера: гречка, кефир? Запишу всё сразу.", said?.text)
     }
 
     @Test

@@ -43,11 +43,11 @@ class EntrySheetPlacesTest {
     }
 
     @Test
-    fun `продукт с кодом Яйцо обещает отправить в общую базу`() {
+    fun `продукт с кодом уйдёт в общую базу только с разрешения`() {
         val line = productSpeech(hasBarcode = true)
 
         assertEquals(Mascot.EGG, line.mascot)
-        assertTrue("общую базу" in line.text)
+        assertTrue("общую базу" in line.text && "если разрешишь" in line.text, line.text)
     }
 
     @Test

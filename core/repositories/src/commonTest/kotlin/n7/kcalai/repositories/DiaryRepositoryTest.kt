@@ -426,6 +426,12 @@ internal class FakeDiaryDao : DiaryDao {
         entries.value = entries.value.filter { it.id != id }
     }
 
+    override suspend fun recordedDays(): List<Long> = entries.value.map { it.dateEpochDay }.distinct().sortedDescending()
+
+    override suspend fun countOf(foodRef: String): Int = entries.value.count { it.foodRef == foodRef }
+
+    override suspend fun countNamed(name: String): Int = entries.value.count { it.foodRef == null && it.displayName == name }
+
     override suspend fun since(fromEpochDay: Long): List<DiaryEntryEntity> =
         entries.value.filter { it.dateEpochDay >= fromEpochDay }.sortedWith(ORDER)
 

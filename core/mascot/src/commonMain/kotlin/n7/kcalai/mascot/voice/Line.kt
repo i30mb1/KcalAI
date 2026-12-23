@@ -23,6 +23,9 @@ class Line(val text: String, private val fits: (Facts) -> Boolean = { true }) {
     /** Факты, которые нужны варианту. */
     internal val keys: Set<String> = tokens.filterNot { '|' in it }.toSet()
 
+    /** Заметные слова варианта, без окончаний: одно и то же не звучит в сообщении дважды, см. [compose]. */
+    internal val words: Set<String> = WORD.findAll(TOKEN.replace(text, " ").lowercase()).map { it.value.take(STEM) }.toSet()
+
     /** Есть ли в варианте форма по полу. */
     internal val gendered: Boolean = tokens.any { '|' in it }
 
@@ -51,6 +54,10 @@ class Line(val text: String, private val fits: (Facts) -> Boolean = { true }) {
  * на котором регулярные выражения в Android, — нет, и первая же фраза роняла приложение.
  */
 internal val TOKEN = Regex("""\{([^{}]+)\}""")
+
+/** Слово от [STEM] букв; короче — «уже», «без», «как», на них повтор не слышен. */
+private val WORD = Regex("""[а-яё]{4,}""")
+private const val STEM = 4
 
 /** FNV-1a, 32 бита, восемь hex-знаков: стабилен между запусками и платформами, в отличие от hashCode. */
 private fun fnv1a(text: String): String {

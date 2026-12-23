@@ -107,7 +107,7 @@ private val BUTTER = Voice(
 private val GRAIN = Voice(
     asking = "Углеводы, пожалуйста! Погнали!",
     typing = "Впиши углеводы, а? Погнали!",
-    derived = { grams -> "Не видно — посчитал по калориям: $grams г!" },
+    derived = { grams -> "Углеводов не вижу — по калориям $grams г! Сверишь?" },
 )
 
 /**

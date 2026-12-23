@@ -39,6 +39,8 @@ import n7.kcalai.mascot.voice.Topic
 import n7.kcalai.mascot.voice.Utterance
 import n7.kcalai.mascot.voice.Voices
 import n7.kcalai.mascot.voice.compose
+import n7.kcalai.mascot.voice.dishesPhrase
+import n7.kcalai.mascot.voice.foodName
 import n7.kcalai.model.BackgroundModel
 import n7.kcalai.model.Mascot
 import n7.kcalai.model.ModelDelivery
@@ -269,7 +271,7 @@ class MascotBrain(
     }
 
     /**
-     * «Обед как вчера: гречка, кефир?» — в часы приёма, когда сегодня он ещё пуст, а вчера в нём было
+     * «Обед как вчера: гречка, кефир? Запишу всё сразу.» — в часы приёма, когда сегодня он ещё пуст, а вчера в нём было
      * несколько блюд (одно и так стоит в подсказках). Отказывают или не отвечают — спрашивают всё реже:
      * через 2, 4, 8, 16 дней, потом раз в месяц; согласились — снова хоть каждый день.
      */
@@ -278,10 +280,10 @@ class MascotBrain(
         return inTurn(clock) {
             // Пока ждали очереди, приём могли записать или он кончился.
             repeatable(clock.now())?.let { (meal, entries) ->
-                val names = entries.take(NAMED).joinToString { it.displayName }
+                val names = entries.take(NAMED).joinToString { foodName(it.displayName) }
                 val more = entries.size - NAMED
-                val rest = if (more > 0) " и ещё $more" else ""
-                insertQuestion(MascotQuestion.REPEAT, clock.now(), "${meal.title} как вчера: $names$rest?", meal.name)
+                val rest = if (more > 0) " и ещё ${dishesPhrase(more)}" else ""
+                insertQuestion(MascotQuestion.REPEAT, clock.now(), "${meal.title} как вчера: $names$rest? Запишу всё сразу.", meal.name)
             }
         }
     }
@@ -353,14 +355,12 @@ class MascotBrain(
 
     /**
      * Считать шаги телефона — предложением, пока телефон их не отдаёт ([used]): раз в месяц, не чаще, в свою
-     * очередь. Не в первый день: он занят знакомством.
+     * очередь.
      *
-     * @return заданный вопрос; `null` — шаги уже считаются, дневник только начат или рано
+     * @return заданный вопрос; `null` — шаги уже считаются или рано
      */
-    suspend fun offerSteps(used: suspend () -> Boolean, clock: Clock = Clock.System): MascotMessageEntity? {
-        if (!ateBefore(clock.now())) return null
-        return offerMonthly(MascotQuestion.STEPS, used, clock)
-    }
+    suspend fun offerSteps(used: suspend () -> Boolean, clock: Clock = Clock.System): MascotMessageEntity? =
+        offerMonthly(MascotQuestion.STEPS, used, clock)
 
     /** «Считай» или «Не надо» про шаги телефона; второй ответ не принимается. На «Считай» отвечают после телефона. */
     suspend fun answerSteps(yes: Boolean, now: Instant): Boolean {
@@ -434,39 +434,124 @@ class MascotBrain(
      * @return заданный вопрос; `null` — пользуются или рано
      */
     suspend fun offerWeb(used: suspend () -> Boolean, clock: Clock = Clock.System): MascotMessageEntity? =
-        offerMonthly(MascotQuestion.WEB, used, clock) { weeklyFirst(MascotQuestion.WEB) }
+        offerMonthly(MascotQuestion.WEB, used, clock) {
+            // Первые разы — раз в неделю, чтобы не потерялось в переписке; дальше — раз в месяц.
+            if (dao.history(MascotQuestion.WEB.topic, WEB_WEEKLY_TIMES).size < WEB_WEEKLY_TIMES) 7.days else OFFER_EVERY
+        }
 
     /**
-     * Обмен едой с соседом — Зёрнышко предлагает вопросом, пока домашняя сеть не разрешена ([used] — разрешена).
-     * Только с именем: соседу нужно видеть, кто пишет, а до имени соседи и так молчат. Частота — как у страницы:
-     * первые [WEB_WEEKLY_TIMES] раз — раз в неделю, дальше — раз в месяц.
+     * Поделиться едой — Зёрнышко предлагает вопросом, раз в месяц, пока человек не поделился сам. Только с именем:
+     * тому, кому еда придёт, нужно видеть, от кого, — без имени и кнопки «поделиться» нет.
      *
-     * @return заданный вопрос; `null` — сеть есть, имени нет или рано
+     * @param received человек только что записал присланную еду: он уже видел, как это удобно, и вопрос — об этом
+     * @return заданный вопрос; `null` — уже делится, имени нет или рано
      */
-    suspend fun offerNeighbors(used: suspend () -> Boolean, clock: Clock = Clock.System): MascotMessageEntity? {
+    suspend fun offerShare(received: Boolean = false, clock: Clock = Clock.System): MascotMessageEntity? {
         if (dao.profile()?.name.isNullOrBlank()) return null
-        return offerMonthly(MascotQuestion.NEIGHBORS, used, clock) { weeklyFirst(MascotQuestion.NEIGHBORS) }
+        return offerMonthly(
+            question = MascotQuestion.SHARE,
+            used = { dao.lastSaid(SHARED_MARK) != null },
+            clock = clock,
+            text = if (received) SHARE_BACK else MascotQuestion.SHARE.text,
+        )
     }
 
-    /** «Включить» или «Не сейчас» про соседей; ответ — один раз. Что дальше (окно разрешения), решает экран. */
-    suspend fun answerNeighbors(yes: Boolean): Boolean =
-        dao.answer(MascotQuestion.NEIGHBORS.topic, if (yes) Choice.YES else Choice.NO) != 0
+    /** «Расскажи» или «Не сейчас» про «поделиться»; ответ — один раз. Рассказывают после окна разрешения, см. [tellShareHow]. */
+    suspend fun answerShare(yes: Boolean): Boolean = accept(MascotQuestion.SHARE, yes)
 
-    /** Первые [WEB_WEEKLY_TIMES] предложений — раз в неделю, чтобы не потерялись в переписке; дальше — раз в месяц. */
-    private suspend fun weeklyFirst(question: MascotQuestion): Duration =
-        if (dao.history(question.topic, WEB_WEEKLY_TIMES).size < WEB_WEEKLY_TIMES) 7.days else OFFER_EVERY
+    /** Как поделиться едой: где кружок и кому можно. */
+    suspend fun tellShareHow(now: Instant): MascotMessageEntity? = answer(Topic.SHARE_HOW, Mascot.GRAIN, now)
+
+    /** Человек поделился едой — предлагать это больше незачем. */
+    suspend fun markShared(now: Instant) {
+        if (dao.lastSaid(SHARED_MARK) == null) mark(SHARED_MARK, now)
+    }
+
+    /**
+     * Вчера в дневнике пусто, а позавчера записи были — Яйцо предлагает дописать. Пропущен ровно один день:
+     * кого не было дольше, навёрстывать не просят. Согласились хоть раз — дальше человек знает сам.
+     *
+     * @return заданный вопрос; `null` — дописывать нечего, уже знает или рано
+     */
+    suspend fun offerYesterday(clock: Clock = Clock.System): MascotMessageEntity? {
+        suspend fun skipped(): Boolean {
+            val today = clock.now().toLocalDateTime(zone).date.toEpochDays()
+            val days = diaryDao.recordedDays()
+            return today in days && today - 1 !in days && today - 2 in days
+        }
+        return offerMonthly(
+            question = MascotQuestion.YESTERDAY,
+            used = { !skipped() || dao.history(MascotQuestion.YESTERDAY.topic, YESTERDAY_MEMORY).any { it.choice == Choice.YES } },
+            clock = clock,
+        )
+    }
+
+    /**
+     * «Давай» или «Не помню» про вчерашний день; ответ — один раз.
+     *
+     * @return какой день открыть; `null` — не надо или уже отвечено. День — накануне вопроса: ответить могут и завтра.
+     */
+    suspend fun answerYesterday(yes: Boolean): Long? {
+        val asked = dao.history(MascotQuestion.YESTERDAY.topic, 1).firstOrNull() ?: return null
+        return if (accept(MascotQuestion.YESTERDAY, yes) && yes) asked.dateEpochDay - 1 else null
+    }
+
+    /**
+     * Записывать вес — Яйцо предлагает один раз за всю жизнь: тема личная. Утром, после первой записи дня, и только
+     * тем, кто ведёт дневник: без записей расход по весу не посчитать.
+     *
+     * @param weighed вес уже записывали — рассказывать не о чем
+     * @return заданный вопрос; `null` — не время или уже спрашивали
+     */
+    suspend fun offerWeight(weighed: suspend () -> Boolean, clock: Clock = Clock.System): MascotMessageEntity? {
+        val local = clock.now().toLocalDateTime(zone)
+        val today = local.date.toEpochDays()
+        if (local.hour >= NOON || diaryDao.day(today).size != 1) return null
+        if (diaryDao.recordedDays().count { it > today - WEIGHT_WINDOW } < WEIGHT_MIN_DAYS) return null
+        return offer(MascotQuestion.WEIGHT, clock) { !weighed() && dao.lastSaid(MascotQuestion.WEIGHT.topic) == null }
+    }
+
+    /** «Расскажи» или «Не надо» про вес. На «да» — что писать; «нет» ответа не ждёт, и больше не спрашивают. */
+    suspend fun answerWeight(yes: Boolean, now: Instant): Boolean {
+        if (!accept(MascotQuestion.WEIGHT, yes)) return false
+        if (yes) answer(Topic.WEIGHT_HOW, Mascot.EGG, now)
+        return true
+    }
+
+    /** Взвешиваний хватило, и расход посчитан — Яйцо называет его один раз за всю жизнь, в свою очередь. */
+    suspend fun tellTdee(kcalPerDay: Int, clock: Clock = Clock.System): MascotMessageEntity? =
+        tellOnce(Topic.TDEE_READY, clock) { now ->
+            val facts = lightFacts(now).copy(tdee = kcalPerDay)
+            Voices.of(Mascot.EGG).compose(Topic.TDEE_READY, facts, dao.recent(MEMORY).memory(), random)
+                ?.let { save(Mascot.EGG, Topic.TDEE_READY, it, Delivery.FEED, facts.now.date.toEpochDays(), now) }
+        }
+
+    /**
+     * Нейросеть уже есть в самом телефоне, докачивать нечего, — Зёрнышко рассказывает, что дневнику можно задать
+     * вопрос. Один раз за всю жизнь.
+     */
+    suspend fun tellAskDiary(clock: Clock = Clock.System): MascotMessageEntity? =
+        tellOnce(Topic.ASK_DIARY, clock) { answer(Topic.ASK_DIARY, Mascot.GRAIN, it) }
+
+    /** Новость на всю жизнь одна: сказана — больше не звучит. Очередь — как у остальных, см. [inTurn]. */
+    private suspend fun tellOnce(topic: Topic, clock: Clock, say: suspend (Instant) -> MascotMessageEntity?): MascotMessageEntity? {
+        if (dao.lastSaid(topic.name) != null) return null
+        return inTurn(clock) { if (dao.lastSaid(topic.name) == null) say(clock.now()) else null }
+    }
+
+    /** Ответ на вопрос — один раз: `false` — уже отвечено, и второй тап ничего не запускает. */
+    private suspend fun accept(question: MascotQuestion, yes: Boolean): Boolean =
+        dao.answer(question.topic, if (yes) Choice.YES else Choice.NO) != 0
 
     /**
      * Свои блюда — предложением Яйца: что даёт и «рассказать?». Только когда сегодня записано несколько продуктов —
-     * тогда есть что сохранить, — и не в первый день: он занят знакомством. Пока блюд нет ([used]) — раз в месяц.
+     * тогда есть что сохранить. Пока блюд нет ([used]) — раз в месяц.
      *
      * @return заданный вопрос; `null` — блюда уже заводят, сохранять нечего или рано
      */
     suspend fun offerDish(used: suspend () -> Boolean, clock: Clock = Clock.System): MascotMessageEntity? {
-        val now = clock.now()
-        if (!ateBefore(now)) return null
-        val today = now.toLocalDateTime(zone).date.toEpochDays()
-        if (diaryDao.since(today).count { it.dateEpochDay == today } < 2) return null
+        val today = clock.now().toLocalDateTime(zone).date.toEpochDays()
+        if (diaryDao.day(today).size < 2) return null
         return offerMonthly(MascotQuestion.DISH, used, clock)
     }
 
@@ -482,20 +567,26 @@ class MascotBrain(
      * навязываться. Повод — [logged], привычная для своего приёма еда: такая на виджете и будет.
      *
      * @param placed стоит ли уже виджет — спрашивается и до очереди, и после
+     * @param trio виджет здесь живой, со всеми тремя, — и просятся втроём
      * @return заданный вопрос; `null` — не повод, виджет стоит или уже спрашивали
      */
-    suspend fun offerWidget(logged: DiaryEntryEntity, placed: suspend () -> Boolean, clock: Clock = Clock.System): MascotMessageEntity? {
-        suspend fun due() = !placed() && dao.lastSaid(MascotQuestion.WIDGET.topic) == null
-        if (!due() || logged.foodRef == null) return null
+    suspend fun offerWidget(
+        logged: DiaryEntryEntity,
+        placed: suspend () -> Boolean,
+        trio: Boolean = false,
+        clock: Clock = Clock.System,
+    ): MascotMessageEntity? {
+        if (logged.foodRef == null) return null
         val habit = diaryDao.since(logged.dateEpochDay - FOOD_LOOKBACK_DAYS)
             .any { it.foodRef == logged.foodRef && it.meal == logged.meal && it.dateEpochDay < logged.dateEpochDay }
         if (!habit) return null
-        return inTurn(clock) { if (due()) insertQuestion(MascotQuestion.WIDGET, clock.now()) else null }
+        return offer(if (trio) MascotQuestion.WIDGET_TRIO else MascotQuestion.WIDGET, clock) {
+            !placed() && WIDGET_QUESTIONS.all { dao.lastSaid(it.topic) == null }
+        }
     }
 
     /** «Заходи» или «Не надо» про виджет; ответ — один раз. Окно системы зовёт экран. */
-    suspend fun answerWidget(yes: Boolean): Boolean =
-        dao.answer(MascotQuestion.WIDGET.topic, if (yes) Choice.YES else Choice.NO) != 0
+    suspend fun answerWidget(yes: Boolean): Boolean = WIDGET_QUESTIONS.map { accept(it, yes) }.any { it }
 
     /** Пузырёк сохранили блюдом [name] — Яйцо подтверждает и говорит, что дальше хватит названия. */
     suspend fun dishSaved(name: String, now: Instant): MascotMessageEntity? = answer(Topic.DISH_SAVED, Mascot.EGG, now, food = name)
@@ -509,16 +600,31 @@ class MascotBrain(
         question: MascotQuestion,
         used: suspend () -> Boolean,
         clock: Clock,
+        text: String = question.text,
         every: suspend () -> Duration = { OFFER_EVERY },
+    ): MascotMessageEntity? = offer(question, clock, text) {
+        val last = dao.lastSaid(question.topic)
+        !used() && (last == null || clock.now().toEpochMilliseconds() - last >= every().inWholeMilliseconds)
+    }
+
+    /**
+     * Любое предложение функции — отсюда. Предлагать, а не навязывать: не больше одного в день на всех, и ни одного
+     * в первый день дневника — он занят знакомством. Повод — в [due], у каждого свой.
+     */
+    private suspend fun offer(
+        question: MascotQuestion,
+        clock: Clock,
+        text: String = question.text,
+        due: suspend () -> Boolean,
     ): MascotMessageEntity? {
-        suspend fun due(): Boolean {
-            if (used()) return false
-            val last = dao.lastSaid(question.topic) ?: return true
-            return clock.now().toEpochMilliseconds() - last >= every().inWholeMilliseconds
+        suspend fun allowed(): Boolean {
+            val now = clock.now()
+            val offered = dao.day(now.toLocalDateTime(zone).date.toEpochDays()).any { it.question?.offer == true }
+            return !offered && ateBefore(now) && due()
         }
-        if (!due()) return null
-        // Пока ждали очереди, могли и спросить, и начать пользоваться — сверяемся заново.
-        return inTurn(clock) { if (due()) insertQuestion(question, clock.now()) else null }
+        if (!allowed()) return null
+        // Пока ждали очереди, могли и спросить, и предложить другое, и начать пользоваться — сверяемся заново.
+        return inTurn(clock) { if (allowed()) insertQuestion(question, clock.now(), text) else null }
     }
 
     /**
@@ -590,8 +696,18 @@ class MascotBrain(
     /** Адрес спросили, а его нет — телефон не в Wi-Fi: Зёрнышко говорит, что сделать. */
     suspend fun answerNoWifi(now: Instant): MascotMessageEntity? = answer(Topic.WEB_NO_WIFI, Mascot.GRAIN, now)
 
-    /** В домашней сети отказали — Зёрнышко говорит, что без неё не работает и где её включить. */
+    /** Просили страницу, а в домашней сети отказали — Зёрнышко говорит, что без неё никак и где её включить. */
     suspend fun answerNoLocalNetwork(now: Instant): MascotMessageEntity? = answer(Topic.LOCAL_NETWORK_DENIED, Mascot.GRAIN, now)
+
+    /**
+     * Делятся едой, а искать тех, кто рядом, не разрешили — Зёрнышко зовёт отправить ссылкой. Не чаще раза в месяц:
+     * отказ повторяется с каждым «поделиться», а разговор о нём — нет.
+     */
+    suspend fun answerNoNearby(now: Instant): MascotMessageEntity? {
+        val last = dao.lastSaid(Topic.NEARBY_DENIED.name)
+        if (last != null && now.toEpochMilliseconds() - last < OFFER_EVERY.inWholeMilliseconds) return null
+        return answer(Topic.NEARBY_DENIED, Mascot.GRAIN, now)
+    }
 
     private suspend fun appIsNewDue(now: Instant): Boolean {
         if (dao.lastSaid(Topic.APP_NEW.name) != null) return false
@@ -602,7 +718,7 @@ class MascotBrain(
     /** Дневник уже ведут: есть записи не только за сегодня. */
     private suspend fun ateBefore(now: Instant): Boolean {
         val today = now.toLocalDateTime(zone).date.toEpochDays()
-        return diaryDao.since(today - FOOD_LOOKBACK_DAYS).any { it.dateEpochDay < today }
+        return diaryDao.recordedDays().any { it < today }
     }
 
     /** Новость о докачке, если о ней ещё не рассказывали; `null` — говорить не о чем. */
@@ -723,21 +839,26 @@ class MascotBrain(
         val day = now.toLocalDateTime(zone).date
         val last = dao.lastSaid(STEPS_CHEER_MARK)?.let { Instant.fromEpochMilliseconds(it).toLocalDateTime(zone).date }
         if (last == day) return null
+        mark(STEPS_CHEER_MARK, now)
+        return Reaction(Cue(CueKind.CELEBRATE, null), null)
+    }
+
+    /** Скрытая отметка среди сказанного: в переписке и шторке её нет, а память остаётся. */
+    private suspend fun mark(topic: String, now: Instant) {
         val at = now.toEpochMilliseconds()
         dao.insert(
             MascotMessageEntity(
                 mascot = Mascot.GRAIN,
-                topic = STEPS_CHEER_MARK,
+                topic = topic,
                 text = "",
                 lineIds = "",
                 delivery = Delivery.FEED,
-                dateEpochDay = day.toEpochDays(),
+                dateEpochDay = now.toLocalDateTime(zone).date.toEpochDays(),
                 createdAt = at,
                 openedAt = at,
                 hiddenAt = at,
             ),
         )
-        return Reaction(Cue(CueKind.CELEBRATE, null), null)
     }
 
     /**
@@ -753,7 +874,8 @@ class MascotBrain(
         if (askIfDue(day, entriesToday = history.count { it.dateEpochDay == day } + 1, now)) {
             return Reaction(Cue(CueKind.PROUD, owner), null)
         }
-        if (progressIfDue(day, history, now)) return Reaction(Cue(CueKind.CELEBRATE, null), null)
+        val days = diaryDao.recordedDays()
+        if (progressIfDue(day, days, now)) return Reaction(Cue(CueKind.CELEBRATE, null), null)
         val key = entry.foodKey()
         val same = history.filter { it.foodKey() == key }
         val sameDays = same.mapTo(HashSet()) { it.dateEpochDay } + day
@@ -761,7 +883,8 @@ class MascotBrain(
         val hour = Instant.fromEpochMilliseconds(entry.createdAt).toLocalDateTime(zone).hour
 
         val topic = when {
-            same.isEmpty() -> Topic.MEAL_NEW
+            // Пока дневнику нет недели, в нём всё впервые: новинок ещё нет.
+            (days.lastOrNull() ?: day) <= day - DAYS_BEFORE_NEWS && neverEaten(entry) -> Topic.MEAL_NEW
             run >= REPEAT_RUN -> Topic.MEAL_REPEAT
             hour >= 23 || hour < 5 -> Topic.MEAL_LATE
             history.none { it.dateEpochDay == day } -> Topic.MEAL_FIRST
@@ -772,18 +895,24 @@ class MascotBrain(
         return Reaction(Cue(CueKind.PROUD, owner), speech)
     }
 
+    /** Этой еды в дневнике ещё не было — никогда, а не за последние месяцы. */
+    private suspend fun neverEaten(entry: DiaryEntryEntity): Boolean =
+        (entry.foodRef?.let { diaryDao.countOf(it) } ?: diaryDao.countNamed(entry.displayName)) <= 1
+
     /**
      * Спросить, если пришёл черёд: имя — на первую запись дня, разрешение писать — после
      * имени и со второй записи. Только про сегодня и по вопросу за раз: заданный сегодня
-     * второй раз в тот же день не задаётся, а следующий ждёт ответа на него.
+     * второй раз в тот же день не задаётся, а следующий ждёт ответа на него. Не отвечают на имя —
+     * спрашивают в другой день, уже не знакомясь заново, и после [NAME_TIMES] раз перестают.
      *
      * @return задан ли вопрос
      */
     private suspend fun askIfDue(day: Long, entriesToday: Int, now: Instant): Boolean {
         if (day != now.toLocalDateTime(zone).date.toEpochDays()) return false
         val profile = dao.profile() ?: MascotProfileEntity()
+        val namesAsked = dao.history(MascotQuestion.NAME.topic, NAME_TIMES).size
         val question = when {
-            profile.name == null && !profile.nameAsked -> MascotQuestion.NAME
+            profile.name == null && !profile.nameAsked && namesAsked < NAME_TIMES -> MascotQuestion.NAME
             entriesToday >= 2 && profile.asksToWrite(now) -> MascotQuestion.WRITE
             else -> return false
         }
@@ -793,7 +922,7 @@ class MascotBrain(
             MascotMessageEntity(
                 mascot = question.mascot,
                 topic = question.topic,
-                text = question.text,
+                text = if (question == MascotQuestion.NAME && namesAsked > 0) NAME_AGAIN else question.text,
                 lineIds = "",
                 delivery = Delivery.FEED,
                 dateEpochDay = day,
@@ -810,10 +939,10 @@ class MascotBrain(
      * итог прошлой недели — Масло, раз за неделю; иначе круглый день серии с записями — Яйцо, раз за день.
      * Только про сегодня: запись задним числом — не повод.
      *
-     * @param history записи до этой, за [FOOD_LOOKBACK_DAYS] дней
+     * @param days все дни с записями, вместе с этим
      * @return сказано ли
      */
-    private suspend fun progressIfDue(day: Long, history: List<DiaryEntryEntity>, now: Instant): Boolean {
+    private suspend fun progressIfDue(day: Long, days: List<Long>, now: Instant): Boolean {
         val local = now.toLocalDateTime(zone)
         if (day != local.date.toEpochDays()) return false
         val monday = day - (local.dayOfWeek.isoDayNumber - 1)
@@ -824,8 +953,7 @@ class MascotBrain(
             if (week != null) return tellProgress(Mascot.BUTTER, Topic.WEEK_SUMMARY, day, now) { it.copy(week = week) }
         }
         if (dao.day(day).any { it.topic == Topic.STREAK_DAY.name }) return false
-        val days = history.mapTo(HashSet()) { it.dateEpochDay } + day
-        val streak = generateSequence(day) { it - 1 }.takeWhile { it in days }.count()
+        val streak = streakEnding(day, days)
         if (!isStreakMilestone(streak)) return false
         return tellProgress(Mascot.EGG, Topic.STREAK_DAY, day, now) { it.copy(streakDays = streak) }
     }
@@ -914,7 +1042,25 @@ class MascotBrain(
         const val WOKEN_CHANCE = 0.4
         const val OWNER_CHANCE = 0.35
         const val REPEAT_RUN = 3
+        /** История еды для привычек: «третий день подряд», обычное для приёма. */
         const val FOOD_LOOKBACK_DAYS = 89
+
+        /** С какого дня дневника говорить о новинках. */
+        const val DAYS_BEFORE_NEWS = 7
+
+        /** Сколько раз спросить имя, если не отвечают. */
+        const val NAME_TIMES = 3
+
+        /** Вес предлагают тем, у кого за две недели записи хотя бы в семи днях, и до полудня. */
+        const val WEIGHT_WINDOW = 14
+        const val WEIGHT_MIN_DAYS = 7
+        const val NOON = 12
+
+        /** Сколько прошлых ответов про вчерашний день помнить: предлагают раз в месяц — это годы. */
+        const val YESTERDAY_MEMORY = 100
+
+        /** Виджет один, а вопросов о нём два — по тому, живой ли он. */
+        val WIDGET_QUESTIONS = listOf(MascotQuestion.WIDGET, MascotQuestion.WIDGET_TRIO)
         val SHAKE_PAUSE = 10.seconds
 
         /** Окно знакомства: за столько дней ни одной записи — сводка дня снова представляет троих. */
@@ -986,13 +1132,13 @@ private val STREAK_MILESTONES = setOf(3, 7, 14, 21, 30, 50, 100)
 /** Функцией не пользуются — предложение повторяется не чаще этого. */
 private val OFFER_EVERY = 30.days
 
-/** Сколько раз страницу и обмен с соседом предлагают раз в неделю, прежде чем перейти на раз в месяц. */
+/** Сколько раз страницу предлагают раз в неделю, прежде чем перейти на раз в месяц. */
 private const val WEB_WEEKLY_TIMES = 5
 
 /** Вчерашний приём, который просят повторить в день [day]. */
 data class RepeatMeal(val meal: MealType, val day: Long)
 
-/** Сколько блюд называть в вопросе, дальше — «и ещё N». */
+/** Сколько блюд называть в вопросе, дальше — «и ещё одно блюдо». */
 private const val NAMED = 3
 
 /** Самая редкая частота вопроса о повторе, дней, и сколько прошлых ответов для этого помнить. */
@@ -1008,6 +1154,9 @@ private val WALK_PAUSE = 3.hours
 
 /** Тема скрытой отметки «за цель шагов сегодня уже прыгали». */
 private const val STEPS_CHEER_MARK = "STEPS_CHEER"
+
+/** Тема скрытой отметки «едой уже делились». */
+private const val SHARED_MARK = "SHARED"
 
 /** Дней от понедельника до среды: позже прошлая неделя шагов видна уже не вся. */
 private const val LAST_WEEKDAY_WITH_STEPS = 2

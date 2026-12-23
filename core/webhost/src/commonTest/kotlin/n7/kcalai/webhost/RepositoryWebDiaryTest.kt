@@ -393,6 +393,12 @@ private class FakeDiaryDao : DiaryDao {
 
     override suspend fun delete(id: Long) = entries.update { list -> list.filterNot { it.id == id } }
 
+    override suspend fun recordedDays(): List<Long> = entries.value.map { it.dateEpochDay }.distinct().sortedDescending()
+
+    override suspend fun countOf(foodRef: String): Int = entries.value.count { it.foodRef == foodRef }
+
+    override suspend fun countNamed(name: String): Int = entries.value.count { it.foodRef == null && it.displayName == name }
+
     override suspend fun since(fromEpochDay: Long) = entries.value.filter { it.dateEpochDay >= fromEpochDay }
 
     override fun observeSince(fromEpochDay: Long) = entries.map { list -> list.filter { it.dateEpochDay >= fromEpochDay } }

@@ -95,7 +95,7 @@ class SummaryTest {
         assertNotNull(summary)
         assertFalse(summary.intro)
         assertTrue(summary.needsGoal)
-        assertEquals("Добрый день! Цель на сегодня не задана", summary.greeting)
+        assertEquals("Добрый день! Цели на день у нас пока нет. Поставим?", summary.greeting)
     }
 
     @Test

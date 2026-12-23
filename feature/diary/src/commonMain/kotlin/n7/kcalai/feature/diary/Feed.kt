@@ -84,8 +84,9 @@ sealed interface FeedItem {
      *
      * @param picked что человек выбрал в ответ. Вопрос после этого не пропадает: лента —
      *        переписка, и он остаётся с отмеченным выбором и погасшими чипсами
+     * @param told кто уже спросил об этом сообщением: слова второй раз не нужны, остаются варианты еды под ним
      */
-    data class Gap(val gap: MealGap, val picked: FoodCandidate? = null) : FeedItem {
+    data class Gap(val gap: MealGap, val picked: FoodCandidate? = null, val told: Mascot? = null) : FeedItem {
         override val key get() = "gap-${gap.meal}"
     }
 
@@ -189,7 +190,7 @@ sealed interface FeedItem {
         override val key get() = "outbox-$id"
     }
 
-    /** Ответ на действие: «Отправлено: 2 сессии». Живёт до конца сессии экрана, как [WeightLogged]. */
+    /** Ответ на действие: «Отправил 2 продукта, спасибо!» Живёт до конца сессии экрана, как [WeightLogged]. */
     data class Reply(val id: Int, val text: String, val time: String) : FeedItem {
         override val key get() = "reply-$id"
     }
@@ -332,7 +333,7 @@ fun daySummary(goalKcal: Int?, week: List<DaySummary>, outline: DayOutline?, hou
     val outline = outline?.let { plausible(it, goalKcal) }
     val head = when {
         intro -> "Привет! Я Яйцо, слежу за белком"
-        goalKcal == null -> "${greeting(hour)} Цель на сегодня не задана"
+        goalKcal == null -> "${greeting(hour)} Цели на день у нас пока нет. Поставим?"
         outline != null -> greeting(hour)
         else -> return null
     }
@@ -390,7 +391,7 @@ fun speakerOf(item: FeedItem): Mascot? = when (item) {
     is FeedItem.Said -> item.mascot
     is FeedItem.Ask -> item.question.mascot
     is FeedItem.Over -> Mascot.BUTTER
-    is FeedItem.Gap -> Mascot.GRAIN
+    is FeedItem.Gap -> item.told ?: Mascot.GRAIN
     is FeedItem.Remaining -> if (item.plan.remainingProtCg > 0) Mascot.EGG else Mascot.GRAIN
     is FeedItem.Summary,
     is FeedItem.EmptyDay,

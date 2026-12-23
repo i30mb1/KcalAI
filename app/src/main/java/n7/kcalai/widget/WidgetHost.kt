@@ -6,6 +6,7 @@ import android.appwidget.AppWidgetManager
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.os.Build
 import android.util.Log
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.minutes
@@ -39,6 +40,8 @@ class WidgetHost(
     private var shown: WidgetState? = null
 
     override val available: Boolean get() = manager?.isRequestPinAppWidgetSupported == true
+
+    override val trio: Boolean get() = Build.VERSION.SDK_INT >= Build.VERSION_CODES.BAKLAVA && TrioScene.supported
 
     override fun placed(): Boolean = ids().isNotEmpty()
 

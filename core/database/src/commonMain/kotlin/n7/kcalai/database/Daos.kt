@@ -47,6 +47,18 @@ interface DiaryDao {
     @Query("SELECT * FROM diary_entry WHERE dateEpochDay >= :fromEpochDay ORDER BY dateEpochDay, createdAt, id")
     fun observeSince(fromEpochDay: Long): Flow<List<DiaryEntryEntity>>
 
+    /** Все дни с записями, новые первыми: серия и «сколько уже ведут дневник» старше окна моделей. */
+    @Query("SELECT DISTINCT dateEpochDay FROM diary_entry ORDER BY dateEpochDay DESC")
+    suspend fun recordedDays(): List<Long>
+
+    /** Сколько раз продукт записан за всю жизнь дневника. */
+    @Query("SELECT COUNT(*) FROM diary_entry WHERE foodRef = :foodRef")
+    suspend fun countOf(foodRef: String): Int
+
+    /** То же для еды без ссылки на продукт — по названию. */
+    @Query("SELECT COUNT(*) FROM diary_entry WHERE foodRef IS NULL AND displayName = :name")
+    suspend fun countNamed(name: String): Int
+
     @Query("SELECT * FROM diary_entry WHERE id = :id")
     suspend fun findById(id: Long): DiaryEntryEntity?
 

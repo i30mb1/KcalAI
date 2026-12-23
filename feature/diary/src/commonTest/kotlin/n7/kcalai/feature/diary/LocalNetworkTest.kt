@@ -14,17 +14,19 @@ import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import n7.kcalai.database.Choice
+import n7.kcalai.database.Delivery
 import n7.kcalai.database.MascotProfileEntity
 import n7.kcalai.mascot.MascotQuestion
 import n7.kcalai.mascot.question
 import n7.kcalai.mascot.voice.Topic
+import n7.kcalai.model.Mascot
 import n7.kcalai.model.MealType
 import n7.kcalai.model.Nutriments
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import kotlin.test.assertFalse
+import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 
 /**
@@ -125,53 +127,68 @@ class LocalNetworkTest {
         assertEquals(1, said(Topic.WEB_ADDRESS).size)
     }
 
-    /** Без домашней сети соседей не видно вовсе — поэтому обмен предлагает Зёрнышко, а «да» открывает окно. */
+    // --- Поделиться едой ---------------------------------------------------------------------
+
+    /** Вопрос про «поделиться», заданный минуту назад и ждущий ответа. */
+    private suspend fun offered() = harness.mascotDao.insert(
+        harness.message(Mascot.GRAIN, MascotQuestion.SHARE.text, minutesAgo = 1).copy(topic = MascotQuestion.SHARE.topic, delivery = Delivery.FEED),
+    )
+
     @Test
-    fun `сети нет — Зёрнышко предлагает обмен с соседом и «да» открывает окно разрешения`() = runTest(dispatcher) {
-        harness.addEntry("Гречка отварная", grams = 200, meal = MealType.BREAKFAST, daysAgo = 1)
-        harness.mascotDao.upsertProfile(MascotProfileEntity(name = "Женя", nameAsked = true))
+    fun `«расскажи» про «поделиться» без разрешения — сначала окно и рассказ даже после отказа`() = runTest(dispatcher) {
+        offered()
         peers.allowed = false
         val vm = screen()
-        // Персонажи спрашивают по одному: сначала ответ про страницу, потом — про соседей.
-        vm.onAnswerWeb(false)
-        advanceUntilIdle()
-        assertTrue(harness.mascotDao.messages.value.any { it.question == MascotQuestion.NEIGHBORS })
 
-        vm.onAnswerNeighbors(true)
+        vm.onAnswerShare(true)
         advanceUntilIdle()
         // Окно разрешения ждёт только фоновый сборщик — advanceUntilIdle его не будит.
         runCurrent()
         assertEquals(1, asked.size)
+        assertTrue(said(Topic.SHARE_HOW).isEmpty())
 
         vm.onLocalNetworkResult(false)
         advanceUntilIdle()
-        assertEquals(1, said(Topic.LOCAL_NETWORK_DENIED).size, "отказал — где включить")
+        assertEquals(1, said(Topic.SHARE_HOW).size, "ссылка работает и без разрешения")
+        assertTrue(said(Topic.NEARBY_DENIED).isEmpty(), "одно сообщение на шаг")
     }
 
     @Test
-    fun `сеть разрешена — обмен не предлагают`() = runTest(dispatcher) {
-        harness.addEntry("Гречка отварная", grams = 200, meal = MealType.BREAKFAST, daysAgo = 1)
-        harness.mascotDao.upsertProfile(MascotProfileEntity(name = "Женя", nameAsked = true))
-        screen()
+    fun `«расскажи» с разрешением — рассказ сразу и «не сейчас» — тишина`() = runTest(dispatcher) {
+        offered()
+        val vm = screen()
+        vm.onAnswerShare(true)
+        vm.onAnswerShare(true)
+        advanceUntilIdle()
+        assertTrue(asked.isEmpty())
+        assertEquals(1, said(Topic.SHARE_HOW).size)
 
-        assertTrue(harness.mascotDao.messages.value.none { it.question == MascotQuestion.NEIGHBORS })
+        offered()
+        vm.onAnswerShare(false)
+        advanceUntilIdle()
+        assertEquals(1, said(Topic.SHARE_HOW).size)
     }
 
+    /** Ссылке разрешение не нужно, а после отказа до неё было не добраться: каждый тап упирался в окно. */
     @Test
-    fun `«не сейчас» про соседей — без окна`() = runTest(dispatcher) {
+    fun `отказал искать рядом — ряд «кому» всё равно открыт и ссылка в нём есть`() = runTest(dispatcher) {
         harness.addEntry("Гречка отварная", grams = 200, meal = MealType.BREAKFAST, daysAgo = 1)
         harness.mascotDao.upsertProfile(MascotProfileEntity(name = "Женя", nameAsked = true))
         peers.allowed = false
         val vm = screen()
-        vm.onAnswerWeb(false)
+        vm.onInputChange("гречка 200")
         advanceUntilIdle()
-        assertTrue(harness.mascotDao.messages.value.any { it.question == MascotQuestion.NEIGHBORS })
 
-        vm.onAnswerNeighbors(false)
-        advanceUntilIdle()
-        runCurrent()
+        repeat(2) {
+            vm.onShare()
+            runCurrent()
+            vm.onLocalNetworkResult(false)
+            advanceUntilIdle()
+        }
 
-        assertTrue(asked.isEmpty())
+        assertNotNull(vm.state.value.share)
+        assertEquals(1, said(Topic.NEARBY_DENIED).size, "отказ — с каждым тапом а разговор о нём — один")
+        assertTrue(said(Topic.LOCAL_NETWORK_DENIED).isEmpty(), "о компьютере не спрашивали")
     }
 
     private class Peers : NearbyPeers {

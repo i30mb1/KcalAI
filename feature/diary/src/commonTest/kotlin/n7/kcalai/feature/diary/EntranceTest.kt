@@ -143,6 +143,7 @@ class EntranceTest {
 
     private class FakeHomeWidget(override val available: Boolean = true) : HomeWidget {
         var pins = 0
+        override val trio = false
         override fun placed() = false
         override fun pin() { pins++ }
     }

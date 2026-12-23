@@ -165,9 +165,11 @@ fun DiaryRoute(viewModel: DiaryViewModel, labelDebug: Boolean = false) {
                     MascotQuestion.STEPS -> viewModel.onAnswerSteps(yes)
                     MascotQuestion.REPEAT -> viewModel.onAnswerRepeat(yes)
                     MascotQuestion.WEB -> viewModel.onAnswerWeb(yes)
-                    MascotQuestion.NEIGHBORS -> viewModel.onAnswerNeighbors(yes)
+                    MascotQuestion.SHARE -> viewModel.onAnswerShare(yes)
+                    MascotQuestion.YESTERDAY -> viewModel.onAnswerYesterday(yes)
+                    MascotQuestion.WEIGHT -> viewModel.onAnswerWeight(yes)
                     MascotQuestion.DISH -> viewModel.onAnswerDish(yes)
-                    MascotQuestion.WIDGET -> viewModel.onAnswerWidget(yes)
+                    MascotQuestion.WIDGET, MascotQuestion.WIDGET_TRIO -> viewModel.onAnswerWidget(yes)
                 }
             },
             onAnswerOffer = viewModel::onAnswerOffer,

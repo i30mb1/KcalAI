@@ -711,7 +711,7 @@ private fun SummaryText(item: FeedItem.Summary, onSetGoal: () -> Unit) {
             // персонажи для новичка — просто картинки.
             BubbleText("Масло следит за жирами, Зёрнышко — за углеводами.", Modifier.padding(top = 4.dp))
             BubbleText(
-                "Напиши, что было на тарелке, — например, «гречка 200». Цифры посчитаем сами.",
+                "Напиши, что было на тарелке, — например, «гречка 200, яйцо 2». Цифры посчитаем сами.",
                 Modifier.padding(top = 8.dp),
             )
         }
@@ -799,15 +799,17 @@ fun GapBubble(
     val picked = item.picked
 
     IncomingBubble(item, onDismiss = onDismiss.takeIf { picked == null }) {
-        BubbleTitle("${gap.meal.title} был?")
-        BubbleText(
-            "Обычно ты ${mealVerb(gap.meal)} около ${formatHour(gap.typicalHour)}, " +
-                "а сегодня ${gap.meal.genitive} в дневнике нет. " +
-                "Если был — добавь одним тапом.",
-            Modifier.padding(top = 4.dp),
-        )
+        if (item.told == null) {
+            BubbleTitle("${gap.meal.title} был?")
+            BubbleText(
+                "Обычно ты ${mealVerb(gap.meal)} около ${formatHour(gap.typicalHour)}, " +
+                    "а сегодня ${gap.meal.genitive} в дневнике нет. " +
+                    "Если был — добавь одним тапом.",
+                Modifier.padding(top = 4.dp),
+            )
+        }
         FlowRow(
-            modifier = Modifier.padding(top = 8.dp),
+            modifier = Modifier.padding(top = if (item.told == null) 8.dp else 0.dp),
             horizontalArrangement = Arrangement.spacedBy(7.dp),
             verticalArrangement = Arrangement.spacedBy(7.dp),
         ) {
@@ -1080,9 +1082,12 @@ internal fun askAnswers(question: MascotQuestion): Pair<String, String> = when (
     MascotQuestion.STEPS -> "Считай" to "Не надо"
     MascotQuestion.REPEAT -> "Как вчера" to "Нет"
     MascotQuestion.WEB -> "Расскажи" to "Не сейчас"
-    MascotQuestion.NEIGHBORS -> "Включай" to "Не сейчас"
+    MascotQuestion.SHARE -> "Расскажи" to "Не сейчас"
+    MascotQuestion.YESTERDAY -> "Давай" to "Не помню"
+    MascotQuestion.WEIGHT -> "Расскажи" to "Не надо"
     MascotQuestion.DISH -> "Расскажи" to "Не сейчас"
     MascotQuestion.WIDGET -> "Заходи" to "Не надо"
+    MascotQuestion.WIDGET_TRIO -> "Заходите" to "Не надо"
 }
 
 /**

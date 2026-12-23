@@ -105,6 +105,16 @@ fun mailLinked(text: String): AnnotatedString = buildAnnotatedString {
 
 private val MAIL = Regex("""[\w.+-]+@[\w-]+(\.[\w-]+)+""")
 
+/**
+ * «Отправляй» — отправил. Продукты сначала смотрит разработчик, и только потом их находят другие: обещать сразу
+ * было бы неправдой.
+ */
+fun outboxThanks(scans: Int, products: Int): String {
+    val sent = "Отправил ${describeOutbox(scans, products)}, спасибо!"
+    if (products == 0) return sent
+    return "$sent Проверят — и ${if (products == 1) "его" else "их"} найдут по коду другие."
+}
+
 /** «2 сессии съёмки и 1 продукт» — что лежит в очереди отправки. */
 fun describeOutbox(scans: Int, products: Int): String {
     val parts = buildList {

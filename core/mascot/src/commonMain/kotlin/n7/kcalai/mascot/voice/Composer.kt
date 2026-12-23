@@ -16,7 +16,9 @@ data class Utterance(val text: String, val lineIds: List<String>)
  * случайный, а сложившаяся точная копия недавнего сообщения собирается заново —
  * уже из любых подходящих вариантов.
  *
- * Факт звучит во фразе один раз: «Женя, привет. Женя, ты сможешь!» не пишет никто.
+ * Факт звучит во фразе один раз: «Женя, привет. Женя, ты сможешь!» не пишет никто. Со словами так же:
+ * «Хохолок поник. Хохолок держу бодро» — приветствие, суть и прощание складываются случайно, и части
+ * с уже звучавшим словом уступают другим.
  * Длинная фраза теряет необязательные части, а не обрезается посреди слова;
  * не влезает и обязательное — эта форма фразы не годится, пробуется следующая.
  *
@@ -67,8 +69,12 @@ private class Part(val line: Line, val text: String, val optional: Boolean)
 private fun Recipe.pick(facts: Facts, age: Map<String, Int>, random: Random, anyLine: Boolean): List<Part>? {
     val picked = mutableListOf<Part>()
     val usedKeys = HashSet<String>()
+    val usedWords = HashSet<String>()
     for (slot in slots) {
-        val usable = slot.lines.filter { line -> line.renders(facts) && line.keys.none(usedKeys::contains) }
+        val fitting = slot.lines.filter { line -> line.renders(facts) && line.keys.none(usedKeys::contains) }
+        val fresh = fitting.filter { line -> line.words.none(usedWords::contains) }
+        // Без сути сообщения нет, поэтому она звучит и с повтором; приветствие и прощание можно пропустить.
+        val usable = if (fresh.isEmpty() && slot.skip == 0.0) fitting else fresh
         if (usable.isEmpty()) {
             if (slot.skip == 0.0) return null
             continue
@@ -77,6 +83,7 @@ private fun Recipe.pick(facts: Facts, age: Map<String, Int>, random: Random, any
         val line = (if (anyLine) usable else usable.oldest(age)).random(random)
         picked += Part(line, line.render(facts), optional = slot.skip > 0.0)
         usedKeys += line.keys
+        usedWords += line.words
     }
     return picked
 }

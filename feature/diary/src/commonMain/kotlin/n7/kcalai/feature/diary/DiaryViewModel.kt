@@ -800,21 +800,36 @@ class DiaryViewModel(
     /**
      * Еда записана: хозяин макроса гордится, а запись, точно закрывшая цель, —
      * праздник всех троих. Только сегодня: дописанный вчерашний ужин — не событие.
+     *
+     * @param received еду прислали, а человек согласился её записать
      */
-    private suspend fun reactToMeal(entryId: Long, kcalBefore: Int, today: Boolean) {
+    private suspend fun reactToMeal(entryId: Long, kcalBefore: Int, today: Boolean, received: Boolean = false) {
         if (!today) return
         val entry = diary.entry(entryId) ?: return
         val goal = data.value?.goal?.kcal?.takeIf { it > 0 }
         val reached = goal != null && reachedGoal(kcalBefore, kcalBefore + entry.totals().kcal, goal)
         show(brain.react(if (reached) MascotEvent.GoalReached else MascotEvent.Ate(entry), clock.now()))
-        // Набралось несколько продуктов — Яйцо предложит свои блюда: вопросом, в свою очередь и раз в месяц,
-        // пока блюд нет. Когда именно, решает мозг персонажей.
-        dishes?.let { known -> viewModelScope.launch { brain.offerDish(used = known::any, clock = clock) } }
-        // Записал привычное — Яйцо один раз просится на рабочий стол: там оно и будет под рукой.
-        homeWidget?.takeIf { it.available }?.let { widget ->
-            viewModelScope.launch { brain.offerWidget(entry, placed = widget::placed, clock = clock) }
+        offerAfter(entry, received)
+    }
+
+    /**
+     * После записи — самое время что-нибудь предложить: вопросом, в свою очередь. Подходит ли момент, решает мозг
+     * персонажей; из подошедшего звучит первое — больше одного предложения в день он не даст.
+     */
+    private fun offerAfter(entry: DiaryEntryEntity, received: Boolean) {
+        val hasGoal = (data.value?.goal?.kcal ?: 0) > 0
+        offers?.cancel()
+        offers = viewModelScope.launch {
+            brain.offerYesterday(clock)
+            if (hasGoal) brain.offerWeight(weighed = { personal.latestWeight(today) != null }, clock = clock)
+            dishes?.let { brain.offerDish(used = it::any, clock = clock) }
+            homeWidget?.takeIf { it.available }?.let { brain.offerWidget(entry, placed = it::placed, trio = it.trio, clock = clock) }
+            if (peers != null) brain.offerShare(received, clock)
         }
     }
+
+    /** Предложения после последней записи: новая запись — новый повод, прошлые уступают. */
+    private var offers: Job? = null
 
     /**
      * Открыть переписку дня — тапом по столбику недели.
@@ -980,8 +995,6 @@ class DiaryViewModel(
             pageAddress.filterNotNull().first()
             brain.offerWeb(used = ::webUsed, clock = clock)
         }
-        // Без домашней сети (Android 17) соседей не видно вовсе — обмен Зёрнышко предлагает само, вопросом.
-        if (peers != null) viewModelScope.launch { brain.offerNeighbors(used = ::refreshNetwork, clock = clock) }
         // Предложения пересобираются на паузу в наборе, а не на каждый символ:
         // поиск ходит в базу, и дёргать её на «г», «гр», «гре» незачем.
         viewModelScope.launch {
@@ -1129,10 +1142,14 @@ class DiaryViewModel(
         val answered = replies.mapNotNull { it.item as? FeedItem.Gap }
         val live = models.mealGap
             ?.takeIf { gap -> isToday && !waiting && answered.none { it.gap.meal == gap.meal } }
-            ?.let { FeedItem.Gap(it) }
+            ?.let { FeedItem.Gap(it, told = askedAbout(it, loaded.said)?.mascot) }
+            // Персонаж уже спросил словами; без вариантов добавить к ним нечего.
+            ?.takeIf { it.told == null || it.gap.suggestions.isNotEmpty() }
         // Позже других — первым: место считается по пузырькам, и порядок вопросов не путается.
         (answered + listOfNotNull(live)).sortedByDescending { it.gap.typicalHour }.forEach { gap ->
-            body.add(gapPosition(body, gap.gap, zone), gap)
+            val asked = askedAbout(gap.gap, loaded.said)?.takeIf { gap.told != null }
+            val under = body.indexOfFirst { asked != null && it is FeedItem.Said && it.id == asked.id }
+            body.add(if (under >= 0) under + 1 else gapPosition(body, gap.gap, zone), gap)
         }
         // Плашка шагов — над ответами, сказанными после последней записи: новый ответ встаёт в конец, под неё.
         stepsOf(loaded)?.let { steps ->
@@ -1216,6 +1233,7 @@ class DiaryViewModel(
     private suspend fun recompute(entries: List<DiaryEntryEntity>) {
         try {
             personal.invalidate()
+            val tdee = personal.tdee(today)
             val context = context(prevRefKey = entries.lastRefKey())
             // Пропуск, остаток и раскладка дня — про «сейчас», и считать их
             // для прошлого дня незачем: в его переписке их нет.
@@ -1225,10 +1243,14 @@ class DiaryViewModel(
                 mealGap = if (forToday) personal.mealGap(context, entries) else null,
                 dayPlan = if (forToday) personal.remainingPlan(context, entries) else null,
                 // Расход нужен шиту цели, а цель всегда правится с сегодня.
-                tdee = personal.tdee(today),
+                tdee = tdee,
                 dayOutline = if (forToday) personal.dayOutline(context) else null,
                 lastWeightGrams = personal.latestWeight(today),
             )
+            // Обещали посчитать расход по весу — посчитали: Яйцо называет его, один раз за жизнь.
+            if (tdee != null && tdeeNews == null) {
+                tdeeNews = viewModelScope.launch { brain.tellTdee(tdee.kcalPerDay, clock) }
+            }
         } catch (cancellation: CancellationException) {
             throw cancellation
         } catch (error: Exception) {
@@ -1237,6 +1259,9 @@ class DiaryViewModel(
             personalState.value = PersonalState()
         }
     }
+
+    /** Новость о посчитанном расходе ждёт своей очереди — или уже сказана. */
+    private var tdeeNews: Job? = null
 
     /** Строка продолжает отсканированное: к названию дописывают вес. */
     private fun String.continuesScan(): Boolean =
@@ -1892,6 +1917,16 @@ class DiaryViewModel(
         viewModelScope.launch { if (brain.answerWidget(yes) && yes) homeWidget?.pin() }
     }
 
+    /** «Давай» или «Не помню» про пропущенный вчерашний день: на «да» он и открывается. */
+    fun onAnswerYesterday(yes: Boolean) {
+        viewModelScope.launch { brain.answerYesterday(yes)?.let(::onSelectDay) }
+    }
+
+    /** «Расскажи» или «Не надо» на предложение записывать вес. */
+    fun onAnswerWeight(yes: Boolean) {
+        viewModelScope.launch { brain.answerWeight(yes, clock.now()) }
+    }
+
     /** «Расскажи» или «Не сейчас» на предложение своих блюд. */
     fun onAnswerDish(yes: Boolean) {
         viewModelScope.launch { brain.answerDish(yes, clock.now()) }
@@ -2201,8 +2236,8 @@ class DiaryViewModel(
                 OutboxCount(scans = 0, products = 0) to false
             }
             when {
-                count.isEmpty && reachable -> reply("Отправлять нечего — всё уже на сервере")
-                !reachable -> reply("Сервер сейчас не отвечает — попробуй позже")
+                count.isEmpty && reachable -> reply("Пока отправлять нечего. Заведёшь продукт со штрих-кодом — предложу.")
+                !reachable -> reply("Не дозвонился до общей базы. Попробуй чуть позже.")
                 else -> outboxItem.value = FeedItem.Outbox(count, sending = false, id = nextReplyId())
             }
         }
@@ -2249,11 +2284,11 @@ class DiaryViewModel(
                 when {
                     // Фоновая отправка могла успеть раньше кнопки — это не ошибка.
                     result is OutboxResult.Sent && result.scans + result.products == 0 ->
-                        "Всё уже ушло на сервер"
+                        "А они уже отправились, пока мы говорили."
                     result is OutboxResult.Sent ->
-                        "Отправлено на сервер: ${describeOutbox(result.scans, result.products)}"
-                    source.retriesInBackground -> "Сервер не ответил — отправлю позже сам"
-                    else -> "Сервер не ответил — спрошу ещё раз позже"
+                        outboxThanks(result.scans, result.products)
+                    source.retriesInBackground -> "Не дозвонился до общей базы. Отправлю сам, когда ответит."
+                    else -> "Не дозвонился до общей базы. Спрошу ещё раз позже."
                 }
             )
             outboxSending = false
@@ -2368,7 +2403,7 @@ class DiaryViewModel(
                 foodRef = dish?.let { FoodRef.User(it).serialize() },
             )
             if (parts != null) dishes?.fit(entryId, parts)
-            reactToMeal(entryId, before, today)
+            reactToMeal(entryId, before, today, received = true)
         }
     }
 
@@ -2462,13 +2497,13 @@ class DiaryViewModel(
     }
 
     /** Зачем просили домашнюю сеть: после окна разрешения продолжается это. */
-    private enum class NetworkFor { PAGE, PEERS }
+    private enum class NetworkFor { PAGE, PEERS, SHARE_HOW }
 
     private var networkFor: NetworkFor? = null
 
     /**
-     * Просьбы показать окно разрешения на домашнюю сеть: на адрес страницы, «да» на её предложение
-     * и «Включить» обмен с соседом. Окно — дело платформы, поэтому событием; ответ — [onLocalNetworkResult].
+     * Просьбы показать окно разрешения на домашнюю сеть: на адрес страницы, «да» на её предложение,
+     * «поделиться» и «Расскажи» про него. Окно — дело платформы, поэтому событием; ответ — [onLocalNetworkResult].
      */
     private val localNetworkAsks = Channel<Unit>(Channel.BUFFERED)
     val localNetworkRequests: Flow<Unit> = localNetworkAsks.receiveAsFlow()
@@ -2481,29 +2516,42 @@ class DiaryViewModel(
     /** Перечитать, можно ли в домашнюю сеть. Разрешили — соседей начинают искать (см. [NearbyPeers.networkAllowed]). */
     private fun refreshNetwork(): Boolean = peers?.networkAllowed() ?: true
 
-    /** «Включить» или «Не сейчас» обмен с соседом: на «да» — окно разрешения на домашнюю сеть. */
-    fun onAnswerNeighbors(yes: Boolean) {
+    /**
+     * «Расскажи» или «Не сейчас» про «поделиться». Разрешения искать тех, кто рядом, ещё нет — сначала его окно:
+     * без него и этот телефон никому не виден. Рассказывают в любом случае: ссылка работает и так.
+     */
+    fun onAnswerShare(yes: Boolean) {
         viewModelScope.launch {
-            if (brain.answerNeighbors(yes) && yes && !refreshNetwork()) askNetwork(NetworkFor.PEERS)
+            if (!brain.answerShare(yes) || !yes) return@launch
+            if (refreshNetwork()) brain.tellShareHow(clock.now()) else askNetwork(NetworkFor.SHARE_HOW)
         }
     }
 
     /**
      * Окно разрешения на домашнюю сеть закрыто. Разрешили — продолжается то, ради чего спрашивали
-     * (адрес страницы называет Зёрнышко); отказали — Зёрнышко говорит, где включить. Android второй раз
-     * окна не показывает, поэтому путь в настройки — в каждой реплике.
+     * (адрес страницы называет Зёрнышко); отказали — страницы не будет, и Зёрнышко говорит, где включить,
+     * а «поделиться» продолжается: ссылке разрешение не нужно. Android второй раз окна не показывает,
+     * поэтому путь в настройки — в каждой реплике.
      */
     fun onLocalNetworkResult(granted: Boolean) {
         val purpose = networkFor ?: return
         networkFor = null
         val allowed = refreshNetwork() || granted
         viewModelScope.launch {
-            when {
-                !allowed -> brain.answerNoLocalNetwork(clock.now())
-                purpose == NetworkFor.PAGE -> pageAddress.value?.let { brain.answerWebAddress(it, clock.now()) }
-                    ?: brain.answerNoWifi(clock.now())
-                // Разрешили ради «поделиться» — ряд «кому» открывается, как и хотели.
-                else -> sharing.value = true
+            when (purpose) {
+                NetworkFor.PAGE -> {
+                    val address = pageAddress.value
+                    when {
+                        !allowed -> brain.answerNoLocalNetwork(clock.now())
+                        address != null -> brain.answerWebAddress(address, clock.now())
+                        else -> brain.answerNoWifi(clock.now())
+                    }
+                }
+                NetworkFor.PEERS -> {
+                    sharing.value = true
+                    if (!allowed) brain.answerNoNearby(clock.now())
+                }
+                NetworkFor.SHARE_HOW -> brain.tellShareHow(clock.now())
             }
         }
     }
@@ -2568,6 +2616,7 @@ class DiaryViewModel(
             when (target) {
                 is ShareTarget.Person -> packets.forEach { packet -> sendNearby(target.person, packet) }
                 ShareTarget.Link -> {
+                    brain.markShared(clock.now())
                     shareTextOut.send(packets.joinToString("\n\n") { "${it.food}, ${it.grams} г\n${offerLink(it)}" })
                     reply("Дал ссылку на ${packets.quoted()} — кому отправишь, тот запишет себе.")
                 }
@@ -2578,6 +2627,7 @@ class DiaryViewModel(
 
     private suspend fun sendNearby(person: NearbyPerson, packet: OfferPacket) {
         val sent = peers?.send(person.id, packet.food, packet.grams, packet.nutriments, packet.parts) == true
+        if (sent) brain.markShared(clock.now())
         val food = listOf(packet).quoted()
         reply(
             if (sent) "Отправил $food — ${person.name} запишет себе, если согласится."
@@ -2611,6 +2661,15 @@ class DiaryViewModel(
     }
 
     private val openingLink = Mutex()
+
+    /**
+     * Об этом приёме сегодня уже писали первыми — из шторки: «Обед был?» вслед за ним не звучит, а варианты еды
+     * встают под то сообщение.
+     */
+    private fun askedAbout(gap: MealGap, said: List<MascotMessageEntity>): MascotMessageEntity? = said.lastOrNull {
+        it.topic == Topic.MISSED_MEAL.name && it.hiddenAt == null &&
+            Instant.fromEpochMilliseconds(it.createdAt).toLocalDateTime(zone).hour >= gap.typicalHour
+    }
 
     // --- Персонажи: имя и разрешение писать ---------------------------------------------
 

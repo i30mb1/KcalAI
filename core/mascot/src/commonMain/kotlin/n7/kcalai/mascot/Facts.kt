@@ -80,6 +80,8 @@ data class Facts(
     val walk: WalkFacts? = null,
     /** Прошлая неделя — для её итога. */
     val week: WeekFacts? = null,
+    /** Сколько калорий человек тратит в день на самом деле — по весу и записям. */
+    val tdee: Int? = null,
 ) {
     val partOfDay: PartOfDay
         get() = when (now.hour) {
@@ -139,7 +141,8 @@ internal fun Facts.value(key: String): String? = when (key) {
     "weekGoal" -> week?.goalDays?.takeIf { it >= 1 }?.let { countPhrase(it, "раз", "раза", "раз") }
     "weekFood" -> week?.food?.let(::foodName)
     "weekSteps" -> week?.steps?.takeIf { it > 0 }?.let(::stepsPhrase)
-    "weekWalked" -> week?.stepGoalDays?.takeIf { it >= 1 }?.let { countPhrase(it, "день", "дня", "дней") }
+    "weekWalked" -> week?.stepGoalDays?.takeIf { it >= 1 }?.let { countPhrase(it, "раз", "раза", "раз") }
+    "tdee" -> tdee?.let { "$it ккал" }
     else -> null
 }
 
@@ -148,7 +151,7 @@ internal val KNOWN_KEYS = setOf(
     "name", "gap", "last", "lastTime", "meal", "mealGen", "usualTime", "usual", "usualGrams",
     "protLeft", "protIdea", "streak", "away", "absent", "fav", "food", "foodRun", "today", "mail",
     "address", "treadmill", "walkSteps", "walkKm", "walkTime", "daySteps", "stepsLeft", "weekDays", "weekGoal", "weekFood",
-    "weekSteps", "weekWalked",
+    "weekSteps", "weekWalked", "tdee",
 )
 
 /**

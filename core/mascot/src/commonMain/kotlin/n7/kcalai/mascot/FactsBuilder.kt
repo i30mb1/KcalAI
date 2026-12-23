@@ -65,7 +65,8 @@ class FactsBuilder(
         val entries = diaryDao.since(today - HISTORY_DAYS + 1)
         val todayEntries = entries.filter { it.dateEpochDay == today }
         val last = entries.maxByOrNull { it.createdAt }
-        val days = entries.mapTo(HashSet()) { it.dateEpochDay }
+        // Серия и знакомство — по всей базе: окно моделей оборвало бы их на девяностом дне.
+        val days = diaryDao.recordedDays()
         val history = FoodHistory.from(entries, today, zone)
 
         val context = PersonalContext(
@@ -91,7 +92,7 @@ class FactsBuilder(
             now = local,
             name = profile?.name,
             sex = profile?.sex,
-            daysTogether = entries.minOfOrNull { it.dateEpochDay }?.let { (today - it).toInt() } ?: 0,
+            daysTogether = days.lastOrNull()?.let { (today - it).toInt() } ?: 0,
             minutesSinceLastEntry = last?.let { ((nowMillis - it.createdAt) / MINUTE_MS).toInt() }?.takeIf { it >= 0 },
             lastFood = last?.displayName,
             lastEntryAt = last?.let { Instant.fromEpochMilliseconds(it.createdAt).toLocalDateTime(zone).time },
@@ -102,7 +103,7 @@ class FactsBuilder(
             },
             protLeftG = proteinLeft(today, todayEntries),
             protIdea = idea?.displayName,
-            streakDays = generateSequence(today - 1) { it - 1 }.takeWhile { it in days }.count(),
+            streakDays = streakEnding(today - 1, days),
             daysAway = last?.let { (today - it.dateEpochDay).toInt() } ?: 0,
             favorite = history.items.values.filter { it.count >= FAVORITE_MIN }.maxByOrNull { it.count }?.displayName,
             yesterdayOnGoal = onGoal(today - 1, entries),
@@ -151,6 +152,12 @@ class FactsBuilder(
         /** С двух дней есть что подводить; еда — если встречалась хотя бы дважды. */
         const val WEEK_MIN_DAYS = 2
     }
+}
+
+/** Сколько дней подряд с записями, кончая днём [last]. */
+internal fun streakEnding(last: Long, days: Collection<Long>): Int {
+    val recorded = days.toHashSet()
+    return generateSequence(last) { it - 1 }.takeWhile { it in recorded }.count()
 }
 
 /** Просыпается за час до первой обычной еды, засыпает через три часа после последней. */

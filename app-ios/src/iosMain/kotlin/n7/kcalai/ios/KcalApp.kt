@@ -55,6 +55,8 @@ object KcalApp {
         background.schedule()
         // «Приложение новое» — тот же общий код, что зовёт старт на Android.
         scope.launch { container.mascotRoutines.onLaunch() }
+        // Нейросеть здесь системная, и рассказа «докачалось» нет — о вопросах дневнику говорят отдельно, один раз.
+        container.assistant?.let { known -> scope.launch { if (known.ready()) container.mascotRoutines.tellAskDiary() } }
         // Итоги прогулок по дорожке — так же, как на Android.
         scope.launch { container.mascotRoutines.tellWalks() }
         scope.launch { container.mascotRoutines.announceTreadmill(container.treadmillFeed.live, treadmill.chosen) }

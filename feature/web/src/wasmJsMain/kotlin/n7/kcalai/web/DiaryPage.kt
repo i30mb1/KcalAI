@@ -227,7 +227,7 @@ fun DiaryPage(link: PhoneLink) {
             if (diary == null) {
                 // До пуска на странице только разговор: код, отказ или пропавшая связь.
                 Box(Modifier.fillMaxSize().padding(20.dp), contentAlignment = Alignment.Center) {
-                    IncomingLine(state.line(), action = if (state == PageState.Denied) ("Попросить" to link::askAgain) else null)
+                    IncomingLine(state.line(), action = if (state == PageState.Denied) ("Попроси" to link::askAgain) else null)
                 }
             } else {
                 // Задвинутая шапка уезжает вверх — виден только краешек, чтобы было куда навести.
