@@ -25,6 +25,9 @@ import kotlinx.coroutines.flow.Flow
  *
  * @param fromName как назвался отправитель. Подпись, а не удостоверение.
  * @param choice `null` — ждёт ответа, и кнопки живые
+ * @param replyKey номер отправки у отправителя: с ним уходит ответ. `null` — старое приложение или ссылка,
+ *        отвечать некому
+ * @param repliedAt когда отправитель узнал ответ; `null` — ещё не знает
  */
 @Entity(tableName = "peer_offer", indices = [Index("dateEpochDay"), Index("createdAt")])
 data class PeerOfferEntity(
@@ -46,6 +49,8 @@ data class PeerOfferEntity(
     val choice: Choice? = null,
     /** Когда отвеченное предложение убрали из переписки корзинкой. */
     val hiddenAt: Long? = null,
+    val replyKey: String? = null,
+    val repliedAt: Long? = null,
 )
 
 @Dao
@@ -74,11 +79,24 @@ interface PeerOfferDao {
     @Query("UPDATE peer_offer SET choice = :choice WHERE id = :id AND choice IS NULL")
     suspend fun answer(id: Long, choice: Choice): Int
 
-    /** Сколько предложений ждёт ответа — по ним считается предел на одного соседа. */
     /** Убрать отвеченное предложение из переписки корзинкой. */
     @Query("UPDATE peer_offer SET hiddenAt = :at WHERE id = :id AND choice IS NOT NULL")
     suspend fun hide(id: Long, at: Long)
 
+    @Query("SELECT count(*) FROM peer_offer WHERE replyKey = :key")
+    suspend fun countKey(key: String): Int
+
+    /** На что человек ответил, а отправитель об этом ещё не знает. */
+    @Query(
+        "SELECT * FROM peer_offer WHERE choice IS NOT NULL AND replyKey IS NOT NULL " +
+            "AND repliedAt IS NULL AND createdAt >= :since ORDER BY createdAt, id"
+    )
+    suspend fun unreplied(since: Long): List<PeerOfferEntity>
+
+    @Query("UPDATE peer_offer SET repliedAt = :at WHERE id = :id")
+    suspend fun markReplied(id: Long, at: Long)
+
+    /** Сколько предложений ждёт ответа — по ним считается предел на одного соседа. */
     @Query("SELECT count(*) FROM peer_offer WHERE choice IS NULL")
     suspend fun waitingCount(): Int
 }

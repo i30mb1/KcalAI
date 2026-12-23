@@ -6,7 +6,6 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
@@ -19,9 +18,8 @@ import kotlinx.coroutines.flow.onCompletion
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.shareIn
 import kotlin.time.Duration
-import n7.kcalai.model.DishPart
-import n7.kcalai.model.Nutriments
 import n7.kcalai.nearby.NearbyDiscovery
+import n7.kcalai.nearby.OfferAnswer
 import n7.kcalai.nearby.OfferPacket
 import n7.kcalai.nearby.OfferReceiver
 import n7.kcalai.nearby.OfferSender
@@ -140,14 +138,14 @@ class NearbyPeersOverLan(
             }
         }
 
-    override suspend fun send(id: String, food: String, grams: Int, nutriments: Nutriments, parts: List<DishPart>?): Boolean {
+    override suspend fun send(id: String, packet: OfferPacket): Boolean {
         val peer = known[id] ?: return false
-        val from = myName.first() ?: return false
-        return sender.send(
-            host = peer.host,
-            port = peer.port,
-            packet = OfferPacket(from = from, food = food, grams = grams, nutriments = nutriments, parts = parts),
-        )
+        return sender.send(peer.host, peer.port, packet)
+    }
+
+    override suspend fun answer(id: String, answer: OfferAnswer): Boolean {
+        val peer = known[id] ?: return false
+        return sender.answer(peer.host, peer.port, answer)
     }
 }
 

@@ -180,6 +180,8 @@ fun DiaryRoute(viewModel: DiaryViewModel, labelDebug: Boolean = false) {
             onShareByLink = viewModel::onShareByLink,
             onHideMessage = viewModel::onHideMessage,
             onHideOffer = viewModel::onHideOffer,
+            onHideSent = viewModel::onHideSent,
+            onSendAgain = viewModel::onSendAgain,
             onHideBrowser = viewModel::onHideBrowser,
         )
     }
@@ -373,6 +375,8 @@ fun DiaryScreen(
     /** Корзинка у сообщения персонажа. */
     onHideMessage: (Long) -> Unit = {},
     onHideOffer: (Long) -> Unit = {},
+    onHideSent: (Long) -> Unit = {},
+    onSendAgain: (Long) -> Unit = {},
     onHideBrowser: (Long) -> Unit = {},
     /** С персонажем что-то сделали: ткнули, взяли в руку, погладили, разбудили. */
     onMascotEvent: (MascotEvent) -> Unit,
@@ -566,6 +570,8 @@ fun DiaryScreen(
                     vanishing = state.vanishing,
                     onHideMessage = onHideMessage,
                     onHideOffer = onHideOffer,
+                    onHideSent = onHideSent,
+                    onSendAgain = onSendAgain,
                     onHideBrowser = onHideBrowser,
                     modifier = Modifier.fillMaxSize().then(if (current) Modifier.nestedScroll(expandOnPull) else Modifier),
                 )
@@ -744,6 +750,8 @@ private fun Feed(
     onAnswerBrowser: (Long, Boolean) -> Unit,
     onHideMessage: (Long) -> Unit = {},
     onHideOffer: (Long) -> Unit = {},
+    onHideSent: (Long) -> Unit = {},
+    onSendAgain: (Long) -> Unit = {},
     onHideBrowser: (Long) -> Unit = {},
     /** Запись, что сейчас рассыпается перед удалением. */
     vanishing: Long? = null,
@@ -938,6 +946,9 @@ private fun Feed(
                             onNo = { onAnswerOffer(item.id, false) },
                             onHide = hide,
                         )
+                    }
+                    is FeedItem.Sent -> Crumbling(onHide = { onHideSent(item.id) }) { hide ->
+                        SentBubble(item, onAgain = { onSendAgain(item.id) }, onHide = hide)
                     }
                     // Отвеченная просьба браузера — уже просто переписка: корзинка убирает её, доступ не трогая.
                     is FeedItem.Browser -> Crumbling(onHide = { onHideBrowser(item.id) }.takeIf { item.choice != null }) { hide ->

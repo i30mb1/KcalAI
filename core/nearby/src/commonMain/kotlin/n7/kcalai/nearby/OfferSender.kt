@@ -33,6 +33,10 @@ class OfferSender {
     suspend fun send(host: String, port: Int, packet: OfferPacket): Boolean =
         sendRaw(host, port, encodeOffer(packet))
 
+    /** Ответ на присланную еду — её отправителю. @return узнал ли он его */
+    suspend fun answer(host: String, port: Int, answer: OfferAnswer): Boolean =
+        sendRaw(host, port, encodeAnswer(answer))
+
     /** Отдельно от [send] — чтобы тест мог послать то, чего отправитель не составил бы. */
     internal suspend fun sendRaw(host: String, port: Int, body: String): Boolean = try {
         val status = withContext(Dispatchers.IO) { withTimeoutOrNull(TIMEOUT_MS) { post(host, port, body) } }

@@ -292,6 +292,21 @@ sealed interface FeedItem {
     }
 
     /**
+     * Еда, которую человек отправил другому. Карточка одна и меняется на месте: ответ друга новой реплики
+     * не добавляет.
+     */
+    data class Sent(
+        val id: Long,
+        val text: String,
+        val state: SentState,
+        val time: String,
+        override val minute: Int,
+        override val at: Long = Long.MAX_VALUE,
+    ) : Message {
+        override val key get() = "sent-$id"
+    }
+
+    /**
      * Браузер просится в дневник со страницы на телефоне — ответ одним тапом.
      *
      * @param code тот же, что на экране браузера: по нему видно, что пускаешь свой
@@ -387,7 +402,8 @@ enum class Assist {
  */
 fun speakerOf(item: FeedItem): Mascot? = when (item) {
     // Плашка шагов — отметка в переписке, как дата: её никто не говорит.
-    is FeedItem.DaySeparator, is FeedItem.Meal, is FeedItem.Question, is FeedItem.Steps -> null
+    // Отправил человек сам — и карточка его.
+    is FeedItem.DaySeparator, is FeedItem.Meal, is FeedItem.Question, is FeedItem.Steps, is FeedItem.Sent -> null
     is FeedItem.Said -> item.mascot
     is FeedItem.Ask -> item.question.mascot
     is FeedItem.Over -> Mascot.BUTTER

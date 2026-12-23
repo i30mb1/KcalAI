@@ -59,6 +59,8 @@ import n7.kcalai.database.MascotProfileEntity
 import n7.kcalai.database.MascotMessageEntity
 import n7.kcalai.database.PeerOfferDao
 import n7.kcalai.database.PeerOfferEntity
+import n7.kcalai.database.SentOfferDao
+import n7.kcalai.database.SentOfferEntity
 import n7.kcalai.database.MascotDao
 import n7.kcalai.database.Delivery
 import kotlin.random.Random
@@ -82,6 +84,7 @@ internal class DiaryHarness(now: String = "2026-10-31T09:00:00Z") {
     val userFoodDao = FakeUserFoodDao()
     val mascotDao = FakeMascotDao()
     val peerOfferDao = FakePeerOfferDao()
+    val sentOfferDao = FakeSentOfferDao()
     val dishDao = FakeDishDao()
 
     /** Одна на все экраны: отказ от подсказки переживает перезапуск, как в настоящей базе. */
@@ -135,6 +138,7 @@ internal class DiaryHarness(now: String = "2026-10-31T09:00:00Z") {
             dishes = DishRepository(userFoodDao, dishDao, diaryDao),
             outbox = outbox,
             peerOffers = peerOffers,
+            sentOffers = sentOfferDao,
             peers = peers,
             browsers = browsers,
             assistant = assistant,
@@ -567,6 +571,45 @@ internal class FakePeerOfferDao : PeerOfferDao {
     }
 
     override suspend fun waitingCount(): Int = offers.value.count { it.choice == null }
+
+    override suspend fun countKey(key: String): Int = offers.value.count { it.replyKey == key }
+
+    override suspend fun unreplied(since: Long): List<PeerOfferEntity> =
+        offers.value.filter { it.choice != null && it.replyKey != null && it.repliedAt == null && it.createdAt >= since }
+
+    override suspend fun markReplied(id: Long, at: Long) {
+        offers.value = offers.value.map { if (it.id == id) it.copy(repliedAt = at) else it }
+    }
+}
+
+/** Отправленная еда в памяти. */
+internal class FakeSentOfferDao : SentOfferDao {
+
+    private val sent = MutableStateFlow<List<SentOfferEntity>>(emptyList())
+
+    override suspend fun insert(offer: SentOfferEntity): Long {
+        val id = sent.value.size + 1L
+        sent.value += offer.copy(id = id)
+        return id
+    }
+
+    override fun observeDay(dateEpochDay: Long): Flow<List<SentOfferEntity>> =
+        sent.map { all -> all.filter { it.dateEpochDay == dateEpochDay } }
+
+    override suspend fun findById(id: Long): SentOfferEntity? = sent.value.find { it.id == id }
+
+    override suspend fun countKey(key: String): Int = sent.value.count { it.replyKey == key }
+
+    override suspend fun markDelivered(id: Long) = change({ it.id == id }) { it.copy(delivered = true) }
+
+    override suspend fun answer(key: String, choice: Choice) =
+        change({ it.replyKey == key && it.choice == null }) { it.copy(choice = choice, delivered = true) }
+
+    override suspend fun hide(id: Long, at: Long) = change({ it.id == id }) { it.copy(hiddenAt = at) }
+
+    private fun change(which: (SentOfferEntity) -> Boolean, how: (SentOfferEntity) -> SentOfferEntity) {
+        sent.value = sent.value.map { if (which(it)) how(it) else it }
+    }
 }
 
 internal class FakeMascotDao : MascotDao {

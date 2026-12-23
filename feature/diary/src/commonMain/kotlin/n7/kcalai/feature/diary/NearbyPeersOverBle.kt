@@ -6,17 +6,16 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.emitAll
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onEach
-import n7.kcalai.model.DishPart
-import n7.kcalai.model.Nutriments
 import n7.kcalai.nearby.BleLink
 import n7.kcalai.nearby.BleOffers
+import n7.kcalai.nearby.OfferAnswer
 import n7.kcalai.nearby.OfferPacket
+import n7.kcalai.nearby.encodeAnswer
 import n7.kcalai.nearby.encodeOffer
 
 /**
@@ -66,11 +65,13 @@ class NearbyPeersOverBle(
         return allowed.value || !link.canAsk()
     }
 
-    override suspend fun send(id: String, food: String, grams: Int, nutriments: Nutriments, parts: List<DishPart>?): Boolean {
+    override suspend fun send(id: String, packet: OfferPacket): Boolean = write(id, encodeOffer(packet))
+
+    override suspend fun answer(id: String, answer: OfferAnswer): Boolean = write(id, encodeAnswer(answer))
+
+    private suspend fun write(id: String, body: String): Boolean {
         val to = known[id] ?: return false
-        val from = named.first() ?: return false
-        val packet = OfferPacket(from = from, food = food, grams = grams, nutriments = nutriments, parts = parts)
-        return link.send(to, encodeOffer(packet).encodeToByteArray())
+        return link.send(to, body.encodeToByteArray())
     }
 
     private companion object {

@@ -29,6 +29,7 @@ import kotlinx.coroutines.IO
         MascotProfileEntity::class,
         TextEmbeddingEntity::class,
         PeerOfferEntity::class,
+        SentOfferEntity::class,
         WebClientEntity::class,
         WalkEntity::class,
         DishPartEntity::class,
@@ -79,6 +80,8 @@ import kotlinx.coroutines.IO
         AutoMigration(from = 23, to = 24),
         // Отказ от подсказки остатка дня — новая таблица, дневник не трогается.
         AutoMigration(from = 24, to = 25),
+        // Отправленная еда и ответ на неё — новая таблица и столбцы; у прежних предложений отвечать некому.
+        AutoMigration(from = 25, to = 26),
     ],
 )
 @ConstructedBy(KcalDatabaseConstructor::class)
@@ -93,13 +96,14 @@ abstract class KcalDatabase : RoomDatabase() {
     abstract fun mascotDao(): MascotDao
     abstract fun semanticDao(): SemanticDao
     abstract fun peerOfferDao(): PeerOfferDao
+    abstract fun sentOfferDao(): SentOfferDao
     abstract fun webClientDao(): WebClientDao
     abstract fun walkDao(): WalkDao
     abstract fun dishDao(): DishDao
 }
 
 /** Версия схемы базы. Константой — её читают тесты обновления и выгрузки схемы. */
-const val KCAL_DB_VERSION = 25
+const val KCAL_DB_VERSION = 26
 
 /** Реализацию для каждой платформы генерирует Room. */
 @Suppress("KotlinNoActualForExpect")

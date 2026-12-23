@@ -18,7 +18,10 @@ import n7.kcalai.model.Nutriments
 import n7.kcalai.nearby.BleLink
 import n7.kcalai.nearby.BleOffers
 import n7.kcalai.nearby.BlePeer
+import n7.kcalai.nearby.OfferAnswer
 import n7.kcalai.nearby.OfferInbox
+import n7.kcalai.nearby.OfferPacket
+import n7.kcalai.nearby.parseAnswer
 import n7.kcalai.nearby.parseOffer
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -74,7 +77,7 @@ class NearbyBothTest {
         val found = ble.look().first { it.isNotEmpty() }
 
         val parts = listOf(DishPart("Кефир", 100, kefir), DishPart("Хлопья", 50, kefir))
-        assertTrue(ble.send(found.single().id, "Кефир с хлопьями", 150, kefir, parts))
+        assertTrue(ble.send(found.single().id, OfferPacket("Женя", "Кефир с хлопьями", 150, kefir, parts = parts)))
 
         val (to, bytes) = link.sent.single()
         assertEquals("aa:bb", to)
@@ -102,7 +105,7 @@ class NearbyBothTest {
         val both = NearbyPeersBoth(lan, ble)
         val anya = seenOf(both).single()
 
-        assertTrue(both.send(anya.id, "Кефир", 200, kefir, null))
+        assertTrue(both.send(anya.id, OfferPacket("Женя", "Кефир", 200, kefir)))
 
         assertEquals(listOf("lan-anya"), lan.tried)
         assertEquals(listOf("aa:bb"), link.sent.map { it.first })
@@ -115,9 +118,23 @@ class NearbyBothTest {
         val both = NearbyPeersBoth(lan, ble)
         val anya = seenOf(both).single()
 
-        assertTrue(both.send(anya.id, "Кефир", 200, kefir, null))
+        assertTrue(both.send(anya.id, OfferPacket("Женя", "Кефир", 200, kefir)))
 
         assertTrue(link.sent.isEmpty())
+    }
+
+    /** Ответ на присланную еду едет теми же путями, что еда. */
+    @Test
+    fun `ответ не дошёл по Wi-Fi — уходит по Bluetooth`() = runTest {
+        val lan = FakeLan(listOf(NearbyPerson("lan-anya", "Аня")), reachable = false)
+        link.around.value = listOf(BlePeer("aa:bb", "Аня"))
+        val both = NearbyPeersBoth(lan, ble)
+        val anya = seenOf(both).single()
+
+        assertTrue(both.answer(anya.id, OfferAnswer("k1", yes = true)))
+
+        assertEquals(listOf("lan-anya"), lan.tried)
+        assertEquals(OfferAnswer("k1", yes = true), parseAnswer(link.sent.single().second.decodeToString()))
     }
 
     /** Bluetooth ещё не спрашивали — спросить вместе с домашней сетью; отказали — живём по Wi-Fi. */
@@ -184,7 +201,12 @@ class NearbyBothTest {
         private val around = MutableStateFlow(people)
         val tried = mutableListOf<String>()
         override fun look(): Flow<List<NearbyPerson>> = around
-        override suspend fun send(id: String, food: String, grams: Int, nutriments: Nutriments, parts: List<DishPart>?): Boolean {
+        override suspend fun send(id: String, packet: OfferPacket): Boolean {
+            tried += id
+            return reachable
+        }
+
+        override suspend fun answer(id: String, answer: OfferAnswer): Boolean {
             tried += id
             return reachable
         }

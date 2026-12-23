@@ -20,7 +20,6 @@ import n7.kcalai.mascot.question
 import n7.kcalai.mascot.voice.Topic
 import n7.kcalai.model.Mascot
 import n7.kcalai.model.MealType
-import n7.kcalai.model.Nutriments
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
@@ -28,6 +27,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import n7.kcalai.nearby.OfferPacket
 
 /**
  * Браузер у страницы дневника: просится — в ленте встаёт вопрос Яйца, и пускает
@@ -296,12 +296,12 @@ class BrowserTest {
     private class PagePeers : NearbyPeers {
         override fun look(): Flow<List<NearbyPerson>> = flowOf(emptyList())
         override fun address(): Flow<String?> = flowOf(PAGE)
-        override suspend fun send(id: String, food: String, grams: Int, nutriments: Nutriments, parts: List<n7.kcalai.model.DishPart>?) = false
+        override suspend fun send(id: String, packet: OfferPacket) = false
     }
 
     private class NoWifi : NearbyPeers {
         override fun look(): Flow<List<NearbyPerson>> = flowOf(emptyList())
-        override suspend fun send(id: String, food: String, grams: Int, nutriments: Nutriments, parts: List<n7.kcalai.model.DishPart>?) = false
+        override suspend fun send(id: String, packet: OfferPacket) = false
     }
 
     private companion object {

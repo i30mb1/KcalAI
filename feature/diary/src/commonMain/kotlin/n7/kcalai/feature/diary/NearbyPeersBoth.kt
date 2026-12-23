@@ -4,8 +4,8 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.flow.onStart
-import n7.kcalai.model.DishPart
-import n7.kcalai.model.Nutriments
+import n7.kcalai.nearby.OfferAnswer
+import n7.kcalai.nearby.OfferPacket
 
 /**
  * Соседи двумя путями сразу: по Wi-Fi — если сеть общая, по Bluetooth — если нет (в кафе, на улице, в гостях).
@@ -42,9 +42,13 @@ class NearbyPeersBoth(private val lan: NearbyPeers, private val ble: NearbyPeers
         return byLan && byBle
     }
 
-    override suspend fun send(id: String, food: String, grams: Int, nutriments: Nutriments, parts: List<DishPart>?): Boolean {
+    override suspend fun send(id: String, packet: OfferPacket): Boolean = byAnyWay(id) { peers, to -> peers.send(to, packet) }
+
+    override suspend fun answer(id: String, answer: OfferAnswer): Boolean = byAnyWay(id) { peers, to -> peers.answer(to, answer) }
+
+    private suspend fun byAnyWay(id: String, deliver: suspend (NearbyPeers, String) -> Boolean): Boolean {
         val route = routes[id] ?: return false
-        if (route.lan != null && lan.send(route.lan, food, grams, nutriments, parts)) return true
-        return route.ble != null && ble.send(route.ble, food, grams, nutriments, parts)
+        if (route.lan != null && deliver(lan, route.lan)) return true
+        return route.ble != null && deliver(ble, route.ble)
     }
 }

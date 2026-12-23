@@ -3,9 +3,9 @@ package n7.kcalai.feature.diary
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flowOf
 import kotlin.time.Duration.Companion.minutes
-import n7.kcalai.model.DishPart
-import n7.kcalai.model.Nutriments
 import n7.kcalai.nearby.NearbyDiscovery
+import n7.kcalai.nearby.OfferAnswer
+import n7.kcalai.nearby.OfferPacket
 
 /**
  * Человек рядом глазами экрана.
@@ -46,11 +46,11 @@ interface NearbyPeers {
     /** Можно ли слать в домашнюю сеть — без этого ни страница, ни сосед не получат ответа. См. [NearbyDiscovery.localNetworkAllowed]. */
     fun networkAllowed(): Boolean = true
 
-    /**
-     * @param parts состав своего блюда на [grams]; `null` — не блюдо
-     * @return приняли ли. `false` — не ушло: сосед молчит или отказал.
-     */
-    suspend fun send(id: String, food: String, grams: Int, nutriments: Nutriments, parts: List<DishPart>?): Boolean
+    /** @return приняли ли. `false` — не ушло: сосед молчит или отказал. */
+    suspend fun send(id: String, packet: OfferPacket): Boolean
+
+    /** Что решили о присланной еде — её отправителю. @return узнал ли он */
+    suspend fun answer(id: String, answer: OfferAnswer): Boolean = false
 }
 
 /**

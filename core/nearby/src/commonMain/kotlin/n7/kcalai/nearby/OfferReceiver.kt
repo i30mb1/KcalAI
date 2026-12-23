@@ -15,19 +15,8 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
 import kotlinx.datetime.TimeZone
-import kotlinx.datetime.todayIn
-import n7.kcalai.database.PeerOfferEntity
 import n7.kcalai.model.Log
 import kotlin.time.Clock
-
-/** Куда приёмник кладёт пришедшее. Базу он не знает — её подставляет приложение. */
-interface OfferInbox {
-
-    /** Сколько предложений уже ждёт ответа: по ним считается предел. */
-    suspend fun waiting(): Int
-
-    suspend fun receive(offer: PeerOfferEntity)
-}
 
 /**
  * Ещё что-то, что телефон отдаёт в домашней сети, — на том же порту, что приёмник.
@@ -113,19 +102,12 @@ class OfferReceiver(
             routes?.run { install() }
             routing {
                 post(OFFER_PATH) {
-                    val body = call.receiveText()
-                    val packet = parseOffer(body)
-                    if (packet == null) {
+                    when (inbox.take(call.receiveText(), clock, zone)) {
+                        OfferVerdict.TAKEN -> call.respondText("ok")
+                        OfferVerdict.FULL -> call.respondText("full", status = HttpStatusCode.TooManyRequests)
                         // Чужой в сети или чужая версия — не повод объясняться подробно.
-                        call.respondText("no", status = HttpStatusCode.BadRequest)
-                        return@post
+                        OfferVerdict.REFUSED -> call.respondText("no", status = HttpStatusCode.BadRequest)
                     }
-                    if (inbox.waiting() >= OFFERS_WAITING_MAX) {
-                        call.respondText("full", status = HttpStatusCode.TooManyRequests)
-                        return@post
-                    }
-                    inbox.receive(packet.toOffer(now = clock.now().toEpochMilliseconds(), day = clock.todayIn(zone).toEpochDays()))
-                    call.respondText("ok")
                 }
             }
         }

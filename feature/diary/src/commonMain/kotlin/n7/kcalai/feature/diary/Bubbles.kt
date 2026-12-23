@@ -1,5 +1,7 @@
 package n7.kcalai.feature.diary
 
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import n7.kcalai.ui.DUST_CLOSE_MS
 import kotlin.math.roundToInt
 import androidx.compose.animation.core.snap
@@ -586,22 +588,7 @@ fun IncomingBubble(
         // Корзинка — за пузырём, у его верхнего края, как кнопки в мессенджере: внутри пузыря время всегда
         // в правом нижнем углу. Появится позже — место держится заранее, и пузырь не сужается под неё.
         if (onHide != null || hideLater) {
-            Box(
-                modifier = Modifier
-                    .align(Alignment.Top)
-                    .size(HIDE_SLOT)
-                    .then(if (onHide != null) Modifier.clip(CircleShape).clickable(onClick = onHide) else Modifier),
-                contentAlignment = Alignment.Center,
-            ) {
-                if (onHide != null) {
-                    Icon(
-                        Icons.Default.Delete,
-                        contentDescription = "Удалить",
-                        tint = colors.text3.copy(alpha = HIDE_ALPHA),
-                        modifier = Modifier.size(17.dp),
-                    )
-                }
-            }
+            if (onHide != null) HideButton(onHide, Modifier.align(Alignment.Top)) else Spacer(Modifier.size(HIDE_SLOT))
         }
         if (trailing != null) {
             // Вплотную к пузырю, как в мессенджере: кнопка — про это сообщение, а не отдельно стоящая.
@@ -614,8 +601,24 @@ fun IncomingBubble(
     }
 }
 
-/** Место корзинки справа от входящего пузырька. */
+/** Место корзинки рядом с пузырьком. */
 private val HIDE_SLOT = 36.dp
+
+/** Корзинка: убрать сообщение из переписки. */
+@Composable
+private fun HideButton(onHide: () -> Unit, modifier: Modifier = Modifier) {
+    Box(
+        modifier = modifier.size(HIDE_SLOT).clip(CircleShape).clickable(onClick = onHide),
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(
+            Icons.Default.Delete,
+            contentDescription = "Удалить",
+            tint = KcalTheme.colors.text3.copy(alpha = HIDE_ALPHA),
+            modifier = Modifier.size(17.dp),
+        )
+    }
+}
 
 /** Фраза в реплике приложения. С [time] — время в углу, в строку с концом фразы. */
 @Composable
@@ -952,6 +955,57 @@ fun QuestionBubble(item: FeedItem.Question) {
             Text(item.text, style = KcalTheme.type.body, color = colors.onBubble, modifier = Modifier.weight(1f, fill = false))
             Spacer(Modifier.width(TIME_GAP))
             Text(item.time, style = KcalTheme.type.time, color = colors.onBubble2)
+        }
+    }
+}
+
+/**
+ * Еда, отправленная другому, — справа, как всё, что делает человек, но светлее записей: себе она не записана.
+ *
+ * Пометка меняется на месте. Самая длинная держит ширину с самого начала — карточка не дёргается,
+ * когда друг ответил.
+ */
+@Composable
+fun SentBubble(item: FeedItem.Sent, onAgain: () -> Unit, onHide: (() -> Unit)? = null) {
+    val colors = KcalTheme.colors
+    val shape = RoundedCornerShape(
+        topStart = KcalShapes.bubble,
+        topEnd = KcalShapes.bubble,
+        bottomEnd = KcalShapes.bubbleTail,
+        bottomStart = KcalShapes.bubble,
+    )
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+        if (onHide != null) HideButton(onHide, Modifier.align(Alignment.Top))
+        Column(
+            modifier = Modifier
+                .weight(1f, fill = false)
+                .speechObstacle("bubble:${item.key}")
+                .clip(shape)
+                .background(colors.surface)
+                .then(if (item.state == SentState.FAILED) Modifier.clickable(onClickLabel = "Отправить ещё раз", onClick = onAgain) else Modifier)
+                .padding(horizontal = BUBBLE_PADDING_H, vertical = BUBBLE_PADDING_V),
+            horizontalAlignment = Alignment.End,
+        ) {
+            BubbleText(item.text)
+            Row(horizontalArrangement = Arrangement.spacedBy(TIME_GAP)) {
+                item.state.mark?.let { mark ->
+                    Box(contentAlignment = Alignment.CenterEnd) {
+                        SentState.entries.forEach { other ->
+                            other.mark?.let { Text(it, style = KcalTheme.type.time, modifier = Modifier.alpha(0f).clearAndSetSemantics { }) }
+                        }
+                        Text(
+                            mark,
+                            style = KcalTheme.type.time,
+                            color = when (item.state) {
+                                SentState.ACCEPTED -> colors.carb.text
+                                SentState.FAILED -> colors.text
+                                else -> colors.text2
+                            },
+                        )
+                    }
+                }
+                Text(item.time, style = KcalTheme.type.time, color = colors.text3)
+            }
         }
     }
 }

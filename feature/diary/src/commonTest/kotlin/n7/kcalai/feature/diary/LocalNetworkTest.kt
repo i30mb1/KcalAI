@@ -21,13 +21,13 @@ import n7.kcalai.mascot.question
 import n7.kcalai.mascot.voice.Topic
 import n7.kcalai.model.Mascot
 import n7.kcalai.model.MealType
-import n7.kcalai.model.Nutriments
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
+import n7.kcalai.nearby.OfferPacket
 
 /**
  * Домашняя сеть на Android 17: без разрешения приложение не может отвечать в локальную сеть —
@@ -197,7 +197,7 @@ class LocalNetworkTest {
         override fun look(): Flow<List<NearbyPerson>> = around
         override fun address(): Flow<String?> = flowOf(PAGE)
         override fun networkAllowed(): Boolean = allowed
-        override suspend fun send(id: String, food: String, grams: Int, nutriments: Nutriments, parts: List<n7.kcalai.model.DishPart>?) = false
+        override suspend fun send(id: String, packet: OfferPacket) = false
     }
 
     private companion object {

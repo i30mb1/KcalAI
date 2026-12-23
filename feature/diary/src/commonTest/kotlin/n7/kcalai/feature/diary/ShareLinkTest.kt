@@ -132,9 +132,9 @@ class ShareLinkTest {
         assertEquals(1, vm.state.value.feed.filterIsInstance<FeedItem.Offer>().size)
     }
 
-    /** Ответ говорит, что ссылка даёт другу, — а не «Ссылкой: Кефир». */
+    /** Кто запишет по ссылке, не узнать: карточка говорит, что ушло, и ответа не обещает. */
     @Test
-    fun `ответ на ссылку понятен — кому она`() = runTest(dispatcher) {
+    fun `ссылка остаётся в ленте карточкой без пометки`() = runTest(dispatcher) {
         val vm = screen()
         vm.onInputChange("кефир 200")
         advanceUntilIdle()
@@ -144,8 +144,9 @@ class ShareLinkTest {
         vm.onShareByLink()
         advanceUntilIdle()
 
-        val said = vm.state.value.feed.filterIsInstance<FeedItem.Reply>().single().text
-        assertEquals("Дал ссылку на «Кефир» — кому отправишь, тот запишет себе.", said)
+        val card = vm.state.value.feed.filterIsInstance<FeedItem.Sent>().single()
+        assertEquals("Кефир, 200 г → ссылкой", card.text)
+        assertEquals(SentState.QUIET, card.state)
     }
 
     /** Лента — переписка: ответ остаётся там, где сказан, а записанное после него встаёт ниже. */
@@ -167,7 +168,7 @@ class ShareLinkTest {
         val talk = vm.state.value.feed.mapNotNull { item ->
             when (item) {
                 is FeedItem.Meal -> item.entries.joinToString { it.displayName }
-                is FeedItem.Reply -> "ссылка"
+                is FeedItem.Sent -> "ссылка"
                 else -> null
             }
         }
@@ -207,7 +208,7 @@ class ShareLinkTest {
         val feed = vm.state.value.feed
         val steps = feed.indexOfFirst { it is FeedItem.Steps }
         assertTrue(steps >= 0, "плашка шагов есть")
-        assertTrue(feed.indexOfFirst { it is FeedItem.Reply } > steps)
+        assertTrue(feed.indexOfFirst { it is FeedItem.Sent } > steps)
     }
 
     @Test
@@ -229,6 +230,6 @@ class ShareLinkTest {
     /** Рядом никого: ссылка не ждёт соседей. */
     private object NoNeighbours : NearbyPeers {
         override fun look(): Flow<List<NearbyPerson>> = emptyFlow()
-        override suspend fun send(id: String, food: String, grams: Int, nutriments: Nutriments, parts: List<DishPart>?) = false
+        override suspend fun send(id: String, packet: OfferPacket) = false
     }
 }

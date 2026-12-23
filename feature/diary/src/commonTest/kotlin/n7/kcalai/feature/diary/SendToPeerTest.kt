@@ -20,7 +20,7 @@ import kotlinx.coroutines.test.setMain
 import n7.kcalai.database.MascotProfileEntity
 import n7.kcalai.model.DishPart
 import n7.kcalai.model.MealType
-import n7.kcalai.model.Nutriments
+import n7.kcalai.nearby.OfferPacket
 import n7.kcalai.repositories.FoodDbSource
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
@@ -247,40 +247,6 @@ class SendToPeerTest {
         assertEquals(listOf(150), harness.diaryDao.entriesOn(harness.today).map { it.grams })
     }
 
-    /** Сосед ушёл из сети — человеку говорят об этом, а не молчат. */
-    @Test
-    fun `молчащий сосед не остаётся без ответа`() = runTest(dispatcher) {
-        peers.around.value = listOf(NearbyPerson("a", "Аня"))
-        peers.reachable = false
-        val vm = screen()
-        typed(vm)
-        shared(vm)
-
-        vm.onShareTo("a")
-        advanceUntilIdle()
-
-        assertEquals(
-            "Не отправил «Кефир»: Аня сейчас не на связи — телефон далеко или приложение закрыто.",
-            vm.state.value.feed.filterIsInstance<FeedItem.Reply>().single().text,
-        )
-    }
-
-    @Test
-    fun `ушло соседу — ответ говорит кому`() = runTest(dispatcher) {
-        peers.around.value = listOf(NearbyPerson("a", "Аня"))
-        val vm = screen()
-        typed(vm)
-        shared(vm)
-
-        vm.onShareTo("a")
-        advanceUntilIdle()
-
-        assertEquals(
-            "Отправил «Кефир» — Аня запишет себе, если согласится.",
-            vm.state.value.feed.filterIsInstance<FeedItem.Reply>().single().text,
-        )
-    }
-
     /**
      * Приёмник молчит, пока его не дождались, — так ведёт себя сервер на настоящем телефоне.
      * Лента обязана работать и в этом случае: `combine` не отдаёт состояние, пока не отозвался каждый поток.
@@ -290,7 +256,7 @@ class SendToPeerTest {
         val silent = object : NearbyPeers {
             override fun serve(): Flow<Unit> = flow { awaitCancellation() }
             override fun look(): Flow<List<NearbyPerson>> = flow { awaitCancellation() }
-            override suspend fun send(id: String, food: String, grams: Int, nutriments: Nutriments, parts: List<DishPart>?) = false
+            override suspend fun send(id: String, packet: OfferPacket) = false
         }
 
         val vm = harness.viewModel(dispatcher, peers = silent).also { vm ->
@@ -314,9 +280,9 @@ class SendToPeerTest {
             .onStart { looks++; looking++ }
             .onCompletion { looking-- }
 
-        override suspend fun send(id: String, food: String, grams: Int, nutriments: Nutriments, parts: List<DishPart>?): Boolean {
+        override suspend fun send(id: String, packet: OfferPacket): Boolean {
             if (!reachable) return false
-            sent += Sent(id, food, grams, parts)
+            sent += Sent(id, packet.food, packet.grams, packet.parts)
             return true
         }
     }

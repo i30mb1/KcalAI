@@ -1,7 +1,14 @@
 package n7.kcalai.feature.diary
 
+import kotlin.random.Random
+import kotlin.time.Duration.Companion.seconds
+import kotlinx.coroutines.flow.mapNotNull
+import n7.kcalai.database.SentOfferDao
+import n7.kcalai.database.SentOfferEntity
 import n7.kcalai.model.DAYS_IN_WEEK
 import kotlinx.coroutines.withTimeoutOrNull
+import n7.kcalai.nearby.toPacket
+import n7.kcalai.nearby.toSent
 import n7.kcalai.ui.DISH_WARN_MS
 import n7.kcalai.ui.DISH_RESEAL_MS
 import n7.kcalai.ui.VANISH_MS
@@ -131,6 +138,9 @@ data class OpenDish(val entryId: Long, val parts: List<DishPart>, val closing: B
 
 /** Сколько после открытия приложения ждёт вопрос «как вчера»: открыли записать — успеют начать. */
 internal const val REPEAT_OFFER_DELAY_MS = 20_000L
+
+/** Сколько искать получателя для «Ещё раз»: он или рядом сейчас, или нет. */
+private val AGAIN_LOOK = 10.seconds
 
 /** Удаления моложе этого — одной репликой «Удалил…». */
 private const val DELETED_MERGE_MS = 5 * 60_000L
@@ -358,6 +368,8 @@ class DiaryViewModel(
      * и переживать закрытие экрана это должно в базе.
      */
     private val peerOffers: PeerOfferDao? = null,
+    /** Отправленная другим еда и их ответы. `null` — отправлять некуда. */
+    private val sentOffers: SentOfferDao? = null,
     /**
      * Телефоны рядом. `null` — фича выключена: ни соседей в ленте, ни отправки.
      */
@@ -539,6 +551,7 @@ class DiaryViewModel(
             peerOffers?.observeDay(day.toEpochDays()) ?: flowOf(emptyList()),
             // Какие браузеры просились в дневник; без страницы их не бывает.
             browsers?.requests?.observeDay(day.toEpochDays()) ?: flowOf(emptyList()),
+            sentOffers?.observeDay(day.toEpochDays()) ?: flowOf(emptyList()),
             ::Said,
         )
         return combine(
@@ -548,8 +561,8 @@ class DiaryViewModel(
             diary.observeWeek(now.toEpochDays()),
             diary.observeGoal(now.toEpochDays()),
             saidAndOffered,
-        ) { dayTotals, goal, week, todayGoal, (said, offers, asked) ->
-            DayData(day, now, dayTotals, goal, week, todayGoal, said, offers, asked)
+        ) { dayTotals, goal, week, todayGoal, (said, offers, asked, sent) ->
+            DayData(day, now, dayTotals, goal, week, todayGoal, said, offers, asked, sent)
         }
     }
 
@@ -562,13 +575,16 @@ class DiaryViewModel(
     private val shownEntries: List<DiaryEntryEntity>
         get() = data.value?.takeIf { it.date == shownDate }?.day?.entries.orEmpty()
 
+    /** Номера отправок, что идут прямо сейчас. */
+    private val sendingNow = MutableStateFlow<Set<String>>(emptySet())
+
     private val typing = combine(input, answer, combine(scanned, chosen, ::Pair), overlay, assist) { typed, found, (scan, pick), shown, ai ->
         TypingState(typed, found, scan, pick?.item, shown, ai)
     }
 
     /** Вложенный combine: у типизированного [combine] потолок в пять потоков, а их больше. */
-    private val typingAndReplies = combine(typing, sessionReplies, outboxItem, pickedMeal) { typed, replies, pending, meal ->
-        Session(typed, replies, pending, meal)
+    private val typingAndReplies = combine(typing, sessionReplies, outboxItem, pickedMeal, sendingNow) { typed, replies, pending, meal, sending ->
+        Session(typed, replies, pending, meal, sending)
     }
 
     /** Запись, что сейчас рассыпается на экране перед удалением. */
@@ -671,7 +687,7 @@ class DiaryViewModel(
 
     val state = combine(typingAndReplies, shownAndAround, personalState, stage, nearby) { session, days, models, scene, near ->
         val (loaded, neighbours) = days
-        val (typed, replies, pending, meal) = session
+        val (typed, replies, pending, meal, sending) = session
         val (share, browsersOnline, address, named) = near
         if (loaded == null) {
             return@combine DiaryUiState(input = typed.input, overlay = typed.overlay, keepScreenOn = browsersOnline > 0)
@@ -689,6 +705,7 @@ class DiaryViewModel(
                 // Очередь отправки — разговор о сегодняшнем, во вчерашней переписке ей не место.
                 pending = pending.takeIf { pastMeal == null },
                 pastMeal = pastMeal,
+                sending = sending,
                 address = address,
             ),
             around = neighbours.associate { other ->
@@ -700,6 +717,7 @@ class DiaryViewModel(
                     replies = replies.filter { it.day == otherDay },
                     pending = null,
                     pastMeal = if (other.date < other.today) defaultPastMeal(other.day.entries) else null,
+                    sending = sending,
                     address = address,
                 ).filterNot { it is FeedItem.NotFound } // «не нашлось» — про строку ввода открытого дня
             },
@@ -740,6 +758,8 @@ class DiaryViewModel(
         refreshOutbox()
         // Домашнюю сеть могли разрешить в настройках, пока экран лежал в фоне.
         refreshNetwork()
+        // Кому не смогли ответить в прошлый раз — может, они сейчас рядом.
+        replyToSenders()
         // Человек снова здесь: всё написанное персонажами он видит в ленте, а планировщик
         // знает, что мешать сейчас не надо.
         // Не было три часа и больше — встречают.
@@ -886,6 +906,7 @@ class DiaryViewModel(
         val said: List<MascotMessageEntity>,
         val offers: List<PeerOfferEntity> = emptyList(),
         val browsers: List<WebClientEntity> = emptyList(),
+        val sent: List<SentOfferEntity> = emptyList(),
         val walked: Walked? = null,
     ) {
         fun withSteps(steps: Walked?) = copy(walked = steps)
@@ -907,6 +928,7 @@ class DiaryViewModel(
         val said: List<MascotMessageEntity>,
         val offers: List<PeerOfferEntity>,
         val browsers: List<WebClientEntity>,
+        val sent: List<SentOfferEntity>,
     )
 
     /**
@@ -934,6 +956,7 @@ class DiaryViewModel(
         val replies: List<DayReply>,
         val outbox: FeedItem.Outbox?,
         val meal: MealType?,
+        val sending: Set<String>,
     )
 
     /**
@@ -1100,6 +1123,7 @@ class DiaryViewModel(
         replies: List<DayReply>,
         pending: FeedItem.Outbox?,
         pastMeal: MealType?,
+        sending: Set<String>,
         address: String? = null,
     ): List<FeedItem> {
         val now = nowMillis()
@@ -1127,7 +1151,9 @@ class DiaryViewModel(
                     awaitsBrowser(loaded.browsers, lastEntryAt)
                 )
         // Вопрос про приём стоит у своего приёма, а не по времени ответа, — см. ниже.
-        val told = replies.filterNot { it.item is FeedItem.Gap }.map { it.spoken() }
+        // Отправленное — тоже след того, что человек только что сделал: в ленте оно рядом с ответами сессии.
+        val told = replies.filterNot { it.item is FeedItem.Gap }.map { it.spoken() } +
+            loaded.sent.filter { it.hiddenAt == null }.map { it.toFeedItem(sending = it.replyKey in sending, isToday = isToday) }
         // Убранное корзинкой в переписку не встаёт; ждать ответа оно не может — убирается только отвеченное.
         val spoken = loaded.said.filter { it.hiddenAt == null }.map { it.toFeedItem(address) } +
             loaded.offers.filter { it.hiddenAt == null }.map { it.toFeedItem() } +
@@ -2377,6 +2403,7 @@ class DiaryViewModel(
         viewModelScope.launch {
             val offer = dao.findById(id) ?: return@launch
             if (dao.answer(id, if (yes) Choice.YES else Choice.NO) == 0) return@launch
+            replyToSenders()
             if (!yes) return@launch
 
             // Приём пищи — по своим часам: завтрак соседа и завтрак человека
@@ -2407,6 +2434,17 @@ class DiaryViewModel(
         }
     }
 
+    private val offerReplies = peers?.let { near -> peerOffers?.let { OfferReplies(it, near, clock) } }
+
+    /** Сказать отправителям, записали их еду или нет. Новый ответ начинает поиск заново и забирает прошлые с собой. */
+    private fun replyToSenders() {
+        val replies = offerReplies ?: return
+        replying?.cancel()
+        replying = viewModelScope.launch { replies.deliver() }
+    }
+
+    private var replying: Job? = null
+
     // --- Страница дневника в браузере ------------------------------------------------------
 
     /** Просьба браузера в переписке — с кнопками ответа, как вопрос персонажа. */
@@ -2435,6 +2473,12 @@ class DiaryViewModel(
     /** Корзинка у отвеченной просьбы браузера: из переписки, а доступ браузера — каким был. */
     fun onHideBrowser(id: Long) {
         val dao = browsers?.requests ?: return
+        viewModelScope.launch { dao.hide(id, clock.now().toEpochMilliseconds()) }
+    }
+
+    /** Корзинка у отправленной еды: из переписки она уходит, у получателя остаётся. */
+    fun onHideSent(id: Long) {
+        val dao = sentOffers ?: return
         viewModelScope.launch { dao.hide(id, clock.now().toEpochMilliseconds()) }
     }
 
@@ -2601,6 +2645,7 @@ class DiaryViewModel(
      */
     private fun sendAway(foods: List<Pair<FoodCandidate, Int>>): Boolean {
         val target = sendingTo.value ?: return false
+        val dao = sentOffers ?: return false
         // Снимается сразу: следующая еда снова пишется себе, хоть отправка ещё идёт.
         sendingTo.value = null
         viewModelScope.launch {
@@ -2613,30 +2658,62 @@ class DiaryViewModel(
                     parts = dishes?.partsFor(food.ref, grams),
                 )
             }
-            when (target) {
-                is ShareTarget.Person -> packets.forEach { packet -> sendNearby(target.person, packet) }
-                ShareTarget.Link -> {
-                    brain.markShared(clock.now())
-                    shareTextOut.send(packets.joinToString("\n\n") { "${it.food}, ${it.grams} г\n${offerLink(it)}" })
-                    reply("Дал ссылку на ${packets.quoted()} — кому отправишь, тот запишет себе.")
-                }
+            val person = (target as? ShareTarget.Person)?.person
+            val now = clock.now()
+            val sent = packets.map { it.toSent(newKey(), person?.name, now.toEpochMilliseconds(), today) }
+            if (person == null) {
+                brain.markShared(now)
+                sent.forEach { dao.insert(it) }
+                shareTextOut.send(packets.joinToString("\n\n") { "${it.food}, ${it.grams} г\n${offerLink(it)}" })
+            } else {
+                // Отметка — раньше карточки: иначе она на миг встала бы словами «не дошло».
+                sendingNow.update { it + sent.map(SentOfferEntity::replyKey) }
+                sent.map { it.copy(id = dao.insert(it)) }.forEach { deliver(it, person) }
             }
         }
         return true
     }
 
-    private suspend fun sendNearby(person: NearbyPerson, packet: OfferPacket) {
-        val sent = peers?.send(person.id, packet.food, packet.grams, packet.nutriments, packet.parts) == true
-        if (sent) brain.markShared(clock.now())
-        val food = listOf(packet).quoted()
-        reply(
-            if (sent) "Отправил $food — ${person.name} запишет себе, если согласится."
-            else "Не отправил $food: ${person.name} сейчас не на связи — телефон далеко или приложение закрыто."
-        )
+    /** Номер отправки: по нему возвращается ответ. Случайный — чужую не назовёшь наугад. */
+    private fun newKey(): String = Random.nextLong().toULong().toString(16) + Random.nextLong().toULong().toString(16)
+
+    /** @param person кому; `null` — найти по имени: «Ещё раз» нажимают, когда прошлый поиск уже забыт */
+    private suspend fun deliver(offer: SentOfferEntity, person: NearbyPerson?) {
+        sendingNow.update { it + offer.replyKey }
+        try {
+            val near = peers ?: return
+            val to = person ?: withTimeoutOrNull(AGAIN_LOOK) {
+                near.look().mapNotNull { around -> around.find { it.name == offer.toName } }.first()
+            } ?: return
+            if (near.send(to.id, offer.toPacket(from = brain.profileNow().name.orEmpty()))) {
+                sentOffers?.markDelivered(offer.id)
+                brain.markShared(clock.now())
+            }
+        } finally {
+            sendingNow.update { it - offer.replyKey }
+        }
     }
 
-    /** Названия в «ёлочках»: имя продукта не склоняется, а в кавычках так и читается. */
-    private fun List<OfferPacket>.quoted(): String = joinToString(", ") { "«${it.food}»" }
+    /** «Ещё раз» у недошедшей еды. Та же отправка, с тем же номером: дошла в прошлый раз — второй не будет. */
+    fun onSendAgain(id: Long) {
+        viewModelScope.launch {
+            val offer = sentOffers?.findById(id) ?: return@launch
+            if (offer.delivered || offer.toName == null || offer.replyKey in sendingNow.value) return@launch
+            deliver(offer, person = null)
+        }
+    }
+
+    private fun SentOfferEntity.toFeedItem(sending: Boolean, isToday: Boolean): FeedItem.Sent {
+        val local = Instant.fromEpochMilliseconds(createdAt).toLocalDateTime(zone)
+        return FeedItem.Sent(
+            id = id,
+            text = sentFood(displayName, grams, toName),
+            state = sentState(this, sending, isToday),
+            time = formatTime(createdAt, zone),
+            minute = local.hour * 60 + local.minute,
+            at = createdAt,
+        )
+    }
 
     private val shareTextOut = Channel<String>(Channel.BUFFERED)
 

@@ -301,7 +301,7 @@ abstract class AppGraph {
         NearbyPeersOverLan(
             discovery = discovery(),
             receiver = OfferReceiver(
-                inbox = DatabaseOfferInbox(database.peerOfferDao()),
+                inbox = DatabaseOfferInbox(database.peerOfferDao(), database.sentOfferDao()),
                 port = LAN_PORT,
                 routes = diaryWebHost,
             ),
@@ -323,7 +323,7 @@ abstract class AppGraph {
             lan = lan,
             ble = NearbyPeersOverBle(
                 link = bleLink,
-                offers = BleOffers(DatabaseOfferInbox(database.peerOfferDao())),
+                offers = BleOffers(DatabaseOfferInbox(database.peerOfferDao(), database.sentOfferDao())),
                 myName = mascotBrain.profile.map { it.name },
             ),
         )
@@ -417,6 +417,7 @@ abstract class AppGraph {
         outbox = outbox,
         // Предложения соседа: приходят в базу, лента берёт их оттуда.
         peerOffers = database.peerOfferDao(),
+        sentOffers = database.sentOfferDao(),
         peers = nearbyPeers,
         // Браузеры у страницы дневника: просьбы пустить — в ленту, кто на связи — держит экран.
         browsers = Browsers(database.webClientDao(), webPresence.admitted),

@@ -11,6 +11,7 @@ import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.longOrNull
 import kotlinx.serialization.json.put
 import n7.kcalai.database.PeerOfferEntity
+import n7.kcalai.database.SentOfferEntity
 import n7.kcalai.model.DishPart
 import n7.kcalai.model.Nutriments
 import n7.kcalai.repositories.NutrimentValidator
@@ -34,6 +35,8 @@ import n7.kcalai.repositories.NutrimentValidator
  *        `null` — еда без кода, и это обычное дело.
  * @param parts состав своего блюда на эти [grams]; `null` — не блюдо. Поле новое, но версия та же:
  *        приложение без него поле пропустит и запишет блюдо одной строкой — тем же итогом.
+ * @param id номер отправки: с ним получатель вернёт [OfferAnswer]. `null` — отвечать некому: ссылка
+ *        или старое приложение
  */
 data class OfferPacket(
     val from: String,
@@ -42,6 +45,7 @@ data class OfferPacket(
     val nutriments: Nutriments,
     val gtin: String? = null,
     val parts: List<DishPart>? = null,
+    val id: String? = null,
 )
 
 /** Версия протокола. Чужую не разбираем: понять наполовину хуже, чем промолчать. */
@@ -70,6 +74,7 @@ fun encodeOffer(packet: OfferPacket): String = buildJsonObject {
     put("fiber100", packet.nutriments.fiber100)
     packet.gtin?.let { put("gtin", it) }
     packet.parts?.let { put("parts", partsJson(it)) }
+    packet.id?.let { put("id", it) }
 }.toString()
 
 private fun partsJson(parts: List<DishPart>): JsonArray = buildJsonArray {
@@ -114,12 +119,14 @@ fun parseOffer(body: String): OfferPacket? {
         nutriments = nutriments,
         gtin = json.text("gtin"),
         parts = (json["parts"] as? JsonArray)?.let(::parseParts),
+        id = json.text("id")?.takeIf { it.isNotBlank() && it.length <= OFFER_NAME_MAX },
     )
 }
 
 /** Состав блюда, что ждёт ответа в предложении; `null` — пришло не блюдо. */
-fun offerParts(offer: PeerOfferEntity): List<DishPart>? =
-    offer.parts?.let { body -> (parseElement(body) as? JsonArray)?.let(::parseParts) }
+fun offerParts(offer: PeerOfferEntity): List<DishPart>? = offerParts(offer.parts)
+
+private fun offerParts(body: String?): List<DishPart>? = body?.let { (parseElement(it) as? JsonArray)?.let(::parseParts) }
 
 /**
  * Пакет из сети -> строка для базы.
@@ -140,6 +147,33 @@ fun OfferPacket.toOffer(now: Long, day: Long) = PeerOfferEntity(
     parts = parts?.let { partsJson(it).toString() },
     dateEpochDay = day,
     createdAt = now,
+    replyKey = id,
+)
+
+/** Отправляемое -> строка для базы. @param to кому; `null` — ссылкой */
+fun OfferPacket.toSent(key: String, to: String?, now: Long, day: Long) = SentOfferEntity(
+    replyKey = key,
+    toName = to,
+    displayName = food,
+    grams = grams,
+    kcal100 = nutriments.kcal100,
+    prot100 = nutriments.prot100,
+    fat100 = nutriments.fat100,
+    carb100 = nutriments.carb100,
+    fiber100 = nutriments.fiber100,
+    parts = parts?.let { partsJson(it).toString() },
+    dateEpochDay = day,
+    createdAt = now,
+)
+
+/** Отправленное -> тот же пакет: «Ещё раз» шлёт его с прежним номером, и второй карточки у получателя не будет. */
+fun SentOfferEntity.toPacket(from: String) = OfferPacket(
+    from = from,
+    food = displayName,
+    grams = grams,
+    nutriments = Nutriments(kcal100, prot100, fat100, carb100, fiber100),
+    parts = offerParts(parts),
+    id = replyKey,
 )
 
 /**
@@ -176,7 +210,7 @@ private fun JsonObject.nutriments(): Nutriments? {
     return nutriments.takeIf { NutrimentValidator.check(it).error == null }
 }
 
-private fun parseObject(body: String): JsonObject? = parseElement(body) as? JsonObject
+internal fun parseObject(body: String): JsonObject? = parseElement(body) as? JsonObject
 
 private fun parseElement(body: String) = try {
     Json.parseToJsonElement(body)
@@ -186,9 +220,9 @@ private fun parseElement(body: String) = try {
     null
 }
 
-private fun JsonObject.text(key: String): String? = (this[key] as? JsonPrimitive)?.contentOrNull
+internal fun JsonObject.text(key: String): String? = (this[key] as? JsonPrimitive)?.contentOrNull
 
-private fun JsonObject.int(key: String): Int? =
+internal fun JsonObject.int(key: String): Int? =
     (this[key] as? JsonPrimitive)?.let { it.longOrNull ?: it.contentOrNull?.toLongOrNull() }?.toInt()
 
 /** Пустое отбрасывается, длинное укорачивается: из-за подписи терять еду незачем. */

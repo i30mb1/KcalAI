@@ -4,7 +4,6 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.datetime.TimeZone
-import kotlinx.datetime.todayIn
 import kotlin.time.Clock
 
 /**
@@ -116,9 +115,6 @@ class BleOffers(
             parts.remove(from)
             got
         }
-        val packet = parseOffer(whole.decodeToString()) ?: return false
-        if (inbox.waiting() >= OFFERS_WAITING_MAX) return false
-        inbox.receive(packet.toOffer(now = clock.now().toEpochMilliseconds(), day = clock.todayIn(zone).toEpochDays()))
-        return true
+        return inbox.take(whole.decodeToString(), clock, zone) == OfferVerdict.TAKEN
     }
 }
