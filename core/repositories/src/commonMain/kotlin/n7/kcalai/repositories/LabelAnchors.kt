@@ -495,7 +495,9 @@ internal object LabelAnchors {
         numberAfter(row, hit.after, taken)
             ?.takeIf { onlyFiller(row.text, hit.after, it.at) }
             ?.let { return it }
-        if (soleAnchor) {
+        // Только у точной подписи: перед похожим словом из состава тоже стоят числа. «Миндаль (33%), сироп»
+        // давал тридцать три грамма жиров — «сироп» в двух буквах от «жиров».
+        if (soleAnchor && hit.exact) {
             numberBefore(row, hit.start, taken)
                 ?.takeIf { onlyFiller(row.text, it.end, hit.start) }
                 ?.let { return it }
