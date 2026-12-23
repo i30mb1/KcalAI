@@ -54,3 +54,6 @@ internal suspend fun watchKeyboard(
         .drop(1)
         .collect { shown -> if (!shown && !physical()) onDismissed() }
 }
+
+/** Прятать ли клавиатуру после ✓: записанное ждёт следующего блюда, а физическую не спрячешь. */
+internal fun submitHidesKeyboard(recorded: Boolean, physical: Boolean): Boolean = !recorded && !physical

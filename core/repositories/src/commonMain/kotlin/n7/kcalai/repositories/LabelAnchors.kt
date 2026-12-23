@@ -98,7 +98,9 @@ internal object LabelAnchors {
      * регулярное выражение нашло, а разбор не опознал.
      */
     private val ENERGY_INLINE = Regex(
-        """(\d+(?:[.,]\d+)?)\s*(${ENERGY_UNITS.keys.joinToString("|") { Regex.escape(it) }})"""
+        """(\d+(?:[.,]\d+)?)\s*(${ENERGY_UNITS.keys.joinToString("|") { Regex.escape(it) }})""" +
+            // «60 кал» — потерянная «к». Целым словом: в «Е202 калия» калорий нет.
+            """|(\d+)\s*(${normalize("кал")})(?!\p{L})"""
     )
 
     /**
@@ -226,7 +228,8 @@ internal object LabelAnchors {
          * углеводы есть, просто подпись за краем кадра, и ноль был бы выдумкой.
          *
          * Сходиться они должны почти точно ([ABSENT_TOLERANCE]): в общий допуск попадали и числа, прочитанные
-         * неверно, — «57» вместо «5,7» при непрочитанных углеводах.
+         * неверно, — «57» вместо «5,7» при непрочитанных углеводах. И с калориями как они прочитаны, а не
+         * переставленными с килоджоулями: у гречки белки с жирами дают ровно четверть её калорий.
          */
         private val absentMeansZero: Boolean
             get() {
@@ -239,7 +242,8 @@ internal object LabelAnchors {
                         carb100 = values[Anchor.CARB] ?: 0,
                     )
                 )
-                return kcalCandidates.any { NutrimentValidator.balances(it, fromMacros, ABSENT_TOLERANCE) }
+                return listOfNotNull(kcalDeclared, kcalFromKj)
+                    .any { abs(it - fromMacros) <= maxOf(it * ABSENT_TOLERANCE, ABSENT_SLACK_KCAL) }
             }
 
         private fun resolve(anchor: Anchor): Int? = when {
@@ -293,9 +297,10 @@ internal object LabelAnchors {
         val energy = buildList {
             for (row in rows) {
                 ENERGY_INLINE.findAll(row.text).forEach { match ->
-                    val value = match.groupValues[1].replace(',', '.').toDoubleOrNull()
+                    val short = match.groupValues[4].isNotEmpty()
+                    val value = match.groupValues[if (short) 3 else 1].replace(',', '.').toDoubleOrNull()
                         ?: return@forEach
-                    val anchor = ENERGY_UNITS[match.groupValues[2]] ?: return@forEach
+                    val anchor = if (short) Anchor.KCAL else ENERGY_UNITS[match.groupValues[2]] ?: return@forEach
                     add(Energy(anchor, value, row, match.range.first))
                 }
             }
@@ -724,6 +729,9 @@ internal object LabelAnchors {
 
     /** Насколько калории вправе разойтись с БЖУ, когда макроса на пачке нет: только округление, десятая часть. */
     private const val ABSENT_TOLERANCE = 0.1
+
+    /** На воде и зелени десятая часть — доли килокалории: там округление даёт до пяти. */
+    private const val ABSENT_SLACK_KCAL = 5.0
 
     private val KCAL_RANGE = 1.0..NutrimentValidator.KCAL_MAX.toDouble()
 }

@@ -16,10 +16,6 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.luminance
-import n7.kcalai.ui.RIM_ALPHA
-import n7.kcalai.ui.dishFilm
-import androidx.compose.ui.semantics.clearAndSetSemantics
-import androidx.compose.ui.draw.alpha
 import androidx.compose.animation.CapturedAnimatedVisibility
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.animateFloatAsState
@@ -51,8 +47,8 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.DirectionsWalk
 import androidx.compose.material.icons.filled.Check
@@ -69,7 +65,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
@@ -77,14 +73,16 @@ import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.LocalWindowInfo
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.layout.layout
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -108,10 +106,13 @@ import n7.kcalai.ui.KcalChip
 import n7.kcalai.ui.KcalShapes
 import n7.kcalai.ui.KcalTheme
 import n7.kcalai.ui.MorphShape
+import n7.kcalai.ui.RIM_ALPHA
 import n7.kcalai.ui.Resize
 import n7.kcalai.ui.SwapIn
 import n7.kcalai.ui.SwapOut
 import n7.kcalai.ui.colors
+import n7.kcalai.ui.dishFilm
+import n7.kcalai.ui.physicalKeyboardConnected
 import n7.kcalai.ui.popIn
 import n7.kcalai.ui.rememberExternalTextField
 
@@ -233,7 +234,7 @@ fun Composer(
                     // и тянуться к нему мимо клавиатуры незачем. Клавиатура
                     // при этом остаётся: следующее блюдо набирают сразу, как
                     // после тапа по чипсу. Нечего записать — ✓ просто её прячет.
-                    onKeyboardAction = { hideKeyboard -> if (!onSubmit()) hideKeyboard() },
+                    onKeyboardAction = { hideKeyboard -> if (submitHidesKeyboard(onSubmit(), physicalKeyboardConnected())) hideKeyboard() },
                     modifier = Modifier
                         .fillMaxWidth()
                         .focusRequester(requester)
@@ -264,7 +265,7 @@ fun Composer(
             ComposerButton(
                 action = action,
                 onScan = onOpenScan,
-                onRecord = { if (!onSubmit()) keyboard?.hide() },
+                onRecord = { if (submitHidesKeyboard(onSubmit(), physicalKeyboardConnected())) keyboard?.hide() },
                 onLongClick = onOpenLabelDebug,
             )
         }

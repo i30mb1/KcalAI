@@ -1487,7 +1487,10 @@ class DiaryViewModel(
      * поиска, — и записываются только тапом. Пока модель думала, человек мог
      * переписать строку: тогда ответ про старую фразу уже не нужен.
      */
-    fun onAskAssistant(query: String) {
+    fun onAskAssistant(query: String) = askAssistant(query, found = null)
+
+    /** @param found что нашёл справочник: нейросеть не разобрала — записывается оно, как без неё */
+    private fun askAssistant(query: String, found: Answer?) {
         val model = assistant ?: return
         if (!assist.value.ready || assist.value.thinking != null) return
         assist.value = assist.value.copy(thinking = query)
@@ -1509,7 +1512,11 @@ class DiaryViewModel(
                 failed = if (items.isEmpty()) state.failed + query else state.failed,
             )
             val current = input.value
-            if (items.isNotEmpty() && current.trim() == query) answer.value = Answer(current, items)
+            when {
+                current.trim() != query -> Unit
+                items.isNotEmpty() -> answer.value = Answer(current, items)
+                found != null -> record(found)
+            }
         }
     }
 
@@ -2089,7 +2096,8 @@ class DiaryViewModel(
      * «Отправить» — кнопкой у строки ввода или ✓ на клавиатуре, это одно и то же.
      *
      * Вес и отсканированный товар записываются сразу. Где есть нейросеть, фраза уходит
-     * ей на разбор — как сообщение в мессенджере, — и разобранное встаёт чипсами.
+     * ей на разбор — как сообщение в мессенджере, — и разобранное встаёт чипсами; не разобрала —
+     * тем же нажатием записывается найденное.
      * Что уже стоит чипсами, принимается с первого: выдача поиска отсортирована, и человек
      * видит, что запишется, прямо над кнопкой, а другой вариант выбирает тапом. Блюда
      * из ответа нейросети записываются по одному, как и тапом.
@@ -2143,7 +2151,7 @@ class DiaryViewModel(
             found?.several == true -> record(found)
             // Перечень сначала ищут по справочнику: пока поиск не успел, нейросеть не зовут.
             canAsk && !answered && (found != null || listParts(text) == null) -> {
-                onAskAssistant(text.trim())
+                askAssistant(text.trim(), found)
                 true
             }
             found != null -> record(found)

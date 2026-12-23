@@ -36,11 +36,12 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import kotlin.math.abs
 import kotlinx.datetime.LocalDate
 import n7.kcalai.database.DailyGoalEntity
@@ -120,7 +121,8 @@ fun Header(
             // а пустота над датой — первое, что видно на экране, и она ничего не несёт.
             BoxWithConstraints(Modifier.padding(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 10.dp)) {
                 val room = maxWidth
-                val numberWidth = with(LocalDensity.current) { TILE_NUMBER_WIDTH.toDp() }
+                val numberSize = KcalTheme.type.number.fontSize
+                val numberWidth = with(LocalDensity.current) { tileNumberWidth(numberSize) }
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     RemainingRow(date, past, totals, goal, fiber, fiberGoal, onOpenGoal, onFiberTap, toToday, room)
                     MacroTiles(
@@ -310,7 +312,7 @@ private fun MacroTile(
             },
         verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
-        val numberStyle = type.number.copy(fontSize = type.number.fontSize * numberScale)
+        val numberStyle = with(LocalDensity.current) { type.number.copy(fontSize = tileNumberSize(type.number.fontSize, numberScale)) }
         val number = @Composable {
             Row(verticalAlignment = Alignment.Bottom) {
                 Text("$counting", style = numberStyle, color = KcalTheme.colors.text, maxLines = 1, softWrap = false)
@@ -490,6 +492,12 @@ internal fun tilesStacked(room: Dp, numberWidth: Dp): Boolean =
 internal fun tileNumberScale(room: Dp, numberWidth: Dp): Float =
     ((tileWidth(room) - TILE_SIDE * 2) / numberWidth).coerceAtMost(1f)
 
+/** Место под «101/140» шрифтом [fontSize]: моноширинный знак — 0,6 его высоты. */
+internal fun Density.tileNumberWidth(fontSize: TextUnit): Dp = fontSize.toDp() * TILE_NUMBER_EMS
+
+/** [fontSize], уменьшенный в [scale] раз на экране: в sp уменьшать нельзя, Android растит их не линейно. */
+internal fun Density.tileNumberSize(fontSize: TextUnit, scale: Float): TextUnit = (fontSize.toDp() * scale).toSp()
+
 private fun tileWidth(room: Dp): Dp = (room - TILE_GAP * 2) / 3
 
 /** Полная дата рядом с крупным числом не встаёт. */
@@ -530,8 +538,8 @@ private val TILE_SIDE = 8.dp
 /** Ширина домика персонажа в плитке. */
 private val HOME_WIDTH = 36.dp
 
-/** «101/140» моноширинным числом плитки: семь знаков по 0,6 от пятнадцати. */
-private val TILE_NUMBER_WIDTH = 63.sp
+/** «101/140» — семь моноширинных знаков по 0,6 высоты. */
+private const val TILE_NUMBER_EMS = 0.6f * 7
 
 /** Уже — «← понедельник, 21 дек» не помещается рядом с крупным числом. */
 private val FULL_DATE_MIN = 316.dp
