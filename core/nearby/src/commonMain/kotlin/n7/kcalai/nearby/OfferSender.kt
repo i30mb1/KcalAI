@@ -1,43 +1,33 @@
 package n7.kcalai.nearby
 
-import io.ktor.client.HttpClient
-import io.ktor.client.engine.cio.CIO
-import io.ktor.client.plugins.HttpTimeout
-import io.ktor.client.request.post
-import io.ktor.client.request.setBody
-import io.ktor.client.statement.HttpResponse
-import io.ktor.http.ContentType
-import io.ktor.http.contentType
-import io.ktor.http.isSuccess
+import io.ktor.network.selector.SelectorManager
+import io.ktor.network.sockets.aSocket
+import io.ktor.network.sockets.openReadChannel
+import io.ktor.network.sockets.openWriteChannel
+import io.ktor.utils.io.readLine
+import io.ktor.utils.io.writeFully
+import io.ktor.utils.io.writeStringUtf8
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.IO
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import n7.kcalai.model.Log
 
 /**
- * Отправка предложения соседу.
+ * Отправка предложения соседу — напрямую, своим сокетом.
  *
- * Свой клиент, а не общий `Http` из `:core:remote`: тот настроен на сотовую сеть
- * у полки магазина — десять секунд на соединение. Сосед в том же Wi-Fi отвечает
- * за миллисекунды, и ждать его десять секунд значит показать человеку зависший
- * экран там, где сосед просто вышел из сети.
+ * Не HTTP-клиентом: системный Android в релизе не выпускает без шифрования, а сертификата у телефона
+ * соседа быть не может; и любой клиент — и системный, и свой у Ktor — уводит запрос в прокси, если тот
+ * прописан в настройках Wi-Fi. Сосед в той же комнате, и посредник к нему не нужен никогда.
  *
- * Движок — CIO, свои сокеты: системный HTTP Android в релизе не выпускает без шифрования,
- * а сертификата у телефона соседа быть не может. Разрешать обычный HTTP всему приложению
- * ради соседа незачем.
+ * Ждём недолго: сосед в том же Wi-Fi отвечает за миллисекунды, и ждать его десять секунд значит
+ * показать человеку зависший экран там, где сосед просто вышел из сети.
  *
- * Правило оттуда перенимается целиком: не бросать на сетевых сбоях. Сосед уходит
- * из сети постоянно, и «не ушло» здесь — штатный исход, а не поломка.
+ * На сетевых сбоях не бросаем: сосед уходит из сети постоянно, и «не ушло» здесь — штатный исход,
+ * а не поломка.
  */
 class OfferSender {
-
-    private val client by lazy {
-        HttpClient(CIO) {
-            expectSuccess = false
-            install(HttpTimeout) {
-                connectTimeoutMillis = CONNECT_TIMEOUT_MS
-                requestTimeoutMillis = REQUEST_TIMEOUT_MS
-            }
-        }
-    }
 
     /** @return приняли ли предложение. `false` — не ушло: сосед молчит или отказал. */
     suspend fun send(host: String, port: Int, packet: OfferPacket): Boolean =
@@ -45,11 +35,9 @@ class OfferSender {
 
     /** Отдельно от [send] — чтобы тест мог послать то, чего отправитель не составил бы. */
     internal suspend fun sendRaw(host: String, port: Int, body: String): Boolean = try {
-        val response: HttpResponse = client.post("http://$host:$port$OFFER_PATH") {
-            contentType(ContentType.Application.Json)
-            setBody(body)
-        }
-        response.status.isSuccess()
+        val status = withContext(Dispatchers.IO) { withTimeoutOrNull(TIMEOUT_MS) { post(host, port, body) } }
+        if (status !in ACCEPTED) Log.i(TAG, "предложение не принято: ${status ?: "нет ответа"}")
+        status in ACCEPTED
     } catch (cancellation: CancellationException) {
         // Экран закрыли — это не сбой сети.
         throw cancellation
@@ -58,11 +46,29 @@ class OfferSender {
         false
     }
 
+    /** @return код ответа; `null` — ответили не по-нашему */
+    private suspend fun post(host: String, port: Int, body: String): Int? = SelectorManager(Dispatchers.IO).use { selector ->
+        aSocket(selector).tcp().connect(host, port).use { socket ->
+            val bytes = body.encodeToByteArray()
+            val name = if (':' in host) "[${host.substringBefore('%')}]" else host
+            val request = socket.openWriteChannel()
+            request.writeStringUtf8(
+                "POST $OFFER_PATH HTTP/1.1\r\nHost: $name:$port\r\nContent-Type: application/json\r\n" +
+                    "Content-Length: ${bytes.size}\r\nConnection: close\r\n\r\n",
+            )
+            request.writeFully(bytes)
+            request.flush()
+            // «HTTP/1.1 200 OK»: больше от ответа ничего не нужно.
+            socket.openReadChannel().readLine()?.split(' ')?.getOrNull(1)?.toIntOrNull()
+        }
+    }
+
     private companion object {
         const val TAG = "OfferSender"
 
-        /** Сосед в той же сети отвечает мгновенно: дольше ждать нечего. */
-        const val CONNECT_TIMEOUT_MS = 2_000L
-        const val REQUEST_TIMEOUT_MS = 5_000L
+        /** На всё вместе — соединиться, отдать, услышать ответ. */
+        const val TIMEOUT_MS = 5_000L
+
+        val ACCEPTED = 200..299
     }
 }
