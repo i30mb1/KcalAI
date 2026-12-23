@@ -16,6 +16,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
@@ -89,6 +90,12 @@ class MascotBrain(
 
     /** Слово берут по одному: пока один ждёт очереди и говорит, остальные ждут за ним, см. [inTurn]. */
     private val floor = Mutex()
+
+    /**
+     * Когда человек последний раз ответил на вопрос. Ответ — тоже слово: отзываются на него не всегда сразу
+     * (телефон сперва покажет своё окно), и новость не встаёт между ними. Помнить дольше приложения незачем.
+     */
+    private val answeredAt = MutableStateFlow(0L)
 
     /** Профиль; пока его строки нет — профиль по умолчанию: ничего не спрашивали, ничего не знаем. */
     val profile: Flow<MascotProfileEntity> = dao.observeProfile().map { it ?: MascotProfileEntity() }
@@ -193,7 +200,7 @@ class MascotBrain(
      * @return принят ли ответ
      */
     suspend fun answerName(name: String?, now: Instant): Boolean {
-        if (dao.answer(MascotQuestion.NAME.topic, if (name != null) Choice.YES else Choice.NO) == 0) return false
+        if (!accept(MascotQuestion.NAME, name != null, now)) return false
         val profile = dao.profile() ?: MascotProfileEntity()
         dao.upsertProfile(profile.copy(name = name ?: profile.name, nameAsked = true))
         if (name != null) answer(Topic.NAME_THANKS, Mascot.EGG, now)
@@ -243,7 +250,7 @@ class MascotBrain(
      * @return принят ли ответ
      */
     suspend fun answerWrite(allow: Boolean, now: Instant): Boolean {
-        if (dao.answer(MascotQuestion.WRITE.topic, if (allow) Choice.YES else Choice.NO) == 0) return false
+        if (!accept(MascotQuestion.WRITE, allow, now)) return false
         val profile = dao.profile() ?: MascotProfileEntity()
         val consent = if (allow) WriteConsent.ALLOWED else WriteConsent.DECLINED
         dao.upsertProfile(profile.copy(consent = consent, consentAt = now.toEpochMilliseconds()))
@@ -309,9 +316,9 @@ class MascotBrain(
      *
      * @return что и в какой день повторить; `null` — отказались или уже отвечено
      */
-    suspend fun answerRepeat(yes: Boolean): RepeatMeal? {
+    suspend fun answerRepeat(yes: Boolean, now: Instant): RepeatMeal? {
         val asked = dao.history(MascotQuestion.REPEAT.topic, 1).firstOrNull() ?: return null
-        if (dao.answer(MascotQuestion.REPEAT.topic, if (yes) Choice.YES else Choice.NO) == 0) return null
+        if (!accept(MascotQuestion.REPEAT, yes, now)) return null
         val meal = MealType.entries.firstOrNull { it.name == asked.lineIds } ?: return null
         return if (yes) RepeatMeal(meal, asked.dateEpochDay) else null
     }
@@ -364,7 +371,7 @@ class MascotBrain(
 
     /** «Считай» или «Не надо» про шаги телефона; второй ответ не принимается. На «Считай» отвечают после телефона. */
     suspend fun answerSteps(yes: Boolean, now: Instant): Boolean {
-        if (dao.answer(MascotQuestion.STEPS.topic, if (yes) Choice.YES else Choice.NO) == 0) return false
+        if (!accept(MascotQuestion.STEPS, yes, now)) return false
         if (!yes) answer(Topic.STEPS_NO, Mascot.GRAIN, now)
         return true
     }
@@ -457,7 +464,7 @@ class MascotBrain(
     }
 
     /** «Расскажи» или «Не сейчас» про «поделиться»; ответ — один раз. Рассказывают после окна разрешения, см. [tellShareHow]. */
-    suspend fun answerShare(yes: Boolean): Boolean = accept(MascotQuestion.SHARE, yes)
+    suspend fun answerShare(yes: Boolean, now: Instant): Boolean = accept(MascotQuestion.SHARE, yes, now)
 
     /** Как поделиться едой: где кружок и кому можно. */
     suspend fun tellShareHow(now: Instant): MascotMessageEntity? = answer(Topic.SHARE_HOW, Mascot.GRAIN, now)
@@ -491,9 +498,9 @@ class MascotBrain(
      *
      * @return какой день открыть; `null` — не надо или уже отвечено. День — накануне вопроса: ответить могут и завтра.
      */
-    suspend fun answerYesterday(yes: Boolean): Long? {
+    suspend fun answerYesterday(yes: Boolean, now: Instant): Long? {
         val asked = dao.history(MascotQuestion.YESTERDAY.topic, 1).firstOrNull() ?: return null
-        return if (accept(MascotQuestion.YESTERDAY, yes) && yes) asked.dateEpochDay - 1 else null
+        return if (accept(MascotQuestion.YESTERDAY, yes, now) && yes) asked.dateEpochDay - 1 else null
     }
 
     /**
@@ -513,7 +520,7 @@ class MascotBrain(
 
     /** «Расскажи» или «Не надо» про вес. На «да» — что писать; «нет» ответа не ждёт, и больше не спрашивают. */
     suspend fun answerWeight(yes: Boolean, now: Instant): Boolean {
-        if (!accept(MascotQuestion.WEIGHT, yes)) return false
+        if (!accept(MascotQuestion.WEIGHT, yes, now)) return false
         if (yes) answer(Topic.WEIGHT_HOW, Mascot.EGG, now)
         return true
     }
@@ -540,8 +547,11 @@ class MascotBrain(
     }
 
     /** Ответ на вопрос — один раз: `false` — уже отвечено, и второй тап ничего не запускает. */
-    private suspend fun accept(question: MascotQuestion, yes: Boolean): Boolean =
-        dao.answer(question.topic, if (yes) Choice.YES else Choice.NO) != 0
+    private suspend fun accept(question: MascotQuestion, yes: Boolean, now: Instant): Boolean {
+        if (dao.answer(question.topic, if (yes) Choice.YES else Choice.NO) == 0) return false
+        answeredAt.value = now.toEpochMilliseconds()
+        return true
+    }
 
     /**
      * Свои блюда — предложением Яйца: что даёт и «рассказать?». Только когда сегодня записано несколько продуктов —
@@ -557,7 +567,7 @@ class MascotBrain(
 
     /** «Расскажи» или «Не сейчас» про свои блюда. На «да» Яйцо говорит, как завести; «нет» ответа не ждёт. */
     suspend fun answerDish(yes: Boolean, now: Instant): Boolean {
-        if (dao.answer(MascotQuestion.DISH.topic, if (yes) Choice.YES else Choice.NO) == 0) return false
+        if (!accept(MascotQuestion.DISH, yes, now)) return false
         if (yes) answer(Topic.DISH_HOW, Mascot.EGG, now)
         return true
     }
@@ -586,7 +596,7 @@ class MascotBrain(
     }
 
     /** «Заходи» или «Не надо» про виджет; ответ — один раз. Окно системы зовёт экран. */
-    suspend fun answerWidget(yes: Boolean): Boolean = WIDGET_QUESTIONS.map { accept(it, yes) }.any { it }
+    suspend fun answerWidget(yes: Boolean, now: Instant): Boolean = WIDGET_QUESTIONS.map { accept(it, yes, now) }.any { it }
 
     /** Пузырёк сохранили блюдом [name] — Яйцо подтверждает и говорит, что дальше хватит названия. */
     suspend fun dishSaved(name: String, now: Instant): MascotMessageEntity? = answer(Topic.DISH_SAVED, Mascot.EGG, now, food = name)
@@ -637,7 +647,7 @@ class MascotBrain(
      * @return принят ли ответ
      */
     suspend fun answerWeb(yes: Boolean, address: String?, now: Instant, network: Boolean = true): Boolean {
-        if (dao.answer(MascotQuestion.WEB.topic, if (yes) Choice.YES else Choice.NO) == 0) return false
+        if (!accept(MascotQuestion.WEB, yes, now)) return false
         when {
             !yes -> answer(Topic.WEB_LATER, Mascot.GRAIN, now)
             !network && address != null -> Unit
@@ -749,7 +759,7 @@ class MascotBrain(
      *
      * Персонажи говорят по одному. Пока человек ничего не записал, на экране знакомство,
      * и новость его не перебивает. Вопрос держит слово, пока ждёт ответа, — см. [awaitsAnswer].
-     * И не вслед за другим: после сообщения, записи или открытия приложения выдерживается
+     * И не вслед за другим: после сообщения, ответа, записи или открытия приложения выдерживается
      * пауза, чтобы два сообщения не пришли разом.
      */
     @OptIn(ExperimentalCoroutinesApi::class)
@@ -761,13 +771,15 @@ class MascotBrain(
             diaryDao.observeSince(today - INTRO_DAYS + 1),
             profile,
             asking(today),
-        ) { said, eaten, profile, asked -> Turn(said, eaten, profile, asked) }
-            .mapLatest { (said, eaten, profile, asked) ->
+            answeredAt,
+            ::Turn,
+        )
+            .mapLatest { (said, eaten, profile, asked, answered) ->
                 val lastEntryAt = eaten.maxOfOrNull { it.createdAt } ?: return@mapLatest false
                 if (awaitsAnswer(said, lastEntryAt)) return@mapLatest false
                 // Просьба держит слово, как и вопрос: пришла после последней записи — ждём ответа.
                 if (asked.any { it >= lastEntryAt }) return@mapLatest false
-                val lastActivity = maxOf(lastEntryAt, said.maxOfOrNull { it.createdAt } ?: 0L, profile.lastOpenAt ?: 0L)
+                val lastActivity = maxOf(lastEntryAt, said.maxOfOrNull { it.createdAt } ?: 0L, profile.lastOpenAt ?: 0L, answered)
                 val wait = lastActivity + PAUSE_MS - clock.now().toEpochMilliseconds()
                 if (wait > 0) delay(wait)
                 true
@@ -775,12 +787,13 @@ class MascotBrain(
             .first { it }
     }
 
-    /** Всё, от чего зависит очередь заговорить: у типизированного combine нет четвёрки-кортежа. */
+    /** Всё, от чего зависит очередь заговорить: у типизированного combine нет кортежа на пятерых. */
     private data class Turn(
         val said: List<MascotMessageEntity>,
         val eaten: List<DiaryEntryEntity>,
         val profile: MascotProfileEntity,
         val asked: List<Long>,
+        val answered: Long,
     )
 
     // --- Отзывается -----------------------------------------------------------------------

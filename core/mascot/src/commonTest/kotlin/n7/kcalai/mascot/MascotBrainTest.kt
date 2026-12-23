@@ -501,6 +501,26 @@ class MascotBrainTest {
         assertEquals(Topic.SEARCH_READY.name, said.await()?.topic)
     }
 
+    /** На «Пишите» телефон ещё показывает своё окно, и Зёрнышко ответит после него: новость между ними — чужое слово. */
+    @Test
+    fun `только что ответил на давний вопрос — новость даёт договорить`() = runTest {
+        val brain = brain()
+        started()
+        eat("Гречка", now - 10.minutes)
+        mascots.insert(
+            message(Mascot.GRAIN).copy(
+                topic = MascotQuestion.WRITE.topic,
+                createdAt = (now - 5.minutes).toEpochMilliseconds(), delivery = Delivery.FEED,
+            ),
+        )
+        val before = testScheduler.currentTime
+
+        assertTrue(brain.answerWrite(allow = true, now))
+        brain.report(BackgroundModel.SEARCH, ModelDelivery.READY, at(now))
+
+        assertTrue(testScheduler.currentTime - before >= 60_000, "ждали ${testScheduler.currentTime - before} мс")
+    }
+
     /** Просьба браузера пустить в дневник — тоже вопрос: новость его не перебивает. */
     @Test
     fun `пока просьба ждёт ответа новость ждёт тоже`() = runTest {
@@ -802,8 +822,8 @@ class MascotBrainTest {
         val first = brain.offerShare(clock = at(now))
         assertEquals(MascotQuestion.SHARE, first?.question)
         assertEquals(MascotQuestion.SHARE.text, first?.text)
-        assertTrue(brain.answerShare(yes = true))
-        assertFalse(brain.answerShare(yes = false), "второй тап ничего не запускает")
+        assertTrue(brain.answerShare(yes = true, now))
+        assertFalse(brain.answerShare(yes = false, now), "второй тап ничего не запускает")
 
         assertNull(brain.offerShare(clock = at(now + 20.days)), "через три недели — рано")
         eat("Гречка", now + 31.days - 1.hours)
@@ -841,8 +861,8 @@ class MascotBrainTest {
         val brain = brain()
 
         assertEquals(MascotQuestion.YESTERDAY, brain.offerYesterday(at(now))?.question)
-        assertEquals(today - 1, brain.answerYesterday(yes = true))
-        assertNull(brain.answerYesterday(yes = true), "второй тап ничего не запускает")
+        assertEquals(today - 1, brain.answerYesterday(yes = true, now))
+        assertNull(brain.answerYesterday(yes = true, now), "второй тап ничего не запускает")
 
         eat("Гречка", now + 38.days)
         eat("Гречка", now + 40.days - 1.hours)
@@ -855,7 +875,7 @@ class MascotBrainTest {
         eat("Кефир", now - 1.hours)
         val brain = brain()
         brain.offerYesterday(at(now))
-        assertNull(brain.answerYesterday(yes = false))
+        assertNull(brain.answerYesterday(yes = false, now))
 
         eat("Гречка", now + 2.days - 1.hours)
         assertNull(brain.offerYesterday(at(now + 2.days)))
@@ -1153,7 +1173,7 @@ class MascotBrainTest {
         assertNull(brain.offerWidget(usual, placed = { true }, clock = at(now)), "виджет уже стоит")
 
         assertEquals(MascotQuestion.WIDGET, brain.offerWidget(usual, placed = { false }, clock = at(now))?.question)
-        assertTrue(brain.answerWidget(yes = false))
+        assertTrue(brain.answerWidget(yes = false, now))
         eat("Гречка", now + 60.days - 1.days)
         assertNull(brain.offerWidget(eat("Гречка", now + 60.days), placed = { false }, clock = at(now + 60.days)), "второй раз не спрашивают")
     }
@@ -1166,8 +1186,8 @@ class MascotBrainTest {
         val usual = eat("Гречка", now)
 
         assertEquals(MascotQuestion.WIDGET_TRIO, brain.offerWidget(usual, placed = { false }, trio = true, clock = at(now))?.question)
-        assertTrue(brain.answerWidget(yes = true))
-        assertFalse(brain.answerWidget(yes = true))
+        assertTrue(brain.answerWidget(yes = true, now))
+        assertFalse(brain.answerWidget(yes = true, now))
         eat("Гречка", now + 1.days - 1.hours)
         assertNull(brain.offerWidget(eat("Гречка", now + 1.days), placed = { false }, clock = at(now + 1.days)))
     }
@@ -1177,8 +1197,8 @@ class MascotBrainTest {
         asked(MascotQuestion.WIDGET)
         val brain = brain()
 
-        assertTrue(brain.answerWidget(yes = true))
-        assertFalse(brain.answerWidget(yes = true))
+        assertTrue(brain.answerWidget(yes = true, now))
+        assertFalse(brain.answerWidget(yes = true, now))
     }
 
     /** Шаги — функция, и её предлагают: пока телефон их не отдаёт, раз в месяц, не чаще; отдаёт — молчат. */
@@ -1388,8 +1408,8 @@ class MascotBrainTest {
         val brain = brain()
         brain.offerRepeat(at(noon))
 
-        assertEquals(RepeatMeal(MealType.LUNCH, today), brain.answerRepeat(yes = true))
-        assertNull(brain.answerRepeat(yes = true), "второй тап ничего не запускает")
+        assertEquals(RepeatMeal(MealType.LUNCH, today), brain.answerRepeat(yes = true, now))
+        assertNull(brain.answerRepeat(yes = true, now), "второй тап ничего не запускает")
     }
 
     /** Отказались — спрашивают реже: через два дня, потом через четыре. Согласились — снова каждый день. */
@@ -1406,13 +1426,13 @@ class MascotBrainTest {
         }
 
         assertTrue(askedAfter(0))
-        brain.answerRepeat(yes = false)
+        brain.answerRepeat(yes = false, now)
         assertFalse(askedAfter(1))
         assertTrue(askedAfter(2))
-        brain.answerRepeat(yes = false)
+        brain.answerRepeat(yes = false, now)
         assertFalse(askedAfter(5))
         assertTrue(askedAfter(6))
-        brain.answerRepeat(yes = true)
+        brain.answerRepeat(yes = true, now)
         assertTrue(askedAfter(7))
     }
 

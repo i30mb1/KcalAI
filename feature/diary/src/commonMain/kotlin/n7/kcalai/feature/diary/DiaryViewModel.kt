@@ -1949,12 +1949,12 @@ class DiaryViewModel(
 
     /** «Заходи» или «Не надо» Яйцу про рабочий стол: на «да» виджет ставит система, своим окном. Второй тап молчит. */
     fun onAnswerWidget(yes: Boolean) {
-        viewModelScope.launch { if (brain.answerWidget(yes) && yes) homeWidget?.pin() }
+        viewModelScope.launch { if (brain.answerWidget(yes, clock.now()) && yes) homeWidget?.pin() }
     }
 
     /** «Давай» или «Не помню» про пропущенный вчерашний день: на «да» он и открывается. */
     fun onAnswerYesterday(yes: Boolean) {
-        viewModelScope.launch { brain.answerYesterday(yes)?.let(::onSelectDay) }
+        viewModelScope.launch { brain.answerYesterday(yes, clock.now())?.let(::onSelectDay) }
     }
 
     /** «Расскажи» или «Не надо» на предложение записывать вес. */
@@ -2576,7 +2576,7 @@ class DiaryViewModel(
      */
     fun onAnswerShare(yes: Boolean) {
         viewModelScope.launch {
-            if (!brain.answerShare(yes) || !yes) return@launch
+            if (!brain.answerShare(yes, clock.now()) || !yes) return@launch
             if (refreshNetwork()) brain.tellShareHow(clock.now()) else askNetwork(NetworkFor.SHARE_HOW)
         }
     }
@@ -2878,7 +2878,7 @@ class DiaryViewModel(
         val before = dayKcal()
         val today = !isPast
         viewModelScope.launch {
-            val repeat = brain.answerRepeat(yes) ?: return@launch
+            val repeat = brain.answerRepeat(yes, clock.now()) ?: return@launch
             val last = diary.repeatYesterday(repeat.meal, repeat.day, nowMillis()) ?: return@launch
             reactToMeal(last, before, today)
         }
