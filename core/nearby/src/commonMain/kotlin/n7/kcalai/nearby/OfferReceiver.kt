@@ -11,9 +11,15 @@ import io.ktor.server.routing.post
 import io.ktor.server.routing.routing
 import io.ktor.network.selector.SelectorManager
 import io.ktor.network.sockets.aSocket
+import io.ktor.network.sockets.openReadChannel
+import io.ktor.network.sockets.openWriteChannel
+import io.ktor.utils.io.readLine
+import io.ktor.utils.io.writeStringUtf8
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.todayIn
 import n7.kcalai.database.PeerOfferEntity
@@ -83,6 +89,9 @@ class OfferReceiver(
 
     private var server: EmbeddedServer<*, *>? = null
 
+    /** Порт, который занял поднятый сервер. */
+    private var listening: Int? = null
+
     /** @return порт, на котором слушаем — его объявляют соседям */
     suspend fun start(): Int {
         stop()
@@ -131,16 +140,44 @@ class OfferReceiver(
         }
         started.start(wait = false)
         server = started
-        return started.engine.resolvedConnectors().first().port
+        return started.engine.resolvedConnectors().first().port.also { listening = it }
+    }
+
+    /**
+     * Отвечает ли приёмник на своём порту — спрашиваем как сосед, запросом: iOS закрывает сокет
+     * приостановленного приложения молча, и сервер об этом не знает.
+     */
+    suspend fun answers(): Boolean = withContext(Dispatchers.IO) {
+        val port = listening ?: return@withContext false
+        withTimeoutOrNull(ANSWER_TIMEOUT_MS) { answersOn(port) } ?: false
+    }
+
+    private suspend fun answersOn(port: Int): Boolean = SelectorManager(Dispatchers.IO).use { selector ->
+        try {
+            aSocket(selector).tcp().connect("127.0.0.1", port).use { socket ->
+                socket.openWriteChannel(autoFlush = true)
+                    .writeStringUtf8("GET $OFFER_PATH HTTP/1.1\r\nHost: 127.0.0.1\r\nConnection: close\r\n\r\n")
+                socket.openReadChannel().readLine() != null
+            }
+        } catch (cancellation: CancellationException) {
+            throw cancellation
+        } catch (closed: Exception) {
+            Log.i(TAG, "приёмник не отвечает: $closed")
+            false
+        }
     }
 
     fun stop() {
         server?.stop(gracePeriodMillis = 0, timeoutMillis = STOP_TIMEOUT_MS)
         server = null
+        listening = null
     }
 
     private companion object {
         const val TAG = "OfferReceiver"
         const val STOP_TIMEOUT_MS = 500L
+
+        /** Сам себе живой сервер отвечает за миллисекунды. */
+        const val ANSWER_TIMEOUT_MS = 2_000L
     }
 }

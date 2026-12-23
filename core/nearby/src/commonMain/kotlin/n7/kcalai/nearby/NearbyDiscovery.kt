@@ -55,6 +55,12 @@ interface NearbyDiscovery {
      */
     fun localNetworkAllowed(): Boolean = true
 
+    /**
+     * Снимает ли система объявление, пока приложение в фоне. iOS снимает через секунды и сама не возвращает:
+     * человек уже снова в дневнике, а соседи его не видят. Android держит, пока приложение живо.
+     */
+    val vanishesInBackground: Boolean get() = false
+
     /** Перестать объявлять себя и искать. */
     fun stop()
 }

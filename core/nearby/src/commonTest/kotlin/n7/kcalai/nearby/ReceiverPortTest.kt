@@ -10,7 +10,9 @@ import kotlinx.coroutines.test.runTest
 import n7.kcalai.database.PeerOfferEntity
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNotEquals
+import kotlin.test.assertTrue
 
 /**
  * Приёмник — единственный сервер телефона в домашней сети: на его порту живёт
@@ -60,6 +62,19 @@ class ReceiverPortTest {
         receiver.stop()
 
         assertEquals("привет", text)
+    }
+
+    /** Систему не спросишь, жив ли ещё сокет, — приёмник проверяет себя сам. */
+    @Test
+    fun `поднят — отвечает а остановлен — нет`() = runTest {
+        val receiver = OfferReceiver(EmptyInbox)
+        assertFalse(receiver.answers(), "ещё не поднят")
+
+        receiver.start()
+        assertTrue(receiver.answers())
+
+        receiver.stop()
+        assertFalse(receiver.answers(), "уже остановлен")
     }
 
     private suspend fun freePort(): Int {

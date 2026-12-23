@@ -80,6 +80,9 @@ class IosBleLink : BleLink {
 
     // --- Свой сервис в эфире ------------------------------------------------------------------
 
+    /** Держим сами: CoreBluetooth ссылается на делегата слабо, и сборщик мусора убрал бы его, пока дневник открыт. */
+    private var serving: CBPeripheralManagerDelegateProtocol? = null
+
     override fun advertise(name: String, onChunk: suspend (String, ByteArray) -> Boolean): Flow<Unit> = callbackFlow {
         if (!allowed()) {
             send(Unit)
@@ -124,12 +127,14 @@ class IosBleLink : BleLink {
                 }
             }
         }
+        serving = delegate
         manager = CBPeripheralManager(delegate, null)
         send(Unit)
         awaitClose {
             manager?.stopAdvertising()
             manager?.removeAllServices()
             manager = null
+            serving = null
         }
     }
 

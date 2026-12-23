@@ -39,6 +39,7 @@ class PageAddressTest {
     private class Discovery(private val local: String?) : NearbyDiscovery {
         val advertised = mutableListOf<String>()
         var allowed = true
+        override var vanishesInBackground = false
         override fun localNetworkAllowed(): Boolean = allowed
 
         override suspend fun advertise(name: String, port: Int) {
@@ -178,6 +179,65 @@ class PageAddressTest {
 
         assertEquals(before, after, "порт тот же — сервер не перезапускался")
         assertEquals(listOf("Женя", "Аня"), discovery.advertised)
+    }
+
+    /**
+     * iOS снимает объявление через секунды после ухода в фон и сама не возвращает: iPad с открытым дневником
+     * соседи не видели, пока приложение не перезапустят. Сервер при этом жив — страница не обрывается.
+     */
+    @Test
+    fun `вернулся в дневник — где система снимает объявление там объявляемся заново`() = runTest {
+        val discovery = Discovery("192.168.1.5").apply { vanishesInBackground = true }
+        val lan = NearbyPeersOverLan(discovery, OfferReceiver(NoOffers), myName = MutableStateFlow("Женя"), scope = lanScope)
+
+        val (before, after) = withContext(Dispatchers.Default) {
+            val running = launch { lan.serve().collect {} }
+            val first = lan.address().filterNotNull().first()
+            withTimeout(5_000) { while (discovery.advertised.isEmpty()) delay(20) }
+            lan.returned()
+            withTimeout(5_000) { while (discovery.advertised.size < 2) delay(20) }
+            val second = lan.address().first()
+            running.cancelAndJoin()
+            first to second
+        }
+
+        assertEquals(before, after, "сервер жив — его не трогаем")
+        assertEquals(listOf("Женя", "Женя"), discovery.advertised)
+    }
+
+    /** Android объявление держит: повтор под тем же именем дал бы соседям второго — «Женя (2)». */
+    @Test
+    fun `вернулся в дневник — где объявление живо второго нет`() = runTest {
+        val discovery = Discovery("192.168.1.5")
+        val lan = NearbyPeersOverLan(discovery, OfferReceiver(NoOffers), myName = MutableStateFlow("Женя"), scope = lanScope)
+
+        withContext(Dispatchers.Default) {
+            val running = launch { lan.serve().collect {} }
+            withTimeout(5_000) { while (discovery.advertised.isEmpty()) delay(20) }
+            lan.returned()
+            delay(500)
+            running.cancelAndJoin()
+        }
+
+        assertEquals(listOf("Женя"), discovery.advertised)
+    }
+
+    /** Долгий фон — iOS закрывает и сам сокет: телефон объявлен, а еда до него не доходит. */
+    @Test
+    fun `вернулся а приёмник закрыт — поднимается заново`() = runTest {
+        val discovery = Discovery("127.0.0.1")
+        val receiver = OfferReceiver(NoOffers)
+        val lan = NearbyPeersOverLan(discovery, receiver, myName = MutableStateFlow("Женя"), scope = lanScope)
+
+        withContext(Dispatchers.Default) {
+            val running = launch { lan.serve().collect {} }
+            withTimeout(5_000) { while (discovery.advertised.isEmpty()) delay(20) }
+            receiver.stop()
+            lan.returned()
+            withTimeout(5_000) { while (discovery.advertised.size < 2) delay(20) }
+            assertTrue(receiver.answers(), "приёмник обязан снова отвечать")
+            running.cancelAndJoin()
+        }
     }
 
     /**

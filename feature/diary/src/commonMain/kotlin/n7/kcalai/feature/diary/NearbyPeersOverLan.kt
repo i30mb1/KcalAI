@@ -1,6 +1,7 @@
 package n7.kcalai.feature.diary
 
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -13,6 +14,7 @@ import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.onCompletion
@@ -89,13 +91,14 @@ class NearbyPeersOverLan(
 
     override fun networkAllowed(): Boolean = discovery.localNetworkAllowed().also { allowed.value = it }
 
+    /** Человек вернулся в дневник. Никто не слушает — и поднимать нечего: приёмник встанет сам. */
+    private val returns = MutableSharedFlow<Unit>(extraBufferCapacity = 1, onBufferOverflow = BufferOverflow.DROP_OLDEST)
+
     /** Сервер и соседи — одни на всех, кто смотрит: экран и запас после него. */
     private val running: SharedFlow<Unit> = flow {
         // Сервер — на всё время экрана, а не на имя: смена имени (в том числе со страницы)
         // не должна обрывать страницу, с которой его и меняли.
-        val port = receiver.start()
-        // Страница дневника — на том же сервере: её адрес живёт, пока он поднят.
-        page.value = discovery.localAddress()?.let { pageUrl(it, port) }
+        val first = listen()
         try {
             emitAll(
                 myName
@@ -103,8 +106,9 @@ class NearbyPeersOverLan(
                     .map { it?.takeIf(String::isNotBlank) }
                     // Без домашней сети объявляться незачем: соседи не дозовутся, а поиск встал бы окном.
                     .combine(allowed) { name, network -> name.takeIf { network && neighbours } }
+                    .combine(standing(first)) { name, standing -> name to standing }
                     .distinctUntilChanged()
-                    .flatMapLatest { name -> announced(name, port) },
+                    .flatMapLatest { (name, standing) -> announced(name, standing.port) },
             )
         } finally {
             page.value = null
@@ -114,6 +118,35 @@ class NearbyPeersOverLan(
     }.shareIn(scope, graceStarted(grace), replay = 1)
 
     override fun serve(): Flow<Unit> = running
+
+    override fun returned() {
+        returns.tryEmit(Unit)
+    }
+
+    /** На каком порту стоим; [times] растёт, когда объявиться надо заново, хоть имя и порт прежние. */
+    private data class Standing(val port: Int, val times: Int = 0)
+
+    /**
+     * Запас [graceStarted] держит приёмник «без перезапуска», но система этого не обещала: iOS, приостановив
+     * приложение, снимает объявление, а то и закрывает сокет. На возврате поднимаем то, что пропало.
+     */
+    private fun standing(first: Int): Flow<Standing> = flow {
+        var now = Standing(first)
+        emit(now)
+        returns.collect {
+            val alive = receiver.answers()
+            if (alive && !discovery.vanishesInBackground) return@collect
+            now = Standing(port = if (alive) now.port else listen(), times = now.times + 1)
+            emit(now)
+        }
+    }
+
+    /** Страница дневника — на том же сервере, что приёмник: её адрес живёт, пока он поднят. */
+    private suspend fun listen(): Int {
+        val port = receiver.start()
+        page.value = discovery.localAddress()?.let { pageUrl(it, port) }
+        return port
+    }
 
     /** Ищем, только когда есть чем назваться и сеть разрешена: иначе соседу не ответить, а поиск встал бы окном. */
     override fun look(): Flow<List<NearbyPerson>> =
