@@ -656,6 +656,55 @@ class ScanStateTest {
         assertNull(state.typing)
     }
 
+    /** Клавиатура ушла — своей кнопкой или с поворотом планшета, — а показывать белки по-прежнему нечему. */
+    @Test
+    fun `без камеры и с убранной клавиатурой просят вписать а не показать`() {
+        val state = ScanState(GTIN).apply { withoutCamera() }
+
+        state.stopTyping()
+
+        assertNull(state.typing)
+        assertEquals(MascotMood.TYPING, state.line(Mascot.EGG).mood)
+    }
+
+    /** Кадры без распознавания идут один за другим: убранная клавиатура от следующего не выезжает. */
+    @Test
+    fun `распознавать нечем — убранную клавиатуру кадр не возвращает`() {
+        val blind = LabelFrame(LabelReading.EMPTY, 0, available = false)
+        val state = ScanState(GTIN).apply { onFrame(blind) }
+
+        state.stopTyping()
+        state.onFrame(blind)
+
+        assertNull(state.typing)
+    }
+
+    /** Vision на iOS спотыкается и на одном кадре. Читает снова — и просить показать снова правда. */
+    @Test
+    fun `распознавание вернулось — убранная клавиатура возвращает камеру`() {
+        val state = ScanState(GTIN).apply { onFrame(LabelFrame(LabelReading.EMPTY, 0, available = false)) }
+
+        // Мыльный кадр не читали вовсе: он о распознавании ничего не говорит.
+        state.onFrame(LabelFrame(LabelReading.EMPTY, 0, sharp = false))
+        state.stopTyping()
+        assertTrue(state.manual)
+
+        state.onFrame(LabelFrame(LabelReading.EMPTY, 0))
+        state.stopTyping()
+        assertFalse(state.manual)
+    }
+
+    /** Взялся вписывать сам, а в камере отказали уже потом: показывать после этого тоже нечему. */
+    @Test
+    fun `камера пропала посреди набора — убранная клавиатура просьбу не меняет`() {
+        val state = ScanState(GTIN).apply { startTyping(prot) }
+
+        state.withoutCamera()
+        state.stopTyping()
+
+        assertTrue(state.manual)
+    }
+
     /** Уже вписанное руками камера не отменяет: человек начал сам — ему и заканчивать. */
     @Test
     fun `камеру вернули после своих чисел — вписывать продолжают руками`() {

@@ -6,9 +6,12 @@ import kotlinx.cinterop.ExperimentalForeignApi
 import kotlinx.cinterop.UByteVar
 import kotlinx.cinterop.get
 import kotlinx.cinterop.reinterpret
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import n7.kcalai.model.Log
 import platform.CoreVideo.CVPixelBufferGetBaseAddress
 import platform.CoreVideo.CVPixelBufferGetBaseAddressOfPlane
@@ -27,6 +30,7 @@ import platform.CoreVideo.CVPixelBufferUnlockBaseAddress
 import platform.CoreVideo.kCVPixelBufferLock_ReadOnly
 import platform.Foundation.NSDate
 import platform.Foundation.timeIntervalSince1970
+import platform.UIKit.UIInterfaceOrientation
 
 /**
  * Кадр камеры -> разобранная таблица пищевой ценности.
@@ -48,6 +52,8 @@ internal class LabelAnalyzer(
      * сессии, а камера и анализ при этом не пересоздаются.
      */
     private val reading: () -> Boolean,
+    /** Как повёрнут экран: по нему кадр ставится ровно. Спрашивается на главном потоке. */
+    private val screen: () -> UIInterfaceOrientation,
     private val onFrame: (LabelFrame) -> Unit,
 ) {
     private val busy = atomic(false)
@@ -76,12 +82,16 @@ internal class LabelAnalyzer(
                     return@launch
                 }
 
-                val lines = recognizeLabel(frame, width, height)
+                // Распознавание — не на главном потоке: оно держит его весь кадр, и окно замирало.
+                val turn = frameTurn(screen())
+                val lines = withContext(Dispatchers.Default) { recognizeLabel(frame, width, height, turn) }
                 if (lines == null) {
                     pipeline.unavailable()?.let(onFrame)
                     return@launch
                 }
                 onFrame(pipeline.read(lines, elapsed(), "$width×$height").frame)
+            } catch (cancellation: CancellationException) {
+                throw cancellation
             } catch (error: Exception) {
                 // Один плохой кадр — не повод закрывать камеру: следующий придёт через тридцать миллисекунд.
                 Log.w(TAG, "кадр не разобран", error)

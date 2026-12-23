@@ -1,5 +1,7 @@
 package n7.kcalai.ios
 
+import kotlinx.cinterop.ExperimentalForeignApi
+import kotlinx.cinterop.useContents
 import n7.kcalai.feature.diary.LocalTilt
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -17,9 +19,11 @@ import n7.kcalai.feature.diary.LocalShareText
 import n7.kcalai.feature.diary.ScreenAwake
 import n7.kcalai.feature.diary.ShareText
 import n7.kcalai.ui.KcalTheme
+import platform.CoreGraphics.CGRectMake
 import platform.UIKit.UIActivityViewController
 import platform.UIKit.UIApplication
 import platform.UIKit.UIViewController
+import platform.UIKit.popoverPresentationController
 import platform.UserNotifications.UNNotificationDefaultActionIdentifier
 
 /**
@@ -153,10 +157,22 @@ object KcalApp {
     }
 }
 
-/** Лист «Поделиться» поверх того, что сейчас на экране. */
+/**
+ * Лист «Поделиться» поверх того, что сейчас на экране.
+ *
+ * На iPad это всплывающее окно, и без точки привязки UIKit роняет приложение. Привязка — середина экрана,
+ * без стрелки: просят поделиться из разных мест, и окно посередине одинаково понятно отовсюду.
+ */
+@OptIn(ExperimentalForeignApi::class)
 private fun shareText(text: String) {
+    var top = UIApplication.sharedApplication.keyWindow?.rootViewController ?: return
+    while (true) top = top.presentedViewController ?: break
+    val host = top
     val sheet = UIActivityViewController(activityItems = listOf(text), applicationActivities = null)
-    var top = UIApplication.sharedApplication.keyWindow?.rootViewController
-    while (top?.presentedViewController != null) top = top.presentedViewController
-    top?.presentViewController(sheet, animated = true, completion = null)
+    sheet.popoverPresentationController?.let { popover ->
+        popover.sourceView = host.view
+        popover.sourceRect = host.view.bounds.useContents { CGRectMake(size.width / 2, size.height / 2, 0.0, 0.0) }
+        popover.permittedArrowDirections = 0uL
+    }
+    host.presentViewController(sheet, animated = true, completion = null)
 }

@@ -27,6 +27,18 @@
 		<string>UIInterfaceOrientationPortrait</string>
 	</array>
 	<!--
+		На iPad — все четыре: планшет держат и лёжа, и на подставке, а без полного
+		списка система не пускает приложение в половину экрана. Раскладку по ширине
+		окна решает общий код, см. DiaryLayout.
+	-->
+	<key>UISupportedInterfaceOrientations~ipad</key>
+	<array>
+		<string>UIInterfaceOrientationPortrait</string>
+		<string>UIInterfaceOrientationPortraitUpsideDown</string>
+		<string>UIInterfaceOrientationLandscapeLeft</string>
+		<string>UIInterfaceOrientationLandscapeRight</string>
+	</array>
+	<!--
 		Без этого на айфонах с ProMotion экран обновлялся бы 60 раз в секунду
 		вместо 120: лента и перебежки персонажей шли бы вдвое грубее. Compose
 		это проверяет и без ключа не запускается вовсе.

@@ -124,6 +124,7 @@ private val GRAIN = Voice(
  * @param ocr распознавание на этом устройстве работает
  * @param manual числа вписывают руками
  * @param numbersMissing каких-то чисел с этикетки ещё нет
+ * @param paused камеру забрала система, см. [ScanCamera.paused]
  */
 internal fun panelHint(
     camera: Boolean,
@@ -131,12 +132,14 @@ internal fun panelHint(
     ocr: Boolean,
     manual: Boolean,
     numbersMissing: Boolean,
+    paused: Boolean = false,
 ): String? {
     // Числа вписаны — про камеру и про ноль говорить поздно, а название спрашивает Яйцо.
     if (!numbersMissing) return null
     return when {
         !camera && !answered -> "Жду доступа к камере"
         !camera -> ZERO_HINT
+        paused && !manual -> PAUSED_HINT
         !ocr -> "Распознать не выйдет — впиши числа с пачки"
         manual -> ZERO_HINT
         else -> "Держи таблицу КБЖУ в рамке — или нажми на поле и впиши"

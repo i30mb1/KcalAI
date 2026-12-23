@@ -7,6 +7,10 @@ import n7.kcalai.model.Log
 import n7.kcalai.model.TextLine
 import platform.CoreGraphics.CGRect
 import platform.CoreVideo.CVPixelBufferRef
+import platform.UIKit.UIInterfaceOrientation
+import platform.UIKit.UIInterfaceOrientationLandscapeLeft
+import platform.UIKit.UIInterfaceOrientationLandscapeRight
+import platform.UIKit.UIInterfaceOrientationPortraitUpsideDown
 import platform.Vision.VNImageRequestHandler
 import platform.Vision.VNRecognizeTextRequest
 import platform.Vision.VNRecognizedTextObservation
@@ -23,12 +27,14 @@ import kotlin.coroutines.resume
  *
  * @param width ширина кадра в пикселях, [height] — высота. Vision отдаёт
  *        координаты долями кадра, а разбору нужны пиксели снимка.
+ * @param turn как кадр повёрнут относительно экрана, см. [frameTurn]
  */
 @OptIn(ExperimentalForeignApi::class)
 internal suspend fun recognizeLabel(
     frame: CVPixelBufferRef,
     width: Int,
     height: Int,
+    turn: FrameTurn,
 ): List<TextLine>? = suspendCancellableCoroutine { continuation ->
     val request = VNRecognizeTextRequest { request, error ->
         if (error != null) {
@@ -38,7 +44,7 @@ internal suspend fun recognizeLabel(
         }
         val lines = request?.results.orEmpty()
             .filterIsInstance<VNRecognizedTextObservation>()
-            .mapNotNull { it.toTextLine(width, height) }
+            .mapNotNull { if (turn.swapped) it.toTextLine(height, width) else it.toTextLine(width, height) }
         continuation.resume(lines)
     }
     request.recognitionLevel = VNRequestTextRecognitionLevelAccurate
@@ -47,12 +53,33 @@ internal suspend fun recognizeLabel(
     // Состав печатают мелко и в столбик, и словарь чаще портит числа, чем помогает.
     request.usesLanguageCorrection = false
 
-    val handler = VNImageRequestHandler(cVPixelBuffer = frame, options = emptyMap<Any?, Any?>())
+    val handler = VNImageRequestHandler(cVPixelBuffer = frame, orientation = turn.exif, options = emptyMap<Any?, Any?>())
     runCatching { handler.performRequests(listOf(request), null) }
         .onFailure {
             Log.w(TAG, "Vision не запустилась: $it")
             if (continuation.isActive) continuation.resume(null)
         }
+}
+
+/**
+ * Поворот кадра для Vision.
+ *
+ * @param exif положение кадра номером EXIF
+ * @param swapped стоя ширина и высота кадра меняются местами
+ */
+internal data class FrameTurn(val exif: UInt, val swapped: Boolean)
+
+/**
+ * Как повернуть кадр камеры, чтобы таблица на нём стояла так же, как на экране.
+ *
+ * Матрица отдаёт кадр лёжа, кнопкой «домой» вправо, — ровно он только в этом положении. Стоя таблица
+ * приходила боком: подпись «Белки» и её число оказывались на разной высоте, и связать их было нечем.
+ */
+internal fun frameTurn(screen: UIInterfaceOrientation): FrameTurn = when (screen) {
+    UIInterfaceOrientationLandscapeRight -> FrameTurn(exif = 1u, swapped = false)
+    UIInterfaceOrientationLandscapeLeft -> FrameTurn(exif = 3u, swapped = false)
+    UIInterfaceOrientationPortraitUpsideDown -> FrameTurn(exif = 8u, swapped = true)
+    else -> FrameTurn(exif = 6u, swapped = true)
 }
 
 /**

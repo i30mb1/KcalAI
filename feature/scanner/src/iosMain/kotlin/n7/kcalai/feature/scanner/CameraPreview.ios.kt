@@ -2,16 +2,23 @@ package n7.kcalai.feature.scanner
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.viewinterop.UIKitInteropProperties
 import androidx.compose.ui.viewinterop.UIKitView
 import kotlinx.cinterop.BetaInteropApi
 import kotlinx.cinterop.ExperimentalForeignApi
 import kotlinx.cinterop.readValue
+import kotlinx.coroutines.delay
 import platform.AVFoundation.AVCaptureVideoPreviewLayer
 import platform.AVFoundation.AVLayerVideoGravityResizeAspectFill
 import platform.CoreGraphics.CGRectZero
 import platform.QuartzCore.CATransaction
+import platform.UIKit.UIInterfaceOrientation
+import platform.UIKit.UIInterfaceOrientationUnknown
 import platform.UIKit.UIView
 
 /**
@@ -26,7 +33,12 @@ import platform.UIKit.UIView
  */
 @OptIn(ExperimentalForeignApi::class)
 @Composable
-internal fun CameraPreview(session: CameraSession, modifier: Modifier = Modifier) {
+internal fun CameraPreview(
+    session: CameraSession,
+    modifier: Modifier = Modifier,
+    /** Экран повернули: в каком положении теперь снимать этикетку. */
+    onTurn: (UIInterfaceOrientation) -> Unit = {},
+) {
     val layer = remember(session) {
         AVCaptureVideoPreviewLayer(session = session.session).apply {
             // Кадр закрывает экран целиком, обрезая края: пустых полос по бокам
@@ -39,7 +51,20 @@ internal fun CameraPreview(session: CameraSession, modifier: Modifier = Modifier
         onDispose { session.stop() }
     }
 
-    UIKitView(factory = { PreviewView(layer) }, modifier = modifier)
+    val turned by rememberUpdatedState(onTurn)
+    val view = remember(layer) { PreviewView(layer) { turned(it) } }
+    // Поворот на бок меняет размер вида, и он поправится сам. А переворот с боку на бок размера не меняет,
+    // и связи со слоем нет, пока сессия не запустилась, — обо всём этом виду никто не сообщает.
+    LaunchedEffect(view) {
+        while (true) {
+            view.turn()
+            delay(TURN_CHECK_MS)
+        }
+    }
+
+    // Касания — окну съёмки: своих жестов у картинки нет, а перехваченные ею не доходили
+    // ни до щипка, ни до тапа, который убирает клавиатуру.
+    UIKitView(factory = { view }, modifier = modifier, properties = UIKitInteropProperties(interactionMode = null))
 }
 
 /**
@@ -56,6 +81,7 @@ internal fun CameraPreview(session: CameraSession, modifier: Modifier = Modifier
 @OptIn(BetaInteropApi::class, ExperimentalForeignApi::class)
 private class PreviewView(
     private val preview: AVCaptureVideoPreviewLayer,
+    private val onTurn: (UIInterfaceOrientation) -> Unit,
 ) : UIView(frame = CGRectZero.readValue()) {
 
     init {
@@ -70,5 +96,21 @@ private class PreviewView(
         CATransaction.setDisableActions(true)
         preview.setFrame(bounds)
         CATransaction.commit()
+        turn()
+    }
+
+    /**
+     * Картинка — вслед за экраном: сама камера про поворот не знает и отдаёт кадр так, будто телефон
+     * держат стоя. На iPad лёжа превью лежало на боку.
+     */
+    fun turn() {
+        val screen = window?.windowScene?.effectiveGeometry?.interfaceOrientation ?: return
+        if (screen == UIInterfaceOrientationUnknown) return
+        onTurn(screen)
+        val connection = preview.connection ?: return
+        // Номера положений экрана и камеры совпадают — так и задумано в UIKit.
+        if (connection.supportsVideoOrientation && connection.videoOrientation != screen) connection.videoOrientation = screen
     }
 }
+
+private const val TURN_CHECK_MS = 300L

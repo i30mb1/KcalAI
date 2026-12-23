@@ -11,12 +11,8 @@ import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
@@ -45,8 +41,6 @@ private const val MAX_NAME = 20
 
 /**
  * «Как тебя зовут?» — ответ на вопрос Яйца.
- *
- * Клавиатура сразу: человек нажал «Сказать», и ему есть что печатать.
  */
 @Composable
 fun NameSheet(onConfirm: (String) -> Unit, onDismiss: () -> Unit) {
@@ -54,8 +48,6 @@ fun NameSheet(onConfirm: (String) -> Unit, onDismiss: () -> Unit) {
     val field = rememberTextFieldState()
     val text = field.text.toString()
     val name = cleanName(text)
-    val requester = remember { FocusRequester() }
-    LaunchedEffect(Unit) { requester.requestFocus() }
 
     Sheet(onDismiss) {
         Text("Как тебя зовут?", style = KcalTheme.type.title, color = colors.text)
@@ -80,7 +72,7 @@ fun NameSheet(onConfirm: (String) -> Unit, onDismiss: () -> Unit) {
                     imeAction = ImeAction.Done,
                 ),
                 onKeyboardAction = { name?.let(onConfirm) },
-                modifier = Modifier.fillMaxWidth().focusRequester(requester),
+                modifier = Modifier.fillMaxWidth(),
             )
             if (text.isEmpty()) {
                 Text("Имя", style = KcalTheme.type.input, color = colors.text3)

@@ -1,5 +1,13 @@
 package n7.kcalai.feature.diary
 
+import androidx.compose.ui.focus.FocusDirection
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.isShiftPressed
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
+import androidx.compose.ui.platform.LocalWindowInfo
 import n7.kcalai.model.exactCentigrams
 import n7.kcalai.model.parseCentigrams
 import n7.kcalai.model.MascotLine
@@ -39,6 +47,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.requiredHeightIn
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.wrapContentWidth
@@ -119,6 +128,7 @@ import n7.kcalai.ui.MacroColors
 import n7.kcalai.ui.SproutIcon
 import n7.kcalai.ui.Unfold
 import n7.kcalai.ui.WideButton
+import n7.kcalai.ui.digitKeyboard
 import n7.kcalai.ui.filterInput
 import n7.kcalai.ui.rememberExternalTextField
 import n7.kcalai.ui.swapPages
@@ -322,7 +332,7 @@ private fun GoalHelper(
             Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
                 HelperField("возраст", form.age, { form.age = it }, "лет", Modifier.weight(1f), maxLength = 3)
                 HelperField("рост", form.height, { form.height = it }, "см", Modifier.weight(1f), maxLength = 3)
-                HelperField("вес", form.weight, { form.weight = it }, "кг", Modifier.weight(1f), decimal = true)
+                HelperField("вес", form.weight, { form.weight = it }, "кг", Modifier.weight(1f), decimal = true, imeAction = ImeAction.Done)
             }
             Choices(Activity.entries, form.activity, Activity::title) { form.activity = it }
             Choices(Aim.entries, form.aim, Aim::title) { form.aim = it }
@@ -370,11 +380,12 @@ internal class HelperForm(heightCm: Int?, lastWeightGrams: Int?) {
 @Composable
 internal fun SheetSpeech(line: MascotLine, modifier: Modifier = Modifier) {
     val colors = KcalTheme.colors
+    val lines = if (narrowWindow()) SPEECH_LINES + 1 else SPEECH_LINES
     Row(modifier, verticalAlignment = Alignment.Bottom) {
         // Место говорящего: он сам перебегает сюда со сцены шита.
         Box(Modifier.size(width = 44.dp, height = 37.dp).mascotAnchor(SHEET_SPEECH_ANCHOR))
-        // Пузырёк всегда в две строки: реплики разной длины, и без запаса всё,
-        // что ниже, прыгало бы при каждой смене.
+        // Пузырёк всегда в две строки, в узком окне — в три: реплики разной длины, и без запаса
+        // всё, что ниже, прыгало бы при каждой смене.
         Crossfade(
             targetState = line.text,
             label = "goal-speech",
@@ -385,12 +396,18 @@ internal fun SheetSpeech(line: MascotLine, modifier: Modifier = Modifier) {
                 .background(colors.bg)
                 .padding(horizontal = 12.dp, vertical = 8.dp),
         ) { text ->
-            Text(text, style = KcalTheme.type.body, color = colors.text, minLines = SPEECH_LINES, maxLines = SPEECH_LINES)
+            Text(text, style = KcalTheme.type.body, color = colors.text, minLines = lines, maxLines = lines)
         }
     }
 }
 
 private const val SPEECH_LINES = 2
+
+/** Окно уже телефона — треть экрана iPad: туда не входит то, что рассчитано на самый узкий телефон. */
+@Composable
+private fun narrowWindow(): Boolean = LocalWindowInfo.current.containerDpSize.width < NARROW_WINDOW
+
+private val NARROW_WINDOW = 360.dp
 
 /** Выбор одного из нескольких — чипсами, выбранный тёмный. */
 @OptIn(ExperimentalLayoutApi::class)
@@ -418,7 +435,8 @@ internal fun <T> Choices(options: List<T>, selected: T?, title: (T) -> String, o
                     style = KcalTheme.type.chip,
                     color = if (chosen) colors.onBubble else colors.text,
                     textAlign = TextAlign.Center,
-                    maxLines = 2,
+                    // В узком окне «Спорт 3–5 раз в неделю» — три строки: на двух пропадала «неделя».
+                    maxLines = 3,
                 )
             }
         }
@@ -436,6 +454,8 @@ private fun HelperField(
     decimal: Boolean = false,
     /** Сколько знаков помещается: возраст и рост — три, вес с запятой — пять («82,5»). */
     maxLength: Int = HELPER_DIGITS,
+    /** У последнего поля — [ImeAction.Done]: дальше полей нет, и «далее» уводило в начало шита. */
+    imeAction: ImeAction = ImeAction.Next,
 ) {
     val colors = KcalTheme.colors
 
@@ -457,7 +477,8 @@ private fun HelperField(
                     lineLimits = TextFieldLineLimits.SingleLine,
                     keyboardOptions = KeyboardOptions(
                         keyboardType = if (decimal) KeyboardType.Decimal else KeyboardType.Number,
-                        imeAction = ImeAction.Next,
+                        imeAction = imeAction,
+                        platformImeOptions = digitKeyboard,
                     ),
                     modifier = Modifier.fillMaxWidth().semantics { contentDescription = "$label, $unit" },
                 )
@@ -1102,7 +1123,8 @@ private fun PortionTiles(totals: NutrimentTotals, fiber: FiberTotal) {
 @Composable
 private fun PortionTile(value: String, palette: MacroColors, modifier: Modifier, sign: @Composable () -> Unit) {
     Row(
-        modifier.clip(RoundedCornerShape(KcalShapes.tile)).background(palette.tile).padding(horizontal = 10.dp, vertical = 10.dp),
+        modifier.clip(RoundedCornerShape(KcalShapes.tile)).background(palette.tile)
+            .padding(horizontal = if (narrowWindow()) 5.dp else 10.dp, vertical = 10.dp),
         verticalAlignment = Alignment.Bottom,
         horizontalArrangement = Arrangement.SpaceBetween,
     ) {
@@ -1220,10 +1242,34 @@ private fun NameField(value: String, onValueChange: (String) -> Unit, placeholde
         },
         modifier = Modifier
             .fillMaxWidth()
+            .leavesByKey()
             .clip(RoundedCornerShape(KcalShapes.tile))
             .background(colors.bg)
             .padding(horizontal = 12.dp, vertical = 10.dp),
     )
+}
+
+/**
+ * С внешней клавиатуры название покидают так же, как однострочное поле: Tab — к следующему полю, Enter
+ * цифрового блока — готово. Поле в две строки иначе вписывало в название табуляцию и перенос.
+ */
+@Composable
+private fun Modifier.leavesByKey(): Modifier {
+    val focus = LocalFocusManager.current
+    return onPreviewKeyEvent { event ->
+        when {
+            event.type != KeyEventType.KeyDown -> false
+            event.key == Key.Tab && !event.isShiftPressed -> {
+                focus.moveFocus(FocusDirection.Next)
+                true
+            }
+            event.key == Key.NumPadEnter -> {
+                focus.clearFocus()
+                true
+            }
+            else -> false
+        }
+    }
 }
 
 /**
@@ -1243,6 +1289,7 @@ private fun TitleField(value: String, onValueChange: (String) -> Unit) {
         modifier = Modifier
             .fillMaxWidth()
             .semantics { contentDescription = "Как звать в ленте" }
+            .leavesByKey()
             .clip(RoundedCornerShape(KcalShapes.tile))
             .background(colors.bg)
             .padding(horizontal = 12.dp, vertical = 10.dp),
@@ -1446,7 +1493,7 @@ private fun BarcodeField(
                 textStyle = style,
                 cursorBrush = SolidColor(colors.text),
                 lineLimits = TextFieldLineLimits.SingleLine,
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Done),
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Done, platformImeOptions = digitKeyboard),
                 modifier = Modifier.fillMaxWidth().semantics { contentDescription = "штрих-код" },
             )
             if (value.isEmpty()) Text("штрих-код", style = KcalTheme.type.label, color = colors.text3)
@@ -1611,6 +1658,9 @@ private fun SheetOn(onDismiss: () -> Unit, state: SheetState, content: @Composab
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = state,
+        // Планшет повернули с открытой клавиатурой — на миг она «во всё окно», и высоты шиту не остаётся.
+        // Нулевую высоту Material запоминает как «закрыт», и шит застревал под клавиатурой, без затемнения.
+        modifier = Modifier.requiredHeightIn(min = 1.dp),
         // Шит светлее ленты, а затемнение за ним гуще: одного цвета с перепиской
         // он с ней сливался, и было непонятно, где кончается окно. Поля внутри —
         // наоборот, цвета ленты: углублены в светлую карточку.
@@ -1665,6 +1715,7 @@ internal fun NumberInput(
             keyboardOptions = KeyboardOptions(
                 keyboardType = if (decimal) KeyboardType.Decimal else KeyboardType.Number,
                 imeAction = imeAction,
+                platformImeOptions = digitKeyboard,
             ),
             modifier = Modifier.fillMaxWidth(),
         )

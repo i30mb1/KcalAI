@@ -230,8 +230,12 @@ internal class ScanState(
         if (!field.filled) offer(field, value)
     }
 
+    /** Читать с пачки нечем: просьба «покажи» была бы неправдой, сколько клавиатуру ни убирай. */
+    private var blind = false
+
     /** Камеры нет или распознавать нечем — просить вписать сразу. */
     fun withoutCamera() {
+        blind = true
         if (manual) return
         manual = true
         typing = firstMissingNumber()
@@ -242,6 +246,7 @@ internal class ScanState(
      * карточка возвращается к съёмке; начал сам — ему и заканчивать.
      */
     fun cameraReturned() {
+        blind = false
         if (!manual || numberFields.any { it.filled }) return
         manual = false
         typing = null
@@ -255,11 +260,12 @@ internal class ScanState(
 
     /**
      * Клавиатура убрана: человек хочет ещё раз камерой. Она получает свои двадцать
-     * секунд заново — иначе просьба вернулась бы через мгновение.
+     * секунд заново — иначе просьба вернулась бы через мгновение. Нет камеры — просьба
+     * вписать остаётся: показывать нечему.
      */
     fun stopTyping() {
         typing = null
-        manual = false
+        manual = blind
         calmSince = clock()
         blurSince = null
     }
@@ -441,6 +447,8 @@ internal class ScanState(
     fun onFrame(next: LabelFrame) {
         frame = next
         if (next.available) seen++ else withoutCamera()
+        // Прочитан хоть один резкий кадр — читать есть чем: осечка была разовой.
+        if (next.available && next.sharp) blind = false
         blurSince = if (next.sharp) null else blurSince ?: clock()
 
         val fields = next.fields.toMap()

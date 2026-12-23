@@ -39,4 +39,10 @@ class DateFormatTest {
         assertEquals("вчера", dayLabel(kotlinx.datetime.LocalDate(2026, 10, 30), today))
         assertEquals("четверг, 29 окт", dayLabel(kotlinx.datetime.LocalDate(2026, 10, 29), today))
     }
+
+    /** В узкой шапке полный день недели переносится на вторую строку, и всё под датой съезжает. */
+    @Test
+    fun `короткая дата — день недели двумя буквами`() {
+        assertEquals("пн, 9 нояб", formatDateShort(LocalDate(2026, 11, 9)))
+    }
 }

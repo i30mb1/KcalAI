@@ -29,7 +29,7 @@ internal sealed interface Bottom {
     data class Card(val state: ScanState) : Bottom
 }
 
-/** @param fits рамка под таблицу помещается над карточкой целиком */
+/** @param fits рамка помещается над панелью целиком */
 internal class ViewfinderWindow(val top: Dp, val height: Dp, val width: Dp, val fits: Boolean)
 
 /**
@@ -44,6 +44,7 @@ internal class ViewfinderWindow(val top: Dp, val height: Dp, val width: Dp, val 
  *
  * @param codePanel что закрывает низ на шаге кода: ввод цифр с клавиатурой
  * @param cardPanel что закрывает низ в карточке
+ * @param fillsWindow кадр во всё окно, а не по ширине от верха, см. [ScanCamera.fillsWindow]
  */
 internal fun viewfinderWindow(
     width: Dp,
@@ -52,13 +53,23 @@ internal fun viewfinderWindow(
     codePanel: Dp,
     cardPanel: Dp,
     fit: Float,
+    fillsWindow: Boolean = false,
 ): ViewfinderWindow {
     val free = height - codePanel
-    val codeHeight = minOf(height * CODE_WINDOW_SHARE, free - shelfTop - 12.dp).coerceAtLeast(MIN_WINDOW)
+    val codeRoom = free - shelfTop - 12.dp
+    val codeHeight = minOf(height * CODE_WINDOW_SHARE, codeRoom).coerceAtLeast(MIN_WINDOW)
     val codeTop = maxOf((free - codeHeight) * 0.42f, shelfTop)
 
     val tableTop = shelfTop + SHELF_HEIGHT + 10.dp
-    val tableBottom = minOf(width * 4f / 3f, height - cardPanel) - 12.dp
+    val picture = if (fillsWindow) height else width * 4f / 3f
+    val aboveCard = height - cardPanel
+    // Рамка доходит до карточки — оставляем место под варианты названия, пока самой рамке его хватает.
+    // Запас растёт плавно: рамка не прыгает, пока карточку поднимает клавиатура.
+    val choices = (picture - aboveCard).coerceIn(0.dp, NAME_CHOICES_HEIGHT)
+    val tableBottom = maxOf(
+        minOf(picture, aboveCard) - choices - 12.dp,
+        minOf(picture, aboveCard, tableTop + MIN_WINDOW + 12.dp) - 12.dp,
+    )
     val tableHeight = (tableBottom - tableTop).coerceAtLeast(MIN_WINDOW)
 
     val tableWidth = width - WINDOW_INSET * 2
@@ -68,9 +79,36 @@ internal fun viewfinderWindow(
         top = lerp(codeTop, tableTop, fit),
         height = lerp(codeHeight, tableHeight, fit),
         width = lerp(codeWidth, tableWidth, fit),
-        fits = tableBottom - tableTop >= MIN_WINDOW,
+        fits = if (fit < 0.5f) codeRoom >= MIN_WINDOW else tableBottom - tableTop >= MIN_WINDOW,
     )
 }
+
+/**
+ * Персонажи над карточкой уступают ей место: клавиатура съела столько, что окошки чисел
+ * под ними не помещаются. Так бывает на планшете лёжа — клавиатура там в полэкрана.
+ */
+internal fun shelfGivesWay(height: Dp, shelfTop: Dp, keyboard: Dp): Boolean =
+    keyboard > 0.dp && height - (shelfTop + SHELF_HEIGHT + CARD_GAP) - keyboard < TYPING_ROOM_MIN
+
+/**
+ * Карточка — сбоку от камеры, а не под ней: лёжа на планшете она закрывала снизу полэкрана, и таблице
+ * оставалась щель.
+ */
+internal fun cardBeside(width: Dp, height: Dp): Boolean =
+    width > height && width >= BESIDE_WIDTH_MIN && height >= BESIDE_HEIGHT_MIN
+
+/**
+ * С какого приближения начинать этикетку. На широком экране картинка и без него крупная.
+ *
+ * @param readsSmall читает ли камера мелкую строку без приближения, см. [ScanCamera.readsSmall]
+ */
+internal fun startZoom(width: Dp, readsSmall: Boolean): Float = if (readsSmall && width >= WIDE_SCREEN) 1f else LABEL_ZOOM
+
+/**
+ * Окно выше любого телефона — узкая полоса на планшете. Кадр 4:3 занял бы в ней треть, и рамка тянется
+ * до карточки. На телефоне под кадром стоит карточка с запасом под варианты названия — там рамка по кадру.
+ */
+internal fun tallWindow(width: Dp, height: Dp): Boolean = height > width * 2.3f
 
 @Composable
 internal fun PillButton(
@@ -99,6 +137,21 @@ internal const val CODE_WINDOW_SHARE = 0.22f
 /** Шире полоса под штрих-код не бывает: сам код на пачке — сантиметров пять. */
 internal val CODE_WINDOW_MAX = 420.dp
 
+/** Шире карточка, ввод кода и ряд персонажей не бывают: на планшете лёжа поле с «12» было бы в четверть экрана. */
+internal val SCAN_CONTENT_MAX = 640.dp
+
+/** Ширина карточки сбоку: четыре окошка чисел в ряд и кнопка — как на телефоне. */
+internal val CARD_BESIDE_WIDTH = 440.dp
+
+/** Уже окно не делится: рядом с карточкой рамке остаётся не меньше, чем на телефоне. */
+private val BESIDE_WIDTH_MIN = 840.dp
+
+/** Ниже — телефон лёжа: карточке сбоку не хватит высоты. */
+private val BESIDE_HEIGHT_MIN = 600.dp
+
+/** С этой ширины экран — планшет, а не телефон. */
+private val WIDE_SCREEN = 600.dp
+
 /** Отступ рамки от краёв экрана. */
 internal val WINDOW_INSET = 24.dp
 
@@ -107,6 +160,15 @@ internal val READING_PANEL_HEIGHT = 314.dp
 
 /** Сколько занимает карточка над клавиатурой: название, окошки чисел и клетчатка. */
 internal val TYPING_PANEL_HEIGHT = 234.dp
+
+/** Меньше карточке над клавиатурой нельзя: название и окошки чисел вместе с отступами. */
+private val TYPING_ROOM_MIN = 160.dp
+
+/** Строка вариантов названия с отступом: появляется, когда камера прочла название, и карточка на столько выше. */
+internal val NAME_CHOICES_HEIGHT = 58.dp
+
+/** Просвет между персонажами и карточкой, выросшей до них. */
+internal val CARD_GAP = 8.dp
 
 /** Кнопка сохранения с отступом над ней: появляется и над клавиатурой, и карточка на столько выше. */
 internal val SAVE_BUTTON_HEIGHT = 60.dp

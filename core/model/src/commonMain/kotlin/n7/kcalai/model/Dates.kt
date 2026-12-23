@@ -35,6 +35,9 @@ fun formatDateCaps(date: LocalDate): String {
     return "${WEEKDAYS_FULL[date.weekdayIndex]}, ${date.day} ${date.monthShort}"
 }
 
+/** «пн, 14 сент» — шапка там, где полный день недели не помещается в строку. */
+fun formatDateShort(date: LocalDate): String = "${formatWeekdayShort(date)}, ${date.day} ${date.monthShort}"
+
 /**
  * Чья переписка в ленте: «сегодня», «вчера», дальше — «четверг, 29 окт».
  *

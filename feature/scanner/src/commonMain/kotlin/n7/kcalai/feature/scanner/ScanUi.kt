@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -280,19 +281,27 @@ fun CameraHint(text: String, modifier: Modifier = Modifier, busy: Boolean = fals
  * Отступы под полосу навигации и клавиатуру — внутри фона, а не снаружи:
  * экран идёт до края, и панель обязана дойти до него сама, иначе под
  * жестовой полоской остаётся полоса фона другого цвета.
+ *
+ * @param beside панель стоит сбоку от камеры во всю высоту, а не под ней
  */
 @Composable
-fun ScanPanel(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
+fun ScanPanel(modifier: Modifier = Modifier, beside: Boolean = false, content: @Composable ColumnScope.() -> Unit) {
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(topStart = KcalShapes.sheet, topEnd = KcalShapes.sheet))
+            .clip(
+                if (beside) RoundedCornerShape(topStart = KcalShapes.sheet, bottomStart = KcalShapes.sheet)
+                else RoundedCornerShape(topStart = KcalShapes.sheet, topEnd = KcalShapes.sheet)
+            )
             .background(KcalTheme.colors.surface)
+            .then(if (beside) Modifier.statusBarsPadding() else Modifier)
             .navigationBarsPadding()
             .imePadding()
             .padding(start = 24.dp, end = 24.dp, top = 16.dp, bottom = 8.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        content()
+        // Панель — до краёв, содержимое — не шире, чем удобно читать.
+        Column(Modifier.widthIn(max = SCAN_CONTENT_MAX).fillMaxWidth(), content = content)
     }
 }
 

@@ -14,22 +14,26 @@ import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -149,12 +153,16 @@ fun ScannerDialog(
     LaunchedEffect(label) {
         fit.animateTo(if (label) 1f else 0f, tween(FIT_MS, easing = FastOutSlowInEasing))
     }
-    var labelZoom by rememberSaveable { mutableFloatStateOf(LABEL_ZOOM) }
+    // Приближение, выбранное человеком; не трогал — по ширине экрана, см. [startZoom].
+    var chosenZoom by rememberSaveable { mutableStateOf<Float?>(null) }
 
     ScanDialog(onDismiss = back, onCamera = camera.granted) {
         Surface(Modifier.fillMaxSize(), color = if (camera.granted) CAMERA_BACKDROP else KcalTheme.colors.bg) {
             BoxWithConstraints(Modifier.fillMaxSize()) {
                 val t = fit.value
+                val labelZoom = chosenZoom ?: startZoom(maxWidth, camera.readsSmall)
+                val beside = camera.granted && cardBeside(maxWidth, maxHeight)
+                val stageWidth = if (beside) maxWidth - CARD_BESIDE_WIDTH * t else maxWidth
                 val statusTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
                 val shelfTop = statusTop + TOP_BAR_HEIGHT
                 // Рамка держится над панелью: обрезанная снизу, она читается как поломка.
@@ -165,69 +173,87 @@ fun ScannerDialog(
                     tween(Resize.durationMillis, easing = Resize.easing),
                     label = "save",
                 )
+                val fillsWindow = camera.fillsWindow && tallWindow(maxWidth, maxHeight)
                 val window = viewfinderWindow(
-                    width = maxWidth,
+                    width = stageWidth,
                     height = maxHeight,
                     shelfTop = shelfTop,
                     codePanel = if (typingCode) keyboard + CODE_PANEL_HEIGHT else 0.dp,
-                    cardPanel = maxOf(READING_PANEL_HEIGHT, keyboard + TYPING_PANEL_HEIGHT + saveButton),
+                    cardPanel = if (beside) keyboard else maxOf(READING_PANEL_HEIGHT, keyboard + TYPING_PANEL_HEIGHT + saveButton),
                     fit = t,
+                    fillsWindow = fillsWindow || beside,
                 )
 
-                if (camera.granted) {
-                    camera.Preview(
-                        modifier = Modifier.pointerInput(Unit) {
-                            // Тап по камере убирает клавиатуру: человек хочет ещё раз камерой.
-                            detectTapGestures {
-                                card?.stopTyping()
-                                typingCode = false
+                // Карточка вырастает на место персонажей и отдаёт его обратно, а не прыгает.
+                val shelf by animateFloatAsState(
+                    if (!beside && shelfGivesWay(maxHeight, shelfTop, keyboard)) 0f else 1f,
+                    tween(Resize.durationMillis, easing = Resize.easing),
+                    label = "shelf",
+                )
+                // Камера и всё, что поверх неё. Карточка сбоку забирает свою часть вместе с переходом к этикетке.
+                Box(Modifier.width(stageWidth).fillMaxHeight()) {
+                    if (camera.granted) {
+                        camera.Preview(
+                            modifier = Modifier.pointerInput(Unit) {
+                                // Тап по камере убирает клавиатуру: человек хочет ещё раз камерой.
+                                detectTapGestures {
+                                    card?.stopTyping()
+                                    typingCode = false
+                                }
+                            },
+                            // Приближение растёт вместе с переходом к этикетке, а не скачком:
+                            // скачок зума посреди движения рамки читался бы как сбой.
+                            zoom = 1f + (labelZoom - 1f) * t,
+                            onPinch = if (label) { factor -> chosenZoom = pinchedZoom(chosenZoom ?: labelZoom, factor) } else null,
+                            fit = t,
+                        )
+                        val frame by animateFloatAsState(if (!window.fits || camera.paused) 0f else 1f, label = "frame")
+                        Viewfinder(window.top, window.height, window.width, Modifier.alpha(frame), caught = searching)
+                    }
+
+                    ScanTopBar(
+                        title = if (label) "новый продукт" else "штрих-код",
+                        meta = card?.takeIf { frameStats && it.seen > 0 }
+                            ?.let { "кадр ${it.seen} · ${it.frame.elapsedMs} мс" },
+                        onDismiss = requestClose,
+                        modifier = Modifier.align(Alignment.TopCenter),
+                        onCamera = camera.granted,
+                        action = when (topAction(label, camera.granted, camera.answered, typingCode)) {
+                            TopAction.ZOOM -> {
+                                { ZoomPill(labelZoom) { chosenZoom = nextZoomStop(labelZoom) } }
                             }
+                            TopAction.TYPE_CODE -> {
+                                { PillButton("Ввести код", onClick = { typingCode = true }) }
+                            }
+                            TopAction.ALLOW_CAMERA -> {
+                                { PillButton("Разрешить камеру", onClick = camera::request) }
+                            }
+                            null -> null
                         },
-                        // Приближение растёт вместе с переходом к этикетке, а не скачком:
-                        // скачок зума посреди движения рамки читался бы как сбой.
-                        zoom = 1f + (labelZoom - 1f) * t,
-                        onPinch = if (label) { factor -> labelZoom = pinchedZoom(labelZoom, factor) } else null,
-                        fit = t,
                     )
-                    val frame by animateFloatAsState(if (label && !window.fits) 0f else 1f, label = "frame")
-                    Viewfinder(window.top, window.height, window.width, Modifier.alpha(frame), caught = searching)
-                }
 
-                ScanTopBar(
-                    title = if (label) "новый продукт" else "штрих-код",
-                    meta = card?.takeIf { frameStats && it.seen > 0 }
-                        ?.let { "кадр ${it.seen} · ${it.frame.elapsedMs} мс" },
-                    onDismiss = requestClose,
-                    modifier = Modifier.align(Alignment.TopCenter),
-                    onCamera = camera.granted,
-                    action = when (topAction(label, camera.granted, camera.answered, typingCode)) {
-                        TopAction.ZOOM -> {
-                            { ZoomPill(labelZoom) { labelZoom = nextZoomStop(labelZoom) } }
-                        }
-                        TopAction.TYPE_CODE -> {
-                            { PillButton("Ввести код", onClick = { typingCode = true }) }
-                        }
-                        TopAction.ALLOW_CAMERA -> {
-                            { PillButton("Разрешить камеру", onClick = camera::request) }
-                        }
-                        null -> null
-                    },
-                )
-
-                if (card != null) {
-                    MascotShelf(
-                        lines = card.mascotLines(),
-                        modifier = Modifier.align(Alignment.TopCenter).padding(top = shelfTop),
-                    )
+                    // Ушли — их нет и для экранной читалки, а не только для глаз.
+                    if (card != null && shelf > 0f) {
+                        MascotShelf(
+                            lines = card.mascotLines(),
+                            modifier = Modifier
+                                .align(Alignment.TopCenter)
+                                .padding(top = shelfTop)
+                                .widthIn(max = SCAN_CONTENT_MAX)
+                                .alpha(shelf),
+                        )
+                    }
                 }
 
                 val bottom = scanBottom(card, typingCode, camera.answered, camera.granted, searching)
                 // Кадр 3:4 стоит по ширине от верха — ниже него только панель,
                 // и она обязана закрыть всё, что ниже кадра.
-                val cardMax = (maxHeight - (shelfTop + SHELF_HEIGHT + 8.dp)).coerceAtLeast(0.dp)
+                val cardMax = (maxHeight - (shelfTop + SHELF_HEIGHT * shelf + CARD_GAP)).coerceAtLeast(0.dp)
+                // Кадр во всё окно закрывать нечем и незачем: карточке хватает обычной высоты.
                 // Без камеры над карточкой кадра нет — она встаёт сразу под персонажей,
                 // а не оставляет между ними и собой пустой экран.
-                val cardMin = if (camera.granted) (maxHeight - maxWidth * 4f / 3f).coerceIn(0.dp, cardMax) else cardMax
+                val underPicture = if (fillsWindow) minOf(cardMax, READING_PANEL_HEIGHT) else cardMax
+                val cardMin = if (camera.granted) (maxHeight - maxWidth * 4f / 3f).coerceIn(0.dp, underPicture) else cardMax
 
                 AnimatedContent(
                     targetState = bottom,
@@ -247,7 +273,7 @@ fun ScannerDialog(
                             horizontalAlignment = Alignment.CenterHorizontally,
                             verticalArrangement = Arrangement.spacedBy(12.dp),
                         ) {
-                            CameraHint(text = scanHint(shown.searching, camera.answered), busy = shown.searching)
+                            CameraHint(text = scanHint(shown.searching, camera.answered, camera.paused), busy = shown.searching)
                             // Пока код ищется, кнопка гаснет, но место держит:
                             // подсказка над ней не прыгает.
                             val noCode by animateFloatAsState(if (shown.searching) 0f else 1f, label = "no-code")
@@ -270,25 +296,33 @@ fun ScannerDialog(
                             onNoCode = onNoBarcode,
                         )
 
-                        is Bottom.Card -> ProductCard(
-                            state = shown.state,
-                            hint = panelHint(
-                                camera = camera.granted,
-                                answered = camera.answered,
-                                ocr = shown.state.frame.available,
-                                manual = shown.state.manual,
-                                numbersMissing = shown.state.missing.isNotEmpty(),
-                            ),
-                            onSave = { nutriments ->
-                                shown.state.onSaved()
-                                onSave(shown.state.gtin, shown.state.name.text.trim(), nutriments, shown.state.savedShortName)
-                            },
-                            onPickMatch = { candidate ->
-                                shown.state.onPicked(candidate)
-                                onPickMatch(candidate)
-                            },
-                            modifier = Modifier.heightIn(min = cardMin, max = cardMax),
-                        )
+                        is Bottom.Card -> Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.BottomEnd) {
+                            ProductCard(
+                                state = shown.state,
+                                hint = panelHint(
+                                    camera = camera.granted,
+                                    answered = camera.answered,
+                                    ocr = shown.state.frame.available,
+                                    manual = shown.state.manual,
+                                    numbersMissing = shown.state.missing.isNotEmpty(),
+                                    paused = camera.paused,
+                                ),
+                                onSave = { nutriments ->
+                                    shown.state.onSaved()
+                                    onSave(shown.state.gtin, shown.state.name.text.trim(), nutriments, shown.state.savedShortName)
+                                },
+                                onPickMatch = { candidate ->
+                                    shown.state.onPicked(candidate)
+                                    onPickMatch(candidate)
+                                },
+                                modifier = if (beside) {
+                                    Modifier.width(CARD_BESIDE_WIDTH).height(this@BoxWithConstraints.maxHeight)
+                                } else {
+                                    Modifier.heightIn(min = cardMin, max = cardMax)
+                                },
+                                beside = beside,
+                            )
+                        }
                     }
                 }
             }
