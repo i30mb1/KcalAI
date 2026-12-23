@@ -51,6 +51,15 @@ androidComponents {
     beforeVariants { it.enable = it.buildType == "minified" }
 }
 
+// Зависимости приложения тест разрешает заново и без подсказки берёт у мультиплатформенных библиотек вариант
+// для JVM: у библиотеки виджета (remote-creation) его нет вовсе, и прогон не собирался.
+configurations.matching { it.name.endsWith("TestedApks") }.configureEach {
+    attributes.attribute(
+        TargetJvmEnvironment.TARGET_JVM_ENVIRONMENT_ATTRIBUTE,
+        objects.named<TargetJvmEnvironment>(TargetJvmEnvironment.ANDROID),
+    )
+}
+
 dependencies {
     implementation(libs.androidx.junit)
     implementation(libs.androidx.test.runner)
