@@ -8,6 +8,7 @@ import androidx.activity.ComponentActivity
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -18,10 +19,13 @@ import androidx.compose.ui.unit.dp
 import java.io.File
 import java.time.Duration
 import kotlin.test.Test
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.datetime.LocalDate
+import kotlinx.datetime.TimeZone
 import n7.kcalai.database.Choice
 import n7.kcalai.database.DailyGoalEntity
 import n7.kcalai.database.DiaryEntryEntity
+import n7.kcalai.model.DishPart
 import n7.kcalai.model.EntrySource
 import n7.kcalai.model.FiberTotal
 import n7.kcalai.model.FoodCandidate
@@ -30,9 +34,13 @@ import n7.kcalai.model.Mascot
 import n7.kcalai.model.MealType
 import n7.kcalai.model.NutrimentTotals
 import n7.kcalai.model.Nutriments
+import n7.kcalai.model.Tilt
 import n7.kcalai.model.forGrams
+import n7.kcalai.model.serialize
 import n7.kcalai.personal.DayPlan
-import n7.kcalai.personal.PlanOption
+import n7.kcalai.personal.FoodHistory
+import n7.kcalai.personal.PersonalContext
+import n7.kcalai.personal.RemainingDayPlanner
 import n7.kcalai.repositories.DaySummary
 import n7.kcalai.resolver.ResolvedItem
 import n7.kcalai.ui.KcalTheme
@@ -60,13 +68,20 @@ class StoreScreens {
 
     private class Food(val name: String, val kcal: Int, val p: Int, val f: Int, val c: Int, val fiber: Int)
 
-    private val oats = Food("Овсянка на молоке", 102, 320, 410, 1420, 170)
-    private val banana = Food("Банан", 89, 110, 30, 2280, 260)
-    private val buckwheat = Food("Гречка варёная", 110, 420, 110, 2130, 270)
-    private val chicken = Food("Куриная грудка", 165, 3100, 360, 0, 0)
-    private val salad = Food("Салат из огурцов и помидоров", 45, 90, 310, 360, 120)
-    private val curd = Food("Творог 5%", 121, 1700, 500, 300, 0)
-    private val apple = Food("Яблоко", 52, 30, 20, 1380, 240)
+    // Названия и числа — из справочника (seed.db): человек, набрав то же, увидит то же.
+    private val oats = Food("Овсяная каша на молоке", 105, 330, 410, 1420, 130)
+    private val banana = Food("Банан", 95, 150, 50, 2150, 260)
+    private val buckwheat = Food("Гречка отварная", 110, 410, 110, 2130, 270)
+    private val milkBuckwheat = Food("Гречка на молоке", 118, 450, 350, 1750, 160)
+    private val chicken = Food("Куриная грудка отварная", 150, 2950, 350, 0, 0)
+    private val salad = Food("Огурцы с помидорами", 48, 120, 300, 360, 90)
+    private val curd = Food("Творог 5%", 121, 1720, 500, 180, 0)
+    private val fatCurd = Food("Творог 9%", 159, 1670, 900, 200, 0)
+    private val yogurt = Food("Йогурт питьевой фруктовый", 70, 280, 150, 1200, 0)
+    private val apple = Food("Яблоко", 50, 30, 20, 1180, 240)
+    private val borscht = Food("Борщ", 50, 160, 280, 500, 120)
+    private val leanBorscht = Food("Борщ постный", 40, 110, 190, 470, 130)
+    private val pilaf = Food("Плов с курицей", 180, 800, 600, 2300, 80)
 
     private fun Food.nutriments() = Nutriments(kcal100 = kcal, prot100 = p, fat100 = f, carb100 = c)
     private fun Food.candidate(grams: Int) = FoodCandidate(FoodRef.Barcode(name), name, nutriments(), servingG = grams)
@@ -83,7 +98,7 @@ class StoreScreens {
 
     private fun meal(meal: MealType, time: String, active: Boolean, vararg foods: Pair<Food, Int>): FeedItem.Meal {
         val entries = foods.map { it.first.entry(meal, it.second) }
-        return FeedItem.Meal("meal-$meal", meal, entries, total(entries), time, active, fiber(entries))
+        return FeedItem.Meal("meal-$meal", meal, entries, total(entries), time, active, fiber(entries), timed = true)
     }
 
     private val breakfast = meal(MealType.BREAKFAST, "08:40", false, oats to 250, banana to 120)
@@ -111,7 +126,7 @@ class StoreScreens {
         )
     }
 
-    private fun shot(name: String, full: DiaryUiState, dark: Boolean = false) {
+    private fun shot(name: String, full: DiaryUiState, dark: Boolean = false, dishes: Set<Long> = emptySet(), opened: OpenDish? = null) {
         // Как в жизни: экран открылся раньше, чем ответила база.
         var state by mutableStateOf(full.copy(loaded = false))
         ShadowChoreographer.setPaused(true)
@@ -122,15 +137,16 @@ class StoreScreens {
         activity.setContentView(ComposeView(activity).apply {
             setContent {
                 KcalTheme(darkTheme = dark) {
-                    DiaryScreen(
+                    // Телефон чуть повёрнут: блик на плёнке блюда — посередине названия.
+                    CompositionLocalProvider(LocalTilt provides flowOf(TILT)) { DiaryScreen(
                         state = state, onSelectDay = {}, onPickMeal = {}, onInputChange = {}, onPick = {}, onPickScanned = {},
                         onPickCandidate = {}, onPickGap = { _, _ -> }, onPickPlan = { _, _ -> }, onDeclinePlan = {}, onDismissGap = {},
                         onSendOutbox = {}, onDeclineOutbox = {}, onAskAssistant = {}, onAddProduct = {}, onEditEntry = {}, onNameDish = {},
-                        dishes = emptySet(), opened = null, onDishTap = {}, onEditPart = { _, _ -> }, onTogglePart = { _, _ -> },
+                        dishes = dishes, opened = opened.takeIf { state == full }, onDishTap = {}, onEditPart = { _, _ -> }, onTogglePart = { _, _ -> },
                         onUndoDelete = {}, onHideReply = {}, onLogWeight = {}, onCommand = {}, onSubmit = { true }, onOpenGoal = {},
                         onOpenSteps = {}, onFiberTap = {}, onOpenScan = {}, onOpenLabelDebug = null, onAnswerAsk = { _, _ -> },
                         onAnswerOffer = { _, _ -> }, onAnswerBrowser = { _, _ -> }, onMascotEvent = {},
-                    )
+                    ) }
                 }
             }
         })
@@ -162,47 +178,67 @@ class StoreScreens {
         File("build/store/$folder").apply { mkdirs() }.resolve("$name.png").outputStream().use { picture.compress(Bitmap.CompressFormat.PNG, 100, it) }
 
     private fun write() = shot("write", state(
-        listOf(breakfast, said(Mascot.BUTTER, "Солнце, обед сегодня был?", "14:05")),
-        "гречка 200",
-        ComposerRow.Results(listOf(buckwheat.item(200), Food("Гречка с молоком", 118, 420, 230, 2100, 200).item(200), Food("Гречневая лапша", 99, 510, 10, 2100, 200).item(200))),
+        listOf(breakfast, said(Mascot.BUTTER, "Солнце, обед сегодня был?", "16:05")),
+        "тарелка борща",
+        ComposerRow.Results(listOf(borscht.item(300), leanBorscht.item(300))),
     ))
 
-    private fun day() = shot("day", state(listOf(breakfast, lunch, said(Mascot.EGG, "Белок! Одобряю.", "13:15"))))
+    private fun day() = shot("day", state(listOf(breakfast, lunch)))
 
-    private fun scan() = shot("scan", state(
-        listOf(breakfast, lunch, said(Mascot.EGG, "По белку недобор: 55 г. Исправим?", "17:40")),
-        "",
-        ComposerRow.Scanned(curd.item(180, EntrySource.BARCODE)),
-    ))
+    private fun scan() = shot("scan", state(listOf(breakfast, lunch, lowProtein(breakfast, lunch)), "", ComposerRow.Scanned(curd.item(180, EntrySource.BARCODE))))
 
-    private fun planned() = shot("plan", state(listOf(breakfast, lunch, FeedItem.Remaining(plan(), "на ужин"))))
+    private fun planned() = shot("plan", state(evening()))
+
+    private fun evening(): List<FeedItem> {
+        val meals = listOf(breakfast, lunch, meal(MealType.SNACK, "17:10", false, fatCurd to 180, yogurt to 250))
+        return meals + FeedItem.Remaining(plan(meals), "на ужин")
+    }
+
+    /** Реплика Яйца из ленты: сколько белка не хватает по этому дню. */
+    private fun lowProtein(vararg meals: FeedItem.Meal): FeedItem.Said {
+        val left = (12000 - total(meals.flatMap { it.entries }).protCg) / 100
+        return said(Mascot.EGG, "По белку недобор: $left г. Исправим?", "18:40")
+    }
 
     /** Свой телефон: гречка ушла Ане. */
     private fun sender() = shot("sender", state(listOf(
         breakfast,
         lunch,
-        FeedItem.Sent(2, "Гречка варёная, 200 г → Аня", SentState.WAITING, "13:16", 796),
+        FeedItem.Sent(2, "Гречка отварная, 200 г → Аня", SentState.WAITING, "13:16", 796),
     )))
 
     /** Телефон Ани: та же гречка ждёт галочки. */
     private fun receiver() = shot("receiver", state(listOf(
         meal(MealType.BREAKFAST, "09:10", false, curd to 180, apple to 150),
-        FeedItem.Offer(1, "Саша", "Гречка варёная", 200, "13:16", 796),
+        FeedItem.Offer(1, "Саша", "Гречка отварная", 200, "13:16", 796),
     )))
 
     private fun steps() = shot("steps", state(listOf(breakfast, lunch, FeedItem.Steps(6240, 8000))).let { day ->
         day.copy(weekSteps = day.week.map { it.dateEpochDay }.zip(listOf(7100, 5200, 9300, 8200, 6400, 9100, 6240)).toMap(), stepsGoal = 8000)
     })
 
-    private fun talk() = shot("talk", state(listOf(
-        said(Mascot.GRAIN, "Ну что, записываем?", "08:31"),
-        breakfast,
-        said(Mascot.BUTTER, "Солнце, обед сегодня был?", "14:05"),
-        meal(MealType.LUNCH, "14:20", false, buckwheat to 150, chicken to 150),
-        said(Mascot.EGG, "Белок! Одобряю.", "14:20"),
-    )))
+    /** Своё блюдо: три продукта под одним названием, раскрыто. */
+    private fun dish() {
+        val parts = listOf(buckwheat to 200, chicken to 150, salad to 150)
+        val grams = parts.sumOf { it.second }
+        fun per100(of: (Food) -> Int) = parts.sumOf { (food, g) -> of(food) * g } / grams
+        val lunch = Food("Обед чемпиона", per100 { it.kcal }, per100 { it.p }, per100 { it.f }, per100 { it.c }, per100 { it.fiber })
+        val entry = lunch.entry(MealType.LUNCH, grams).copy(foodRef = FoodRef.User(DISH).serialize())
+        val bubble = FeedItem.Meal("meal-dish", MealType.LUNCH, listOf(entry), total(listOf(entry)), "13:15", false, fiber(listOf(entry)), timed = true)
+        shot(
+            "dish",
+            state(listOf(breakfast, bubble)),
+            dishes = setOf(DISH),
+            opened = OpenDish(entry.id, parts.map { (food, g) -> DishPart(food.name, g, food.nutriments()) }),
+        )
+    }
 
-    private fun dark() = shot("dark", state(listOf(breakfast, lunch, FeedItem.Remaining(plan(), "на ужин"))), dark = true)
+    private fun talk() {
+        val lunch = meal(MealType.LUNCH, "16:20", false, pilaf to 300)
+        shot("talk", state(listOf(breakfast, said(Mascot.BUTTER, "Солнце, обед сегодня был?", "16:05"), lunch, lowProtein(breakfast, lunch))))
+    }
+
+    private fun dark() = shot("dark", state(evening()), dark = true)
 
     private fun said(mascot: Mascot, text: String, time: String) = FeedItem.Said(++id, mascot, text, time, minute = 0)
 
@@ -215,13 +251,14 @@ class StoreScreens {
         save("${mascot.name}-$pose".lowercase(), picture(view))
     }
 
-    private fun plan(): DayPlan {
-        fun option(vararg foods: Pair<Food, Int>): PlanOption {
-            val items = foods.map { it.first.candidate(it.second) }
-            return PlanOption(items, foods.map { it.first.nutriments().forGrams(it.second) }.reduce { a, b -> NutrimentTotals(a.kcal + b.kcal, a.protCg + b.protCg, a.fatCg + b.fatCg, a.carbCg + b.carbCg) })
-        }
-        val eaten = total(breakfast.entries + lunch.entries)
-        return DayPlan(2000 - eaten.kcal, 12000 - eaten.protCg, listOf(option(curd to 200, apple to 180), option(chicken to 150, buckwheat to 200)))
+    /** Подсказку считает сам планировщик — по двум неделям привычных ужинов. */
+    private fun plan(today: List<FeedItem.Meal>): DayPlan {
+        val usual = listOf(chicken to 200, buckwheat to 200, milkBuckwheat to 250, curd to 200, pilaf to 300, banana to 120)
+        val history = FoodHistory.from((1..14).flatMap { ago ->
+            usual.map { (food, g) -> food.entry(MealType.DINNER, g).copy(dateEpochDay = day.toEpochDays() - ago, foodRef = food.candidate(g).ref.serialize()) }
+        }, day.toEpochDays(), TimeZone.UTC)
+        val eaten = total(today.flatMap { it.entries })
+        return checkNotNull(RemainingDayPlanner.plan(history, 2000 - eaten.kcal, 12000 - eaten.protCg, emptySet(), PersonalContext(day.toEpochDays(), 19, MealType.DINNER), limit = 2))
     }
 
     /** Одним тестом: кадры Compose идут только в первом окне за запуск, во втором тесте экран замер бы. */
@@ -232,7 +269,7 @@ class StoreScreens {
         for ((size, window) in listOf("google" to "w411dp-h700dp", "apple" to "w440dp-h880dp")) {
             RuntimeEnvironment.setQualifiers("$window-notnight-xxxhdpi")
             folder = size
-            listOf(::write, ::day, ::scan, ::sender, ::receiver, ::steps, ::talk).forEach { it() }
+            listOf(::write, ::day, ::scan, ::sender, ::receiver, ::steps, ::dish, ::talk).forEach { it() }
             // Подсказка на ужин длинная: этим двум окно выше.
             RuntimeEnvironment.setQualifiers("${window.substringBefore("-")}-h880dp-notnight-xxxhdpi")
             listOf(::planned, ::dark).forEach { it() }
@@ -243,5 +280,7 @@ class StoreScreens {
 
     private companion object {
         val FRAME: Duration = Duration.ofMillis(16)
+        val TILT = Tilt(0.25f, 0f)
+        const val DISH = 1L
     }
 }

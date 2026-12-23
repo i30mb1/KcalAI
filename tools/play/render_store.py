@@ -21,7 +21,7 @@ from PIL import Image
 HERE = Path(__file__).resolve().parent
 SHOTS = HERE.parents[1] / "feature/diary/build/store"
 SIZES = {"google": (1080, 1920), "apple": (1320, 2868)}
-FRAMES = 8  # больше Google Play не берёт
+FRAMES = {"google": 8, "apple": 9}  # больше восьми Google Play не берёт, App Store — до десяти
 CHROME = Path("C:/Program Files/Google/Chrome/Application/chrome.exe")
 
 
@@ -54,7 +54,7 @@ def main() -> None:
     out.mkdir(parents=True, exist_ok=True)
     tints()
     with ThreadPoolExecutor(4) as pool:
-        for job in [pool.submit(render, out / f"{v}-{s}-{n}.png", v, s, n) for v in "abc" for s in SIZES for n in range(1, FRAMES + 1)]:
+        for job in [pool.submit(render, out / f"{v}-{s}-{n}.png", v, s, n) for v in "abc" for s in SIZES for n in range(1, FRAMES[s] + 1)]:
             job.result()
 
 

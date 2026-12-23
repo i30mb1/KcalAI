@@ -8,7 +8,7 @@ fs.mkdirSync(out, {recursive: true});
 const day = Math.floor(Date.UTC(2026, 9, 15) / 864e5), types = {html:'text/html',js:'text/javascript',wasm:'application/wasm',json:'application/json',ttf:'font/ttf',png:'image/png',jpg:'image/jpeg',webp:'image/webp',svg:'image/svg+xml',css:'text/css'};
 let n = 0;
 const food = (name, meal, g, k, p, f, c, fi, time) => ({id: ++n, name, grams: g, meal, kcal: Math.round(k*g/100), prot: Math.round(p*g/100), fat: Math.round(f*g/100), carb: Math.round(c*g/100), fiber: Math.round(fi*g/100), time, per100: {kcal: k, prot: p, fat: f, carb: c}});
-const entries = [food('Овсянка на молоке','BREAKFAST',250,102,320,410,1420,170,'08:40'), food('Банан','BREAKFAST',120,89,110,30,2280,260,'08:40'), food('Гречка варёная','LUNCH',200,110,420,110,2130,270,'13:15'), food('Куриная грудка','LUNCH',150,165,3100,360,0,0,'13:15'), food('Салат из огурцов и помидоров','LUNCH',150,45,90,310,360,120,'13:15')];
+const entries = [food('Овсяная каша на молоке','BREAKFAST',250,105,330,410,1420,130,'08:40'), food('Банан','BREAKFAST',120,95,150,50,2150,260,'08:40'), food('Гречка отварная','LUNCH',200,110,410,110,2130,270,'13:15'), food('Куриная грудка отварная','LUNCH',150,150,2950,350,0,0,'13:15'), food('Огурцы с помидорами','LUNCH',150,48,120,300,360,90,'13:15')];
 const kcal = entries.reduce((a, e) => a + e.kcal, 0);
 const state = walking => ({v: 2, t: 'day', owner: '', goal: 2000, goalProt: 120, goalFat: 65, goalCarb: 230, goalFiber: 28, fiberGoal: 28, entries, peers: [], date: day, today: day,
   week: [1950,1990,1830,kcal].map((k, i) => ({date: day - 3 + i, kcal: k, goal: 2000, steps: [8200,6400,9100,6240][i]})).concat([1,2,3].map(i => ({date: day + i, kcal: 0, goal: 2000, steps: 0}))),
@@ -20,17 +20,17 @@ const server = http.createServer((q, r) => { let p = decodeURIComponent(new URL(
 server.on('upgrade', (q, s) => { s.write('HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: ' + crypto.createHash('sha1').update(q.headers['sec-websocket-key'] + '258EAFA5-E914-47DA-95CA-C5AB0DC85B11').digest('base64') + '\r\n\r\n'); s.on('error', () => {});
   s.on('data', d => { const l = d[1] & 127, o = l === 126 ? 4 : 2, m = d.subarray(o, o + 4), t = Buffer.from(d.subarray(o + 4)).map((b, i) => b ^ m[i % 4]).toString(); 
     if (t.includes('"hello"')) s.write(frame(JSON.stringify(state(walking)))); if (t.includes('"search"')) { const query = JSON.parse(t).query ?? ''; s.write(frame(JSON.stringify({v: 2, t: 'suggestions', query, items: [{name: 'Творог 5%', grams: 180}, {name: 'Творог 9%', grams: 180}, {name: 'Творожная запеканка', grams: 180}]}))); } }); });
-await new Promise(r => server.listen(47911, '127.0.0.1', r));
-const chrome = spawn('C:/Program Files/Google/Chrome/Application/chrome.exe', ['--headless=new', '--remote-debugging-port=47912', '--user-data-dir=' + profile, '--hide-scrollbars', '--use-angle=d3d11', '--ignore-gpu-blocklist', 'about:blank'], {stdio: 'ignore'});
+await new Promise(r => server.listen(0, '127.0.0.1', r));
+const chrome = spawn('C:/Program Files/Google/Chrome/Application/chrome.exe', ['--headless=new', '--remote-debugging-port=0', '--user-data-dir=' + profile, '--hide-scrollbars', '--use-angle=d3d11', '--ignore-gpu-blocklist', 'about:blank'], {stdio: 'ignore'});
 const wait = ms => new Promise(r => setTimeout(r, ms));
-let tab; for (let i = 0; i < 40 && !tab; i++) { await wait(250); try { tab = (await (await fetch('http://127.0.0.1:47912/json')).json()).find(t => t.type === 'page'); } catch {} }
+let tab; for (let i = 0; i < 40 && !tab; i++) { await wait(250); try { const port = fs.readFileSync(path.join(profile, 'DevToolsActivePort'), 'utf8').split('\n')[0]; tab = (await (await fetch(`http://127.0.0.1:${port}/json`)).json()).find(t => t.type === 'page'); } catch {} }
 const ws = new WebSocket(tab.webSocketDebuggerUrl); await new Promise(r => ws.onopen = r); let id = 0; const calls = new Map();
 ws.onmessage = e => { const m = JSON.parse(e.data); if (m.id) { calls.get(m.id)?.(m.result ?? m.error); calls.delete(m.id); } else if (m.method === 'Runtime.exceptionThrown') console.log('ошибка страницы:', m.params.exceptionDetails.exception?.description?.slice(0, 300)); };
 const cdp = (method, params = {}) => new Promise(r => { calls.set(++id, r); ws.send(JSON.stringify({id, method, params})); });
 const shot = async name => { const r = await cdp('Page.captureScreenshot', {format: 'png'}); fs.writeFileSync(path.join(out, name + '.png'), Buffer.from(r.data, 'base64')); console.log(name); };
 await cdp('Page.enable'); await cdp('Runtime.enable'); await cdp('Emulation.setEmulatedMedia', {features: [{name: 'prefers-color-scheme', value: 'light'}]});
 const size = (w, h) => cdp('Emulation.setDeviceMetricsOverride', {width: w, height: h, deviceScaleFactor: 3, mobile: false});
-const open = async (w, h, q = '') => { await size(w, h); await cdp('Page.navigate', {url: 'http://127.0.0.1:47911/' + q}); };
+const open = async (w, h, q = '') => { await size(w, h); await cdp('Page.navigate', {url: `http://127.0.0.1:${server.address().port}/` + q}); };
 const click = async (x, y) => { for (const type of ['mousePressed', 'mouseReleased']) await cdp('Input.dispatchMouseEvent', {type, x, y, button: 'left', clickCount: 1}); };
 try {
   await open(820, 640); await wait(4500); await click(410, 595); await wait(300);
