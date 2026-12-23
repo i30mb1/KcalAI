@@ -7,8 +7,9 @@
     node tools/play/store/shoot_web.mjs core/webhost/build/webBundle/files/web feature/diary/build/store/web
     python tools/play/render_store.py [папка — примерить, не трогая готовые]
 
-Google Play — 1080×1920, App Store — 1320×2868 (iPhone 6,9") и 2752×2064 (iPad 13");
-меньшие размеры Apple делает сама. Готовые лежат в fastlane: там их и берут для загрузки в магазины.
+Google Play — 1080×1920, App Store — 1206×2622 (iPhone 6,3", обязателен),
+1320×2868 (iPhone 6,9") и 2752×2064 (iPad 13"); остальные размеры Apple делает сама.
+Готовые лежат в fastlane: там их и берут для загрузки в магазины.
 """
 import json
 import subprocess
@@ -30,6 +31,7 @@ PLACES = {
     "apple": "fastlane/screenshots/ru/iphone-{:02}.png",
     "ipad": "fastlane/screenshots/ru/ipad-{:02}.png",
 }
+MEDIUM = ("fastlane/screenshots/ru/iphone-medium-{:02}.png", (1206, 2622))
 CHROME = Path("C:/Program Files/Google/Chrome/Application/chrome.exe")
 
 
@@ -57,6 +59,13 @@ def render(target: Path, store: str, n: int) -> None:
     Image.open(target).convert("RGB").save(target, optimize=True)  # магазины не берут прозрачность
 
 
+def medium(out: Path) -> None:
+    """iPhone 6,3" — тот же кадр меньше: пропорции экранов расходятся на пару точек."""
+    for n in range(1, FRAMES["apple"] + 1):
+        big = Image.open(out / PLACES["apple"].format(n))
+        big.resize(MEDIUM[1], Image.LANCZOS).save(out / MEDIUM[0].format(n), optimize=True)
+
+
 def main() -> None:
     out = Path(sys.argv[1]).resolve() if len(sys.argv) > 1 else ROOT
     for place in PLACES.values():
@@ -66,6 +75,7 @@ def main() -> None:
         jobs = [pool.submit(render, out / PLACES[s].format(n), s, n) for s in SIZES for n in range(1, FRAMES[s] + 1)]
         for job in jobs:
             job.result()
+    medium(out)
 
 
 if __name__ == "__main__":
