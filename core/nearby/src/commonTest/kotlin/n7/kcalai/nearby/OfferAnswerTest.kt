@@ -91,7 +91,7 @@ class OfferAnswerTest {
     private class Inbox(private val known: Set<String> = emptySet(), private val waiting: Int = 0) : OfferInbox {
         val offers = mutableListOf<PeerOfferEntity>()
         val answers = mutableListOf<OfferAnswer>()
-        override suspend fun waiting() = waiting + offers.size
+        override suspend fun waiting(day: Long) = waiting + offers.size
         override suspend fun has(key: String) = offers.any { it.replyKey == key }
         override suspend fun receive(offer: PeerOfferEntity) {
             offers += offer

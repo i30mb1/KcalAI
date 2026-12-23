@@ -38,8 +38,8 @@ fun parseAnswer(body: String): OfferAnswer? {
 /** Куда приёмник кладёт пришедшее. Базу он не знает — её подставляет приложение. */
 interface OfferInbox {
 
-    /** Сколько предложений уже ждёт ответа: по ним считается предел. */
-    suspend fun waiting(): Int
+    /** Сколько предложений за [day] уже ждёт ответа: по ним считается предел. */
+    suspend fun waiting(day: Long): Int
 
     /** Предложение с таким номером уже пришло: «принято» потерялось, и его прислали снова. */
     suspend fun has(key: String): Boolean = false
@@ -62,7 +62,8 @@ suspend fun OfferInbox.take(
     parseAnswer(body)?.let { return if (answered(it)) OfferVerdict.TAKEN else OfferVerdict.REFUSED }
     val packet = parseOffer(body) ?: return OfferVerdict.REFUSED
     if (packet.id != null && has(packet.id)) return OfferVerdict.TAKEN
-    if (waiting() >= OFFERS_WAITING_MAX) return OfferVerdict.FULL
-    receive(packet.toOffer(now = clock.now().toEpochMilliseconds(), day = clock.todayIn(zone).toEpochDays()))
+    val day = clock.todayIn(zone).toEpochDays()
+    if (waiting(day) >= OFFERS_WAITING_MAX) return OfferVerdict.FULL
+    receive(packet.toOffer(now = clock.now().toEpochMilliseconds(), day = day))
     return OfferVerdict.TAKEN
 }

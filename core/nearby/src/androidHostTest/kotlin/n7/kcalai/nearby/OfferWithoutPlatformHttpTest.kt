@@ -46,7 +46,7 @@ class OfferWithoutPlatformHttpTest {
     private fun delivers(proxy: () -> Proxy) = runTest {
         val offers = mutableListOf<PeerOfferEntity>()
         val receiver = OfferReceiver(object : OfferInbox {
-            override suspend fun waiting(): Int = offers.size
+            override suspend fun waiting(day: Long): Int = offers.size
             override suspend fun receive(offer: PeerOfferEntity) {
                 offers += offer
             }

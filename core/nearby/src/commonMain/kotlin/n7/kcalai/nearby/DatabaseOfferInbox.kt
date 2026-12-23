@@ -14,9 +14,11 @@ import n7.kcalai.database.SentOfferDao
  */
 class DatabaseOfferInbox(private val dao: PeerOfferDao, private val sent: SentOfferDao) : OfferInbox {
 
-    override suspend fun waiting(): Int = dao.waitingCount()
+    override suspend fun waiting(day: Long): Int = dao.waitingCount(day)
 
     override suspend fun receive(offer: PeerOfferEntity) {
+        // Подтверждение потерялось — сосед отправил ещё раз: еда та же, и второй вопрос о ней не нужен.
+        if (dao.repeat(offer.dateEpochDay, offer.fromName, offer.displayName, offer.grams, offer.replyKey) > 0) return
         dao.insert(offer)
     }
 

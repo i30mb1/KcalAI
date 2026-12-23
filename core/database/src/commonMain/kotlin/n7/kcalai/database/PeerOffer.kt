@@ -96,7 +96,18 @@ interface PeerOfferDao {
     @Query("UPDATE peer_offer SET repliedAt = :at WHERE id = :id")
     suspend fun markReplied(id: Long, at: Long)
 
-    /** Сколько предложений ждёт ответа — по ним считается предел на одного соседа. */
-    @Query("SELECT count(*) FROM peer_offer WHERE choice IS NULL")
-    suspend fun waitingCount(): Int
+    /** Сколько предложений за день ждёт ответа — по ним считается предел: вчерашние человек в ленте уже не видит. */
+    @Query("SELECT count(*) FROM peer_offer WHERE dateEpochDay = :day AND choice IS NULL")
+    suspend fun waitingCount(day: Long): Int
+
+    /**
+     * Такая же еда от того же человека ещё ждёт ответа: повтор — та же тарелка, а ответ пойдёт на последнюю отправку.
+     *
+     * @return сколько таких ждало
+     */
+    @Query(
+        "UPDATE peer_offer SET replyKey = COALESCE(:key, replyKey) WHERE dateEpochDay = :day AND fromName = :from " +
+            "AND displayName = :food AND grams = :grams AND choice IS NULL",
+    )
+    suspend fun repeat(day: Long, from: String, food: String, grams: Int, key: String?): Int
 }

@@ -93,10 +93,25 @@ class OfferExchangeTest {
         assertTrue(inbox.offers.isEmpty())
     }
 
+    /** Любой в сети шлёт что угодно: тело читается, пока похоже на пакет, а не сколько пришлют. */
+    @Test
+    fun `слишком большое тело не принимается`() = runTest {
+        val inbox = RecordingInbox()
+        val receiver = OfferReceiver(inbox)
+        val port = receiver.start()
+        val packet = OfferPacket("Аня", "Гречка", 200, buckwheat).let(::encodeOffer)
+
+        val sent = OfferSender().sendRaw(host = "127.0.0.1", port = port, body = packet + " ".repeat(OFFER_PACKET_MAX))
+        receiver.stop()
+
+        assertFalse(sent, "пакет больше предела обязан быть отклонён")
+        assertTrue(inbox.offers.isEmpty())
+    }
+
     private class RecordingInbox(private val waiting: Int = 0) : OfferInbox {
         val offers = mutableListOf<PeerOfferEntity>()
 
-        override suspend fun waiting(): Int = waiting + offers.size
+        override suspend fun waiting(day: Long): Int = waiting + offers.size
 
         override suspend fun receive(offer: PeerOfferEntity) {
             offers += offer

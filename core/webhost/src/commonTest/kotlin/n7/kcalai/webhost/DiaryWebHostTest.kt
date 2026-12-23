@@ -209,7 +209,7 @@ class DiaryWebHostTest {
     }
 
     private object NoOffers : OfferInbox {
-        override suspend fun waiting(): Int = 0
+        override suspend fun waiting(day: Long): Int = 0
         override suspend fun receive(offer: PeerOfferEntity) = Unit
     }
 

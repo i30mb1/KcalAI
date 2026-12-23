@@ -36,7 +36,7 @@
 
 ## Шаги
 
-Если вы согласитесь на вопрос Зёрнышка про шаги и разрешите «Физическую активность», приложение включает запись шагов телефона через Recording API сервисов Google Play. Шаги считает датчик телефона, хранятся они на самом телефоне (не дольше десяти дней), без входа в аккаунт Google; приложение читает из этой записи **только число шагов**. Шаги показываются в приложении и на вашей странице дневника в браузере и складываются с шагами беговой дорожки в одну дневную цель; за время прогулки по дорожке шаги телефона не считаются, чтобы не посчитать их дважды. Health Connect приложение не использует.
+Если вы ответите «Считай» на вопрос Зёрнышка про шаги и разрешите «Физическую активность», приложение включает запись шагов телефона через Recording API сервисов Google Play. Шаги считает датчик телефона, хранятся они на самом телефоне (не дольше десяти дней), без входа в аккаунт Google; приложение читает из этой записи **только число шагов**. Шаги показываются в приложении и на вашей странице дневника в браузере и складываются с шагами беговой дорожки в одну дневную цель; за время прогулки по дорожке шаги телефона не считаются, чтобы не посчитать их дважды. Health Connect приложение не использует.
 
 Шаги не отправляются на наш сервер или третьим лицам, не продаются, не используются для рекламы и ни для чего, кроме показа ваших шагов вам. Отключить подсчёт можно в любой момент, отозвав разрешение «Физическая активность» в настройках Android, — приложение продолжит работать, шаги будут считаться только по беговой дорожке.
 
@@ -61,6 +61,16 @@
 - **Дневник в браузере.** Пока дневник открыт на экране и телефон в Wi-Fi, телефон сам отдаёт страницу дневника по адресу в вашей домашней сети — его называет Зёрнышко. Открыть её может браузер в той же сети, но увидеть дневник — только тот, кого вы пустили: браузер показывает код, Яйцо спрашивает в ленте, пускать ли его, с тем же кодом, и без вашего согласия браузер не видит и не может записать ничего. Пущенному браузеру телефон отдаёт записи за любой день, итоги недели, цели, шаги, прогулки и рост и принимает от него новые записи и правки — напрямую, по вашей сети, **минуя наши серверы**; мы этого не видим и не храним. Соединение внутри сети не шифруется, поэтому пускайте только свои устройства. Пущенный браузер телефон помнит, пока на странице не нажмут «Выйти»; просьба остаётся в ленте вместе с ответом. Страница работает, пока дневник открыт на телефоне (экран при этом не гаснет), и ещё выбранное в её настройках время после того, как телефон убрали, — по умолчанию пять минут; дольше телефон сам приложение не держит. Всё, из чего собрана страница, — в том числе бумажный мир прогулки, — отдаёт сам телефон: страница не обращается ни к каким сторонним серверам и работает без интернета. Настройки вида прогулки браузер хранит у себя.
 
 Больше приложение ничего не отправляет. Аналитики, рекламы и трекеров нет.
+
+## На iPhone и iPad
+
+Всё сказанное выше верно и для iOS, а отличается вот что:
+
+- **Камера.** Штрих-код и этикетку читают средства самой iOS (Vision), кадры не сохраняются. Google ML Kit в версии для iOS нет, и в Google приложение ничего не отправляет.
+- **Нейросеть.** Непонятые фразы и вопросы о дневнике разбирает модель Apple Intelligence на самом устройстве, если она включена. Фразы и дневник в интернет не уходят.
+- **Шаги** приложение берёт у датчика движения iOS (Core Motion) после вашего «Считай» и системного разрешения «Движение и фитнес». Читается только число шагов; «Здоровье» (HealthKit) приложение не использует.
+- **Резервная копия.** Если включена копия iCloud или копия на компьютере, система может сохранить в ней дневник, цели, продукты и переписку с персонажами по правилам Apple.
+- **Разрешения** (камера, уведомления, движение, Bluetooth, локальная сеть) отзываются в «Настройках» iOS, в разделе приложения. Все данные удаляются вместе с приложением.
 
 ## Дети
 
@@ -107,6 +117,8 @@ On Android 16 and later, the phone's system assistant (such as Gemini) can read 
 - *Our server.* When a barcode is not in the on-device database, its number is first looked up on our server, which holds products missing from Open Food Facts; the app also downloads database updates from it. When you add a food with a barcode, the Egg offers to send it to the shared database so others can find it. Only if you agree does the app upload the barcode, name, calories, protein, fat, carbs and serving size. Your diary, name and camera frames are never sent, and the product is not linked to you or your device. The connection is encrypted (HTTPS). The server sees the request's IP address and does not store it with the product. The developer reviews submitted products and publishes them so the app can find them by barcode for everyone.
 
 Nothing else leaves the device. No analytics, ads or trackers.
+
+**On iPhone and iPad** everything above applies, with these differences. Barcodes and labels are read by iOS itself (Vision) and frames are not saved; there is no Google ML Kit in the iOS app and it sends nothing to Google. Phrases the search did not understand and questions about the diary are handled on the device by Apple Intelligence, if it is turned on. Steps come from Core Motion after you answer "Count" and grant "Motion & Fitness"; only the step count is read, and HealthKit is not used. If iCloud or computer backup is enabled, the system may back up your diary, goals, foods and messages under Apple's rules. Permissions (camera, notifications, motion, Bluetooth, local network) can be revoked in iOS Settings; deleting the app deletes all its data.
 
 **Children:** the app is not directed at children under 13.
 

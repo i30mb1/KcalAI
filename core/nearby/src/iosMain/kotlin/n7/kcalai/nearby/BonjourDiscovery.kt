@@ -32,6 +32,7 @@ import platform.posix.NI_MAXHOST
 import platform.posix.NI_NUMERICHOST
 import platform.posix.getnameinfo
 import platform.posix.sockaddr
+import kotlin.concurrent.Volatile
 
 /**
  * Поиск соседей через Bonjour.
@@ -57,10 +58,16 @@ class BonjourDiscovery : NearbyDiscovery {
     /** Держим ссылку: NSNetService живёт, только пока на него кто-то ссылается. */
     private var published: NSNetService? = null
 
+    /** Имя, под которым нас видят: занятое Bonjour меняет сам — на «Имя (2)». */
+    @Volatile
     private var advertisedName: String? = null
 
     /** Причину, по которой нас не видно, иначе не узнать. Держим сами: на делегата NSNetService ссылается слабо. */
     private val publishing = object : NSObject(), NSNetServiceDelegateProtocol {
+        override fun netServiceDidPublish(sender: NSNetService) {
+            if (sender == published) advertisedName = sender.name
+        }
+
         override fun netService(sender: NSNetService, didNotPublish: Map<Any?, *>) {
             Log.w(TAG, "объявление снято или не вышло: $didNotPublish")
         }

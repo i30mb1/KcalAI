@@ -65,7 +65,7 @@ const val BLE_OFFER = "9f17acd9-0de7-40c0-bb0f-3d811ac01dd5"
 private const val LAST: Byte = 1
 
 /** Больше пакет не бывает: блюдо из сорока продуктов — около 6 КБ. Сверх — чужое или поломка. */
-private const val PACKET_MAX = 16 * 1024
+const val OFFER_PACKET_MAX = 16 * 1024
 
 /**
  * Пакет — кусками по [size] байт с заголовком: первый байт говорит, последний ли кусок. Размер задаёт
@@ -103,7 +103,7 @@ class BleOffers(
                 return false
             }
             val got = (parts[from] ?: ByteArray(0)) + chunk.copyOfRange(1, chunk.size)
-            if (got.size > PACKET_MAX) {
+            if (got.size > OFFER_PACKET_MAX) {
                 parts.remove(from)
                 if (chunk[0] != LAST) broken += from
                 return false

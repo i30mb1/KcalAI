@@ -7,7 +7,7 @@ import io.ktor.server.cio.CIO
 import io.ktor.server.engine.EmbeddedServer
 import io.ktor.server.engine.connector
 import io.ktor.server.engine.embeddedServer
-import io.ktor.server.request.receiveText
+import io.ktor.server.request.receiveChannel
 import io.ktor.server.response.respondText
 import io.ktor.server.routing.post
 import io.ktor.server.routing.routing
@@ -16,6 +16,7 @@ import io.ktor.network.sockets.aSocket
 import io.ktor.network.sockets.openReadChannel
 import io.ktor.network.sockets.openWriteChannel
 import io.ktor.utils.io.readLine
+import io.ktor.utils.io.readBuffer
 import io.ktor.utils.io.writeStringUtf8
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineExceptionHandler
@@ -27,6 +28,7 @@ import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.datetime.TimeZone
+import kotlinx.io.readByteArray
 import n7.kcalai.model.Log
 import kotlin.time.Clock
 
@@ -148,7 +150,12 @@ class OfferReceiver(
     private fun Application.offers() {
         routing {
             post(OFFER_PATH) {
-                when (inbox.take(call.receiveText(), clock, zone)) {
+                val body = call.receiveChannel().readBuffer(OFFER_PACKET_MAX + 1L).readByteArray()
+                if (body.size > OFFER_PACKET_MAX) {
+                    call.respondText("big", status = HttpStatusCode.PayloadTooLarge)
+                    return@post
+                }
+                when (inbox.take(body.decodeToString(), clock, zone)) {
                     OfferVerdict.TAKEN -> call.respondText("ok")
                     OfferVerdict.FULL -> call.respondText("full", status = HttpStatusCode.TooManyRequests)
                     // Чужой в сети или чужая версия — не повод объясняться подробно.

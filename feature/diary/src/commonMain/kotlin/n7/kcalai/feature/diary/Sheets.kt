@@ -86,6 +86,7 @@ import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.selected
@@ -94,6 +95,7 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import kotlin.math.roundToInt
@@ -273,6 +275,7 @@ fun GoalSheet(
             )
         }
 
+        GoalFooter(Modifier.padding(top = 6.dp))
     }
         MascotStage(
             places = places,
@@ -290,6 +293,36 @@ fun GoalSheet(
     }
     }
 }
+
+/** Тихий подвал шита: источники цифр и политика. Другого места у них нет — настроек в приложении нет. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+internal fun GoalFooter(modifier: Modifier = Modifier) {
+    FlowRow(modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        Text(
+            "Источники:",
+            style = KcalTheme.type.label,
+            color = KcalTheme.colors.text2,
+            modifier = Modifier.padding(vertical = QUIET_LINK_PADDING),
+        )
+        GOAL_SOURCES.forEach { QuietLink(it.title, it.url) }
+        QuietLink("Политика конфиденциальности", PRIVACY_POLICY_URL)
+    }
+}
+
+@Composable
+private fun QuietLink(text: String, url: String) {
+    val uri = LocalUriHandler.current
+    Text(
+        text,
+        style = KcalTheme.type.label.copy(textDecoration = TextDecoration.Underline),
+        color = KcalTheme.colors.text2,
+        modifier = Modifier.clickable { uri.openUri(url) }.padding(vertical = QUIET_LINK_PADDING),
+    )
+}
+
+/** Строка мелкая, а палец — нет. */
+private val QUIET_LINK_PADDING = 10.dp
 
 /**
  * «Не знаешь своих цифр?» — одна кнопка, а под ней, если раскрыть, посчитаем

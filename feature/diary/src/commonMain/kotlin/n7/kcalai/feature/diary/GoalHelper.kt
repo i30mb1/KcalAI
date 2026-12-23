@@ -201,6 +201,22 @@ fun fiberGoal(goal: DailyGoalEntity?): Int = goal?.fiber ?: suggestedFiber(goal?
 /** Цель клетчатки из поля шита; пусто или ноль — своей нет, см. [fiberGoal]. */
 fun fiberGoalTyped(text: String): Int? = text.toIntOrNull()?.takeIf { it > 0 }
 
+/** Откуда взята цифра цели: слово в подвале шита и страница за ним. */
+data class GoalSource(val title: String, val url: String)
+
+/**
+ * На чём стоят цифры помощника и реплик шита: обмен покоя — статья Миффлина и Сан Жеора, белок — обзор
+ * исследований о мышцах, жиры и клетчатка — рекомендации ВОЗ. App Store без источников такие расчёты не принимает.
+ */
+val GOAL_SOURCES = listOf(
+    GoalSource("калории", "https://pubmed.ncbi.nlm.nih.gov/2305711/"),
+    GoalSource("белок", "https://pubmed.ncbi.nlm.nih.gov/28698222/"),
+    GoalSource("жиры и клетчатка", "https://www.who.int/news-room/fact-sheets/detail/healthy-diet"),
+)
+
+/** Она же — в карточках магазинов; текст — в `docs/privacy-policy.md`. */
+const val PRIVACY_POLICY_URL = "https://i30mb1.github.io/kcalai/policy/"
+
 private fun roundToTen(kcal: Double): Int = (kcal / 10).roundToInt() * 10
 
 /** Сколько ответов нужно помощнику: пол, возраст, рост и вес. */
