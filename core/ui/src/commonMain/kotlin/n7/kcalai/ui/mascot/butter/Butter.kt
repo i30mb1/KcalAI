@@ -7,6 +7,7 @@ import androidx.compose.ui.graphics.drawscope.rotate
 import n7.kcalai.ui.mascot.FaceGeometry
 import n7.kcalai.ui.mascot.MascotArt
 import n7.kcalai.ui.mascot.MouthCurve
+import n7.kcalai.ui.mascot.VesselArt
 import n7.kcalai.ui.mascot.paper
 import n7.kcalai.ui.mascot.paperStroke
 import n7.kcalai.ui.mascot.svgPath
@@ -44,11 +45,13 @@ internal object ButterArt : MascotArt {
         )
     }
 
-    override fun DrawScope.drawBody() {
+    override val vessel = VesselArt(empty = Color(0xFFFFF6DA), full = Front, top = 49f, bottom = 91f)
+
+    override fun DrawScope.drawBody(skin: Color) {
         rotate(2f, pivot = Offset(60f, 64f)) {
-            paper(front, Front)
+            paper(front, skin)
             paper(top, Top)
-            paper(drip, Front)
+            paper(drip, skin)
             paperStroke(curl, Curl, 6f)
         }
     }

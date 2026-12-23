@@ -1,4 +1,6 @@
 [versions]
+# Живой виджет: документы, которые с Android 16 проигрывает сам рабочий стол. Пока alpha.
+remoteCompose = "1.0.0-alpha24"
 bundletool = "1.18.3"
 playServicesFitness = "21.3.0"
 agp = "9.5.1"
@@ -76,6 +78,10 @@ espressoCore = "3.7.0"
 uiautomator = "2.4.1"
 
 [libraries]
+remote-core = { group = "androidx.compose.remote", name = "remote-core", version.ref = "remoteCompose" }
+remote-player-view = { group = "androidx.compose.remote", name = "remote-player-view", version.ref = "remoteCompose" }
+remote-creation = { group = "androidx.compose.remote", name = "remote-creation", version.ref = "remoteCompose" }
+remote-creation-core = { group = "androidx.compose.remote", name = "remote-creation-core", version.ref = "remoteCompose" }
 # Сборка для телефона с паком модели, как из Play: gradlew :app:installLocalRelease
 bundletool = { module = "com.android.tools.build:bundletool", version.ref = "bundletool" }
 # Нужна bundletool для работы с телефоном, но в его зависимостях не объявлена.

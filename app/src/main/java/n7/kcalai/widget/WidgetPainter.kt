@@ -11,6 +11,7 @@ import android.graphics.Paint
 import android.graphics.Typeface
 import android.os.Build
 import android.os.Bundle
+import android.util.Log
 import android.util.SizeF
 import android.util.TypedValue
 import android.view.View
@@ -22,10 +23,12 @@ import n7.kcalai.MainActivity
 import n7.kcalai.R
 import n7.kcalai.feature.diary.Entrance
 import n7.kcalai.feature.diary.WidgetFood
+import n7.kcalai.feature.diary.WidgetMascot
 import n7.kcalai.feature.diary.WidgetState
 import n7.kcalai.feature.diary.encoded
 import n7.kcalai.model.Mascot
 import n7.kcalai.model.formatGrams
+import n7.kcalai.model.title
 import n7.kcalai.ui.mascot.MascotFace
 import n7.kcalai.ui.mascot.mascotPortrait
 
@@ -37,7 +40,8 @@ internal class WidgetPainter(private val context: Context) {
     /** С Android 12 лаунчер выбирает раскладку сам, и при растягивании она меняется сразу. */
     fun paint(state: WidgetState, options: Bundle): RemoteViews {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-            return RemoteViews(Look.entries.associate { SizeF(it.width, it.height) to views(it, state) })
+            val looks = Look.entries.associate { SizeF(it.width, it.height) to views(it, state) }
+            return RemoteViews(looks + listOfNotNull(trio(state)?.let { TRIO_SIZE to it }))
         }
         fun fitting(width: String, height: String): RemoteViews {
             val (w, h) = options.getInt(width) to options.getInt(height)
@@ -55,16 +59,52 @@ internal class WidgetPainter(private val context: Context) {
         val shown = if (look == Look.FULL && state.foods.isEmpty()) Look.MEDIUM else look
         return RemoteViews(context.packageName, shown.layout).apply {
             head(shown, state)
-            if (shown != Look.SMALL) {
-                setTextViewText(R.id.widget_input, state.prompt)
-                setOnClickPendingIntent(R.id.widget_input, open(Entrance.Input))
-                setOnClickPendingIntent(R.id.widget_scan, open(Entrance.Scan))
-            }
+            if (shown != Look.SMALL) entry(state)
             if (shown == Look.FULL) {
                 food(state.foods.getOrNull(0), R.id.widget_food1, R.id.widget_food1_name, R.id.widget_food1_grams)
                 food(state.foods.getOrNull(1), R.id.widget_food2, R.id.widget_food2_name, R.id.widget_food2_grams)
             }
         }
+    }
+
+    /** Все трое живьём. `null` — рабочий стол оживлять не умеет или документ не собрался: остаётся обычный вид. */
+    private fun trio(state: WidgetState): RemoteViews? {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.BAKLAVA || !TrioScene.supported) return null
+        val scene = try {
+            RemoteViews(RemoteViews.DrawInstructions.Builder(listOf(TrioScene.document(state.trio, state.speaker))).build())
+        } catch (e: Exception) {
+            Log.w("Widget", "живой рисунок не собрался", e)
+            return null
+        }
+        state.trio.forEach { scene.setOnClickPendingIntent(TrioScene.touchAction(it.mascot), DiaryWidget.speak(context, it.mascot)) }
+        return RemoteViews(context.packageName, R.layout.widget_trio).apply {
+            show(R.id.widget_head, state.headline != null)
+            state.headline?.let {
+                setImageViewBitmap(R.id.widget_number, number(it.number.toString(), 26f))
+                setTextViewText(R.id.widget_label, it.label)
+                setContentDescription(R.id.widget_head, "${it.number} ${it.label}")
+            }
+            setOnClickPendingIntent(R.id.widget_head, open(Entrance.Diary))
+            entry(state)
+            words(state.trio.first { it.mascot == state.speaker })
+            removeAllViews(R.id.widget_trio)
+            addView(R.id.widget_trio, scene)
+        }
+    }
+
+    /** Слово взял другой: меняются реплика и еда под ней, а рисунок играет дальше. */
+    fun speaking(mascot: WidgetMascot): RemoteViews = RemoteViews(context.packageName, R.layout.widget_trio).apply { words(mascot) }
+
+    private fun RemoteViews.words(mascot: WidgetMascot) {
+        setTextViewText(R.id.widget_say, mascot.line)
+        setContentDescription(R.id.widget_say, "${mascot.mascot.title}: ${mascot.line}")
+        food(mascot.food, R.id.widget_food1, R.id.widget_food1_name, R.id.widget_food1_grams, absent = View.INVISIBLE)
+    }
+
+    private fun RemoteViews.entry(state: WidgetState) {
+        setTextViewText(R.id.widget_input, state.prompt)
+        setOnClickPendingIntent(R.id.widget_input, open(Entrance.Input))
+        setOnClickPendingIntent(R.id.widget_scan, open(Entrance.Scan))
     }
 
     private fun RemoteViews.head(look: Look, state: WidgetState) {
@@ -86,8 +126,8 @@ internal class WidgetPainter(private val context: Context) {
     }
 
     /** Еда одна — её кнопка во всю ширину: длинное название видно целиком. */
-    private fun RemoteViews.food(food: WidgetFood?, chip: Int, name: Int, grams: Int) {
-        show(chip, food != null)
+    private fun RemoteViews.food(food: WidgetFood?, chip: Int, name: Int, grams: Int, absent: Int = View.GONE) {
+        setViewVisibility(chip, if (food != null) View.VISIBLE else absent)
         if (food == null) return
         setTextViewText(name, food.name)
         setTextViewText(grams, formatGrams(food.grams))
@@ -150,5 +190,8 @@ internal class WidgetPainter(private val context: Context) {
 
     private companion object {
         const val FACE_DP = 40
+
+        /** Самое тесное, во что помещаются трое рядом с репликой и кнопкой. */
+        val TRIO_SIZE = SizeF(280f, 150f)
     }
 }

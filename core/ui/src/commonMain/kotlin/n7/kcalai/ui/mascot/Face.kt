@@ -101,9 +101,10 @@ internal fun DrawScope.face(geometry: FaceGeometry, shape: FaceShape, look: Offs
 }
 
 private fun DrawScope.ink(stroke: PenStroke, at: Offset) {
-    val path = Path().apply {
-        moveTo(at.x + stroke.x(0), at.y + stroke.y(0))
-        for (index in 1 until PenStroke.POINTS) lineTo(at.x + stroke.x(index), at.y + stroke.y(index))
-    }
-    drawPath(path, Ink, style = Stroke(width = stroke.width, cap = StrokeCap.Round, join = StrokeJoin.Round))
+    drawPath(stroke.path(at), Ink, style = Stroke(width = stroke.width, cap = StrokeCap.Round, join = StrokeJoin.Round))
+}
+
+internal fun PenStroke.path(at: Offset): Path = Path().apply {
+    moveTo(at.x + x(0), at.y + y(0))
+    for (index in 1 until PenStroke.POINTS) lineTo(at.x + x(index), at.y + y(index))
 }

@@ -211,6 +211,11 @@ dependencies {
     // Мозг персонажей: фоновая работа пишет уведомления от их имени.
     implementation(project(":core:mascot"))
 
+    // Живые персонажи на виджете.
+    implementation(libs.remote.core)
+    implementation(libs.remote.creation.core)
+    implementation(libs.remote.creation)
+
     implementation(libs.androidx.core.ktx)
     implementation(libs.material)
     implementation(libs.kotlinx.coroutines.android)
@@ -233,6 +238,9 @@ dependencies {
     bundletool(libs.kotlin.stdlib)
 
     testImplementation(libs.junit)
+    // Проигрыватель живого виджета: на телефоне он в самой системе, тесту нужен свой.
+    testImplementation(libs.remote.player.view)
+    testImplementation(libs.robolectric)
     androidTestImplementation(libs.androidx.espresso.core)
     androidTestImplementation(libs.androidx.junit)
 }

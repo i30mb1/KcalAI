@@ -18,6 +18,7 @@ import n7.kcalai.database.KcalDatabase
 import n7.kcalai.feature.diary.DayWidget
 import n7.kcalai.feature.diary.HomeWidget
 import n7.kcalai.feature.diary.WidgetState
+import n7.kcalai.model.Mascot
 
 /** Виджет со стороны Android: поставить, перерисовать и разбудить, когда содержимое сменится само. */
 class WidgetHost(
@@ -33,6 +34,9 @@ class WidgetHost(
 
     /** По одному: иначе старое состояние могло бы лечь поверх нового. */
     private val drawing = Mutex()
+
+    /** Что сейчас на виджете; `null` — процесс новый и ещё не рисовал. */
+    private var shown: WidgetState? = null
 
     override val available: Boolean get() = manager?.isRequestPinAppWidgetSupported == true
 
@@ -57,8 +61,15 @@ class WidgetHost(
             Log.w("Widget", "дневник не прочитан", e)
             WidgetState()
         }
+        shown = state
         ids.forEach { id -> manager.updateAppWidget(id, painter.paint(state, manager.getAppWidgetOptions(id))) }
         wakeAtNextChange()
+    }
+
+    /** Тронули персонажа: слово за ним. */
+    suspend fun speak(mascot: Mascot) = drawing.withLock {
+        val state = shown ?: content.state().also { shown = it }
+        manager?.partiallyUpdateAppWidget(ids(), painter.speaking(state.trio.first { it.mascot == mascot }))
     }
 
     /** Слушать дневник и цель, пока жив процесс. Несколько записей подряд — одна перерисовка. */

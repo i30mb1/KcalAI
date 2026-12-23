@@ -162,6 +162,10 @@ internal class DiaryHarness(now: String = "2026-10-31T09:00:00Z") {
         minutesAgo: Int = 30,
         daysAgo: Int = 0,
         kcal100: Int = 110,
+        prot100: Int = 420,
+        fat100: Int = 110,
+        carb100: Int = 2_130,
+        foodRef: String = "generic:7",
     ): DiaryEntryEntity {
         val entry = DiaryEntryEntity(
             dateEpochDay = today - daysAgo,
@@ -169,11 +173,11 @@ internal class DiaryHarness(now: String = "2026-10-31T09:00:00Z") {
             displayName = name,
             grams = grams,
             kcal100 = kcal100,
-            prot100 = 420,
-            fat100 = 110,
-            carb100 = 2_130,
+            prot100 = prot100,
+            fat100 = fat100,
+            carb100 = carb100,
             source = EntrySource.TEXT,
-            foodRef = "generic:7",
+            foodRef = foodRef,
             createdAt = clock.now().toEpochMilliseconds() - minutesAgo * 60_000L - daysAgo * DAY_MS,
         )
         val id = diaryDao.insert(entry)

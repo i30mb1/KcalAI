@@ -90,7 +90,10 @@ internal interface MascotArt {
 
     val face: FaceGeometry
 
-    fun DrawScope.drawBody()
+    /** Сосуд на виджете: каким он бывает пустым и полным и между какими высотами стоит уровень. */
+    val vessel: VesselArt
+
+    fun DrawScope.drawBody(skin: Color = this@MascotArt.skin)
 }
 
 internal const val VIEW_W = 120f

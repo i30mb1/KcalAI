@@ -9,7 +9,12 @@ import kotlinx.datetime.TimeZone
 import kotlinx.datetime.plus
 import kotlinx.datetime.toInstant
 import kotlinx.datetime.toLocalDateTime
+import n7.kcalai.database.DailyGoalEntity
+import n7.kcalai.model.Mascot
+import n7.kcalai.model.NutrimentTotals
+import n7.kcalai.model.owner
 import n7.kcalai.model.serialize
+import n7.kcalai.personal.FoodHistory
 import n7.kcalai.personal.MEAL_WINDOWS
 import n7.kcalai.personal.PersonalContext
 import n7.kcalai.personal.PersonalRepository
@@ -35,10 +40,21 @@ interface HomeWidget {
 data class WidgetFood(val refKey: String, val name: String, val grams: Int)
 
 /**
+ * Один из троих на виджете. Он же сосуд: налит на столько, сколько его макроса съедено.
+ *
+ * @param level доля цели, 0…1; `null` — цели нет, и мерить нечего
+ * @param line что скажет, когда дойдёт очередь: говорит на виджете кто-то один
+ * @param food привычное из этого приёма, где главное — его макрос
+ */
+data class WidgetMascot(val mascot: Mascot, val level: Float? = null, val line: String = mascot.asks, val food: WidgetFood? = null)
+
+/**
  * Что написано на виджете.
  *
  * @param headline крупное число — то же, что в шапке дневника; `null` — говорить не о чем: ни цели, ни записей
  * @param prompt строка, которая ведёт к вводу
+ * @param trio все трое по порядку: Яйцо, Масло, Зёрнышко
+ * @param speaker кто говорит, пока человек не тронул другого
  * @param asking сейчас время приёма, а он пустой: строка спрашивает о нём. Это и есть напоминание
  */
 data class WidgetState(
@@ -46,6 +62,8 @@ data class WidgetState(
     val foods: List<WidgetFood> = emptyList(),
     val prompt: String = COMPOSER_PLACEHOLDER,
     val asking: Boolean = false,
+    val trio: List<WidgetMascot> = Mascot.entries.map { WidgetMascot(it) },
+    val speaker: Mascot = Mascot.EGG,
 )
 
 /**
@@ -69,7 +87,8 @@ class DayWidget(
         personal.invalidate()
 
         val day = diary.day(today)
-        val goal = diary.goalFor(today)?.kcal?.takeIf { it > 0 }
+        val target = diary.goalFor(today)
+        val goal = target?.kcal?.takeIf { it > 0 }
         val meal = mealForHour(local.hour, day.entries.lastOrNull(), now.toEpochMilliseconds())
         val context = PersonalContext(
             dateEpochDay = today,
@@ -81,12 +100,44 @@ class DayWidget(
             day.entries.none { it.meal == meal } &&
             personal.hasMeal(meal, today)
 
+        val offers = personal.habits(context, OFFERS)
+        val trio = Mascot.entries.map { mascot ->
+            val level = target?.let { level(mascot, day.totals, it) }
+            val food = offers.firstOrNull { it.nutriments.owner() == mascot }.takeUnless { level == 1f }
+            val line = when {
+                level == 1f -> mascot.full
+                food != null -> mascot.offers
+                else -> mascot.asks
+            }
+            WidgetMascot(mascot, level, line, food?.toWidget())
+        }
+        val fed = trio.all { it.level == 1f }
+
         return WidgetState(
             headline = if (goal == null && day.entries.isEmpty()) null else headline(day.totals.kcal, goal, past = false),
-            foods = personal.habits(context, FOODS).map { WidgetFood(it.ref.serialize(), it.feedName, it.medianGrams) },
+            foods = personal.habits(context, FOODS).map { it.toWidget() },
             prompt = if (asking) "Что ${mealNameTarget(meal)}?" else COMPOSER_PLACEHOLDER,
             asking = asking,
+            trio = if (fed) trio.map { it.copy(line = "Все сыты!") } else trio,
+            speaker = speaker(trio),
         )
+    }
+
+    private fun FoodHistory.Item.toWidget() = WidgetFood(ref.serialize(), feedName, medianGrams)
+
+    /** Говорит самый голодный, но сначала те, кому есть что предложить: просьба с едой полезнее просьбы без неё. */
+    private fun speaker(trio: List<WidgetMascot>): Mascot {
+        val hungry = trio.filter { it.level != 1f }.sortedBy { it.level ?: 0f }
+        return (hungry.firstOrNull { it.food != null } ?: hungry.firstOrNull())?.mascot ?: Mascot.GRAIN
+    }
+
+    private fun level(mascot: Mascot, eaten: NutrimentTotals, goal: DailyGoalEntity): Float? {
+        val (centigrams, grams) = when (mascot) {
+            Mascot.EGG -> eaten.protCg to goal.prot
+            Mascot.BUTTER -> eaten.fatCg to goal.fat
+            Mascot.GRAIN -> eaten.carbCg to goal.carb
+        }
+        return if (grams > 0) (centigrams / 100f / grams).coerceIn(0f, 1f) else null
     }
 
     /** Когда содержимое сменится само, без записей. */
@@ -95,8 +146,34 @@ class DayWidget(
     private companion object {
         /** Больше двух названий с граммами в ряд не влезает. */
         const val FOODS = 2
+
+        /** Из скольких привычных каждый из троих выбирает своё. */
+        const val OFFERS = 12
     }
 }
+
+/** Привычного у него на этот приём нет — просит, что любит. */
+private val Mascot.asks: String
+    get() = when (this) {
+        Mascot.EGG -> "Мне бы творога"
+        Mascot.BUTTER -> "Орешков бы…"
+        Mascot.GRAIN -> "Гречку! Погнали!"
+    }
+
+/** Под репликой — кнопка с едой, о ней и речь. */
+private val Mascot.offers: String
+    get() = when (this) {
+        Mascot.EGG -> "Предлагаю вот это"
+        Mascot.BUTTER -> "Мне бы вот это…"
+        Mascot.GRAIN -> "О, давай вот это!"
+    }
+
+private val Mascot.full: String
+    get() = when (this) {
+        Mascot.EGG -> "Белок в норме"
+        Mascot.BUTTER -> "Ох, хорошо мне"
+        Mascot.GRAIN -> "Топливо есть!"
+    }
 
 /** Ближайшая граница после [now]: полночь — новый день, начало и конец приёма — другой вопрос и другая еда. */
 internal fun nextWidgetChange(now: Instant, zone: TimeZone): Instant {

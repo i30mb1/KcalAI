@@ -9,6 +9,7 @@ import androidx.compose.ui.graphics.drawscope.rotate
 import n7.kcalai.ui.mascot.FaceGeometry
 import n7.kcalai.ui.mascot.MascotArt
 import n7.kcalai.ui.mascot.MouthCurve
+import n7.kcalai.ui.mascot.VesselArt
 import n7.kcalai.ui.mascot.paper
 import n7.kcalai.ui.mascot.paperStroke
 import n7.kcalai.ui.mascot.svgPath
@@ -46,10 +47,12 @@ internal object GrainArt : MascotArt {
         )
     }
 
-    override fun DrawScope.drawBody() {
+    override val vessel = VesselArt(empty = Color(0xFFDDEBD8), full = Body, top = 22f, bottom = 94f)
+
+    override fun DrawScope.drawBody(skin: Color) {
         rotate(4f, pivot = Offset(60f, 60f)) {
             paperStroke(tuft, Tuft, 4f)
-            paper(body, Body)
+            paper(body, skin)
             // Бороздка ручкой, а не бумагой: вырезать такую тонкую линию нечем.
             drawPath(crease, Crease, style = Stroke(width = 1.8f, cap = StrokeCap.Round))
         }

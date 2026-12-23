@@ -8,6 +8,7 @@ import androidx.compose.ui.graphics.drawscope.rotate
 import n7.kcalai.ui.mascot.FaceGeometry
 import n7.kcalai.ui.mascot.MascotArt
 import n7.kcalai.ui.mascot.MouthCurve
+import n7.kcalai.ui.mascot.VesselArt
 import n7.kcalai.ui.mascot.paper
 import n7.kcalai.ui.mascot.paperDot
 import n7.kcalai.ui.mascot.svgPath
@@ -45,10 +46,13 @@ internal object EggArt : MascotArt {
         )
     }
 
-    override fun DrawScope.drawBody() {
+    // Верх — под зубцами скорлупы: она розовая и пустой.
+    override val vessel = VesselArt(empty = White, full = Color(0xFFF0A3BB), top = 38f, bottom = 95f)
+
+    override fun DrawScope.drawBody(skin: Color) {
         // Вырезку положили чуть криво — так она выглядит положенной руками.
         rotate(-3f, pivot = Offset(60f, 60f)) {
-            paper(body, White)
+            paper(body, skin)
             clipPath(body) { drawPath(crack, Shell) }
             paperDot(Offset(42f, 74f), 5f, Blush)
             paperDot(Offset(78f, 74f), 5f, Blush)

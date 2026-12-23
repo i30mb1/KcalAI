@@ -1,0 +1,246 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Живой виджет дневника</title>
+<meta name="claude:search" content="Живой макет трёх виджетов для дневника питания: персонажи-сосуды наполняются едой, виджет-переписка с кнопками ответа и тарелка, на которую перетаскивают еду. Каждый виджет можно трогать и сравнить с нынешним. Бумажный стиль, тёплые цвета.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@700&family=Manrope:wght@400;600;700&display=swap">
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#E9DFCB,#14110D);--ink:light-dark(#2C2618,#F4EFE4);--ink2:light-dark(#5F5645,#B5AB96);
+--s:light-dark(#FDFBF5,#26221B);--chip:light-dark(#F0E9D9,#383126);--btn:light-dark(#2C2618,#F4EFE4);--onbtn:light-dark(#F4EFE4,#1C1914);
+--pe:#FFF8EE;--fe:#FDF3D3;--ce:#DDEBD8;
+--p:#E58BA8;--f:#F4CD6A;--c:#7FBF8C}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Manrope,system-ui,sans-serif;overflow-x:clip}
+header,section,footer{padding:28px max(16px,calc((100% - 1000px)/2))}
+h1{font-size:clamp(30px,6vw,46px);line-height:1.05;margin:0 0 10px;letter-spacing:-.02em}
+h2{font-size:28px;line-height:1.1;margin:0 0 8px}
+p{margin:0 0 10px;max-width:62ch;color:var(--ink2)}p b{color:var(--ink)}
+section{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,400px);gap:20px 48px;align-items:center}
+section:nth-of-type(odd){background:light-dark(#DCE6D3,#1B2219)}
+section:nth-of-type(3){background:light-dark(#F1D9DD,#251A1E)}
+@media(max-width:780px){section{grid-template-columns:minmax(0,1fr)}}
+button{font:inherit;color:inherit;border:0;background:none;padding:0;cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+button:focus-visible{outline:3px solid #3B7BB8;outline-offset:2px}
+.states{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
+.states button{min-height:44px;padding:0 18px;border-radius:22px;background:var(--s);font-weight:600}
+.w{position:relative;width:100%;height:196px;border-radius:28px;background:var(--s);overflow:hidden;user-select:none;-webkit-user-select:none;transition:background .6s}
+.num{position:absolute;left:20px;top:14px;text-align:left;line-height:1}
+.num b{font:700 38px/1 'JetBrains Mono',monospace;letter-spacing:-.03em}.num span{color:var(--ink2);margin-left:6px;font-size:15px}
+.scan{position:absolute;right:14px;top:14px;width:44px;height:44px;border-radius:50%;background:var(--btn);color:var(--onbtn);display:grid;place-items:center}
+.scan svg{width:22px}
+.now{display:grid;grid-template-columns:1fr 1fr;grid-template-rows:auto 46px 46px;gap:8px 8px;padding:14px;align-content:end}
+.now .num{position:static;grid-column:1/3}.now i{font-style:normal;background:var(--chip);border-radius:20px;padding:0 14px;line-height:46px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:15px}
+.now i:last-of-type{grid-column:1/3;color:var(--ink2)}
+/* трое */
+#w1 .num span{display:block;margin:3px 0 0 2px;font-size:14px}
+.line{position:absolute;left:116px;right:66px;top:14px;height:44px;border-radius:22px;background:var(--chip);color:var(--ink2);text-align:left;padding:0 16px;font-size:15px;white-space:nowrap;overflow:hidden}
+.hint{min-height:24px;margin:10px 0 0;text-align:center;font-size:15px}
+.trio{position:absolute;right:6px;bottom:8px;width:59%;height:132px;display:flex;align-items:flex-end}
+.m{flex:1;height:100%;position:relative}
+.m svg{position:absolute;bottom:0;left:50%;width:104px;margin-left:-52px;overflow:visible;transform-origin:50% 100%}
+.m .b{transform-origin:60px 96px;animation:breath 3.1s ease-in-out infinite alternate}
+.m:nth-child(2) .b{animation-duration:3.7s}.m:nth-child(3) .b{animation-duration:2.5s}
+.lvl{transition:transform .9s cubic-bezier(.3,1.5,.5,1)}
+.wave{animation:wave 3.4s linear infinite}
+.eye{transition:transform .15s}.lid{transform-box:fill-box;transform-origin:center;animation:blink 4.7s infinite}
+.m:nth-child(2) .lid{animation-delay:1.3s}.m:nth-child(3) .lid{animation-delay:2.4s}
+@keyframes breath{to{transform:scale(1.02,.965)}}
+@keyframes wave{to{transform:translateX(-60px)}}
+@keyframes blink{0%,94%,100%{transform:scaleY(1)}97%{transform:scaleY(.1)}}
+.say{position:absolute;left:14px;bottom:14px;width:36%;height:104px}
+.say .t{height:44px;font-size:15px;line-height:1.3;display:flex;align-items:flex-end;padding:0 4px 6px;color:var(--ink)}
+.say button{width:100%;height:58px;border-radius:20px;background:var(--chip);text-align:left;padding:0 14px;line-height:1.25;font-weight:600}
+.say small{display:block;font:700 13px 'JetBrains Mono',monospace;color:var(--ink2)}
+.fly{position:absolute;z-index:5;background:var(--btn);color:var(--onbtn);font-weight:700;font-size:14px;padding:7px 13px;border-radius:16px;pointer-events:none;white-space:nowrap}
+.night .lid{animation:none;transform:scaleY(.12)}.night .mouth{opacity:0}.night .b{animation-duration:4.5s!important}
+.w.night{background:#17151C;color:#EDE6F2;--chip:#2A2632;--ink:#EDE6F2;--ink2:#A79DB5;--btn:#3A3446;--onbtn:#EDE6F2;}
+.z{position:absolute;font-weight:700;color:#A79DB5;opacity:0;animation:z 3.6s infinite}
+@keyframes z{20%{opacity:.9}100%{opacity:0;transform:translate(14px,-34px) scale(1.5)}}
+/* переписка */
+.chat{position:absolute;inset:62px 14px 12px}
+.row{position:absolute;left:0;right:0;transition:transform .45s cubic-bezier(.3,1.3,.5,1),opacity .3s}
+.bub{position:absolute;left:62px;right:0;top:0;height:66px;background:var(--chip);border-radius:22px 22px 22px 6px;padding:0 16px;display:flex;align-items:center;font-size:16px;line-height:1.3}
+.chat .who{position:absolute;left:-10px;top:-8px;width:78px;height:74px}.chat .who svg{width:88px;margin-left:-6px;overflow:visible}
+.ans{position:absolute;left:62px;right:0;bottom:0;display:flex;gap:8px}
+.ans button{flex:1;height:48px;border-radius:24px;font-weight:700;background:var(--btn);color:var(--onbtn);transition:opacity .2s;white-space:nowrap}
+.ans button+button{background:none;box-shadow:inset 0 0 0 2px var(--chip);color:var(--ink);flex:.75}
+.me{position:absolute;right:0;bottom:0;height:48px;background:var(--btn);color:var(--onbtn);border-radius:22px 22px 6px 22px;padding:0 18px;line-height:48px;font-weight:700;white-space:nowrap}
+.undo{position:absolute;left:62px;bottom:0;height:48px;color:var(--ink2);font-weight:600;padding:0 4px}
+/* тарелка */
+.plate{position:absolute;left:50%;top:43px;width:148px;height:148px;margin-left:-74px}
+.plate svg{width:100%;overflow:visible}.plate circle{transition:stroke-dasharray .8s cubic-bezier(.3,1.3,.5,1)}
+.plate .n{position:absolute;inset:0;display:grid;place-content:center;text-align:center;pointer-events:none;line-height:1.1}
+.plate .n b{font:700 30px/1 'JetBrains Mono',monospace}.plate .n span{color:#6B6250;font-size:13px}.plate .n b{color:#2C2618}
+.food{position:absolute;width:84px;height:84px;touch-action:none;cursor:grab;z-index:3;font-size:13px;font-weight:600;line-height:1.1;text-align:center}
+.food svg{width:58px;height:52px;display:block;margin:0 auto 2px;filter:none}
+.food.drag{cursor:grabbing;z-index:9}
+.peek{position:absolute;left:50%;top:1px;width:70px;margin-left:-35px}.peek svg{display:block;width:100%;overflow:visible}
+ul{margin:0;padding:0;list-style:none;display:grid;gap:10px}li{padding-left:22px;position:relative;max-width:66ch}li:before{content:'';position:absolute;left:0;top:.5em;width:10px;height:10px;border-radius:50%;background:var(--p)}li:nth-child(2):before{background:var(--f)}li:nth-child(3):before{background:var(--c)}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<header>
+<h1>Живой виджет дневника</h1>
+<p>Три варианта, каждый можно трогать. Еда и числа здесь для примера.</p>
+</header>
+
+<section>
+<div><h2>Трое</h2>
+<p><b>Персонажи и есть шкала.</b> Яйцо наполняется белком, Масло жирами, Зёрнышко углеводами. Сразу видно, кто ещё голодный.</p>
+<p>Тапни по любому: подпрыгнет и попросит еду. Тап по еде записывает её прямо отсюда.</p>
+<p><b>Строка открывает переписку</b> с готовой клавиатурой, кнопка рядом включает камеру. Всё как внизу дневника. Тап по числу открывает дневник без клавиатуры.</p>
+<div class="states" id="st1"><button data-s="day">Обед</button><button data-s="done">Всё закрыто</button><button data-s="night">Ночь</button></div></div>
+<div><div class="w" id="w1">
+<button class="num" data-go="Откроется дневник" aria-label="Открыть дневник"><b></b><span>осталось</span></button>
+<button class="line" data-go="Откроется переписка, курсор в строке"></button>
+<button class="scan" data-go="Откроется камера: штрих-код или этикетка" aria-label="Сканер"></button>
+<div class="trio"></div>
+<div class="say"><div class="t"></div><button></button></div>
+</div><p class="hint" id="hint" role="status"></p></div>
+</section>
+
+<section>
+<div><h2>Переписка</h2>
+<p><b>Кусочек ленты на рабочем столе.</b> Персонаж спрашивает, ты отвечаешь кнопкой, запись готова. Приложение не открывается.</p>
+<p>«Другое» предлагает следующее привычное, а потом ведёт в строку ввода.</p>
+<div class="states"><button id="re2">Сначала</button></div></div>
+<div class="w" id="w2">
+<button class="num" aria-label="Открыть дневник"><b></b><span>осталось</span></button>
+<button class="scan" aria-label="Сканер"></button>
+<div class="chat"></div>
+</div>
+</section>
+
+<section>
+<div><h2>Тарелка</h2>
+<p><b>Самое игровое.</b> Перетащи еду на тарелку или просто тапни. Кайма заполняется тремя цветами, Яйцо следит глазами.</p>
+<p>Слабое место: рисунок есть не у всякой еды. «Гречку» нарисовать можно, а «Салат от шефа» уже нет, там будет общая миска.</p>
+<div class="states"><button id="re3">Сначала</button></div></div>
+<div class="w" id="w3"></div>
+</section>
+
+<section>
+<div><h2>Сейчас</h2><p>Аккуратно, но мёртво: любое касание просто открывает приложение, а из троих виден один.</p></div>
+<div class="w now"><div class="num"><b>943</b><span>осталось</span></div><i>Гречка отварная</i><i>Творог 5%</i><i>Что на обед?</i></div>
+</section>
+
+<footer>
+<h2>Что из этого правда выйдет на телефоне</h2>
+<ul><li>На Android 16 и новее виджет живёт сам, как в Fidget: дыхание, глаза, прыжки, плавные уровни.</li>
+<li>На старых телефонах будет тот же рисунок, но неподвижный. Запись одним тапом и «Вернуть» работают и там.</li>
+<li>Вибрация только в ответ на касание. Глаза следят за пальцем, пока он на виджете.</li></ul>
+</footer>
+
+<script>
+{
+const $=(s,r=document)=>r.querySelector(s), calm=matchMedia('(prefers-reduced-motion:reduce)').matches;
+const G={p:130,f:70,c:220}, START={p:62,f:31,c:140};
+const F={tv:{n:'Творог 5%',g:180,p:31,f:9,c:5},or:{n:'Фундук',g:30,p:4,f:18,c:5},gr:{n:'Гречка',g:200,p:8,f:2,c:43}};
+const kcal=m=>4*m.p+9*m.f+4*m.c, left=m=>kcal(G)-kcal(m), add=(m,x)=>({p:m.p+x.p,f:m.f+x.f,c:m.c+x.c});
+const SCAN='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M3 8V4h4M17 4h4v4M21 16v4h-4M7 20H3v-4M7 9v6M11 9v6M14 9v6M17 9v6"/></svg>';
+document.querySelectorAll('.scan').forEach(b=>b.innerHTML=SCAN);
+const roll=(el,to)=>{const a=+el.dataset.v||to,t0=performance.now();el.dataset.v=to;if(calm||a===to){el.textContent=to;return}
+ const f=t=>{if(+el.dataset.v!==to)return;const k=Math.min(1,(t-t0)/700),e=1-(1-k)**3;el.textContent=Math.round(a+(to-a)*e);if(k<1)requestAnimationFrame(f)};requestAnimationFrame(f)};
+const go=(el,k,o)=>calm?null:el.animate(k,o);
+const hop=el=>go(el,[{transform:'scale(1,1)'},{transform:'scale(1.12,.84)',offset:.18},{transform:'translateY(-22px) scale(.93,1.1)',offset:.45},{transform:'scale(1.1,.88)',offset:.74},{transform:'scale(1,1)'}],{duration:620,easing:'ease-out'});
+
+/* Формы — из tools/play/graphics.html и core/ui/mascot */
+const A={
+ p:{d:'M60,4 C78,4 89,38 89,62 C89,83 76,96 60,96 C44,96 31,83 31,62 C31,38 42,4 60,4 Z',top:4,eyes:[[50,63],[70,63]],mouth:'M55,75 C57,79 63,79 65,75',extra:'<circle cx="41" cy="73" r="5" fill="#D9557F" opacity=".45"/><circle cx="79" cy="73" r="5" fill="#D9557F" opacity=".45"/>',arm:'#D98BA4'},
+ f:{d:'M22,48 C22,42 26,38 32,38 H88 C94,38 98,42 98,48 V88 C98,93 95,96 91,96 H29 C25,96 22,93 22,88 Z',top:38,eyes:[[46,66],[74,66]],mouth:'M54,77 C57,81 63,81 66,77',extra:'',pre:'<path d="M44,40 C40,28 50,18 60,20 C70,22 72,32 65,35 C60,37 57,32 61,29" stroke="#E8B25E" stroke-width="7" fill="none" stroke-linecap="round"/>',arm:'#C8962F'},
+ c:{d:'M60,20 C80,20 90,46 90,66 C90,86 76,96 60,96 C44,96 30,86 30,66 C30,46 40,20 60,20 Z',top:20,eyes:[[48,63],[72,63]],mouth:'M54,75 C57,80 63,80 66,75',extra:'',pre:'<path d="M60,24 L52,7 M60,24 L60,2 M60,24 L68,7" stroke="#4C8F5A" stroke-width="5.5" stroke-linecap="round"/>',arm:'#4C8F5A'}};
+let uid=0;
+const art=(k,full)=>{const a=A[k],id='k'+uid++;return `<svg viewBox="0 0 120 100" aria-hidden="true"><defs><clipPath id="${id}"><path d="${a.d}"/></clipPath></defs><g class="b">${a.pre||''}<path d="${a.d}" fill="${full&&k!=='p'?`var(--${k})`:`var(--${k}e)`}"/>
+<g clip-path="url(#${id})">${full?'':`<g class="lvl"><g class="wave"><path d="M-10,0 q15,-6 30,0 t30,0 t30,0 t30,0 t30,0 t30,0 t30,0 V120 H-10 Z" fill="var(--${k})"/></g></g>`}${k==='p'?'<path d="M0,0 H120 V34 L102,30 L92,39 L82,30 L71,39 L60,30 L49,39 L38,30 L28,39 L18,30 L0,36 Z" fill="#E58BA8"/>':''}</g>
+<path d="${a.d}" fill="none" stroke="${a.arm}" stroke-width="2.5"/>${a.extra}
+<g class="lid"><g class="eye">${a.eyes.map(([x,y])=>`<circle cx="${x}" cy="${y}" r="5.6" fill="#2C2618"/>`).join('')}</g></g>
+<path class="mouth" d="${a.mouth}" stroke="#2C2618" stroke-width="2.6" fill="none" stroke-linecap="round"/></g></svg>`};
+const look=(w)=>{w.addEventListener('pointermove',e=>w.querySelectorAll('.eye').forEach(g=>{const b=g.getBoundingClientRect(),x=e.clientX-b.x-b.width/2,y=e.clientY-b.y-b.height/2,d=Math.hypot(x,y)||1,s=Math.min(3.6,d/14);g.style.transform=`translate(${x/d*s}px,${y/d*s}px)`}));
+ w.addEventListener('pointerleave',()=>w.querySelectorAll('.eye').forEach(g=>g.style.transform=''))};
+
+/* 1. Трое */
+{
+const w=$('#w1'),num=$('.num b',w),lab=$('.num span',w),t=$('.say .t',w),chip=$('.say button',w);
+const V={p:{ask:'Мне бы творога',ok:'Фиксирую!',food:'tv'},f:{ask:'Орешков бы…',ok:'Ох, хорошо',food:'or'},c:{ask:'Гречку! Погнали!',ok:'Топливо есть!',food:'gr'}};
+$('.trio',w).innerHTML=['p','f','c'].map(k=>`<button class="m" data-k="${k}" aria-label="${{p:'Яйцо, белки',f:'Масло, жиры',c:'Зёрнышко, углеводы'}[k]}">${art(k)}</button>`).join('');
+let m,who,prev,busy=0;
+const el=k=>$(`[data-k=${k}]`,w);
+const draw=()=>{for(const k of 'pfc'){const a=A[k],h=96-a.top,q=Math.min(1,m[k]/G[k]);$('.lvl',el(k)).style.transform=`translateY(${96-h*q-(q>=1?8:0)}px)`}roll(num,Math.max(0,left(m)))};
+const chipFood=()=>{const f=F[V[who].food];chip.innerHTML=`${f.n}<small>${f.g} г</small>`};
+const ask=k=>{who=k;prev=null;t.textContent=V[k].ask;chipFood()};
+const dance=()=>'pfc'.split('').forEach((k,i)=>[0,1,2].forEach(n=>setTimeout(()=>hop($('svg',el(k))),i*130+n*650)));
+const set=s=>{busy++;w.classList.toggle('night',s==='night');w.querySelectorAll('.z').forEach(z=>z.remove());chip.style.visibility='';w.dataset.s=s;$('.line',w).textContent=s==='day'?'Что на обед?':'Что было на тарелке…';
+ if(s==='day'){m={...START};draw();ask('p');lab.textContent='осталось'}
+ if(s==='done'){m={...G};draw();t.textContent='';prev=null;chip.style.visibility='hidden';t.textContent='Все сыты!';dance()}
+ if(s==='night'){m={p:118,f:66,c:205};draw();t.textContent='';chip.style.visibility='hidden';[['56%',0],['74%',1.1],['90%',2.2]].forEach(([x,d])=>w.insertAdjacentHTML('beforeend',`<span class="z" style="left:${x};top:66px;animation-delay:${d}s">z</span>`))}};
+let ht;w.addEventListener('click',e=>{const g=e.target.closest('[data-go]');if(g){go(g,[{transform:'scale(1)'},{transform:'scale(.92)'},{transform:'scale(1)'}],{duration:220});$('#hint').textContent=g.dataset.go;clearTimeout(ht);ht=setTimeout(()=>$('#hint').textContent='',2600);return}
+ const b=e.target.closest('.m');if(!b)return;const k=b.dataset.k;hop($('svg',b));navigator.vibrate?.(12);if(w.dataset.s==='day')ask(k);
+ if(w.dataset.s==='night'){t.textContent='Тсс…';const n=busy;setTimeout(()=>n===busy&&(t.textContent=''),1600)}});
+chip.onclick=()=>{const my=++busy;if(prev){m=prev;draw();ask(who);return}
+ const f=F[V[who].food],k=who,old=m,to=$('svg',el(k)).getBoundingClientRect(),a=chip.getBoundingClientRect(),o=w.getBoundingClientRect();
+ const s=document.createElement('span');s.className='fly';s.textContent=f.n;w.append(s);const x0=a.x-o.x,y0=a.y-o.y+12,x1=to.x-o.x+30,y1=to.y-o.y+50;
+ const done=()=>{s.remove();m=add(old,f);draw();hop($('svg',el(k)));navigator.vibrate?.([10,30,18]);if(my!==busy)return;prev=old;t.textContent=V[k].ok;chip.textContent='Вернуть';
+  if(left(m)<=60){setTimeout(()=>my===busy&&set('done'),900);return}
+  setTimeout(()=>{if(my===busy)ask(['p','f','c'].sort((i,j)=>m[i]/G[i]-m[j]/G[j])[0])},5000)};
+ const an=go(s,[{transform:`translate(${x0}px,${y0}px)`},{transform:`translate(${(x0+x1)/2}px,${Math.min(y0,y1)-44}px) scale(1.06)`,offset:.5},{transform:`translate(${x1}px,${y1}px) scale(.2)`}],{duration:560,easing:'ease-in-out'});
+ s.style.left=s.style.top=0;an?an.onfinish=done:done()};
+$('#st1').onclick=e=>e.target.dataset.s&&set(e.target.dataset.s);
+look(w);set('day');
+}
+
+/* 2. Переписка */
+{
+const w=$('#w2'),num=$('.num b',w),c=$('.chat',w);
+const Q=[['c','Что на обед? Гречка, как обычно?','gr','Есть: гречка! Погнали дальше!'],['p','Тогда творог?','tv','Творог в дневнике. Отлично.'],['f','Может, орешков?','or','Уже в дневнике. Уютно.']];
+let m,i,run=0;
+const line=(k,text)=>`<div class="who">${art(k,1)}</div><div class="bub"><span></span></div>`;
+const show=(k,text,rest)=>{c.innerHTML=line(k)+rest;$('.bub span',c).textContent=text;go($('.bub',c),[{transform:'scale(.7)',opacity:0,transformOrigin:'0 100%'},{transform:'scale(1)',opacity:1,transformOrigin:'0 100%'}],{duration:320,easing:'cubic-bezier(.3,1.6,.5,1)'});hop($('.who svg',c))};
+const ask=n=>{i=n;run++;roll(num,left(m));
+ if(n>=Q.length){show('p','Скажи сам, я запишу.','<div class="ans"><button data-a="in">Открыть строку</button></div>');return}
+ const [k,text,f]=Q[n];show(k,text,`<div class="ans"><button data-a="yes">Да, ${F[f].g} г</button><button data-a="no">Другое</button></div>`)};
+c.onclick=e=>{const a=e.target.dataset.a;if(!a)return;navigator.vibrate?.(12);
+ if(a==='no')ask(i+1);
+ if(a==='in'){e.target.textContent='Здесь откроется дневник';}
+ if(a==='undo'){m=c.old;ask(i)}
+ if(a==='yes'){const [k,,f,ok]=Q[i],my=++run,old=m;m=add(m,F[f]);roll(num,left(m));
+  $('.ans',c).outerHTML=`<div class="me">${F[f].n} · ${F[f].g} г</div>`;go($('.me',c),[{transform:'translateY(26px) scale(.8)',opacity:0},{transform:'none',opacity:1}],{duration:320,easing:'cubic-bezier(.3,1.5,.5,1)'});
+  setTimeout(()=>{if(my!==run)return;c.old=old;show(k,ok,`<button class="undo" data-a="undo">Вернуть</button><div class="me">${F[f].n} · ${F[f].g} г</div>`)},700);
+  setTimeout(()=>my===run&&ask((i+1)%3),6500)}};
+$('#re2').onclick=()=>{m={...START};ask(0)};look(w);m={...START};ask(0);
+}
+
+/* 3. Тарелка */
+{
+const w=$('#w3'),R=84,L=2*Math.PI*R;
+const P={gr:'<path d="M6 24h52c0 18-10 26-26 26S6 42 6 24Z" fill="#C2456F"/><path d="M9 24c4-13 14-17 23-17s19 4 23 17Z" fill="#9A6B3F"/><g fill="#7A5230"><circle cx="22" cy="17" r="2.6"/><circle cx="32" cy="12" r="2.6"/><circle cx="41" cy="18" r="2.6"/><circle cx="31" cy="20" r="2.6"/></g>',
+tv:'<path d="M10 18h44l-5 30c0 2-2 3-4 3H19c-2 0-4-1-4-3Z" fill="#9CC5EC"/><path d="M8 18c2-8 10-6 13-10 5-5 12-3 15 0 7-2 9 4 12 4 5 0 8 2 8 6Z" fill="#FFFDF6"/><path d="M19 28h26v9H20Z" fill="#FFFDF6"/>',
+or:'<g><circle cx="20" cy="34" r="14" fill="#B97A3E"/><path d="M7 30a14 14 0 0 1 26 0Z" fill="#E2BC8A"/><circle cx="43" cy="36" r="13" fill="#A96A32"/><path d="M31 32a13 13 0 0 1 24 0Z" fill="#E2BC8A"/><circle cx="33" cy="19" r="12" fill="#C98B4B"/><path d="M22 15a12 12 0 0 1 22 0Z" fill="#EBCB9E"/></g>'};
+let m;
+w.innerHTML=`<svg class="peek" viewBox="0 0 120 100"></svg><div class="plate"><svg viewBox="0 0 200 200"><circle cx="100" cy="104" r="96" fill="#000" opacity=".13"/><circle cx="100" cy="100" r="96" fill="#FFFDF6"/><circle cx="100" cy="100" r="${R}" fill="none" stroke="#EDE4D0" stroke-width="13"/><g fill="none" stroke-width="13" transform="rotate(-90 100 100)">${['p','f','c'].map((k,i)=>`<circle data-r="${k}" cx="100" cy="100" r="${R}" stroke="${['#C2456F','#E0A33A','#4C8F5A'][i]}" transform="rotate(${i*120} 100 100)"/>`).join('')}</g><circle cx="100" cy="100" r="66" fill="#F7F1E3"/></svg><div class="n"><b></b><span>осталось</span></div></div>`;
+$('.peek',w).outerHTML=`<div class="peek">${art('p',1)}</div>`;
+const num=$('.n b',w),plate=$('.plate',w);
+const draw=()=>{for(const k of 'pfc')$(`[data-r=${k}]`,w).setAttribute('stroke-dasharray',`${Math.max(.1,(L/3-7)*Math.min(1,m[k]/G[k]))} ${L}`);roll(num,Math.max(0,left(m)))};
+const POS={gr:'left:6px;top:10px',or:'left:6px;bottom:8px',tv:'right:6px;top:10px'};
+const eat=(b,k)=>{const pb=plate.getBoundingClientRect(),r=b.getBoundingClientRect(),x=pb.x+pb.width/2-r.x-r.width/2+b.dx,y=pb.y+pb.height/2-r.y-r.height/2+b.dy;b.off=1;
+ const end=()=>{m=add(m,F[k]);draw();navigator.vibrate?.([10,30,18]);go(plate,[{transform:'scale(1)'},{transform:'scale(1.06,.93)'},{transform:'scale(.98,1.03)'},{transform:'scale(1)'}],{duration:480});hop($('.peek svg',w));b.style.transform='scale(0)';
+  setTimeout(()=>{b.style.transform='';b.dx=b.dy=0;b.off=0;go(b,[{transform:'scale(0)'},{transform:'scale(1.12)',offset:.7},{transform:'scale(1)'}],{duration:380})},1300)};
+ const a=go(b,[{transform:`translate(${b.dx}px,${b.dy}px)`},{transform:`translate(${x}px,${y}px) scale(.25)`}],{duration:300,easing:'ease-in'});a?a.onfinish=end:end()};
+for(const k in POS){const b=document.createElement('button');b.className='food';b.style.cssText=POS[k];b.innerHTML=`<svg viewBox="0 0 64 56" aria-hidden="true">${P[k]}</svg>${F[k].n}`;b.dx=b.dy=0;w.append(b);let s=null;
+ b.onpointerdown=e=>{if(b.off)return;s=[e.clientX,e.clientY];b.setPointerCapture(e.pointerId);b.classList.add('drag')};
+ b.onpointermove=e=>{if(!s)return;b.dx=e.clientX-s[0];b.dy=e.clientY-s[1];b.style.transform=`translate(${b.dx}px,${b.dy}px) scale(1.1)`};
+ b.onpointerup=e=>{if(!s)return;s=null;b.classList.remove('drag');const p=plate.getBoundingClientRect(),on=Math.hypot(e.clientX-p.x-p.width/2,e.clientY-p.y-p.height/2)<p.width/2,tap=Math.hypot(b.dx,b.dy)<8;
+  if(on||tap)eat(b,k);else{go(b,[{transform:b.style.transform},{transform:'none'}],{duration:350,easing:'cubic-bezier(.3,1.5,.5,1)'});b.style.transform='';b.dx=b.dy=0}};
+ b.onpointercancel=()=>{s=null;b.classList.remove('drag');b.style.transform='';b.dx=b.dy=0};
+ b.onclick=e=>{if(e.detail===0&&!b.off)eat(b,k)}}
+w.insertAdjacentHTML('beforeend',`<button class="scan" style="top:auto;bottom:14px" aria-label="Сканер">${SCAN}</button>`);
+$('#re3').onclick=()=>{m={...START};draw()};look(w);m={...START};draw();
+}
+}
+</script>
+</body>
+</html>
