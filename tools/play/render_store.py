@@ -7,7 +7,8 @@
     node tools/play/store/shoot_web.mjs core/webhost/build/webBundle/files/web feature/diary/build/store/web
     python tools/play/render_store.py <папка>
 
-Google Play — 1080×1920, App Store — 1320×2868 (iPhone 6,9"; меньшие размеры Apple делает сама).
+Google Play — 1080×1920, App Store — 1320×2868 (iPhone 6,9") и 2752×2064 (iPad 13");
+меньшие размеры Apple делает сама.
 """
 import json
 import subprocess
@@ -20,8 +21,8 @@ from PIL import Image
 
 HERE = Path(__file__).resolve().parent
 SHOTS = HERE.parents[1] / "feature/diary/build/store"
-SIZES = {"google": (1080, 1920), "apple": (1320, 2868)}
-FRAMES = {"google": 8, "apple": 9}  # больше восьми Google Play не берёт, App Store — до десяти
+SIZES = {"google": (1080, 1920), "apple": (1320, 2868), "ipad": (2752, 2064)}
+FRAMES = {"google": 8, "apple": 10, "ipad": 9}  # больше восьми Google Play не берёт, App Store — до десяти
 CHROME = Path("C:/Program Files/Google/Chrome/Application/chrome.exe")
 
 
@@ -37,13 +38,13 @@ def tints() -> None:
     (HERE / "store/tints.js").write_text("const TINTS = " + json.dumps(out), encoding="utf-8")
 
 
-def render(target: Path, variant: str, store: str, n: int) -> None:
+def render(target: Path, store: str, n: int) -> None:
     w, h = SIZES[store]
     with TemporaryDirectory(ignore_cleanup_errors=True) as profile:
         subprocess.run(
             [str(CHROME), "--headless=new", "--disable-gpu", "--hide-scrollbars", "--allow-file-access-from-files",
              f"--user-data-dir={profile}", f"--window-size={w},{h}", "--force-device-scale-factor=1",
-             "--virtual-time-budget=4000", f"--screenshot={target}", f"{(HERE / 'store/store.html').as_uri()}#{variant}-{store}-{n}"],
+             "--virtual-time-budget=4000", f"--screenshot={target}", f"{(HERE / 'store/store.html').as_uri()}#{store}-{n}"],
             check=True, capture_output=True, timeout=60,
         )
     Image.open(target).convert("RGB").save(target)  # магазины не берут прозрачность
@@ -54,7 +55,7 @@ def main() -> None:
     out.mkdir(parents=True, exist_ok=True)
     tints()
     with ThreadPoolExecutor(4) as pool:
-        for job in [pool.submit(render, out / f"{v}-{s}-{n}.png", v, s, n) for v in "abc" for s in SIZES for n in range(1, FRAMES[s] + 1)]:
+        for job in [pool.submit(render, out / f"{s}-{n}.png", s, n) for s in SIZES for n in range(1, FRAMES[s] + 1)]:
             job.result()
 
 

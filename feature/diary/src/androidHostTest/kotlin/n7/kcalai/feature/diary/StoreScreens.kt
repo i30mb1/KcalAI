@@ -6,6 +6,7 @@ import android.os.Looper
 import android.view.View
 import androidx.activity.ComponentActivity
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.CompositionLocalProvider
@@ -138,15 +139,15 @@ class StoreScreens {
             setContent {
                 KcalTheme(darkTheme = dark) {
                     // Телефон чуть повёрнут: блик на плёнке блюда — посередине названия.
-                    CompositionLocalProvider(LocalTilt provides flowOf(TILT)) { DiaryScreen(
-                        state = state, onSelectDay = {}, onPickMeal = {}, onInputChange = {}, onPick = {}, onPickScanned = {},
+                    CompositionLocalProvider(LocalTilt provides flowOf(TILT)) { BoxWithConstraints { DiaryScreen(
+                        layout = diaryLayout(maxWidth), state = state, onSelectDay = {}, onPickMeal = {}, onInputChange = {}, onPick = {}, onPickScanned = {},
                         onPickCandidate = {}, onPickGap = { _, _ -> }, onPickPlan = { _, _ -> }, onDeclinePlan = {}, onDismissGap = {},
                         onSendOutbox = {}, onDeclineOutbox = {}, onAskAssistant = {}, onAddProduct = {}, onEditEntry = {}, onNameDish = {},
                         dishes = dishes, opened = opened.takeIf { state == full }, onDishTap = {}, onEditPart = { _, _ -> }, onTogglePart = { _, _ -> },
                         onUndoDelete = {}, onHideReply = {}, onLogWeight = {}, onCommand = {}, onSubmit = { true }, onOpenGoal = {},
                         onOpenSteps = {}, onFiberTap = {}, onOpenScan = {}, onOpenLabelDebug = null, onAnswerAsk = { _, _ -> },
                         onAnswerOffer = { _, _ -> }, onAnswerBrowser = { _, _ -> }, onMascotEvent = {},
-                    ) }
+                    ) } }
                 }
             }
         })
@@ -183,6 +184,13 @@ class StoreScreens {
         ComposerRow.Results(listOf(borscht.item(300), leanBorscht.item(300))),
     ))
 
+    /** Та же строка после галочки: борщ в дневнике, калории рядом. */
+    private fun wrote() = shot("wrote", state(listOf(
+        breakfast,
+        said(Mascot.BUTTER, "Солнце, обед сегодня был?", "16:05"),
+        meal(MealType.LUNCH, "16:06", false, borscht to 300),
+    )))
+
     private fun day() = shot("day", state(listOf(breakfast, lunch)))
 
     private fun scan() = shot("scan", state(listOf(breakfast, lunch, lowProtein(breakfast, lunch)), "", ComposerRow.Scanned(curd.item(180, EntrySource.BARCODE))))
@@ -217,12 +225,19 @@ class StoreScreens {
         day.copy(weekSteps = day.week.map { it.dateEpochDay }.zip(listOf(7100, 5200, 9300, 8200, 6400, 9100, 6240)).toMap(), stepsGoal = 8000)
     })
 
+    private val parts = listOf(buckwheat to 200, chicken to 150, salad to 150)
+    private val champion = run {
+        fun per100(of: (Food) -> Int) = parts.sumOf { (food, g) -> of(food) * g } / parts.sumOf { it.second }
+        Food("Обед чемпиона", per100 { it.kcal }, per100 { it.p }, per100 { it.f }, per100 { it.c }, per100 { it.fiber })
+    }
+
+    /** Своё блюдо зовут по названию. */
+    private fun called() = shot("called", state(listOf(breakfast), "обед чемпиона", ComposerRow.Results(listOf(champion.item(500)))))
+
     /** Своё блюдо: три продукта под одним названием, раскрыто. */
     private fun dish() {
-        val parts = listOf(buckwheat to 200, chicken to 150, salad to 150)
         val grams = parts.sumOf { it.second }
-        fun per100(of: (Food) -> Int) = parts.sumOf { (food, g) -> of(food) * g } / grams
-        val lunch = Food("Обед чемпиона", per100 { it.kcal }, per100 { it.p }, per100 { it.f }, per100 { it.c }, per100 { it.fiber })
+        val lunch = champion
         val entry = lunch.entry(MealType.LUNCH, grams).copy(foodRef = FoodRef.User(DISH).serialize())
         val bubble = FeedItem.Meal("meal-dish", MealType.LUNCH, listOf(entry), total(listOf(entry)), "13:15", false, fiber(listOf(entry)), timed = true)
         shot(
@@ -265,15 +280,23 @@ class StoreScreens {
     @Test
     fun `кадры для магазинов`() {
         // Не проверка, а рисование: в обычном прогоне пропускается.
-        assumeTrue(System.getenv("STORE_SHOTS") != null)
-        for ((size, window) in listOf("google" to "w411dp-h700dp", "apple" to "w440dp-h880dp")) {
-            RuntimeEnvironment.setQualifiers("$window-notnight-xxxhdpi")
+        // STORE_SHOTS=1 — всё, STORE_SHOTS=ipad,figures — только названное.
+        val only = System.getenv("STORE_SHOTS")
+        assumeTrue(only != null)
+        fun wanted(what: String) = only == "1" || what in only.split(',')
+        for ((size, window) in listOf("google" to "w411dp-h700dp", "apple" to "w440dp-h880dp", "ipad" to "w1376dp-h1000dp")) {
+            if (!wanted(size)) continue
+            // iPad лежит, и точек вдвое меньше: столько же, сколько у настоящего.
+            val density = if (size == "ipad") "xhdpi" else "xxxhdpi"
+            RuntimeEnvironment.setQualifiers("$window-notnight-$density")
             folder = size
-            listOf(::write, ::day, ::scan, ::sender, ::receiver, ::steps, ::dish, ::talk).forEach { it() }
+            listOf(::write, ::wrote, ::day, ::scan, ::sender, ::receiver, ::steps, ::called, ::dish, ::talk).forEach { it() }
             // Подсказка на ужин длинная: этим двум окно выше.
-            RuntimeEnvironment.setQualifiers("${window.substringBefore("-")}-h880dp-notnight-xxxhdpi")
+            if (size != "ipad") RuntimeEnvironment.setQualifiers("${window.substringBefore("-")}-h880dp-notnight-xxxhdpi")
             listOf(::planned, ::dark).forEach { it() }
         }
+        if (!wanted("figures")) return
+        RuntimeEnvironment.setQualifiers("w411dp-h700dp-notnight-xxxhdpi")
         folder = "figures"
         for (mascot in Mascot.entries) for (pose in MascotPose.entries) figure(mascot, pose)
     }

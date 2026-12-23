@@ -28,7 +28,9 @@ const ws = new WebSocket(tab.webSocketDebuggerUrl); await new Promise(r => ws.on
 ws.onmessage = e => { const m = JSON.parse(e.data); if (m.id) { calls.get(m.id)?.(m.result ?? m.error); calls.delete(m.id); } else if (m.method === 'Runtime.exceptionThrown') console.log('ошибка страницы:', m.params.exceptionDetails.exception?.description?.slice(0, 300)); };
 const cdp = (method, params = {}) => new Promise(r => { calls.set(++id, r); ws.send(JSON.stringify({id, method, params})); });
 const shot = async name => { const r = await cdp('Page.captureScreenshot', {format: 'png'}); fs.writeFileSync(path.join(out, name + '.png'), Buffer.from(r.data, 'base64')); console.log(name); };
-await cdp('Page.enable'); await cdp('Runtime.enable'); await cdp('Emulation.setEmulatedMedia', {features: [{name: 'prefers-color-scheme', value: 'light'}]});
+await cdp('Page.enable'); await cdp('Runtime.enable');
+// Мир живёт по часам: снимаем всегда днём.
+await cdp('Page.addScriptToEvaluateOnNewDocument', {source: 'Date.prototype.getHours = () => 13'}); await cdp('Emulation.setEmulatedMedia', {features: [{name: 'prefers-color-scheme', value: 'light'}]});
 const size = (w, h) => cdp('Emulation.setDeviceMetricsOverride', {width: w, height: h, deviceScaleFactor: 3, mobile: false});
 const open = async (w, h, q = '') => { await size(w, h); await cdp('Page.navigate', {url: `http://127.0.0.1:${server.address().port}/` + q}); };
 const click = async (x, y) => { for (const type of ['mousePressed', 'mouseReleased']) await cdp('Input.dispatchMouseEvent', {type, x, y, button: 'left', clickCount: 1}); };
@@ -40,5 +42,5 @@ try {
   walking = true; await open(1280, 800, '?scene=blossom&seed=' + (process.env.SEED ?? 7)); await wait(9000); await click(90, 560); await wait(1000);
   // Табличка события и кнопка настроек режутся краем кадра — на картинке без них.
   await cdp('Runtime.evaluate', {expression: "setInterval(() => { for (const e of document.body.querySelectorAll('*')) if (e.id !== 'atlas' && getComputedStyle(e).position === 'fixed') e.style.opacity = 0; }, 50)"});
-  for (const [name, w, h] of [['walk', 820, 640], ['walk-google', 540, 960], ['walk-apple', 660, 1434]]) { await size(w, h); await wait(1500); await shot(name); }
+  for (const [name, w, h] of [['walk', 820, 640], ['walk-google', 540, 960], ['walk-apple', 660, 1434], ['walk-ipad', 1376, 1032]]) { await size(w, h); await wait(1500); await shot(name); }
 } finally { ws.close(); chrome.kill(); server.close(); setTimeout(() => { fs.rmSync(profile, {recursive: true, force: true, maxRetries: 5}); process.exit(0); }, 1000); }
