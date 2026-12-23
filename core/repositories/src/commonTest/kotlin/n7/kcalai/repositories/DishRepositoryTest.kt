@@ -1,6 +1,7 @@
 package n7.kcalai.repositories
 
 import kotlinx.coroutines.runBlocking
+import n7.kcalai.database.feedName
 import n7.kcalai.database.DiaryEntryEntity
 import n7.kcalai.database.DishDao
 import n7.kcalai.database.DishPartEntity
@@ -54,6 +55,22 @@ class DishRepositoryTest {
         assertEquals(1000, dish.createdAt)
         assertTrue(kotlin.math.abs(dish.totals().kcal - before) <= 2)
         assertEquals(FoodRef.User(userFoods.rows.single().id), parseFoodRef(dish.foodRef))
+    }
+
+    /** Короткое имя — у продукта, а не у места в ленте: с ним блюдо так и звалось бы первым продуктом. */
+    @Test
+    fun `блюдо зовётся как назвали а не коротким именем первого продукта`() = runBlocking {
+        val cookies = entry("Сахаристые кондитерские изделия", 8, 454, createdAt = 1000).copy(shortName = "Сахаристые")
+        val chicken = entry("Куриная грудка", 150, 165, createdAt = 2000)
+
+        dishes.save("Перекус", listOf(cookies, chicken), now = 9000)
+        val saved = diaryDao.since(DAY).single()
+        assertEquals("Перекус", saved.feedName)
+
+        // Блюда, сохранённые раньше с чужим коротким именем, лечит новое название.
+        diaryDao.renameEntry(saved.id, "Сахаристые")
+        val renamed = dishes.update(assertNotNull(diaryDao.findById(saved.id)), "Полдник", listOf(8, 150))
+        assertEquals("Полдник", renamed?.feedName)
     }
 
     @Test

@@ -52,6 +52,8 @@ class DishRepository(
             first.copy(
                 id = 0,
                 displayName = title,
+                // Короткое имя досталось бы от первого продукта — и лента звала бы блюдо им.
+                shortName = null,
                 grams = dish.grams,
                 kcal100 = per100.kcal100,
                 prot100 = per100.prot100,
@@ -167,6 +169,8 @@ class DishRepository(
 
         val portion = if (whole) edited.grams else entry.grams
         diaryDao.updatePortion(entry.id, edited.name, per100.kcal100, per100.prot100, per100.fat100, per100.carb100, per100.fiber100, portion)
+        // Блюдо зовут так, как назвали: чужое короткое имя могло остаться от первого продукта.
+        diaryDao.renameEntry(entry.id, null)
         return diaryDao.findById(entry.id)
     }
 
