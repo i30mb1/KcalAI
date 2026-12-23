@@ -326,23 +326,36 @@ class AssistantTest {
         assertEquals(emptyList(), assistant.asked)
     }
 
-    /** Нейросеть второй раз не спрашиваем, а выдача поиска никуда не делась. */
+    /** Найденное уже стоит чипсом: от молчания нейросети ✓ не должен выглядеть сломанным. */
     @Test
-    fun `нейросеть не разобрала — ✓ берёт первый вариант поиска`() = runTest(dispatcher) {
+    fun `нейросеть не разобрала — тот же ✓ записывает первый вариант поиска`() = runTest(dispatcher) {
         repeat(6) { i -> harness.userFoodDao.add(barcode = null, name = "Гречка $i", kcal100 = 110) }
+        val vm = screen()
+        vm.onInputChange("гречка 200")
+        advanceUntilIdle()
+
+        assertTrue(vm.onSubmit())
+        advanceUntilIdle()
+
+        assertEquals(listOf("гречка 200"), assistant.asked)
+        assertEquals(listOf(200), harness.diaryDao.entriesOn(harness.today).map { it.grams })
+    }
+
+    @Test
+    fun `пока нейросеть думала строку поправили — прошлое найденное не записывается`() = runTest(dispatcher) {
+        harness.userFoodDao.add(barcode = null, name = "Гречка", kcal100 = 110)
+        assistant.gate = CompletableDeferred()
         val vm = screen()
         vm.onInputChange("гречка 200")
         advanceUntilIdle()
         vm.onSubmit()
         advanceUntilIdle()
-        assertEquals(listOf("гречка 200"), assistant.asked)
-        assertTrue(harness.diaryDao.entriesOn(harness.today).isEmpty())
 
-        assertTrue(vm.onSubmit())
+        vm.onInputChange("гречка 20")
+        assistant.gate?.complete(Unit)
         advanceUntilIdle()
 
-        assertEquals(listOf(200), harness.diaryDao.entriesOn(harness.today).map { it.grams })
-        assertEquals(1, assistant.asked.size)
+        assertTrue(harness.diaryDao.entriesOn(harness.today).isEmpty())
     }
 }
 
