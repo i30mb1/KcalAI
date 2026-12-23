@@ -26,8 +26,8 @@ android {
         applicationId = "n7.kcalai"
         minSdk = 26
         targetSdk = 37
-        versionCode = 16
-        versionName = "1.9.3"
+        versionCode = 17
+        versionName = "1.10"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
