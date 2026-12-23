@@ -5,10 +5,10 @@
     STORE_SHOTS=1 ./gradlew.bat :feature:diary:testAndroidHostTest --tests "*StoreScreens*"
     ./gradlew.bat :core:webhost:syncWebBundle
     node tools/play/store/shoot_web.mjs core/webhost/build/webBundle/files/web feature/diary/build/store/web
-    python tools/play/render_store.py <папка>
+    python tools/play/render_store.py [папка — примерить, не трогая готовые]
 
 Google Play — 1080×1920, App Store — 1320×2868 (iPhone 6,9") и 2752×2064 (iPad 13");
-меньшие размеры Apple делает сама.
+меньшие размеры Apple делает сама. Готовые лежат в fastlane: там их и берут для загрузки в магазины.
 """
 import json
 import subprocess
@@ -20,9 +20,16 @@ from tempfile import TemporaryDirectory
 from PIL import Image
 
 HERE = Path(__file__).resolve().parent
-SHOTS = HERE.parents[1] / "feature/diary/build/store"
+ROOT = HERE.parents[1]
+SHOTS = ROOT / "feature/diary/build/store"
 SIZES = {"google": (1080, 1920), "apple": (1320, 2868), "ipad": (2752, 2064)}
 FRAMES = {"google": 8, "apple": 10, "ipad": 9}  # больше восьми Google Play не берёт, App Store — до десяти
+# Имена — как их ждёт fastlane: Google по номерам, Apple узнаёт устройство по размеру, а порядок — по имени.
+PLACES = {
+    "google": "fastlane/metadata/android/ru-RU/images/phoneScreenshots/{}.png",
+    "apple": "fastlane/screenshots/ru/iphone-{:02}.png",
+    "ipad": "fastlane/screenshots/ru/ipad-{:02}.png",
+}
 CHROME = Path("C:/Program Files/Google/Chrome/Application/chrome.exe")
 
 
@@ -47,15 +54,17 @@ def render(target: Path, store: str, n: int) -> None:
              "--virtual-time-budget=4000", f"--screenshot={target}", f"{(HERE / 'store/store.html').as_uri()}#{store}-{n}"],
             check=True, capture_output=True, timeout=60,
         )
-    Image.open(target).convert("RGB").save(target)  # магазины не берут прозрачность
+    Image.open(target).convert("RGB").save(target, optimize=True)  # магазины не берут прозрачность
 
 
 def main() -> None:
-    out = Path(sys.argv[1]).resolve()
-    out.mkdir(parents=True, exist_ok=True)
+    out = Path(sys.argv[1]).resolve() if len(sys.argv) > 1 else ROOT
+    for place in PLACES.values():
+        (out / place).parent.mkdir(parents=True, exist_ok=True)
     tints()
     with ThreadPoolExecutor(4) as pool:
-        for job in [pool.submit(render, out / f"{s}-{n}.png", s, n) for s in SIZES for n in range(1, FRAMES[s] + 1)]:
+        jobs = [pool.submit(render, out / PLACES[s].format(n), s, n) for s in SIZES for n in range(1, FRAMES[s] + 1)]
+        for job in jobs:
             job.result()
 
 
