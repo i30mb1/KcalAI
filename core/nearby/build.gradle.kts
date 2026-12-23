@@ -24,16 +24,11 @@ kotlin {
             // api: страница дневника ставит свои маршруты на этот же сервер — см. LanRoutes.
             api(libs.ktor.server.core)
             implementation(libs.ktor.server.cio)
-            implementation(libs.ktor.client.core)
+            // Отправка — своими сокетами, а не системным HTTP: см. OfferSender.
+            implementation(libs.ktor.client.cio)
         }
         commonTest.dependencies {
             implementation(libs.kotlinx.coroutines.test)
-        }
-        androidMain.dependencies {
-            implementation(libs.ktor.client.android)
-        }
-        iosMain.dependencies {
-            implementation(libs.ktor.client.darwin)
         }
     }
 }

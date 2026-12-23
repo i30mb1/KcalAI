@@ -1,6 +1,7 @@
 package n7.kcalai.nearby
 
 import io.ktor.client.HttpClient
+import io.ktor.client.engine.cio.CIO
 import io.ktor.client.plugins.HttpTimeout
 import io.ktor.client.request.post
 import io.ktor.client.request.setBody
@@ -19,13 +20,17 @@ import n7.kcalai.model.Log
  * за миллисекунды, и ждать его десять секунд значит показать человеку зависший
  * экран там, где сосед просто вышел из сети.
  *
+ * Движок — CIO, свои сокеты: системный HTTP Android в релизе не выпускает без шифрования,
+ * а сертификата у телефона соседа быть не может. Разрешать обычный HTTP всему приложению
+ * ради соседа незачем.
+ *
  * Правило оттуда перенимается целиком: не бросать на сетевых сбоях. Сосед уходит
  * из сети постоянно, и «не ушло» здесь — штатный исход, а не поломка.
  */
 class OfferSender {
 
     private val client by lazy {
-        HttpClient {
+        HttpClient(CIO) {
             expectSuccess = false
             install(HttpTimeout) {
                 connectTimeoutMillis = CONNECT_TIMEOUT_MS
