@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<!-- Картинки магазинов: #вариант-магазин-номер, например #a-google-1. Рендерит render_store.py. -->
+<meta charset="utf-8">
+<style>
+@font-face{font-family:Manrope;src:url(../../../core/ui/src/commonMain/composeResources/font/manrope.ttf);font-weight:200 800}
+@font-face{font-family:Mono;src:url(../../../core/ui/src/commonMain/composeResources/font/jetbrains_mono.ttf);font-weight:100 800}
+*{box-sizing:border-box;margin:0}
+html,body{width:100vw;height:100vh;overflow:hidden}
+body{font-family:Manrope;color:#2C2618;position:relative}
+.abs{position:absolute}
+.phone{position:absolute;border-radius:9vw;padding:1.5vw;background:#1B1710;box-shadow:0 3vw 7vw rgba(50,30,5,.28)}
+.glass{border-radius:7.6vw;overflow:hidden;position:relative}
+.glass img{display:block;width:100%}
+.bar{height:7.4vw;display:flex;align-items:center;justify-content:space-between;padding:0 6vw;font-weight:700;font-size:3vw}
+.bar svg{height:2.7vw}
+.home{height:3vw}
+.home:after{content:"";display:block;width:26vw;height:.9vw;border-radius:1vw;background:currentColor;margin:0 auto}
+.fig{position:absolute;filter:drop-shadow(0 1vw 1vw rgba(60,35,5,.18))}
+.bub{position:absolute;white-space:nowrap;font-weight:600;line-height:1.16;letter-spacing:-.02em}
+.me{background:#2C2618;color:#F4EFE4;border-radius:7vw 7vw 1.6vw 7vw}
+.they{background:#FFFDF8;border-radius:7vw 7vw 7vw 1.6vw;box-shadow:0 1vw 3vw rgba(80,50,10,.1)}
+h1{position:absolute;font-weight:800;line-height:1.03;letter-spacing:-.045em;white-space:pre-line}
+.crop{position:absolute;overflow:hidden;background-repeat:no-repeat}
+</style>
+<body></body>
+<script src="tints.js"></script>
+<script>
+const [variant, store, no] = location.hash.slice(1).split('-');
+const n = +no, G = store === 'google';
+const SHOTS = '../../../feature/diary/build/store/';
+const fig = (who, pose, x, y, w, extra = '') => `<img class="fig" src="${SHOTS}figures/${who}-${pose}.png" style="left:${x}vw;top:${y}vw;width:${w}vw;${extra}">`;
+const icons = c => `<svg viewBox="0 0 58 20" fill="${c}"><path d="M10 4c4 0 7 1.500 9.500 4L10 18 .5 8C3 5.500 6 4 10 4z"/><rect x="27" y="4" width="26" height="13" rx="3.500"/><rect x="54.500" y="8" width="2.500" height="5" rx="1"/></svg>`;
+function phone(shot, x, y, w, extra = '') {
+  const [l, r, b1, b2, dark] = TINTS[store + '/' + shot], ink = dark ? '#F4EFE4' : '#2C2618';
+  return `<div class="phone" style="left:${x}vw;top:${y}vw;width:${w}vw;${extra}"><div class="glass">
+    <div class="bar" style="background:linear-gradient(90deg,${l},${r});color:${ink}"><span>9:41</span>${icons(ink)}</div>
+    <img src="${SHOTS}${store}/${shot}.png"><div class="home" style="background:linear-gradient(90deg,${b1},${b2});color:${ink}"></div></div></div>`;
+}
+// Кусок настоящего экрана крупно: x, y, w, h — в точках экрана шириной 411, k — vw на точку.
+function crop(shot, x, y, w, h, left, top, k, extra = '') {
+  return `<div class="crop" style="left:${left}vw;top:${top}vw;width:${w * k}vw;height:${h * k}vw;background-image:url(${SHOTS}google/${shot}.png);background-size:${411 * k}vw auto;background-position:${-x * k}vw ${-y * k}vw;${extra}"></div>`;
+}
+const LIFT = 'box-shadow:0 2.500vw 6vw rgba(50,30,5,.34);';
+// Главное действие кадра, приподнятое над телефоном: на миниатюре в поиске видно именно его. q — верх телефона.
+const lift = {
+  write: q => crop('write', 6, 626, 399, 72, 3, Math.min(q + o(115, 137), o(159, 197)), .2355, LIFT + 'border-radius:8.500vw;'),
+  day: q => crop('day', 8, 62, 395, 68, 3.500, q + o(18, 17), .2355, LIFT + 'border-radius:5vw;'),
+  scan: q => crop('scan', 0, 559, 340, 71, 3.500, q + o(103, 127), .274, LIFT + 'border-radius:5vw;'),
+  talk: q => crop('day', 14, 529, 226, 46, 5, q + o(110, 101), .3, LIFT + 'border-radius:5vw;'),
+  plan: q => crop('plan', 64, 533, 296, 190, 13, q + o(72, 84), .285, LIFT + 'border-radius:6vw 6vw 6vw 1.500vw;'),
+  share: q => crop('share', 64, 355, 296, 76, 9, q + o(68, 60), .295, LIFT + 'border-radius:6vw 6vw 6vw 1.500vw;'),
+};
+const me = (t, r, y, s) => `<div class="bub me" style="right:${r}vw;top:${y}vw;font-size:${s}vw;padding:2.600vw 5vw 3vw">${t}</div>`;
+const they = (t, x, y, s) => `<div class="bub they" style="left:${x}vw;top:${y}vw;font-size:${s}vw;padding:2.800vw 5vw 3.200vw">${t}</div>`;
+const h1 = (t, x, y, s, extra = '') => `<h1 style="left:${x}vw;top:${y}vw;font-size:${s}vw;${extra}">${t}</h1>`;
+const o = (g, a) => G ? g : a;       // разница между магазинами
+
+/* А «Переписка»: заголовок — сама переписка, телефон её продолжает. */
+const P = o(44, 58);
+const A = {
+  bg: ['#F7DCE4', '#F9E6BF', '#D8EBD6', '#F7DCE4', '#F9E6BF', '#D8EBD6'],
+  1: () => me('гречка 200', 6, o(5, 11), o(9, 9.6)) + they('Готово: 220 ккал!<br>Ты молния!', 27, o(20, 29), o(6.8, 7.2)) + fig('grain', 'lean', -2, o(13, 20), 38) + phone('write', 11, P, 78) + lift.write(P),
+  2: () => they('Солнце, обед<br>сегодня был?', 30, o(10, 18), o(8.6, 8.8)) + fig('butter', 'lean', -3, o(9, 17), 42) + phone('talk', 11, P, 78) + lift.talk(P),
+  3: () => they('Без рекламы.<br>Без регистрации.<br>И без интернета.', 28, o(6.5, 15), o(7.2, 7.3)) + fig('egg', 'lean', -5, o(10, 19), 42) + phone('day', 11, P, 78) + lift.day(P),
+  4: () => they('Наведи на штрих-код.<br>Дальше я сам', 25, o(11, 19), o(6.1, 6)) + fig('egg', 'lean', -7, o(5, 13), 42) + phone('scan', 11, P, 78) + lift.scan(P),
+  5: () => they('Что на ужин?<br>Есть пара идей', 30, o(10, 18), o(8, 8)) + fig('butter', 'lean', -3, o(9, 17), 42) + phone('plan', 11, P, 78) + lift.plan(P),
+  6: () => they('Аня передаёт<br>сырники. Берём?', 28, o(10, 18), o(7.3, 7.3)) + fig('grain', 'lean', -2, o(5, 13), 40) + phone('share', 11, P, 78) + lift.share(P),
+};
+
+/* Б «Герои»: цвет во весь кадр, персонаж выглядывает из-за телефона. */
+const Q = o(55, 70);
+const hero = (text, size, who, pose, shot) => h1(text, 6, o(6, 13), size) + fig(who, pose, 18, Q - o(33, 34), 60) + phone(shot, 11, Q, 78) + (lift[shot] ? lift[shot](Q) : '');
+const B = {
+  bg: ['#8CCB9A', '#F19BB6', '#F8CF63', '#8CCB9A', '#F19BB6', '#F8CF63'],
+  1: () => hero('Напиши «гречка 200».\nКалории посчитаны', o(8.2, 8.4), 'egg', 'held', 'write'),
+  2: () => hero('Напомнят про обед\nи похвалят за белок', o(8.6, 8.8), 'butter', 'held', 'talk'),
+  3: () => hero('Без рекламы\nи даже без интернета', o(8.4, 8.6), 'grain', 'held', 'day'),
+  4: () => hero('Штрих-код вместо\nдолгого поиска', o(9.4, 9.8), 'egg', 'wave', 'scan'),
+  5: () => hero('Подскажут,\nчто съесть на ужин', o(9, 9.2), 'butter', 'wave', 'plan'),
+  6: () => hero('Едой можно\nподелиться', o(9.6, 10.4), 'grain', 'wave', 'share'),
+};
+
+/* В «Крупный план»: без телефона, настоящие куски экрана во весь кадр. */
+const D = '#231E14', K = 100 / 411, r = v => `border-radius:${v}vw;`, top_ = o(9, 18);
+const C = {
+  bg: [D, D, D, D, D, D], ink: '#F4EFE4',
+  1: () => h1('Одна строка.\nИ КБЖУ готово', 7, top_, 12.4) + crop('write', 0, 557, 411, 143, 0, o(47, 64), K)
+    + crop('day', 114, 350, 281, 173, 9, o(96, 122), .291, r(6) + 'transform:rotate(-2deg);outline:.5vw solid #5b513c;') + fig('grain', 'wave', o(44, 24), o(134, 160), o(58, 76)),
+  2: () => h1('Видно, сколько\nещё можно', 7, top_, 12) + crop('day', 0, 0, 411, 203, 0, o(44, 64), K)
+    + fig('egg', 'home', -20, o(105, 130), 80) + fig('grain', 'home', 41, o(105, 130), 80) + fig('butter', 'home', 11, o(118, 148), 78),
+  3: () => h1('Трое следят\nза твоим БЖУ', 7, top_, 12.4)
+    + they('Белок сам себя<br>не съест.', 33, o(52, 70), 6.6) + fig('egg', 'lean', -4, o(42, 60), 48)
+    + they('Солнце, обед<br>сегодня был?', 33, o(94, 118), 6.6) + fig('butter', 'lean', -4, o(85, 109), 48)
+    + they('Топливо принято!<br>Погнали!', 33, o(136, 166), 6.6) + fig('grain', 'lean', -4, o(126, 156), 48),
+  4: () => h1('Без рекламы.\nБез регистрации.\nБез интернета', 7, top_, 10.8) + phone('dark', 11, o(54, 72), 78, 'box-shadow:0 0 0 .4vw #5b513c;'),
+  5: () => h1('Не знаешь, что\nна ужин?', 7, top_, 11.6) + crop('plan', 64, 533, 296, 190, 7, o(46, 66), .291, r(6)) + fig('egg', 'held', o(3, -3), o(102, 128), o(94, 106)),
+  6: () => h1('Угости того,\nкто рядом', 7, top_, 12.4) + crop('share', 64, 355, 296, 76, 7, o(48, 68), .291, r(6))
+    + crop('share', 186, 435, 210, 49, 34, o(76, 98), .283, r(5)) + fig('butter', 'wave', o(1, -6), o(96, 122), o(98, 112)),
+};
+const set = { a: A, b: B, c: C }[variant];
+document.body.style.background = set.bg[n - 1];
+document.body.style.color = set.ink || '#2C2618';
+document.body.innerHTML = set[n]();
+document.querySelectorAll('.they').forEach(e => e.style.color = '#2C2618');
+</script>
