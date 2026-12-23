@@ -469,7 +469,8 @@ object LabelParser {
         // Состав, хранение, обращение.
         "состав", "содерж", "хран", "годн", "срок", "температур", "услови",
         // Сам срок годности: «12 месяцев» стоит на пачке крупно и отдельной строкой.
-        "\\d+\\s*(?:месяц|мес\\.|сут|дн[еяй]|день|час)",
+        // Только строкой целиком: «Пюре с 4 месяцев» и «Сыр 12 месяцев» — названия.
+        "^[^\\p{L}\\d]*(?:до\\s+|не более\\s+)?\\d+\\s*(?:месяц|мес|сут|дн[еяй]|день|час)\\p{L}*[^\\p{L}\\d]*$",
         "холодильн", "вскрыт", "употреб", "разогре", "аллерг", "приготовл",
         // Кто сделал, где и по какому документу.
         "изготов", "производ", "упаков", "фасов", "импорт", "постав", "адрес",
@@ -720,11 +721,12 @@ object LabelParser {
         }
 
         // Энергия прочитана одним числом — килокалории это или килоджоули, решают прочитанные макросы.
+        // Они лишь часть калорий, поэтому поднять число могут, а опустить — нет.
         val fromRead = NutrimentValidator.atwaterKcal(
             Nutriments(kcal100 = 0, prot100 = prot ?: 0, fat100 = fat ?: 0, carb100 = carb ?: 0)
         )
         val kcal = anchored.kcal100.takeIf { anchored.kcalCorroborated }
-            ?: anchored.kcalCandidates.firstOrNull { NutrimentValidator.balances(it, fromRead) }
+            ?: anchored.kcalCandidates.firstOrNull { it >= (anchored.kcal100 ?: 0) && NutrimentValidator.balances(it, fromRead) }
             ?: anchored.kcal100
         val missing = listOf(prot, fat, carb).count { it == null }
         if (kcal == null || missing != 1 || !anchored.kcalCorroborated) {

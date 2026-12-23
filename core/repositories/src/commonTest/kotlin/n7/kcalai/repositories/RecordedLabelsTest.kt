@@ -190,6 +190,46 @@ class RecordedLabelsTest {
         assertEquals(3_100, reading.draft.carb100)
     }
 
+    /** Прочитанные БЖУ — только часть калорий: их сумма рядом с четвертью напечатанного ничего не доказывает. */
+    @Test
+    fun `число углеводов не прочлось — калории остаются напечатанными`() {
+        val draft = LabelParser.parseLines(
+            Frame("table", "Белки 12,6 г | Жиры 3,3 г | Углеводы | Энергетическая ценность 343 ккал").toLines()
+        ).draft
+
+        assertEquals(listOf(343, 1_260, 330, null), listOf(draft.kcal100, draft.prot100, draft.fat100, draft.carb100))
+    }
+
+    @Test
+    fun `подписи углеводов нет а калории прочитаны дважды — они не делятся и ноль не ставится`() {
+        val reading = LabelParser.parseLines(
+            Frame("table", "Белки 12,6 г | Жиры 3,3 г | Энергетическая ценность 343 ккал / 1435 кДж").toLines()
+        )
+
+        assertEquals(343, reading.draft.kcal100)
+        assertEquals(emptyList(), reading.trace.zeroedLabels)
+    }
+
+    @Test
+    fun `подписи углеводов нет а калории прочитаны один раз — ноль не ставится`() {
+        val reading = LabelParser.parseLines(
+            Frame("table", "Белки 12,6 г | Жиры 3,3 г | Энергетическая ценность 343 ккал").toLines()
+        )
+
+        assertEquals(343, reading.draft.kcal100)
+        assertEquals(emptyList(), reading.trace.zeroedLabels)
+    }
+
+    /** Срок — часть названия: детское питание «с 4 месяцев», выдержанный сыр. */
+    @Test
+    fun `возраст и выдержка в названии остаются`() {
+        val names = LabelParser.nameCandidates(
+            Frame("name", "Пюре яблочное с 4 месяцев | Сыр Пармезан 12 месяцев").toLines(),
+        )
+
+        assertEquals(listOf("Пюре яблочное с 4 месяцев", "Сыр Пармезан 12 месяцев"), names)
+    }
+
     /** «12 МЕСЯЦЕВ» напечатано крупнее названия, и срок годности вставал в карточку продукта. */
     @Test
     fun `срок годности названием не становится`() {
