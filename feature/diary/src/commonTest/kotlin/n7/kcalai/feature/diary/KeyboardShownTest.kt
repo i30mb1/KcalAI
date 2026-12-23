@@ -4,6 +4,8 @@ import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
 
 /** Ряд подсказок живёт вместе с клавиатурой: выезжает с ней и складывается, пока она уезжает, а не после. */
 class KeyboardShownTest {
@@ -51,5 +53,17 @@ class KeyboardShownTest {
     @Test
     fun `экранная ушла а печатают на физической — курсор на месте`() = runTest {
         assertEquals(0, cursorDrops(physical = true))
+    }
+
+    @Test
+    fun `записывать нечего — ✓ прячет экранную клавиатуру`() {
+        assertTrue(submitHidesKeyboard(recorded = false, physical = false))
+        assertFalse(submitHidesKeyboard(recorded = true, physical = false), "следующее блюдо набирают сразу")
+    }
+
+    /** Вместе с экранной отобрали бы и ввод: курсор мигает, а буквы с физической не идут. */
+    @Test
+    fun `Enter на физической клавиатуре ввод не отбирает`() {
+        assertFalse(submitHidesKeyboard(recorded = false, physical = true))
     }
 }
