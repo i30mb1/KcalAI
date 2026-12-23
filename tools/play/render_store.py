@@ -3,6 +3,8 @@
 
 Сначала экран рисует тест (день в нём выдуманный):
     STORE_SHOTS=1 ./gradlew.bat :feature:diary:testAndroidHostTest --tests "*StoreScreens*"
+    ./gradlew.bat :core:webhost:syncWebBundle
+    node tools/play/store/shoot_web.mjs core/webhost/build/webBundle/files/web feature/diary/build/store/web
     python tools/play/render_store.py <папка>
 
 Google Play — 1080×1920, App Store — 1320×2868 (iPhone 6,9"; меньшие размеры Apple делает сама).
@@ -19,6 +21,7 @@ from PIL import Image
 HERE = Path(__file__).resolve().parent
 SHOTS = HERE.parents[1] / "feature/diary/build/store"
 SIZES = {"google": (1080, 1920), "apple": (1320, 2868)}
+FRAMES = 8  # больше Google Play не берёт
 CHROME = Path("C:/Program Files/Google/Chrome/Application/chrome.exe")
 
 
@@ -47,11 +50,11 @@ def render(target: Path, variant: str, store: str, n: int) -> None:
 
 
 def main() -> None:
-    out = Path(sys.argv[1])
+    out = Path(sys.argv[1]).resolve()
     out.mkdir(parents=True, exist_ok=True)
     tints()
     with ThreadPoolExecutor(4) as pool:
-        for job in [pool.submit(render, out / f"{v}-{s}-{n}.png", v, s, n) for v in "abc" for s in SIZES for n in range(1, 7)]:
+        for job in [pool.submit(render, out / f"{v}-{s}-{n}.png", v, s, n) for v in "abc" for s in SIZES for n in range(1, FRAMES + 1)]:
             job.result()
 
 

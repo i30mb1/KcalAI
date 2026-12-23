@@ -92,7 +92,7 @@ class StoreScreens {
     private fun state(feed: List<FeedItem>, input: String = "", composer: ComposerRow = ComposerRow.None, share: ShareRow? = null): DiaryUiState {
         val eaten = feed.filterIsInstance<FeedItem.Meal>().flatMap { it.entries }
         val goal = DailyGoalEntity(day.toEpochDays() - 30, 2000, 120, 65, 230)
-        val week = listOf(1890, 2040, 1760, 1950, 2110, 1830)
+        val week = listOf(1890, 1980, 1760, 1950, 1990, 1830)
         return DiaryUiState(
             input = input,
             feed = feed,
@@ -177,12 +177,22 @@ class StoreScreens {
 
     private fun planned() = shot("plan", state(listOf(breakfast, lunch, FeedItem.Remaining(plan(), "на ужин"))))
 
-    private fun share() = shot("share", state(listOf(
+    /** Свой телефон: гречка ушла Ане. */
+    private fun sender() = shot("sender", state(listOf(
         breakfast,
-        FeedItem.Offer(1, "Аня", "Сырники со сметаной", 180, "12:30", 750),
-        FeedItem.Sent(2, "Гречка варёная, 200 г → Аня", SentState.ACCEPTED, "13:15", 795),
-        said(Mascot.BUTTER, "Мягко и вкусно.", "13:16"),
+        lunch,
+        FeedItem.Sent(2, "Гречка варёная, 200 г → Аня", SentState.WAITING, "13:16", 796),
     )))
+
+    /** Телефон Ани: та же гречка ждёт галочки. */
+    private fun receiver() = shot("receiver", state(listOf(
+        meal(MealType.BREAKFAST, "09:10", false, curd to 180, apple to 150),
+        FeedItem.Offer(1, "Саша", "Гречка варёная", 200, "13:16", 796),
+    )))
+
+    private fun steps() = shot("steps", state(listOf(breakfast, lunch, FeedItem.Steps(6240, 8000))).let { day ->
+        day.copy(weekSteps = day.week.map { it.dateEpochDay }.zip(listOf(7100, 5200, 9300, 8200, 6400, 9100, 6240)).toMap(), stepsGoal = 8000)
+    })
 
     private fun talk() = shot("talk", state(listOf(
         said(Mascot.GRAIN, "Ну что, записываем?", "08:31"),
@@ -222,7 +232,7 @@ class StoreScreens {
         for ((size, window) in listOf("google" to "w411dp-h700dp", "apple" to "w440dp-h880dp")) {
             RuntimeEnvironment.setQualifiers("$window-notnight-xxxhdpi")
             folder = size
-            listOf(::write, ::day, ::scan, ::share, ::talk).forEach { it() }
+            listOf(::write, ::day, ::scan, ::sender, ::receiver, ::steps, ::talk).forEach { it() }
             // Подсказка на ужин длинная: этим двум окно выше.
             RuntimeEnvironment.setQualifiers("${window.substringBefore("-")}-h880dp-notnight-xxxhdpi")
             listOf(::planned, ::dark).forEach { it() }
