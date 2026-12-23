@@ -74,11 +74,18 @@ interface PeerOfferDao {
     @Query("UPDATE peer_offer SET choice = :choice WHERE id = :id AND choice IS NULL")
     suspend fun answer(id: Long, choice: Choice): Int
 
-    /** Сколько предложений ждёт ответа — по ним считается предел на одного соседа. */
     /** Убрать отвеченное предложение из переписки корзинкой. */
     @Query("UPDATE peer_offer SET hiddenAt = :at WHERE id = :id AND choice IS NOT NULL")
     suspend fun hide(id: Long, at: Long)
 
-    @Query("SELECT count(*) FROM peer_offer WHERE choice IS NULL")
-    suspend fun waitingCount(): Int
+    /** Сколько предложений за день ждёт ответа — по ним считается предел: вчерашние человек в ленте уже не видит. */
+    @Query("SELECT count(*) FROM peer_offer WHERE dateEpochDay = :day AND choice IS NULL")
+    suspend fun waitingCount(day: Long): Int
+
+    /** Сколько за день ждёт ответа такой же еды от того же человека: повтор до ответа — та же тарелка. */
+    @Query(
+        "SELECT count(*) FROM peer_offer WHERE dateEpochDay = :day AND fromName = :from AND displayName = :food " +
+            "AND grams = :grams AND choice IS NULL",
+    )
+    suspend fun countWaiting(day: Long, from: String, food: String, grams: Int): Int
 }

@@ -191,7 +191,7 @@ class NearbyBothTest {
     }
 
     private object NoInbox : OfferInbox {
-        override suspend fun waiting() = 0
+        override suspend fun waiting(day: Long) = 0
         override suspend fun receive(offer: PeerOfferEntity) = Unit
     }
 }

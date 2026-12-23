@@ -3,10 +3,17 @@ package n7.kcalai.feature.diary
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.os.Looper
+import android.view.View
+import android.view.ViewGroup
 import androidx.activity.ComponentActivity
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.ui.platform.ComposeView
+import androidx.compose.ui.platform.ViewRootForTest
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getAllSemanticsNodes
+import androidx.compose.ui.semantics.getOrNull
 import java.time.Duration
 import org.robolectric.Robolectric
 import org.robolectric.Shadows.shadowOf
@@ -37,6 +44,21 @@ class TestScreen {
         // Compose раскладывает изменившееся при отрисовке, а сам Robolectric окно не рисует.
         val window = activity.window.decorView
         window.draw(Canvas(Bitmap.createBitmap(window.width, window.height, Bitmap.Config.ARGB_8888)))
+    }
+
+    /** Тап по надписи — тем же действием, которым её нажимает экранный диктор. */
+    fun tap(text: String) {
+        val nodes = root(activity.window.decorView).semanticsOwner.getAllSemanticsNodes(mergingEnabled = true)
+        val node = nodes.first { node -> node.config.getOrNull(SemanticsProperties.Text).orEmpty().any { it.text == text } }
+        checkNotNull(node.config.getOrNull(SemanticsActions.OnClick)?.action) { "«$text» не нажимается" }()
+    }
+
+    private fun root(view: View): ViewRootForTest = checkNotNull(rootOrNull(view)) { "Compose на экране нет" }
+
+    private fun rootOrNull(view: View): ViewRootForTest? = when (view) {
+        is ViewRootForTest -> view
+        is ViewGroup -> (0 until view.childCount).firstNotNullOfOrNull { rootOrNull(view.getChildAt(it)) }
+        else -> null
     }
 
     /** Что сейчас на экране. */

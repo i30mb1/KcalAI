@@ -135,6 +135,8 @@ class NearbyPeersOverLan(
         emit(now)
         returns.collect {
             val alive = receiver.answers()
+            // Ушёл из одной сети, вернулся в другой: сервер тот же, а адрес у телефона новый.
+            if (alive) showPage(now.port)
             if (alive && !discovery.vanishesInBackground) return@collect
             now = Standing(port = if (alive) now.port else listen(), times = now.times + 1)
             emit(now)
@@ -144,8 +146,12 @@ class NearbyPeersOverLan(
     /** Страница дневника — на том же сервере, что приёмник: её адрес живёт, пока он поднят. */
     private suspend fun listen(): Int {
         val port = receiver.start()
-        page.value = discovery.localAddress()?.let { pageUrl(it, port) }
+        showPage(port)
         return port
+    }
+
+    private fun showPage(port: Int) {
+        page.value = discovery.localAddress()?.let { pageUrl(it, port) }
     }
 
     /** Ищем, только когда есть чем назваться и сеть разрешена: иначе соседу не ответить, а поиск встал бы окном. */

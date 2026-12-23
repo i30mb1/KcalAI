@@ -56,10 +56,21 @@ class PeerOfferSqlTest {
         assertEquals(0, count("SELECT count(*) FROM peer_offer WHERE choice IS NULL"))
     }
 
-    private fun insert(id: Long, food: String) = connection.execSQL(
+    /** Вчерашнее без ответа уже не в ленте: места в сегодняшнем пределе не занимает. */
+    @Test
+    fun `ждут ответа только сегодняшние`() {
+        insert(id = 1, food = "Гречка", day = 19_999)
+        insert(id = 2, food = "Творог")
+        insert(id = 3, food = "Сыр")
+        answer(id = 3)
+
+        assertEquals(1, count("SELECT count(*) FROM peer_offer WHERE dateEpochDay = 20000 AND choice IS NULL"))
+    }
+
+    private fun insert(id: Long, food: String, day: Long = 20_000) = connection.execSQL(
         "INSERT INTO peer_offer (id, fromName, displayName, grams, kcal100, prot100, fat100, carb100, " +
             "fiber100, gtin, dateEpochDay, createdAt, choice) " +
-            "VALUES ($id, 'Аня', '$food', 200, 110, 420, 110, 2130, NULL, NULL, 20000, 1000, NULL)"
+            "VALUES ($id, 'Аня', '$food', 200, 110, 420, 110, 2130, NULL, NULL, $day, 1000, NULL)"
     )
 
     /** Тот же запрос, что у `PeerOfferDao.answer`. */

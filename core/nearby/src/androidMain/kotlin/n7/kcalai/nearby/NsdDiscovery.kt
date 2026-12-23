@@ -33,7 +33,11 @@ class NsdDiscovery(context: Context) : NearbyDiscovery {
 
     private var registration: NsdManager.RegistrationListener? = null
 
-    /** Имя, которым объявились сами: по нему своё объявление отсеивается из выдачи. */
+    /**
+     * Имя, под которым нас видят: по нему своё объявление отсеивается из выдачи. Занятое система меняет
+     * сама — на «Имя (2)».
+     */
+    @Volatile
     private var advertisedName: String? = null
 
     override suspend fun advertise(name: String, port: Int) {
@@ -45,7 +49,10 @@ class NsdDiscovery(context: Context) : NearbyDiscovery {
             setPort(port)
         }
         val listener = object : NsdManager.RegistrationListener {
-            override fun onServiceRegistered(info: NsdServiceInfo) = Unit
+            override fun onServiceRegistered(info: NsdServiceInfo) {
+                if (registration === this) advertisedName = info.serviceName
+            }
+
             override fun onRegistrationFailed(info: NsdServiceInfo, errorCode: Int) {
                 Log.w(TAG, "не удалось объявить себя соседям: $errorCode")
             }

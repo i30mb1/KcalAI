@@ -100,7 +100,7 @@ class BleOffersTest {
 
     private class Inbox(private val waiting: Int = 0) : OfferInbox {
         val offers = mutableListOf<PeerOfferEntity>()
-        override suspend fun waiting() = waiting + offers.size
+        override suspend fun waiting(day: Long) = waiting + offers.size
         override suspend fun receive(offer: PeerOfferEntity) {
             offers += offer
         }

@@ -99,7 +99,7 @@ class ReceiverPortTest {
     }
 
     private object EmptyInbox : OfferInbox {
-        override suspend fun waiting(): Int = 0
+        override suspend fun waiting(day: Long): Int = 0
         override suspend fun receive(offer: PeerOfferEntity) = Unit
     }
 }

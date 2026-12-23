@@ -36,7 +36,7 @@ import kotlin.test.assertTrue
  */
 class PageAddressTest {
 
-    private class Discovery(private val local: String?) : NearbyDiscovery {
+    private class Discovery(var local: String?) : NearbyDiscovery {
         val advertised = mutableListOf<String>()
         var allowed = true
         override var vanishesInBackground = false
@@ -68,7 +68,7 @@ class PageAddressTest {
     fun stopLan() = lanScope.cancel()
 
     private object NoOffers : OfferInbox {
-        override suspend fun waiting(): Int = 0
+        override suspend fun waiting(day: Long): Int = 0
         override suspend fun receive(offer: PeerOfferEntity) = Unit
     }
 
@@ -220,6 +220,24 @@ class PageAddressTest {
         }
 
         assertEquals(listOf("Женя"), discovery.advertised)
+    }
+
+    /** Дома один адрес, в гостях другой: прежний в браузере уже не открывается. */
+    @Test
+    fun `вернулся в другой сети — адрес страницы новый`() = runTest {
+        val discovery = Discovery("192.168.1.5")
+        val lan = NearbyPeersOverLan(discovery, OfferReceiver(NoOffers), myName = MutableStateFlow("Женя"), scope = lanScope)
+
+        val address = withContext(Dispatchers.Default) {
+            val running = launch { lan.serve().collect {} }
+            withTimeout(5_000) { while (discovery.advertised.isEmpty()) delay(20) }
+            discovery.local = "10.0.0.7"
+            lan.returned()
+            withTimeout(5_000) { lan.address().first { it?.startsWith("http://10.0.0.7:") == true } }
+                .also { running.cancelAndJoin() }
+        }
+
+        assertTrue(address!!.startsWith("http://10.0.0.7:"), address)
     }
 
     /** Долгий фон — iOS закрывает и сам сокет: телефон объявлен, а еда до него не доходит. */

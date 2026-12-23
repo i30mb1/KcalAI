@@ -62,6 +62,16 @@
 
 Больше приложение ничего не отправляет. Аналитики, рекламы и трекеров нет.
 
+## На iPhone и iPad
+
+Всё сказанное выше верно и для iOS, а отличается вот что:
+
+- **Камера.** Штрих-код и этикетку читают средства самой iOS (Vision), кадры не сохраняются. Google ML Kit в версии для iOS нет, и в Google приложение ничего не отправляет.
+- **Нейросеть.** Непонятые фразы и вопросы о дневнике разбирает модель Apple Intelligence на самом устройстве, если она включена. Фразы и дневник в интернет не уходят.
+- **Шаги** приложение берёт у датчика движения iOS (Core Motion) после вашего «Считать» и системного разрешения «Движение и фитнес». Читается только число шагов; «Здоровье» (HealthKit) приложение не использует.
+- **Резервная копия.** Если включена копия iCloud или копия на компьютере, система может сохранить в ней дневник, цели, продукты и переписку с персонажами по правилам Apple.
+- **Разрешения** (камера, уведомления, движение, Bluetooth, локальная сеть) отзываются в «Настройках» iOS, в разделе приложения. Все данные удаляются вместе с приложением.
+
 ## Дети
 
 Приложение не предназначено для детей младше 13 лет и не собирает о них данные.
@@ -78,7 +88,7 @@
 
 # “Дорогой дневник” (Dear Diary) Privacy Policy (English)
 
-Effective December 23, 2026. App: “Дорогой дневник” (formerly Kcal AI, `n7.kcalai`) for Android.
+Effective December 23, 2026. App: “Дорогой дневник” (formerly Kcal AI, `n7.kcalai`) for Android and iOS.
 
 There is no sign-up. Your food diary, goals and body weight are stored only on your device. A custom food goes to the shared database only if you accept the Egg's offer to send it. We do not sell data, show ads, or share your diary with anyone.
 
@@ -107,6 +117,8 @@ On Android 16 and later, the phone's system assistant (such as Gemini) can read 
 - *Our server.* When a barcode is not in the on-device database, its number is first looked up on our server, which holds products missing from Open Food Facts; the app also downloads database updates from it. When you add a food with a barcode, the Egg offers to send it to the shared database so others can find it. Only if you tap "Send" does the app upload the barcode, name, calories, protein, fat, carbs and serving size. Your diary, name and camera frames are never sent, and the product is not linked to you or your device. The connection is encrypted (HTTPS). The server sees the request's IP address and does not store it with the product. The developer reviews submitted products and publishes them so the app can find them by barcode for everyone.
 
 Nothing else leaves the device. No analytics, ads or trackers.
+
+**On iPhone and iPad** everything above applies, with these differences. Barcodes and labels are read by iOS itself (Vision) and frames are not saved; there is no Google ML Kit in the iOS app and it sends nothing to Google. Phrases the search did not understand and questions about the diary are handled on the device by Apple Intelligence, if it is turned on. Steps come from Core Motion after you answer "Count" and grant "Motion & Fitness"; only the step count is read, and HealthKit is not used. If iCloud or computer backup is enabled, the system may back up your diary, goals, foods and messages under Apple's rules. Permissions (camera, notifications, motion, Bluetooth, local network) can be revoked in iOS Settings; deleting the app deletes all its data.
 
 **Children:** the app is not directed at children under 13.
 

@@ -556,7 +556,11 @@ internal class FakePeerOfferDao : PeerOfferDao {
         return waiting
     }
 
-    override suspend fun waitingCount(): Int = offers.value.count { it.choice == null }
+    override suspend fun waitingCount(day: Long): Int = offers.value.count { it.dateEpochDay == day && it.choice == null }
+
+    override suspend fun countWaiting(day: Long, from: String, food: String, grams: Int): Int = offers.value.count {
+        it.dateEpochDay == day && it.fromName == from && it.displayName == food && it.grams == grams && it.choice == null
+    }
 }
 
 internal class FakeMascotDao : MascotDao {

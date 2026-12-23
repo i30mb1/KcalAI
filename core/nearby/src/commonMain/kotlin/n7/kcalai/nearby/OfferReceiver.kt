@@ -7,7 +7,7 @@ import io.ktor.server.cio.CIO
 import io.ktor.server.engine.EmbeddedServer
 import io.ktor.server.engine.connector
 import io.ktor.server.engine.embeddedServer
-import io.ktor.server.request.receiveText
+import io.ktor.server.request.receiveChannel
 import io.ktor.server.response.respondText
 import io.ktor.server.routing.post
 import io.ktor.server.routing.routing
@@ -16,6 +16,7 @@ import io.ktor.network.sockets.aSocket
 import io.ktor.network.sockets.openReadChannel
 import io.ktor.network.sockets.openWriteChannel
 import io.ktor.utils.io.readLine
+import io.ktor.utils.io.readBuffer
 import io.ktor.utils.io.writeStringUtf8
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineExceptionHandler
@@ -28,6 +29,7 @@ import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.todayIn
+import kotlinx.io.readByteArray
 import n7.kcalai.database.PeerOfferEntity
 import n7.kcalai.model.Log
 import kotlin.time.Clock
@@ -35,8 +37,8 @@ import kotlin.time.Clock
 /** Куда приёмник кладёт пришедшее. Базу он не знает — её подставляет приложение. */
 interface OfferInbox {
 
-    /** Сколько предложений уже ждёт ответа: по ним считается предел. */
-    suspend fun waiting(): Int
+    /** Сколько предложений за [day] уже ждёт ответа: по ним считается предел. */
+    suspend fun waiting(day: Long): Int
 
     suspend fun receive(offer: PeerOfferEntity)
 }
@@ -159,18 +161,23 @@ class OfferReceiver(
     private fun Application.offers() {
         routing {
             post(OFFER_PATH) {
-                val body = call.receiveText()
-                val packet = parseOffer(body)
+                val body = call.receiveChannel().readBuffer(OFFER_PACKET_MAX + 1L).readByteArray()
+                if (body.size > OFFER_PACKET_MAX) {
+                    call.respondText("big", status = HttpStatusCode.PayloadTooLarge)
+                    return@post
+                }
+                val packet = parseOffer(body.decodeToString())
                 if (packet == null) {
                     // Чужой в сети или чужая версия — не повод объясняться подробно.
                     call.respondText("no", status = HttpStatusCode.BadRequest)
                     return@post
                 }
-                if (inbox.waiting() >= OFFERS_WAITING_MAX) {
+                val day = clock.todayIn(zone).toEpochDays()
+                if (inbox.waiting(day) >= OFFERS_WAITING_MAX) {
                     call.respondText("full", status = HttpStatusCode.TooManyRequests)
                     return@post
                 }
-                inbox.receive(packet.toOffer(now = clock.now().toEpochMilliseconds(), day = clock.todayIn(zone).toEpochDays()))
+                inbox.receive(packet.toOffer(now = clock.now().toEpochMilliseconds(), day = day))
                 call.respondText("ok")
             }
         }
