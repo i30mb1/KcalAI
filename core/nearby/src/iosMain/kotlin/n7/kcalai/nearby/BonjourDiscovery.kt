@@ -59,6 +59,18 @@ class BonjourDiscovery : NearbyDiscovery {
 
     private var advertisedName: String? = null
 
+    /** Причину, по которой нас не видно, иначе не узнать. Держим сами: на делегата NSNetService ссылается слабо. */
+    private val publishing = object : NSObject(), NSNetServiceDelegateProtocol {
+        override fun netService(sender: NSNetService, didNotPublish: Map<Any?, *>) {
+            Log.w(TAG, "объявление снято или не вышло: $didNotPublish")
+        }
+    }
+
+    /** Делегат поиска — тоже свой: без ссылки сборщик мусора убрал бы его посреди поиска. */
+    private var searching: NSNetServiceBrowserDelegateProtocol? = null
+
+    override val vanishesInBackground = true
+
     override suspend fun advertise(name: String, port: Int) {
         stop()
         advertisedName = name
@@ -70,6 +82,7 @@ class BonjourDiscovery : NearbyDiscovery {
             port = port.convert(),
         )
         published = service
+        service.setDelegate(publishing)
         // Без run loop сервис молча ничего не делает: `NSNetService` работает через него,
         // а поиск зовётся из корутины на Dispatchers.Default, где run loop нет вовсе.
         // Симулятор и тесты этого не ловят — на телефоне же не объявляемся и не находим никого.
@@ -105,7 +118,7 @@ class BonjourDiscovery : NearbyDiscovery {
         val browser = NSNetServiceBrowser()
         // Тот же run loop, что и у объявления: без него браузер тоже молчит.
         browser.scheduleInRunLoop(NSRunLoop.mainRunLoop, forMode = NSRunLoopCommonModes)
-        browser.setDelegate(
+        val listener =
             object : NSObject(), NSNetServiceBrowserDelegateProtocol {
                 // Найти и потерять в Objective-C разные селекторы, а в Kotlin
                 // сигнатура одна — отсюда отметка.
@@ -141,12 +154,14 @@ class BonjourDiscovery : NearbyDiscovery {
                     close()
                 }
             }
-        )
+        searching = listener
+        browser.setDelegate(listener)
         browser.searchForServicesOfType("$OFFER_SERVICE_TYPE.", inDomain = "")
 
         awaitClose {
             browser.stop()
             browser.setDelegate(null)
+            searching = null
         }
     }
 

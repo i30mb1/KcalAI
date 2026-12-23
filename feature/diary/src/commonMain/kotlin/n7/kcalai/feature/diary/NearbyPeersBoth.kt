@@ -22,6 +22,11 @@ class NearbyPeersBoth(private val lan: NearbyPeers, private val ble: NearbyPeers
 
     override fun serve(): Flow<Unit> = merge(lan.serve(), ble.serve())
 
+    override fun returned() {
+        lan.returned()
+        ble.returned()
+    }
+
     override fun look(): Flow<List<NearbyPerson>> =
         // Каждый путь отзывается в своё время: кто нашёлся по одному, виден сразу.
         combine(lan.look().onStart { emit(emptyList()) }, ble.look().onStart { emit(emptyList()) }) { byLan, byBle ->
