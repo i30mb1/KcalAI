@@ -164,7 +164,7 @@ fun DiaryPage(link: PhoneLink) {
         seen = day
     }
     LaunchedEffect(diary?.day?.owner) {
-        document.title = diary?.day?.owner?.takeIf { it.isNotBlank() }?.let { "$it · дневник" } ?: "Дневник"
+        document.title = diary?.day?.owner?.takeIf { it.isNotBlank() }?.let { "$it · Дорогой дневник" } ?: "Дорогой дневник"
     }
     var settings by remember { mutableStateOf(false) }
     // Связь пропала — дневник остаётся как был, только приглушённый: видно, что он неживой.
