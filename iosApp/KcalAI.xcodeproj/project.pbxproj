@@ -10,6 +10,7 @@
 		07001FBEBD37495293CC41AB /* KcalAIApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 116AD7F8A7A34AB183F1D6E4 /* KcalAIApp.swift */; };
 		5A1C0E77B2F4418FA3D7C091 /* AppleModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9D4E2B10C6A84F2E8B15D3A6 /* AppleModel.swift */; };
 		8EF87B0C5ADA4A36A4AB4758 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = E1581B9CEF8E43CCB7111AC9 /* Assets.xcassets */; };
+		3C7A51E09B2D4F6C8E10A7B4 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = 7F2B94D6C3E84A1590BD62F8 /* PrivacyInfo.xcprivacy */; };
 		942631321D2244308509303E /* seed.db in Resources */ = {isa = PBXBuildFile; fileRef = B842BD44A934459CBA8C21A2 /* seed.db */; };
 		8A0A6DC4FC71441484259B5F /* seed.db.sha256 in Resources */ = {isa = PBXBuildFile; fileRef = A116E9FF53734672945EDF51 /* seed.db.sha256 */; };
 /* End PBXBuildFile section */
@@ -20,6 +21,7 @@
 		9D4E2B10C6A84F2E8B15D3A6 /* AppleModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppleModel.swift; sourceTree = "<group>"; };
 		E1581B9CEF8E43CCB7111AC9 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		EB786FC1305542E489AF9FAF /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
+		7F2B94D6C3E84A1590BD62F8 /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; lastKnownFileType = text.xml; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
 		B842BD44A934459CBA8C21A2 /* seed.db */ = {isa = PBXFileReference; lastKnownFileType = file; name = seed.db; path = ../app/src/main/assets/seed.db; sourceTree = SOURCE_ROOT; };
 		A116E9FF53734672945EDF51 /* seed.db.sha256 */ = {isa = PBXFileReference; lastKnownFileType = text; name = seed.db.sha256; path = ../app/src/main/assets/seed.db.sha256; sourceTree = SOURCE_ROOT; };
 /* End PBXFileReference section */
@@ -58,6 +60,7 @@
 				9D4E2B10C6A84F2E8B15D3A6 /* AppleModel.swift */,
 				E1581B9CEF8E43CCB7111AC9 /* Assets.xcassets */,
 				EB786FC1305542E489AF9FAF /* Info.plist */,
+				7F2B94D6C3E84A1590BD62F8 /* PrivacyInfo.xcprivacy */,
 				B842BD44A934459CBA8C21A2 /* seed.db */,
 				A116E9FF53734672945EDF51 /* seed.db.sha256 */,
 			);
@@ -124,6 +127,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				8EF87B0C5ADA4A36A4AB4758 /* Assets.xcassets in Resources */,
+				3C7A51E09B2D4F6C8E10A7B4 /* PrivacyInfo.xcprivacy in Resources */,
 				942631321D2244308509303E /* seed.db in Resources */,
 				8A0A6DC4FC71441484259B5F /* seed.db.sha256 in Resources */,
 			);
