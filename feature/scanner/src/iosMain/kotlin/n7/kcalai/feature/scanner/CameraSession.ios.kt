@@ -44,7 +44,8 @@ import platform.darwin.dispatch_queue_create
 @OptIn(ExperimentalForeignApi::class)
 internal class CameraSession(
     private val onBarcode: (String) -> Unit,
-    private val onFrame: (frame: platform.CoreVideo.CVPixelBufferRef, width: Int, height: Int) -> Unit,
+    /** `step` — через сколько точек мерить резкость, см. [FrameSharpness.step]. */
+    private val onFrame: (frame: platform.CoreVideo.CVPixelBufferRef, width: Int, height: Int, step: Int) -> Unit,
 ) {
     val session = AVCaptureSession()
 
@@ -76,7 +77,10 @@ internal class CameraSession(
             fromConnection: AVCaptureConnection,
         ) {
             val pixels = didOutputSampleBuffer?.let(::CMSampleBufferGetImageBuffer) ?: return
-            onFrame(pixels, CVPixelBufferGetWidth(pixels).toInt(), CVPixelBufferGetHeight(pixels).toInt())
+            val step = device?.let {
+                FrameSharpness.step(it.videoZoomFactor, it.activeFormat.videoZoomFactorUpscaleThreshold)
+            } ?: 1
+            onFrame(pixels, CVPixelBufferGetWidth(pixels).toInt(), CVPixelBufferGetHeight(pixels).toInt(), step)
         }
     }
 

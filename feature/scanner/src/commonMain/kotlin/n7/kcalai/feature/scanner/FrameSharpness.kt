@@ -1,6 +1,7 @@
 package n7.kcalai.feature.scanner
 
 import kotlin.math.max
+import kotlin.math.roundToInt
 
 /**
  * Резкость кадра: дисперсия лапласиана в самой резкой плитке сетки 4×4.
@@ -43,6 +44,17 @@ internal object FrameSharpness {
 
     /** Плитка уже этого — не плитка: лапласиану нужна рамка в точку с каждой стороны. */
     private const val MIN_TILE = 3
+
+    /**
+     * Через сколько точек брать яркость.
+     *
+     * Приближённый сверх возможностей матрицы кадр растянут: соседние точки почти равны, и резкий кадр
+     * выглядел смазом. Через шаг растяжения он снова такой, каким его сняла матрица.
+     *
+     * @param native до какого приближения точки кадра настоящие
+     */
+    fun step(zoom: Double, native: Double): Int =
+        if (native <= 0.0) 1 else (zoom / native).roundToInt().coerceAtLeast(1)
 
     /** @param luma яркость 0..255, построчно, [width] × [height] */
     fun of(luma: IntArray, width: Int, height: Int): Double {
