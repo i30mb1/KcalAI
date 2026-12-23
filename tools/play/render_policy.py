@@ -90,7 +90,7 @@ def main():
 </html>
 """
     TARGET.parent.mkdir(parents=True, exist_ok=True)
-    TARGET.write_text(page, encoding='utf-8', newline='\n')
+    TARGET.write_bytes(page.encode('utf-8'))  # переводы строк — как есть, и на Windows тоже
     print(f'{TARGET}: {len(page)} байт')
 
 
