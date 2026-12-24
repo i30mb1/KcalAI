@@ -1,5 +1,6 @@
 package n7.kcalai
 
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.shareIn
 import kotlinx.coroutines.flow.SharingStarted
 import n7.kcalai.shake.phoneTilt
@@ -17,6 +18,7 @@ import android.os.Build
 import android.os.Bundle
 import android.view.WindowManager
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.ReportDrawnAfter
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
@@ -148,6 +150,8 @@ class MainActivity : ComponentActivity() {
         // и один на все плашки: без общего потока каждая заводила бы свой.
         val tilt = phoneTilt(this).shareIn(lifecycleScope, SharingStarted.WhileSubscribed())
         setContent {
+            // Запуск закончен, когда дневник прочитан: первый кадр пустой, и мерить по нему нечего.
+            ReportDrawnAfter { diary.state.first { it.loaded } }
             KcalTheme {
                 // Нейросеть читает этикетку, когда камера застряла, — если она есть на телефоне.
                 CompositionLocalProvider(

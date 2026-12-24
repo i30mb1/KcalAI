@@ -1,5 +1,9 @@
+import com.android.build.api.artifact.SingleArtifact
 import com.github.triplet.gradle.androidpublisher.ReleaseStatus
+import java.io.ByteArrayOutputStream
 import java.util.Properties
+import javax.inject.Inject
+import org.gradle.process.ExecOperations
 
 plugins {
     alias(libs.plugins.android.application)
@@ -98,6 +102,17 @@ android {
             // :core:ocr — обычная Android-библиотека, у неё только debug и release.
             matchingFallbacks += "release"
         }
+        // С этой сборки снимается Baseline Profile (tools/startup/record.py): тот же release, но без R8 —
+        // в профиле нужны настоящие имена, в имена релиза их переведёт сам R8. Свой id — дневник не задет.
+        create("profiling") {
+            initWith(getByName("release"))
+            applicationIdSuffix = ".profiling"
+            signingConfig = signingConfigs.getByName("debug")
+            optimization {
+                enable = false
+            }
+            matchingFallbacks += "release"
+        }
     }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_11
@@ -180,6 +195,91 @@ tasks.register<JavaExec>("installLocalRelease") {
             device?.let { "--device-id=$it" },
         )
     )
+}
+
+// Baseline Profile: какой код скомпилировать при установке, чтобы дневник открывался быстрее сразу после
+// обновления (замер 24.12.2026 на Nothing: 164 → 145 мс до готовой ленты, tools/startup/measure.py).
+// Снимается с телефона сценарием tools/startup/record.py.
+@DisableCachingByDefault(because = "Профиль снимается с телефона")
+abstract class RecordBaselineProfile @Inject constructor(private val exec: ExecOperations) : DefaultTask() {
+
+    @get:InputDirectory
+    @get:PathSensitive(PathSensitivity.NONE)
+    abstract val apk: DirectoryProperty
+
+    @get:InputDirectory
+    @get:PathSensitive(PathSensitivity.RELATIVE)
+    abstract val scripts: DirectoryProperty
+
+    /** Без профиля нельзя — ошибка; иначе предупреждение: выпуск не должен зависеть от провода. */
+    @get:Input
+    abstract val required: Property<Boolean>
+
+    @get:OutputDirectory
+    abstract val output: DirectoryProperty
+
+    init {
+        outputs.upToDateWhen { output.get().file(FILE).asFile.exists() }
+    }
+
+    @TaskAction
+    fun record() {
+        val profile = output.get().file(FILE).asFile
+        // Задача публикации начинает с пустого места: старый профиль не должен сойти за новый.
+        if (!required.get()) profile.delete()
+        val errors = ByteArrayOutputStream()
+        val done = exec.exec {
+            commandLine(
+                "python", scripts.get().file("record.py").asFile.path,
+                "--apk", apk.get().asFile.walk().first { it.extension == "apk" }.path,
+                "--out", profile.path,
+            )
+            // Причина нужна в самом сообщении: рядом пишут другие задачи, и отдельной строкой она теряется.
+            errorOutput = errors
+            isIgnoreExitValue = true
+        }
+        if (done.exitValue == 0) return
+        val reason = errors.toString(Charsets.UTF_8).trim()
+        if (required.get()) throw GradleException("Профиль не снят: $reason")
+        logger.warn("ВНИМАНИЕ: профиль не снят, в релиз идёт прошлый, из app/src/main/baselineProfiles. Причина: $reason")
+    }
+
+    private companion object {
+        const val FILE = "baseline-prof.txt"
+    }
+}
+
+// Руками, чтобы обновить профиль в git: он идёт в сборки без публикации и в релиз, когда телефона под рукой нет.
+val recordBaselineProfile by tasks.registering(RecordBaselineProfile::class) {
+    group = "publishing"
+    description = "Снимает Baseline Profile с подключённого телефона в app/src/main/baselineProfiles"
+    required.set(true)
+    output.set(layout.projectDirectory.dir("src/main/baselineProfiles"))
+}
+
+// Перед выпуском: свежий профиль того кода, который выпускается. Проверить без публикации —
+// :app:bundleRelease -Pkcal.recordProfile
+val recordReleaseProfile by tasks.registering(RecordBaselineProfile::class) {
+    required.set(false)
+    output.set(layout.buildDirectory.dir("generated/releaseBaselineProfile"))
+}
+
+tasks.withType<RecordBaselineProfile>().configureEach {
+    scripts.set(rootProject.layout.projectDirectory.dir("tools/startup"))
+}
+
+val publishing = gradle.startParameter.taskNames.any { it.substringAfterLast(":").startsWith("publishRelease") } ||
+    providers.gradleProperty("kcal.recordProfile").isPresent
+
+androidComponents {
+    onVariants(selector().withBuildType("profiling")) { variant ->
+        tasks.withType<RecordBaselineProfile>().configureEach { apk.set(variant.artifacts.get(SingleArtifact.APK)) }
+    }
+    if (publishing) {
+        onVariants(selector().withBuildType("release")) { variant ->
+            variant.sources.baselineProfiles?.addGeneratedSourceDirectory(recordReleaseProfile, RecordBaselineProfile::output)
+        }
+    }
 }
 
 // Публикация: :app:publishReleaseBundle выкладывает подписанный AAB в production на всех сразу.

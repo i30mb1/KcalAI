@@ -55,3 +55,6 @@ prototypes/papertrails/art-src/*/3d/*_lo.glb
 # Сценарии ручной проверки — одноразовые, в репозиторий не едут.
 manual-check-*.md
 tools/play/store/tints.js
+
+# Python
+__pycache__/
