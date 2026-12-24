@@ -99,6 +99,8 @@ private class AndroidScanCamera(
     // Пока не спросили, показывать «доступа нет» рано: человек ещё не отвечал.
     override var answered by mutableStateOf(granted)
 
+    override var closeFocus: CloseFocus? by mutableStateOf(null)
+
     var ask: () -> Unit = {}
 
     override fun request() = ask()
@@ -122,6 +124,7 @@ private class AndroidScanCamera(
             onPinch = onPinch,
             alignment = BiasAlignment(0f, -fit),
             contentScale = CameraFit(fit),
+            onLens = { closeFocus = it },
         ) {
             scanAnalysis(
                 context = context,

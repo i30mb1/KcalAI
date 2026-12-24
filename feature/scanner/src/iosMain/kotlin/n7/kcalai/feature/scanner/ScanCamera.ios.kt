@@ -91,6 +91,7 @@ internal actual fun rememberScanCamera(
         if (session != null && !session.start()) {
             Log.w(TAG, "камера не открылась — остаётся ручной ввод")
         }
+        camera.closeFocus = session?.closeFocus
         onDispose {
             watch?.invoke()
             camera.paused = false
@@ -111,6 +112,8 @@ private class IosScanCamera : ScanCamera {
     var session: CameraSession? by mutableStateOf(null)
 
     override var paused by mutableStateOf(false)
+
+    override var closeFocus: CloseFocus? by mutableStateOf(null)
 
     // Превью закрывает окно целиком, см. [CameraPreview].
     override val fillsWindow: Boolean = true

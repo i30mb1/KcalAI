@@ -1,5 +1,7 @@
 package n7.kcalai.feature.scanner
 
+import kotlin.math.PI
+import kotlin.math.tan
 import kotlinx.cinterop.ExperimentalForeignApi
 import n7.kcalai.model.Log
 import n7.kcalai.repositories.BarcodeValidator
@@ -22,6 +24,7 @@ import platform.AVFoundation.AVMetadataMachineReadableCodeObject
 import platform.AVFoundation.AVMetadataObjectTypeEAN13Code
 import platform.AVFoundation.AVMetadataObjectTypeEAN8Code
 import platform.AVFoundation.AVMetadataObjectTypeUPCECode
+import platform.AVFoundation.minimumFocusDistance
 import platform.AVFoundation.videoZoomFactor
 import platform.CoreMedia.CMSampleBufferGetImageBuffer
 import platform.CoreMedia.CMSampleBufferRef
@@ -138,6 +141,15 @@ internal class CameraSession(
         session.startRunning()
         return true
     }
+
+    /** Где камера видит резко — после [start]: поле зрения зависит от выбранного кадра. */
+    val closeFocus: CloseFocus?
+        get() = device?.let {
+            closeFocus(
+                nearestMm = it.minimumFocusDistance.toFloat(),
+                view = 2 * tan(it.activeFormat.videoFieldOfView * PI.toFloat() / 360),
+            )
+        }
 
     /** Приближение к таблице: та же шкала, что у кнопки на Android. */
     fun zoom(factor: Float) {

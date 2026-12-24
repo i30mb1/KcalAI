@@ -49,6 +49,7 @@ import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.delay
 import n7.kcalai.model.FoodCandidate
+import n7.kcalai.model.Log
 import n7.kcalai.model.Nutriments
 import n7.kcalai.model.ProductDraft
 import n7.kcalai.ui.KcalTheme
@@ -161,6 +162,7 @@ fun ScannerDialog(
             BoxWithConstraints(Modifier.fillMaxSize()) {
                 val t = fit.value
                 val labelZoom = chosenZoom ?: startZoom(maxWidth, camera.readsSmall)
+                val codeZoom = codeZoom(camera.closeFocus, codeWindowWidth(maxWidth), maxWidth, maxHeight)
                 val beside = camera.granted && cardBeside(maxWidth, maxHeight)
                 val stageWidth = if (beside) maxWidth - CARD_BESIDE_WIDTH * t else maxWidth
                 val statusTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
@@ -190,6 +192,10 @@ fun ScannerDialog(
                     tween(Resize.durationMillis, easing = Resize.easing),
                     label = "shelf",
                 )
+                // По этой строке видно, почему код не читается на чужом телефоне.
+                LaunchedEffect(camera.closeFocus, codeZoom) {
+                    camera.closeFocus?.let { Log.i(TAG, "резко с ${it.nearestMm} мм, поле ${it.view}, код с приближением $codeZoom") }
+                }
                 // Камера и всё, что поверх неё. Карточка сбоку забирает свою часть вместе с переходом к этикетке.
                 Box(Modifier.width(stageWidth).fillMaxHeight()) {
                     if (camera.granted) {
@@ -203,7 +209,7 @@ fun ScannerDialog(
                             },
                             // Приближение растёт вместе с переходом к этикетке, а не скачком:
                             // скачок зума посреди движения рамки читался бы как сбой.
-                            zoom = 1f + (labelZoom - 1f) * t,
+                            zoom = codeZoom + (labelZoom - codeZoom) * t,
                             onPinch = if (label) { factor -> chosenZoom = pinchedZoom(chosenZoom ?: labelZoom, factor) } else null,
                             fit = t,
                         )
@@ -423,3 +429,5 @@ private fun ScanHaptics(state: ScanState) {
         seen = filled
     }
 }
+
+private const val TAG = "ScannerDialog"

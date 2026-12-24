@@ -73,7 +73,7 @@ internal fun viewfinderWindow(
     val tableHeight = (tableBottom - tableTop).coerceAtLeast(MIN_WINDOW)
 
     val tableWidth = width - WINDOW_INSET * 2
-    val codeWidth = minOf(tableWidth, CODE_WINDOW_MAX)
+    val codeWidth = codeWindowWidth(width)
 
     return ViewfinderWindow(
         top = lerp(codeTop, tableTop, fit),
@@ -82,6 +82,9 @@ internal fun viewfinderWindow(
         fits = if (fit < 0.5f) codeRoom >= MIN_WINDOW else tableBottom - tableTop >= MIN_WINDOW,
     )
 }
+
+/** Ширина полосы под штрих-код. */
+internal fun codeWindowWidth(width: Dp): Dp = minOf(width - WINDOW_INSET * 2, CODE_WINDOW_MAX)
 
 /**
  * Персонажи над карточкой уступают ей место: клавиатура съела столько, что окошки чисел

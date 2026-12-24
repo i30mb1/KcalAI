@@ -2,6 +2,7 @@ package n7.kcalai.feature.scanner
 
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.unit.Dp
 import kotlin.math.roundToInt
 import n7.kcalai.ui.KcalChip
 import n7.kcalai.ui.KcalTheme
@@ -45,8 +46,8 @@ private const val ZOOM_STOP_SLACK = 0.05f
  * 13–16 в детекторе, читается. Больше по умолчанию не нужно: таблица
  * перестаёт влезать, и человеку приходится водить камерой по строкам.
  *
- * Штрих-коду приближение не нужно — он читается и издалека, и на шаге кода
- * камера стоит на 1×, а к этикетке приближается вместе с переходом окна.
+ * У штрих-кода приближение своё, см. [codeZoom]: от него к этикетке камера
+ * переходит вместе с окном.
  */
 internal const val LABEL_ZOOM = 2f
 
@@ -54,3 +55,43 @@ private const val ZOOM_MIN = 1f
 
 /** Дальше сенсору уже нечего отдавать: кадр из четверти поля — это лупа над шумом. */
 private const val ZOOM_MAX = 4f
+
+/**
+ * Где камера начинает видеть резко.
+ *
+ * @param nearestMm ближе этого, в миллиметрах, картинка размыта
+ * @param view длинная сторона кадра на расстоянии в один миллиметр: во сколько раз поле зрения шире расстояния
+ */
+internal class CloseFocus(val nearestMm: Float, val view: Float)
+
+/** Объектив по числам платформы; `null` — камера их не знает. */
+internal fun closeFocus(nearestMm: Float, view: Float): CloseFocus? =
+    if (nearestMm > 0f && view > 0f) CloseFocus(nearestMm, view) else null
+
+/**
+ * Приближение на шаге кода.
+ *
+ * Пачку подносят, пока код не займёт рамку. У больших матриц — айфоны Про, флагманы на Android — резкость
+ * начинается сантиметров с двадцати, а рамка заполняется уже с десяти: код в ней целый, но размытый, и не читается.
+ * Поэтому картинка приближена ровно настолько, чтобы рамка заполнялась там, где уже резко. Камере, которая видит
+ * вблизи, приближение не нужно.
+ *
+ * @param codeWindow ширина рамки под код
+ * @param width ширина картинки на экране, [height] — высота: кадр закрывает её целиком, лишнее обрезано
+ */
+internal fun codeZoom(lens: CloseFocus?, codeWindow: Dp, width: Dp, height: Dp): Float {
+    if (lens == null) return 1f
+    val seen = lens.view * minOf(1f, width / height)
+    val code = codeWindow / width * CODE_FILL
+    val held = CODE_WIDTH_MM / (seen * code)
+    return (lens.nearestMm / held).coerceIn(1f, CODE_ZOOM_MAX)
+}
+
+/** Ширина EAN-13 обычного размера вместе с полями. */
+private const val CODE_WIDTH_MM = 37f
+
+/** Какую часть рамки код занимает, когда его держат удобно: в край рамки никто не целится. */
+private const val CODE_FILL = 0.6f
+
+/** Дальше в кадр не попадает крупный код с коробки. */
+private const val CODE_ZOOM_MAX = 3f

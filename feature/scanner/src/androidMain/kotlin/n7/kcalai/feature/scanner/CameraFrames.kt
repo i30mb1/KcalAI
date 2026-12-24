@@ -1,7 +1,13 @@
 package n7.kcalai.feature.scanner
 
+import android.hardware.camera2.CameraCharacteristics
+import android.hardware.camera2.CameraMetadata
+import androidx.annotation.OptIn
+import androidx.camera.camera2.interop.Camera2CameraInfo
+import androidx.camera.camera2.interop.ExperimentalCamera2Interop
 import androidx.camera.compose.CameraXViewfinder
 import androidx.camera.core.Camera
+import androidx.camera.core.CameraInfo
 import androidx.camera.core.CameraSelector
 import androidx.camera.core.ImageAnalysis
 import androidx.camera.core.Preview
@@ -49,6 +55,7 @@ import kotlinx.coroutines.awaitCancellation
  * @param onPinch щипок по превью: во сколько раз человек развёл пальцы
  *        с прошлого события. `null` — превью зум жестом не меняет.
  * @param alignment и [contentScale] — как превью ложится на экран
+ * @param onLens камера открылась: где она начинает видеть резко
  * @param analysis собрать анализ кадров. Зовётся один раз за сессию: внутри
  *        живут нативные модели и потоки, и пересоздавать их на перерисовке нельзя.
  */
@@ -59,6 +66,7 @@ internal fun CameraFrames(
     onPinch: ((Float) -> Unit)? = null,
     alignment: Alignment = Alignment.TopCenter,
     contentScale: ContentScale = ContentScale.FillWidth,
+    onLens: (CloseFocus?) -> Unit = {},
     analysis: () -> FrameAnalysis,
 ) {
     val context = LocalContext.current
@@ -83,7 +91,7 @@ internal fun CameraFrames(
                 CameraSelector.DEFAULT_BACK_CAMERA,
                 preview,
                 frames.useCase,
-            )
+            ).also { onLens(it.cameraInfo.closeFocus()) }
             // Сессия живёт, пока жив экран. Отвязка — в finally, чтобы камера
             // отпускалась и при обычном закрытии, и при отмене корутины.
             awaitCancellation()
@@ -141,3 +149,23 @@ internal class FrameAnalysis(
         onClose()
     }
 }
+
+/**
+ * Где камера начинает видеть резко, по её паспорту: расстояние там в диоптриях.
+ *
+ * Не откалиброванная камера пишет в него число без единиц — такому верить нельзя. Ноль — резкость не
+ * наводится вовсе.
+ */
+@OptIn(ExperimentalCamera2Interop::class)
+private fun CameraInfo.closeFocus(): CloseFocus? {
+    val passport = Camera2CameraInfo.from(this)
+    val calibration = passport.getCameraCharacteristic(CameraCharacteristics.LENS_INFO_FOCUS_DISTANCE_CALIBRATION)
+    if (calibration == null || calibration == CameraMetadata.LENS_INFO_FOCUS_DISTANCE_CALIBRATION_UNCALIBRATED) return null
+    val diopters = passport.getCameraCharacteristic(CameraCharacteristics.LENS_INFO_MINIMUM_FOCUS_DISTANCE) ?: return null
+    val sensor = passport.getCameraCharacteristic(CameraCharacteristics.SENSOR_INFO_PHYSICAL_SIZE) ?: return null
+    val focal = passport.getCameraCharacteristic(CameraCharacteristics.LENS_INFO_AVAILABLE_FOCAL_LENGTHS)?.firstOrNull() ?: return null
+    if (diopters <= 0f || focal <= 0f) return null
+    return closeFocus(nearestMm = MM_PER_METER / diopters, view = maxOf(sensor.width, sensor.height) / focal)
+}
+
+private const val MM_PER_METER = 1_000f
