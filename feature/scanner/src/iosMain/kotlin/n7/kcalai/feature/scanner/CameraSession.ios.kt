@@ -9,10 +9,15 @@ import platform.AVFoundation.AVCaptureConnection
 import platform.AVFoundation.AVCaptureDevice
 import platform.AVFoundation.AVCaptureDeviceInput
 import platform.AVFoundation.AVCaptureDevicePositionBack
+import platform.AVFoundation.AVCaptureDeviceType
+import platform.AVFoundation.AVCaptureDeviceTypeBuiltInDualWideCamera
 import platform.AVFoundation.AVCaptureDeviceTypeBuiltInWideAngleCamera
 import platform.AVFoundation.AVCaptureMetadataOutput
 import platform.AVFoundation.AVCaptureMetadataOutputObjectsDelegateProtocol
 import platform.AVFoundation.AVCaptureOutput
+import platform.AVFoundation.AVCapturePrimaryConstituentDeviceRestrictedSwitchingBehaviorConditionNone
+import platform.AVFoundation.AVCapturePrimaryConstituentDeviceSwitchingBehaviorRestricted
+import platform.AVFoundation.AVCapturePrimaryConstituentDeviceSwitchingBehaviorUnsupported
 import platform.AVFoundation.AVCaptureSession
 import platform.AVFoundation.AVCaptureSessionPresetHigh
 import platform.AVFoundation.AVCaptureSessionPresetPhoto
@@ -24,12 +29,18 @@ import platform.AVFoundation.AVMetadataMachineReadableCodeObject
 import platform.AVFoundation.AVMetadataObjectTypeEAN13Code
 import platform.AVFoundation.AVMetadataObjectTypeEAN8Code
 import platform.AVFoundation.AVMetadataObjectTypeUPCECode
+import platform.AVFoundation.activePrimaryConstituentDevice
+import platform.AVFoundation.deviceType
 import platform.AVFoundation.minimumFocusDistance
+import platform.AVFoundation.primaryConstituentDeviceSwitchingBehavior
+import platform.AVFoundation.setPrimaryConstituentDeviceSwitchingBehavior
 import platform.AVFoundation.videoZoomFactor
+import platform.AVFoundation.virtualDeviceSwitchOverVideoZoomFactors
 import platform.CoreMedia.CMSampleBufferGetImageBuffer
 import platform.CoreMedia.CMSampleBufferRef
 import platform.CoreVideo.CVPixelBufferGetHeight
 import platform.CoreVideo.CVPixelBufferGetWidth
+import platform.Foundation.NSNumber
 import platform.UIKit.UIDevice
 import platform.UIKit.UIUserInterfaceIdiomPad
 import platform.darwin.NSObject
@@ -57,6 +68,12 @@ internal class CameraSession(
 
     private var device: AVCaptureDevice? = null
 
+    /** Приближение камеры, при котором картинка обычная, 1×: двойная камера считает от широкоугольной. */
+    private var normal = 1.0
+
+    /** Приближение просят и до запуска — тогда оно ждёт камеру. */
+    private var zoom = 1f
+
     private val codes = object : NSObject(), AVCaptureMetadataOutputObjectsDelegateProtocol {
         override fun captureOutput(
             output: AVCaptureOutput,
@@ -81,7 +98,9 @@ internal class CameraSession(
         ) {
             val pixels = didOutputSampleBuffer?.let(::CMSampleBufferGetImageBuffer) ?: return
             val step = device?.let {
-                FrameSharpness.step(it.videoZoomFactor, it.activeFormat.videoZoomFactorUpscaleThreshold)
+                // Основная камера в двойной приближает от своего 1×, а не от широкоугольного.
+                val main = it.activePrimaryConstituentDevice?.deviceType == AVCaptureDeviceTypeBuiltInWideAngleCamera
+                FrameSharpness.step(it.videoZoomFactor / if (main) normal else 1.0, it.activeFormat.videoZoomFactorUpscaleThreshold)
             } ?: 1
             onFrame(pixels, CVPixelBufferGetWidth(pixels).toInt(), CVPixelBufferGetHeight(pixels).toInt(), step)
         }
@@ -92,12 +111,14 @@ internal class CameraSession(
         // Камера спрашивается по типу, а не перебором `devicesWithMediaType`: тот список
         // с iOS 10 неполный — составные камеры новых айфонов в него не попадают вовсе,
         // и на телефоне он возвращал пустоту там, где в симуляторе всё находилось.
-        val camera = AVCaptureDevice.defaultDeviceWithDeviceType(
-            deviceType = AVCaptureDeviceTypeBuiltInWideAngleCamera,
-            mediaType = AVMediaTypeVideo,
-            position = AVCaptureDevicePositionBack,
-        ) ?: return false
+        val wide = backCamera(AVCaptureDeviceTypeBuiltInWideAngleCamera) ?: return false
+        // У айфонов Про основная камера вблизи не видит, а широкоугольная рядом — видит. Код читает она,
+        // этикетку с приближением — основная, см. [zoom].
+        val macro = backCamera(AVCaptureDeviceTypeBuiltInDualWideCamera)
+            ?.takeIf { it.minimumFocusDistance in 1 until wide.minimumFocusDistance }
+        val camera = macro ?: wide
         device = camera
+        normal = (macro?.virtualDeviceSwitchOverVideoZoomFactors?.firstOrNull() as? NSNumber)?.doubleValue ?: 1.0
 
         val input = AVCaptureDeviceInput.deviceInputWithDevice(camera, null) ?: return false
         session.beginConfiguration()
@@ -138,6 +159,9 @@ internal class CameraSession(
         }
         session.commitConfiguration()
 
+        if (macro != null) holdLens(macro)
+        // До запуска: иначе первый кадр двойной камеры — широкоугольный.
+        zoom(zoom)
         session.startRunning()
         return true
     }
@@ -147,16 +171,36 @@ internal class CameraSession(
         get() = device?.let {
             closeFocus(
                 nearestMm = it.minimumFocusDistance.toFloat(),
-                view = 2 * tan(it.activeFormat.videoFieldOfView * PI.toFloat() / 360),
+                view = 2 * tan(it.activeFormat.videoFieldOfView * PI.toFloat() / 360) / normal.toFloat(),
             )
         }
 
-    /** Приближение к таблице: та же шкала, что у кнопки на Android. */
+    /**
+     * Сама система меняет камеры, как только предмет чуть ближе или дальше, и картинка прыгает. Здесь камера
+     * меняется только вслед за приближением: один раз, на переходе от кода к этикетке.
+     */
+    private fun holdLens(camera: AVCaptureDevice) {
+        if (camera.primaryConstituentDeviceSwitchingBehavior == AVCapturePrimaryConstituentDeviceSwitchingBehaviorUnsupported) return
+        if (!camera.lockForConfiguration(null)) return
+        camera.setPrimaryConstituentDeviceSwitchingBehavior(
+            AVCapturePrimaryConstituentDeviceSwitchingBehaviorRestricted,
+            restrictedSwitchingBehaviorConditions = AVCapturePrimaryConstituentDeviceRestrictedSwitchingBehaviorConditionNone,
+        )
+        camera.unlockForConfiguration()
+    }
+
+    /**
+     * Приближение: та же шкала, что у кнопки на Android.
+     *
+     * У двойной камеры 1× — чуть ниже порога, с которого доступна основная: на коде остаётся широкоугольная,
+     * она видит и вблизи, и вдали.
+     */
     fun zoom(factor: Float) {
+        zoom = factor
         val camera = device ?: return
         runCatching {
             camera.lockForConfiguration(null)
-            camera.videoZoomFactor = factor.toDouble().coerceIn(1.0, camera.activeFormat.videoMaxZoomFactor)
+            camera.videoZoomFactor = (factor * normal * if (normal > 1.0) BELOW_SWITCH else 1.0).coerceIn(1.0, camera.activeFormat.videoMaxZoomFactor)
             camera.unlockForConfiguration()
         }.onFailure { Log.w(TAG, "не удалось приблизить: $it") }
     }
@@ -165,7 +209,13 @@ internal class CameraSession(
         if (session.running) session.stopRunning()
     }
 
+    private fun backCamera(type: AVCaptureDeviceType): AVCaptureDevice? =
+        AVCaptureDevice.defaultDeviceWithDeviceType(type, AVMediaTypeVideo, AVCaptureDevicePositionBack)
+
     private companion object {
         const val TAG = "CameraSession"
+
+        /** На глаз не видно, а порог не перейдён. */
+        const val BELOW_SWITCH = 0.99
     }
 }

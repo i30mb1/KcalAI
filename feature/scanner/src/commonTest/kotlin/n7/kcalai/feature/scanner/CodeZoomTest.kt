@@ -8,19 +8,21 @@ import kotlin.test.assertTrue
 /** Приближение на шаге кода: пачку подносят, пока код не займёт рамку, и там камера обязана видеть резко. */
 class CodeZoomTest {
 
-    /** Сколько миллиметров поля помещается по ширине экрана на расстоянии [distance]. */
-    private fun seen(lens: CloseFocus, distance: Float, zoom: Float, width: Float, height: Float): Float =
-        distance * lens.view * minOf(1f, width / height) / zoom
+    @Test
+    fun `камера не видит вблизи - картинка приближена чуть-чуть а не вдвое`() {
+        assertEquals(1.5f, codeZoom(CloseFocus(nearestMm = 240f, view = 1.48f), 354.dp, 402.dp, 874.dp))
+    }
 
     @Test
-    fun `айфон Про не видит вблизи - код занимает половину экрана там где уже резко`() {
-        val lens = CloseFocus(nearestMm = 240f, view = 1.48f)
+    fun `до резкости не хватает немного - приближения ровно столько же`() {
+        val zoom = codeZoom(CloseFocus(nearestMm = 130f, view = 1.48f), 354.dp, 402.dp, 874.dp)
 
-        val zoom = codeZoom(lens, codeWindow = 354.dp, width = 402.dp, height = 874.dp)
+        assertTrue(zoom in 1.2f..1.3f, "приближение $zoom")
+    }
 
-        assertTrue(zoom in 2f..2.6f, "приближение $zoom")
-        val share = 37f / seen(lens, distance = 240f, zoom = zoom, width = 402f, height = 874f)
-        assertTrue(share in 0.45f..0.6f, "код занимает $share экрана")
+    @Test
+    fun `есть макро - картинка обычного размера`() {
+        assertEquals(1f, codeZoom(CloseFocus(nearestMm = 20f, view = 1.48f), 354.dp, 402.dp, 874.dp))
     }
 
     @Test
@@ -44,7 +46,7 @@ class CodeZoomTest {
 
     @Test
     fun `странные числа камеры не уводят картинку в лупу`() {
-        assertEquals(3f, codeZoom(CloseFocus(nearestMm = 2_000f, view = 1.48f), 354.dp, 402.dp, 874.dp))
+        assertEquals(1.5f, codeZoom(CloseFocus(nearestMm = 2_000f, view = 1.48f), 354.dp, 402.dp, 874.dp))
     }
 
     @Test
