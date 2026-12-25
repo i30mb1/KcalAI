@@ -16,10 +16,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.unit.IntSize
-import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.layer.GraphicsLayer
 import androidx.compose.ui.graphics.layer.drawLayer
 import androidx.compose.ui.graphics.rememberGraphicsLayer
@@ -41,15 +44,19 @@ class Dust internal constructor(internal val layer: GraphicsLayer) {
 
     internal var crumbs by mutableStateOf<List<Crumb>?>(null)
         private set
-    /** Снимок пузырька — им рисуется нетронутое волной. */
-    internal var image: ImageBitmap? = null
-        private set
+    /** Снимок пузырька, пока не переложен в [layer] — им рисуется нетронутое волной. */
+    private var image: ImageBitmap? = null
+    /** Нетронутое волной в этом кадре. */
+    internal val intact = Path()
     /** Крошки по строкам, слева направо: нетронутые куски строки рисуются снимком. */
     internal var rows: List<List<Crumb>> = emptyList()
         private set
     internal var cell = 1f
         private set
     internal val time = Animatable(0f)
+
+    /** Отдать снимок — один раз: дальше он живёт в [layer]. */
+    internal fun takeImage(): ImageBitmap? = image.also { image = null }
 
     /** Рассыпать и дождаться, пока последняя крошка погаснет. Повторный вызов ждёт ту же анимацию. */
     suspend fun scatter(cellPx: Int = DEFAULT_CELL_PX) {
@@ -100,27 +107,32 @@ private val CRUMB = 2.dp
 
 /** Пока не рассыпали — рисует содержимое как есть (и снимает его на будущее), потом — крошки. */
 fun Modifier.dust(dust: Dust): Modifier = drawWithContent {
-    val crumbs = dust.crumbs
-    if (crumbs == null) {
+    if (dust.crumbs == null) {
         dust.layer.record { this@drawWithContent.drawContent() }
         drawLayer(dust.layer)
-        return@drawWithContent
+    } else {
+        drawDust(dust)
     }
+}
+
+/** Кадр рассыпания: нетронутое волной — снимком, остальное — крошками. */
+internal fun DrawScope.drawDust(dust: Dust) {
+    val crumbs = dust.crumbs ?: return
     val t = dust.time.value
-    val image = dust.image
-    val side = dust.cell.toInt()
-    if (image != null) {
-        // нетронутое в каждой строке — снимком, по куску на промежуток между оторвавшимися крошками
-        for (row in dust.rows) {
-            val y = row.first().y.toInt()
-            val height = min(side, image.height - y)
-            for (run in intactRuns(row, t, side, image.width)) {
-                val size = IntSize(run.last + 1 - run.first, height)
-                val at = IntOffset(run.first, y)
-                drawImage(image, srcOffset = at, srcSize = size, dstOffset = at, dstSize = size)
-            }
+    // Снимок ложится в слой один раз, а кадр рисует его одной командой, обрезав по нетронутому. Кусками рисовать
+    // нельзя: на iOS каждый drawImage копирует снимок целиком, и сообщение в две строки съедало 600 МБ — iPad
+    // закрывал приложение.
+    dust.takeImage()?.let { image -> dust.layer.record(size = IntSize(image.width, image.height)) { drawImage(image) } }
+    val side = dust.cell
+    val intact = dust.intact
+    intact.rewind()
+    for (row in dust.rows) {
+        val y = row.first().y
+        for (run in intactRuns(row, t, side.toInt(), dust.layer.size.width)) {
+            intact.addRect(Rect(run.first.toFloat(), y, run.last + 1f, y + side))
         }
     }
+    clipPath(intact) { drawLayer(dust.layer) }
     for (crumb in crumbs) {
         if (t < crumb.delay) continue // ещё на месте — нарисована снимком
         val pose = crumb.at(t)
